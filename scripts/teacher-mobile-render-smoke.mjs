@@ -621,10 +621,10 @@ for (const [balance, bankDeposit] of [[320.5, 1200.25], [1234567.89, 98765432.12
     if (metrics.join('/') !== `向阳币 ${available}/档案 2/问卷 4`) {
       throw new Error('资料卡应按顺序展示可用成长币、档案和问卷的实际数量');
     }
-    if (!medalButton.includes('>我的奖章<') || !medalButton.includes('>3</strong>') || !medalButton.includes('aria-label="我的奖章，3枚"')) {
+    if (!medalButton.includes('>获得奖章<') || !medalButton.includes('>3</strong>') || !medalButton.includes('aria-label="获得奖章，3枚"')) {
       throw new Error('奖章快捷入口应显示奖章枚数并提供完整的可访问标签');
     }
-    if (!reportButton.includes('>我的报告<') || !reportButton.includes('>0</strong>') || !reportButton.includes('aria-label="我的报告，0份"')) {
+    if (!reportButton.includes('>成长报告<') || !reportButton.includes('>0</strong>') || !reportButton.includes('aria-label="成长报告，0份"')) {
       throw new Error('成长报告入口应显示报告数量并提供完整的可访问标签');
     }
     for (const shortcut of [medalButton, reportButton]) {
@@ -843,7 +843,7 @@ for (const scenario of [
     classInfo: { ...rosterClass, studentCardDisplaySettings: scenario.studentCardDisplaySettings },
     students: scenario.students, currentTeacherName: rosterTeacher.name,
     isSelectionMode: scenario.isSelectionMode, selectedIds: new Set(),
-    canConfigureCardDisplay: scenario.canManage, canResetStudentEvaluationCounts: scenario.canManage, canAddStudent: scenario.canManage,
+    canConfigureCardDisplay: scenario.canManage, canAddStudent: scenario.canManage,
     onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
     onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
   }, html => {
@@ -865,7 +865,8 @@ for (const claimed of [false, true]) {
   };
   await renderPage('学生列表（AI宠物' + (claimed ? '已领取' : '未领取') + '）', () => import('../mobile-app/views/ClassDetailView'), {
     schoolId: 'claim-audit', classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name,
-    isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: true, canResetStudentEvaluationCounts: true, canAddStudent: true,
+    isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: true, canAddStudent: true,
+    showUnreleasedStudentCardDisplay: true,
     onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
     onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
   }, html => {
@@ -873,6 +874,17 @@ for (const claimed of [false, true]) {
     if (claimed && (!text.includes('lv1') || !text.includes('初生蛋') || !text.includes('0/5'))) throw new Error('领取后应从1级0经验初生蛋开始');
     if (!claimed && html.includes('aria-label="孵化进度"')) throw new Error('未领取时不应直接切到宠物');
   });
+  if (claimed) {
+    await renderPage('学生列表（关闭未上线学生卡片展示预览）', () => import('../mobile-app/views/ClassDetailView'), {
+      schoolId: 'claim-audit', classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name,
+      isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: true, canAddStudent: true,
+      showUnreleasedStudentCardDisplay: false,
+      onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
+      onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
+    }, html => {
+      if (html.includes('aria-label="孵化进度"') || html.includes('初生蛋')) throw new Error('关闭未上线功能预览时不应展示未上线的宠物视图');
+    });
+  }
 }
 localStorage.getItem = originalPetRosterGet;
 const { getClassroomDemoStudents: getScreenStudents, CLASSROOM_DEMO_CLASSES: screenClasses, getClassroomDemoClassId: getScreenClassId } = await import('../components/classroom/classroomDemoRoster');
@@ -966,35 +978,31 @@ for (const schoolType of ['primary', 'middle']) {
   await renderPage('学生评价报表初始页（' + schoolType + '）', () => import('../mobile-app/views/LeaderReportView'), {
     onBack: noop, currentSpace: dataReportSpace,
   }, html => assertPageTabs(html, '学生评价报表类型', '教师使用情况'));
-  await renderPage('班级评价报表初始页（' + schoolType + '）', () => import('../mobile-app/views/MoralEducationCockpitView'), {
-    onBack: noop, currentSpace: dataReportSpace,
-  });
   const settlementCycle = schoolType === 'primary' ? 'week' : 'month';
-  await renderPage('班评报表2.0初始页（' + schoolType + '）', () => import('../mobile-app/views/MoralEducationCockpitView'), {
+  await renderPage('班级评价报表初始页（' + schoolType + '）', () => import('../mobile-app/views/MoralEducationCockpitView'), {
     onBack: noop,
     currentSpace: { ...dataReportSpace, classLeaderboardSettlementCycle: settlementCycle },
-    variant: 'v2',
   }, html => {
     if (!html.includes('mobile-segmented-control--pill teacher-mobile-gold-period class-report-v2-glass class-report-v2-period') || !html.includes('class-report-v2-date class-report-v2-glass')) throw new Error('周期切换应复用成长曲线滑块，并与日期共用玻璃样式');
-    if (!html.includes('class-report-v2-gradient tm-gold-header-surface') || !html.includes('class-report-v2-grades') || html.includes('aria-label="评价概况"')) throw new Error('2.0应复用学生详情渐变，收紧年级筛选并移除评价概况');
+    if (!html.includes('class-report-v2-gradient tm-gold-header-surface') || !html.includes('class-report-v2-grades') || html.includes('aria-label="评价概况"')) throw new Error('班级评价报表应复用金色渐变头、收紧年级筛选并移除旧评价概况');
     const gradesIndex = html.indexOf('class-report-v2-grades');
     const scrollRootIndex = html.indexOf('data-view-scroll-root="true"');
-    if (gradesIndex < 0 || scrollRootIndex < 0 || gradesIndex >= scrollRootIndex) throw new Error('2.0年级切换应位于顶部筛选区、滚动内容区上方');
+    if (gradesIndex < 0 || scrollRootIndex < 0 || gradesIndex >= scrollRootIndex) throw new Error('年级切换应位于顶部筛选区、滚动内容区上方');
     const statsIndex = html.indexOf('aria-label="当前周期评价统计"');
     const rankingIndex = html.indexOf('>班级排行榜<');
     const detailsTabsIndex = html.indexOf('class-report-v2-direction-tabs');
     const detailsPanelIndex = html.indexOf('role="tabpanel" aria-label="待改进明细"');
-    if (statsIndex < 0 || rankingIndex <= statsIndex || detailsTabsIndex <= rankingIndex || detailsPanelIndex <= detailsTabsIndex) throw new Error('2.0应按统计卡片→班级排行榜→底部吸顶表扬/待改进明细顺序展示');
-    if (html.includes('已评班级') || html.includes('全校加分与扣分趋势')) throw new Error('2.0应移除班级覆盖统计与日周月度趋势图');
-    if (!html.includes('class-report-v2-ribbon-title') || !html.includes('class-report-v2-details-sticky') || !html.includes('class-report-v2-cycle-badge')) throw new Error('2.0应保留排行榜飘带标题、考核周期浮标和底部表扬/待改进吸顶页签');
-    if (/<h2[^>]*>(指标分布|评价明细)<\/h2>/.test(html)) throw new Error('2.0应移除指标分布标题和独立评价明细板块');
-    if (!html.includes('class-report-v2-compare-table') || !html.includes('具体指标') || !html.includes('涉及班级') || !html.includes('class-report-v2-class-tag')) throw new Error('2.0应展示轻量化锁定对比表及同年级分行班级标签');
-    for (const label of ['班级评价报表', '按日', '按周', '按月', '表扬', '待改进']) {
-      if (!plainText(html).includes(label)) throw new Error('班评报表2.0缺少：' + label);
+    if (statsIndex < 0 || rankingIndex <= statsIndex || detailsTabsIndex <= rankingIndex || detailsPanelIndex <= detailsTabsIndex) throw new Error('班级评价报表应按统计卡片→班级排行榜→底部吸顶表扬/待改进明细顺序展示');
+    if (html.includes('已评班级') || html.includes('全校加分与扣分趋势')) throw new Error('班级评价报表应移除旧班级覆盖统计与趋势图');
+    if (!html.includes('class-report-v2-ribbon-title') || !html.includes('class-report-v2-details-sticky') || !html.includes('class-report-v2-cycle-badge')) throw new Error('班级评价报表应保留排行榜飘带标题、考核方式浮标和底部表扬/待改进吸顶页签');
+    if (/<h2[^>]*>(指标分布|评价明细)<\/h2>/.test(html)) throw new Error('班级评价报表应移除旧指标分布标题和独立评价明细板块');
+    if (!html.includes('class-report-v2-compare-table') || !html.includes('具体指标') || !html.includes('涉及班级') || !html.includes('class-report-v2-class-tag')) throw new Error('班级评价报表应展示轻量化锁定对比表及同年级分行班级标签');
+    for (const label of ['班级评价报表', '按日', '按周', '按月', '按学期', '表扬', '待改进', '导出']) {
+      if (!plainText(html).includes(label)) throw new Error('班级评价报表缺少：' + label);
     }
     const dateLabel = settlementCycle === 'week' ? '选择周' : '选择月份';
     if (!html.includes('aria-label="' + dateLabel + '，当前')) throw new Error('日期入口应匹配学校考核周期');
-    if (!html.includes('aria-label="统计周期"') || html.includes('aria-controls="class-report-period-menu"')) throw new Error('2.0应直接显示周期切换');
+    if (!html.includes('aria-label="统计周期"') || html.includes('aria-controls="class-report-period-menu"')) throw new Error('班级评价报表应直接显示周期切换');
   });
 }
 for (const settlementCycle of ['week', 'month']) {
@@ -1544,11 +1552,11 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   const plainHtml = plainText(html);
   const studentDetailRoot = plainHtml.match(/<div class="student-detail-page\b[^>]*>/)?.[0] ?? '';
   if (!studentDetailRoot.includes('data-color-theme="yellow"')
-      || !studentDetailRoot.includes('--tm-brand-primary:#FFD700')
-      || !studentDetailRoot.includes('--tm-brand-secondary:#FF8600')
-      || !studentDetailRoot.includes('--tm-brand-tertiary:#FF4D07')
+      || !studentDetailRoot.includes('--tm-brand-primary:#FFCE26')
+      || !studentDetailRoot.includes('--tm-brand-primary-strong:#9E5D00')
+      || !studentDetailRoot.includes('--tm-brand-primary-foreground:#4A2B04')
       || /--tm-status-(?:negative|positive)/.test(studentDetailRoot)) {
-    throw new Error('学生详情首页应独立使用黄色品牌令牌并沿用原有状态色');
+    throw new Error('学生详情首页应独立使用晨光晴金双锚点令牌并沿用原有系统状态色');
   }
   const profileMetrics = plainHtml.match(/<ul class="student-detail-profile-metrics"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? '';
   const metricLabels = Array.from(profileMetrics.matchAll(/class="student-detail-profile-metric-label">([^<]+)<\/span>/g), match => match[1]);
@@ -1576,16 +1584,17 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
       || !/<div class="student-detail-profile-meta"><span>[^<]+<\/span><span><span class="sr-only">学号 <\/span>[^<]+<\/span>/.test(plainHtml)) {
     throw new Error('资料卡应显示头像性别、可操作的在校标签，以及分行的班级和学号');
   }
-  for (const text of ['我的奖章', '我的报告', '五育成长曲线', '按周', '按月', '全部评价']) {
+  for (const text of ['获得奖章', '成长报告', '五育成长曲线', '按周', '按月', '全部评价']) {
     if (!plainHtml.includes(text)) throw new Error('学生详情缺少：' + text);
   }
   if (!/<h2\b[^>]*id="student-detail-timeline-title"[^>]*>动态<\/h2>/.test(plainHtml) || plainHtml.includes('里程碑')) {
     throw new Error('学生详情应直接展示动态板块');
   }
-  const growthHeader = plainHtml.match(/<div class="student-detail-growth-header">[\s\S]*?<\/h2>([\s\S]*?)<div class="student-detail-growth-indicators"/)?.[1] ?? '';
-  if (!growthHeader.startsWith('<div class="student-detail-growth-summary"><p class="student-detail-growth-total">总分 <strong>1250</strong></p>')
-      || !growthHeader.includes('aria-label="成长曲线统计周期"')) {
-    throw new Error('成长曲线标题下方应同一行展示实际总分及周期切换');
+  const growthHeader = plainHtml.match(/<div class="student-detail-growth-header">([\s\S]*?)<div class="student-detail-growth-indicators"/)?.[1] ?? '';
+  if (!growthHeader.includes('<div class="student-detail-growth-title-row">')
+      || !growthHeader.includes('aria-label="成长曲线统计周期"')
+      || !growthHeader.includes('<p class="student-detail-growth-total">总分 <strong>1250</strong></p>')) {
+    throw new Error('成长曲线头部应同行展示标题与周期切换，并在下方展示实际总分');
   }
   const indicatorLabels = Array.from(
     plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill">([^<]+)<span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
@@ -1828,7 +1837,7 @@ await renderPage('更新人脸数据页（清除后重新进入）', () => impor
 
 const meStyleActions = Object.fromEntries([
   'onNavigateToFiles', 'onEditTeacherProfile', 'onOpenTermGenerateModal', 'onViewLeaderReport',
-  'onOpenMoralEducationCockpit', 'onOpenClassEvaluationReportV2', 'onOpenWeeklyDutySchedule', 'onOpenParentEvaluationVisibility',
+  'onOpenMoralEducationCockpit', 'onOpenWeeklyDutySchedule', 'onOpenParentEvaluationVisibility',
   'onOpenHomeworkBatchImport', 'onOpenSettings', 'onOpenSubjectManagement', 'onOpenDepartmentManagement',
   'onOpenCoinIssuance', 'onOpenSuggestionFeedback', 'onOpenQuestionnaire', 'onOpenAssignedCollections',
   'onOpenArchiveDesign', 'onOpenReportManagement', 'onOpenAiHeadteacherAssistant', 'onOpenAiPrincipalAssistant',
@@ -1858,7 +1867,8 @@ for (const scenario of [
     if (text.includes('待填写采集') !== (scenario.pending > 0)) throw new Error('采集待办应按待办数量显示');
     if (scenario.role === 'administrator' && !html.includes('aria-label="成长币发放"')) throw new Error('管理员应保留成长币发放入口');
     if (scenario.role === 'teacher' && html.includes('aria-label="成长币发放"')) throw new Error('普通老师不应出现管理配置入口');
-    if (html.includes('aria-label="班评报表2.0"') !== html.includes('aria-label="班级评价报表"')) throw new Error('两版班评报表应使用相同的管理工具权限');
+    if (html.includes('aria-label="班评报表2.0"')) throw new Error('旧班评报表已下线，管理工具不应保留独立的班评报表2.0临时入口');
+    if (scenario.role === 'administrator' && !html.includes('aria-label="班级评价报表"')) throw new Error('管理员应保留统一的班级评价报表入口');
   });
 }
 

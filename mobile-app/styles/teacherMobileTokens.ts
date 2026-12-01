@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { questionnaireThemePalette } from '../../shared/questionnaireThemeTokens';
 import { evaluationScoreSemantic } from '../../shared/evaluationScoreTokens';
 import { overlaySemantic } from '../../shared/overlayTokens';
+import { teacherMobileSunlitGoldPalette } from './teacherMobileYellowTheme';
 
 export const teacherBrandPalette = {
   red: {
@@ -301,6 +302,12 @@ export const teacherGenderSemantic = {
     strong: teacherReportChartPalette.coral.text,
     selectionBackground: teacherReportChartPalette.coral.fill,
   },
+} as const;
+
+export const teacherStudentRosterNumberSemantic = {
+  // 沿用「晨光晴金」配套晴空冷灰中性体系，与卡片内加扣分（绿/红）和总分（蓝）保持零语义冲突。
+  background: teacherMobileSunlitGoldPalette.neutral[100],
+  text: teacherMobileSunlitGoldPalette.neutral[700],
 } as const;
 
 export const teacherStudentLevelSemantic = {
@@ -619,6 +626,7 @@ export const teacherBrandCssVariables = {
   '--tm-student-pet-stage-top': '28px',
   '--tm-student-pet-stage-text': 'var(--tm-text-primary)',
   '--tm-student-pet-progress-height': '4px',
+  '--tm-student-card-radius': 'var(--tm-radius-control-compact)',
   '--tm-student-card-height-full': '120px',
   '--tm-student-card-height-compact': '104px',
   '--tm-student-card-height-minimal': '88px',
@@ -626,9 +634,9 @@ export const teacherBrandCssVariables = {
   '--tm-student-card-name-font-weight': '500',
   '--tm-student-card-roster-font-size': '9px',
   '--tm-student-card-roster-font-size-strong': '11px',
-  '--tm-student-card-roster-font-weight-strong': '800',
-  '--tm-student-roster-number-bg': teacherBrandSemantic.surfaceMuted,
-  '--tm-student-roster-number-text': teacherBrandSemantic.textPrimary,
+  '--tm-student-card-roster-font-weight-strong': '700',
+  '--tm-student-roster-number-bg': teacherStudentRosterNumberSemantic.background,
+  '--tm-student-roster-number-text': teacherStudentRosterNumberSemantic.text,
   '--tm-student-card-count-font-size': '10px',
   '--tm-student-card-identity-height': '16px',
   '--tm-student-card-roster-height': '14px',
@@ -1016,8 +1024,6 @@ export const teacherBrandCssVariables = {
   '--tm-indicator-canvas-level-one-font-size': '16px',
   '--tm-indicator-canvas-level-two-font-size': '14px',
   '--tm-indicator-canvas-leaf-font-size': '14px',
-  '--tm-recount-bottom-action-height': '52px',
-  '--tm-recount-bottom-action-max-width': '350px',
   '--tm-floating-image-button-width': '68px',
   '--tm-floating-image-button-height': '72px',
   '--tm-floating-image-button-circle-size': '68px',

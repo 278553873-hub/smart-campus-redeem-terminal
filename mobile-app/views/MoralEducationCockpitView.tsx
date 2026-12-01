@@ -1,120 +1,137 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
-import MobileDatePickerSheet from "../components/ui/MobileDatePickerSheet";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import MobileSunlitDatePickerSheet from "../components/ui/MobileSunlitDatePickerSheet";
 import { localToday } from "../components/ui/mobileDatePickerModel";
 import MobileBottomSheet from "../components/ui/MobileBottomSheet";
-import MobileFilterDropdown, {
-  MobileDropdownOptionList,
-} from "../components/ui/MobileFilterDropdown";
-import ClassRankingList from "../components/ui/ClassRankingList";
+import MobileSunlitSheetHeader from "../components/ui/MobileSunlitSheetHeader";
+import MobileToast from "../components/ui/MobileToast";
 import PillSelectionControl from "../components/ui/PillSelectionControl";
 import CompactSegmentedControl from "../components/ui/CompactSegmentedControl";
-import { TeacherReportLineChart, type TeacherReportLineSeries } from "../components/report/TeacherReportChart";
+import { ImagePreview } from "../../components/media/ImageGallery";
 import {
-  ImageGallery,
-  ImagePreview,
-} from "../../components/media/ImageGallery";
-import { teacherMobileGoldHeaderVariables } from "../styles/teacherMobileYellowTheme";
+  classReportV2YellowVariables,
+  teacherMobileYellowSheetVariables,
+} from "../styles/teacherMobileYellowTheme";
 import "../styles/teacherMobileGoldHeader.css";
 import { teacherBrandCssVariables } from "../styles/teacherMobileTokens";
 import type { TeacherSpaceOption } from "../domain/teacherSpaceAccess";
-import {
-  getClassEvaluationScoreChange,
-  type ClassEvaluationRecord,
-} from "../domain/classEvaluationAssistantV2";
+import { getClassEvaluationScoreChange } from "../domain/classEvaluationAssistantV2";
 import {
   filterClassReportRecords,
+  formatClassReportClassName,
+  getClassReportEffectiveRanking,
   getClassReportIndicators,
   getClassReportOverview,
   getClassReportPeriod,
   getClassReportPeriods,
-  getClassReportRanking,
   getClassReportSummary,
+  sortClassReportRankingByDeduction,
   type ClassReportDirection,
   type ClassReportPeriodType,
 } from "../domain/classEvaluationReport";
-import ClassEvaluationIndicatorTable from "../components/report/ClassEvaluationIndicatorTable";
+import {
+  DEFAULT_CLASS_REPORT_EXPORT_SECTIONS,
+  type ClassReportExportPayload,
+  type ClassReportExportSectionKey,
+  type ClassReportExportSections,
+} from "../domain/classEvaluationReportExport";
+import {
+  exportClassReportExcel,
+  exportClassReportPdf,
+} from "../utils/classEvaluationReportExport";
 import ClassEvaluationOverviewCard from "../components/report/ClassEvaluationOverviewCard";
 import ClassEvaluationRankingCard, {
+  ClassEvaluationRankingModeToggle,
   ClassEvaluationRankingRows,
+  type ClassEvaluationRankingDisplayMode,
 } from "../components/report/ClassEvaluationRankingCard";
 import ClassEvaluationDirectionTabs from "../components/report/ClassEvaluationDirectionTabs";
 import ClassEvaluationIndicatorDetails from "../components/report/ClassEvaluationIndicatorDetails";
+import ClassEvaluationDetailSheet from "../components/report/ClassEvaluationDetailSheet";
+import ClassEvaluationExportSheet from "../components/report/ClassEvaluationExportSheet";
 import { createClassEvaluationReportDemo } from "../data/classEvaluationReportDemo";
 import "./MoralEducationCockpitView.css";
 
 interface MoralEducationCockpitViewProps {
   onBack: () => void;
   currentSpace: TeacherSpaceOption;
-  variant?: "classic" | "v2";
 }
-const periodNames = { day: "日", week: "周", month: "月" };
-const datePickerTitles = { day: "选择日期", week: "选择周", month: "选择月份" };
-const periodOptions: { value: ClassReportPeriodType; label: string }[] = [
-  { value: "day", label: "按日" },
-  { value: "week", label: "按周" },
-  { value: "month", label: "按月" },
-];
-const directionOptions: { value: ClassReportDirection; label: string }[] = [
-  { value: "negative", label: "待改进" },
-  { value: "positive", label: "表现亮点" },
+
+const periodNames = { day: "日", week: "周", month: "月", term: "学期" };
+const datePickerTitles = {
+  day: "选择日期",
+  week: "选择周",
+  month: "选择月份",
+  term: "选择学期",
+};
+const periodOptions: {
+  value: ClassReportPeriodType;
+  label: string;
+  weight?: number;
+}[] = [
+  { value: "day", label: "按日", weight: 1 },
+  { value: "week", label: "按周", weight: 1 },
+  { value: "month", label: "按月", weight: 1 },
+  { value: "term", label: "按学期", weight: 1.28 },
 ];
 const directionTabs: { value: ClassReportDirection; label: string }[] = [
   { value: "positive", label: "表扬" },
   { value: "negative", label: "待改进" },
 ];
-const cardClass =
-  "rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-[var(--tm-report-card-padding)] [box-shadow:var(--tm-shadow-card)]";
 const touchClass =
   "flex min-h-11 min-w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]";
-const SectionHeader = ({
-  title,
-  action,
-}: {
-  title: string;
-  action?: React.ReactNode;
-}) => (
-  <div className="mb-[var(--tm-report-card-content-gap)] flex min-h-11 items-center justify-between gap-3">
-    <h2 className="text-[17px] font-semibold">{title}</h2>
-    {action}
-  </div>
-);
+const CYCLE_BADGE_PATH =
+  "M 8 0.5 H 42 A 7.5 7.5 0 0 1 42 15.5 H 29.2 C 27.5 15.5 26.4 17.6 25.5 18.2 C 25.2 18.4 24.8 18.4 24.5 18.2 C 23.6 17.6 22.5 15.5 20.8 15.5 H 8 A 7.5 7.5 0 0 1 8 0.5 Z";
 
 const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   onBack,
   currentSpace,
-  variant = "classic",
 }) => {
-  const isV2 = variant === "v2";
   const reportPanelId = useId();
+  const cycleBadgeSvgId = reportPanelId.replace(/[^a-zA-Z0-9_-]/g, "");
   const today = localToday();
   const assessmentCycle =
     currentSpace.classLeaderboardSettlementCycle ?? "week";
   const [periodType, setPeriodType] =
     useState<ClassReportPeriodType>(assessmentCycle);
   const [anchorDate, setAnchorDate] = useState(today);
-  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const periodTrigger = useRef<HTMLButtonElement>(null);
   const [gradeId, setGradeId] = useState("all");
   const [direction, setDirection] = useState<ClassReportDirection>("negative");
+  const [rankingDisplayMode, setRankingDisplayMode] =
+    useState<ClassEvaluationRankingDisplayMode>("score");
   const [rankingOpen, setRankingOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<
+    "excel" | "pdf" | null
+  >(null);
+  const [exportProgressText, setExportProgressText] = useState("");
+  const [exportSections, setExportSections] =
+    useState<ClassReportExportSections>(DEFAULT_CLASS_REPORT_EXPORT_SECTIONS);
+  const [toastMessage, setToastMessage] = useState("");
+  const toastTimerRef = useRef<number | null>(null);
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [recordPath, setRecordPath] = useState<string | null>(null);
-  const [selectedRecord, setSelectedRecord] =
-    useState<ClassEvaluationRecord | null>(null);
   const [preview, setPreview] = useState<{
     images: string[];
     index: number;
   } | null>(null);
   const [detailsPinned, setDetailsPinned] = useState(false);
+  const [scrollLockToken, setScrollLockToken] = useState(0);
   const scrollRootRef = useRef<HTMLDivElement>(null);
   const detailsShellRef = useRef<HTMLElement>(null);
+  const detailsPanelRef = useRef<HTMLDivElement>(null);
+  const detailsAnchorRef = useRef<
+    { mode: "pinned" } | { mode: "offset"; visualTop: number } | null
+  >(null);
+
   const data = useMemo(
     () => createClassEvaluationReportDemo(currentSpace, today),
     [currentSpace, today],
@@ -125,13 +142,20 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   );
   const period = getClassReportPeriod(periodType, anchorDate);
   const datePickerTitle = datePickerTitles[periodType];
-  const periodLabel = isV2 && period.startDate.slice(0, 4) !== period.endDate.slice(0, 4)
-    ? `${period.startDate.replaceAll("-", ".")}–${period.endDate.replaceAll("-", ".")}`
-    : period.label;
+  const periodLabel =
+    period.type === "week" &&
+    period.startDate.slice(0, 4) !== period.endDate.slice(0, 4)
+      ? `${period.startDate.replaceAll("-", ".")}–${period.endDate.replaceAll("-", ".")}`
+      : period.label;
+  const compactTermLabel =
+    period.schoolYear !== undefined
+      ? `${String(period.schoolYear).slice(2)}-${String(period.schoolYear + 1).slice(2)}${period.label.includes("第一学期") ? "第一学期" : "第二学期"}`
+      : period.label;
   const compactDateLabel = {
     day: period.startDate.replaceAll("-", "."),
     week: `${period.startDate.slice(5).replace("-", ".")}–${period.endDate.slice(5).replace("-", ".")}`,
     month: period.label,
+    term: compactTermLabel,
   }[periodType];
   const periodIndex = periods.findIndex((item) => item.id === period.id);
   const grades = Array.from(
@@ -142,79 +166,187 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
       ]),
     ).values(),
   );
-  const gradeClasses = data.classes.filter(
-    (item) => gradeId === "all" || item.gradeId === gradeId,
+  const gradeClasses = useMemo(
+    () =>
+      data.classes.filter(
+        (item) => gradeId === "all" || item.gradeId === gradeId,
+      ),
+    [data.classes, gradeId],
   );
-  const classMap = new Map(data.classes.map((item) => [item.id, item]));
-  const records = filterClassReportRecords(
-    data.records,
-    period,
-    gradeClasses.map((item) => item.id),
+  const records = useMemo(
+    () =>
+      filterClassReportRecords(
+        data.records,
+        period,
+        gradeClasses.map((item) => item.id),
+      ),
+    [data.records, gradeClasses, period],
   );
   const summary = getClassReportSummary(records);
   const overview = getClassReportOverview(records, gradeClasses.length, null);
-  const summaryLabels = isV2 ? directionTabs : directionOptions;
-  const counts = { positive: summary.positiveCount, negative: summary.negativeCount };
-  const v2PeriodItems = useMemo(
+  const counts = {
+    positive: summary.positiveCount,
+    negative: summary.negativeCount,
+  };
+
+  const periodItems = useMemo(
     () =>
       periodOptions.map((item) => ({
         value: item.value,
+        weight: item.weight,
         label:
           item.value === assessmentCycle ? (
             <span className="class-report-v2-period-item-label">
               <span>{item.label}</span>
-              <span className="class-report-v2-cycle-badge">考核周期</span>
+              <span className="class-report-v2-cycle-badge">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 50 19"
+                  className="class-report-v2-cycle-badge-svg"
+                >
+                  <defs>
+                    <clipPath id={`${cycleBadgeSvgId}-cycle-clip`}>
+                      <path d={CYCLE_BADGE_PATH} />
+                    </clipPath>
+                    <linearGradient
+                      id={`${cycleBadgeSvgId}-cycle-bg`}
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor="var(--tm-gold-pill-active-text)"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--tm-gold-period-focus-ring)"
+                      />
+                    </linearGradient>
+                    <linearGradient
+                      id={`${cycleBadgeSvgId}-cycle-sheen`}
+                      x1="0"
+                      y1="0"
+                      x2="1"
+                      y2="0.2"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor="var(--tm-gold-header-fade-light)"
+                        stopOpacity="0"
+                      />
+                      <stop
+                        offset="42%"
+                        stopColor="var(--tm-gold-header-fade)"
+                        stopOpacity="0.4"
+                      />
+                      <stop
+                        offset="54%"
+                        stopColor="var(--tm-gold-header-fade-light)"
+                        stopOpacity="0.82"
+                      />
+                      <stop
+                        offset="68%"
+                        stopColor="var(--tm-gold-header-end)"
+                        stopOpacity="0.28"
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--tm-gold-header-fade-light)"
+                        stopOpacity="0"
+                      />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d={CYCLE_BADGE_PATH}
+                    fill={`url(#${cycleBadgeSvgId}-cycle-bg)`}
+                  />
+                  <g clipPath={`url(#${cycleBadgeSvgId}-cycle-clip)`}>
+                    <rect
+                      className="class-report-v2-cycle-badge-sheen-rect"
+                      x="-24"
+                      y="-2"
+                      width="22"
+                      height="24"
+                      fill={`url(#${cycleBadgeSvgId}-cycle-sheen)`}
+                    />
+                  </g>
+                  <path
+                    d={CYCLE_BADGE_PATH}
+                    fill="none"
+                    stroke="var(--tm-gold-header-end)"
+                    strokeOpacity="0.38"
+                    strokeWidth="0.6"
+                  />
+                </svg>
+                <span className="class-report-v2-cycle-badge-text">
+                  考核方式
+                </span>
+              </span>
             </span>
           ) : (
             item.label
           ),
       })),
-    [assessmentCycle],
+    [assessmentCycle, cycleBadgeSvgId],
   );
+
   const directionTabItems = directionTabs.map((item) => ({
     ...item,
     count: counts[item.value],
   }));
   const indicators = getClassReportIndicators(records, direction);
-  const directionRecords = records.filter((record) =>
-    direction === "positive"
-      ? getClassEvaluationScoreChange(record) > 0
-      : getClassEvaluationScoreChange(record) < 0,
-  );
-  const detailRecords = directionRecords.filter(
-    (record) =>
-      !recordPath || JSON.stringify(record.indicatorPath) === recordPath,
-  );
-  const ranking = getClassReportRanking(
-    data.records,
-    gradeClasses,
-    data.rules,
-    period,
-    assessmentCycle,
-  );
-  const showRanking = periodType === assessmentCycle;
-  const rankingTitle = `班级${periodNames[assessmentCycle]}排行榜`;
-  const trend = periods
-    .slice(Math.max(0, periodIndex - 4), periodIndex + 1)
-    .map((item) => ({
-      label:
-        periodType === "month"
-          ? item.label
-          : item.startDate.slice(5).replace("-", "."),
-      ...getClassReportSummary(
-        filterClassReportRecords(
-          data.records,
-          item,
-          gradeClasses.map((classInfo) => classInfo.id),
-        ),
+  const directionRecords = useMemo(
+    () =>
+      records.filter((record) =>
+        direction === "positive"
+          ? getClassEvaluationScoreChange(record) > 0
+          : getClassEvaluationScoreChange(record) < 0,
       ),
-    }));
-  const directionLabel = direction === "positive" ? (isV2 ? "表扬" : "表现亮点") : "待改进";
-  const trendSeries: TeacherReportLineSeries[] = [
-    { name: "加分合计", values: trend.map((item) => item.addition), color: "positive" },
-    { name: "扣分合计", values: trend.map((item) => item.deduction), color: "negative" },
-  ];
-  const visibleTrendSeries = isV2 ? trendSeries : trendSeries.filter((item) => item.color === direction);
+    [direction, records],
+  );
+  const detailRecords = useMemo(
+    () =>
+      directionRecords.filter(
+        (record) =>
+          !recordPath || JSON.stringify(record.indicatorPath) === recordPath,
+      ),
+    [directionRecords, recordPath],
+  );
+
+  const effectiveRanking = useMemo(
+    () =>
+      getClassReportEffectiveRanking(
+        data.records,
+        gradeClasses,
+        data.rules,
+        period,
+        assessmentCycle,
+      ),
+    [assessmentCycle, data.records, data.rules, gradeClasses, period],
+  );
+  const scoreRanking = useMemo(
+    () =>
+      effectiveRanking.items.map((item) => ({
+        ...item,
+        name: formatClassReportClassName(item, item.id),
+        deduction: item.assessedDeduction,
+      })),
+    [effectiveRanking],
+  );
+  const deductionRanking = useMemo(
+    () =>
+      sortClassReportRankingByDeduction(effectiveRanking.items).map((item) => ({
+        ...item,
+        name: formatClassReportClassName(item, item.id),
+        deduction: item.assessedDeduction,
+      })),
+    [effectiveRanking],
+  );
+  const displayedRanking =
+    rankingDisplayMode === "deduction" ? deductionRanking : scoreRanking;
+  const directionLabel = direction === "positive" ? "表扬" : "待改进";
   const scopeLabel =
     gradeId === "all"
       ? "全校"
@@ -223,80 +355,207 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   useEffect(() => {
     setPeriodType(assessmentCycle);
     setGradeId("all");
+    detailsAnchorRef.current = null;
+    if (detailsPanelRef.current) {
+      detailsPanelRef.current.style.minHeight = "";
+    }
     setRecordsOpen(false);
     setRankingOpen(false);
-    setSelectedRecord(null);
+    setExportOpen(false);
+    setRankingDisplayMode("score");
     setPreview(null);
   }, [currentSpace.id, assessmentCycle]);
 
-  const changePeriodType = (value: string) => {
-    setPeriodType(value as ClassReportPeriodType);
-    setPeriodMenuOpen(false);
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showToast = (message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage("");
+      toastTimerRef.current = null;
+    }, 2000);
   };
-  const selectDate = (date: string) => {
-    setAnchorDate(
-      date < data.firstDate ? data.firstDate : date > today ? today : date,
+
+  const toggleExportSection = (key: ClassReportExportSectionKey) => {
+    setExportSections((current) => ({ ...current, [key]: !current[key] }));
+  };
+
+  const buildExportPayload = (): ClassReportExportPayload => ({
+    schoolName: currentSpace.title,
+    period,
+    periodLabel,
+    scopeLabel: scopeLabel ?? "全校",
+    exportDate: today,
+    assessmentCycleLabel: periodNames[assessmentCycle],
+    rankingBasis: effectiveRanking.basis,
+    overview,
+    ranking: scoreRanking.map((item) => ({
+      rank: item.rank,
+      gradeName: item.gradeName,
+      className: item.name,
+      score: item.score,
+      deduction: item.deduction,
+    })),
+    records,
+    classes: data.classes,
+    dimensions: data.rules.map((rule) => rule.dimension),
+    sections: exportSections,
+  });
+
+  const handleExportExcel = async () => {
+    if (exportingFormat !== null) return;
+    setExportingFormat("excel");
+    setExportProgressText("");
+    try {
+      await exportClassReportExcel(buildExportPayload(), {
+        onProgress: setExportProgressText,
+      });
+      setExportOpen(false);
+      showToast("已导出 Excel 报表");
+    } catch (error) {
+      console.error("[班级评价报表] Excel 导出失败:", error);
+      showToast("Excel 导出失败，请稍后重试");
+    } finally {
+      setExportingFormat(null);
+      setExportProgressText("");
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (exportingFormat !== null) return;
+    setExportingFormat("pdf");
+    setExportProgressText("");
+    try {
+      await exportClassReportPdf(buildExportPayload(), {
+        onProgress: setExportProgressText,
+      });
+      setExportOpen(false);
+      showToast("已导出 PDF 报表");
+    } catch (error) {
+      console.error("[班级评价报表] PDF 导出失败:", error);
+      showToast("PDF 导出失败，请稍后重试");
+    } finally {
+      setExportingFormat(null);
+      setExportProgressText("");
+    }
+  };
+
+  // 切换表扬/待改进、周期、日期、年级或一级指标后，在浏览器绘制前按视觉锚点同步锁定板块位置，杜绝跳动
+  useLayoutEffect(() => {
+    const anchor = detailsAnchorRef.current;
+    if (!anchor) return;
+    detailsAnchorRef.current = null;
+    const root = scrollRootRef.current;
+    const shell = detailsShellRef.current;
+    const panel = detailsPanelRef.current;
+    if (!root || !shell || !panel) return;
+    const currentTop = root.scrollTop;
+    const rootRect = root.getBoundingClientRect();
+    const shellOffsetTop =
+      shell.getBoundingClientRect().top - rootRect.top + currentTop;
+    const panelOffsetTop =
+      panel.getBoundingClientRect().top - rootRect.top + currentTop;
+    const targetTop =
+      anchor.mode === "pinned"
+        ? shellOffsetTop
+        : Math.max(0, shellOffsetTop - anchor.visualTop);
+    const requiredMinHeight = Math.max(
+      320,
+      Math.ceil(targetTop + root.clientHeight - panelOffsetTop),
     );
+    panel.style.minHeight = `${requiredMinHeight}px`;
+    root.scrollTop = targetTop;
+    const pinned =
+      shell.getBoundingClientRect().top <=
+      root.getBoundingClientRect().top + 2;
+    setDetailsPinned((current) => (current === pinned ? current : pinned));
+  }, [direction, periodType, period.id, gradeId, scrollLockToken]);
+
+  const captureDetailsAnchor = () => {
+    const root = scrollRootRef.current;
+    const shell = detailsShellRef.current;
+    if (!root || !shell) return;
+    const rootRect = root.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
+    const visualTop = shellRect.top - rootRect.top;
+    // 仅当表扬/待改进板块已进入视口或处于吸顶状态时锚定其屏幕位置
+    if (visualTop <= 2) {
+      detailsAnchorRef.current = { mode: "pinned" };
+    } else if (visualTop < root.clientHeight) {
+      detailsAnchorRef.current = { mode: "offset", visualTop };
+    } else {
+      detailsAnchorRef.current = null;
+      return;
+    }
+    setScrollLockToken((token) => token + 1);
   };
+
+  const handleDirectionChange = (nextDirection: ClassReportDirection) => {
+    if (nextDirection === direction) return;
+    captureDetailsAnchor();
+    setDirection(nextDirection);
+  };
+
+  const handlePeriodTypeChange = (nextPeriodType: ClassReportPeriodType) => {
+    if (nextPeriodType === periodType) return;
+    captureDetailsAnchor();
+    setPeriodType(nextPeriodType);
+  };
+
+  const handleGradeChange = (nextGradeId: string) => {
+    if (nextGradeId === gradeId) return;
+    captureDetailsAnchor();
+    setGradeId(nextGradeId);
+  };
+
+  const selectDate = (date: string) => {
+    const clamped =
+      date < data.firstDate ? data.firstDate : date > today ? today : date;
+    if (clamped === anchorDate) return;
+    captureDetailsAnchor();
+    setAnchorDate(clamped);
+  };
+
   const movePeriod = (offset: number) => {
     const next = periods[periodIndex + offset];
     if (next) selectDate(next.startDate);
   };
+
   const openRecords = (path: string | null = null) => {
     setRecordPath(path);
-    setSelectedRecord(null);
     setRecordsOpen(true);
   };
-  const renderRecord = (record: ClassEvaluationRecord) => {
-    const score = getClassEvaluationScoreChange(record);
-    const classInfo = classMap.get(record.classId);
-    return (
-      <button
-        key={record.id}
-        type="button"
-        onClick={() => {
-          if (!recordsOpen) setRecordPath(null);
-          setSelectedRecord(record);
-          setRecordsOpen(true);
-        }}
-        className="block w-full border-b border-[var(--tm-border-subtle)] py-4 text-left last:border-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <strong className="text-[14px] font-semibold">
-            {classInfo?.name}
-          </strong>
-          <span
-            className={`shrink-0 text-[14px] font-bold tabular-nums ${score > 0 ? "text-[var(--tm-chart-positive-text)]" : "text-[var(--tm-chart-negative-text)]"}`}
-          >
-            {score > 0 ? "+" : ""}
-            {score}分
-          </span>
-        </div>
-        <p className="mt-1 text-[12px] text-[var(--tm-text-secondary)]">
-          {classInfo?.gradeName} · {record.date} · {record.indicator}
-        </p>
-        <p className="mt-2 line-clamp-2 text-[14px] leading-6">
-          {record.finding}
-        </p>
-        <div className="mt-2 flex items-center justify-between text-[12px] text-[var(--tm-text-secondary)]">
-          <span>
-            {record.images?.length
-              ? `${record.images.length}张现场照片`
-              : "查看记录"}
-          </span>
-          <ChevronRight aria-hidden="true" className="h-4 w-4" />
-        </div>
-      </button>
-    );
-  };
+
+  const parsedPath: string[] | null = recordPath ? JSON.parse(recordPath) : null;
+  const detailTitle = parsedPath?.[2] ?? `${directionLabel}明细`;
+  const detailSubtitle = parsedPath
+    ? parsedPath.slice(0, 2).filter(Boolean).join(" · ")
+    : undefined;
 
   return (
     <div
-      className={`relative flex h-full min-h-0 flex-col overflow-hidden text-[var(--tm-text-primary)] ${isV2 ? "tm-gold-header-screen class-report-v2-screen" : "bg-[var(--tm-page-plain-content-bg)]"}`}
-      style={(isV2 ? { ...teacherBrandCssVariables, ...teacherMobileGoldHeaderVariables } : teacherBrandCssVariables) as React.CSSProperties}
+      className="tm-gold-header-screen class-report-v2-screen relative flex h-full min-h-0 flex-col overflow-hidden text-[var(--tm-text-primary)]"
+      style={
+        {
+          ...teacherBrandCssVariables,
+          ...classReportV2YellowVariables,
+        } as React.CSSProperties
+      }
     >
-      {isV2 && <div className="class-report-v2-gradient tm-gold-header-surface" aria-hidden="true" />}
-      <div className={isV2 ? "class-report-v2-hero z-40 shrink-0" : "z-40 shrink-0 bg-[var(--tm-page-plain-header-bg)]"}>
+      <div
+        className="class-report-v2-gradient tm-gold-header-surface"
+        aria-hidden="true"
+      />
+      <div className="class-report-v2-hero z-40 shrink-0">
         <header
           className="relative flex h-11 items-center pl-4"
           style={{ paddingRight: "var(--mini-program-capsule-right-inset, 0px)" }}
@@ -305,7 +564,7 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
             type="button"
             onClick={onBack}
             aria-label="返回"
-            className={`${touchClass} -ml-2 text-[var(--tm-text-secondary)]`}
+            className={`${touchClass} -ml-2 text-[var(--tm-text-primary)]`}
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -313,175 +572,113 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
             班级评价报表
           </h1>
         </header>
-        <div className={isV2 ? "class-report-v2-filters" : "px-[var(--tm-report-page-inline)] pb-3 pt-1"}>
-          {isV2 && (
-            <CompactSegmentedControl
-              className="teacher-mobile-gold-period class-report-v2-glass class-report-v2-period"
-              value={periodType}
-              items={v2PeriodItems}
-              onChange={setPeriodType}
-              ariaLabel="统计周期"
-              semantics="group"
-              fullWidth
-              density="compact"
-              shape="pill"
-              motion="sliding"
-            />
-          )}
-          <div className={isV2 ? "class-report-v2-date class-report-v2-glass" : "grid h-11 grid-cols-[auto_44px_minmax(0,1fr)_44px] items-center"}>
-            {!isV2 && (
-              <button
-                ref={periodTrigger}
-                type="button"
-                onClick={() => setPeriodMenuOpen((value) => !value)}
-                aria-haspopup="dialog"
-                aria-expanded={periodMenuOpen}
-                aria-controls="class-report-period-menu"
-                className={`${touchClass} gap-1 pr-1 text-[14px] font-semibold`}
-              >
-                按{periodNames[periodType]}
-                <ChevronDown aria-hidden="true" className="h-4 w-4" />
-              </button>
-            )}
+        <div className="class-report-v2-filters">
+          <CompactSegmentedControl
+            className="teacher-mobile-gold-period class-report-v2-glass class-report-v2-period"
+            value={periodType}
+            items={periodItems}
+            onChange={handlePeriodTypeChange}
+            ariaLabel="统计周期"
+            semantics="group"
+            fullWidth
+            density="compact"
+            shape="pill"
+            motion="sliding"
+          />
+          <div className="class-report-v2-date class-report-v2-glass">
             <button
               type="button"
               onClick={() => movePeriod(-1)}
               disabled={periodIndex <= 0}
               aria-label={`上一${periodNames[periodType]}`}
-              className={`${touchClass} ${isV2 ? "class-report-v2-date-step" : ""} text-[var(--tm-text-secondary)] disabled:opacity-30`}
+              className={`${touchClass} class-report-v2-date-step text-[var(--tm-gold-glass-muted-text)] disabled:opacity-30`}
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button
               type="button"
-              onClick={() => {
-                setPeriodMenuOpen(false);
-                setCalendarOpen(true);
-              }}
-              aria-label={`${isV2 ? datePickerTitle : "选择日期"}，当前${periodLabel}`}
-              aria-haspopup={isV2 ? "dialog" : undefined}
-              className={`${touchClass} min-w-0 gap-1 font-semibold tabular-nums ${isV2 ? "class-report-v2-date-label" : "text-[12px]"}`}
+              onClick={() => setCalendarOpen(true)}
+              aria-label={`${datePickerTitle}，当前${periodLabel}`}
+              aria-haspopup="dialog"
+              className={`${touchClass} class-report-v2-date-label min-w-0 gap-1 font-semibold tabular-nums`}
             >
-              {isV2 ? (
-                <>
-                  <span>{compactDateLabel}</span>
-                  <ChevronDown aria-hidden="true" className="class-report-v2-date-caret h-3 w-3 shrink-0" />
-                </>
-              ) : (
-                <>
-                  <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" />
-                  <span className="truncate">{periodLabel}</span>
-                </>
-              )}
+              <span>{compactDateLabel}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="class-report-v2-date-caret h-3 w-3 shrink-0"
+              />
             </button>
             <button
               type="button"
               onClick={() => movePeriod(1)}
               disabled={periodIndex === periods.length - 1}
               aria-label={`下一${periodNames[periodType]}`}
-              className={`${touchClass} ${isV2 ? "class-report-v2-date-step" : ""} text-[var(--tm-text-secondary)] disabled:opacity-30`}
+              className={`${touchClass} class-report-v2-date-step text-[var(--tm-gold-glass-muted-text)] disabled:opacity-30`}
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
         </div>
-        {isV2 && (
-          <PillSelectionControl
-            className="class-report-v2-grades"
-            value={gradeId}
-            items={[{ value: "all", label: "全校" }, ...grades]}
-            onChange={setGradeId}
-            ariaLabel="统计年级"
-            semantics="tabs"
-          />
-        )}
+        <PillSelectionControl
+          className="class-report-v2-grades"
+          value={gradeId}
+          items={[{ value: "all", label: "全校" }, ...grades]}
+          onChange={handleGradeChange}
+          ariaLabel="统计年级"
+          semantics="tabs"
+        />
       </div>
+
       <div className="relative z-10 min-h-0 flex-1">
-        {!isV2 && (
-          <MobileFilterDropdown
-            open={periodMenuOpen}
-            id="class-report-period-menu"
-            label="统计粒度"
-            triggerRef={periodTrigger}
-            onClose={() => setPeriodMenuOpen(false)}
-          >
-            <MobileDropdownOptionList
-              options={periodOptions}
-              value={periodType}
-              onChange={changePeriodType}
-            />
-          </MobileFilterDropdown>
-        )}
         <div
-          ref={isV2 ? scrollRootRef : undefined}
-          data-view-scroll-root={isV2 || undefined}
-          onScroll={
-            isV2
-              ? () => {
-                  const root = scrollRootRef.current;
-                  const shell = detailsShellRef.current;
-                  if (!root || !shell) return;
-                  const pinned =
-                    shell.getBoundingClientRect().top <=
-                    root.getBoundingClientRect().top + 2;
-                  setDetailsPinned((current) =>
-                    current === pinned ? current : pinned,
-                  );
-                }
-              : undefined
-          }
-          className={`h-full overflow-y-auto px-[var(--tm-report-page-inline)] no-scrollbar ${isV2 ? "pb-0 pt-3.5" : "pb-8 pt-3"}`}
+          ref={scrollRootRef}
+          data-view-scroll-root="true"
+          onScroll={() => {
+            const root = scrollRootRef.current;
+            const shell = detailsShellRef.current;
+            if (!root || !shell) return;
+            const pinned =
+              shell.getBoundingClientRect().top <=
+              root.getBoundingClientRect().top + 2;
+            setDetailsPinned((current) =>
+              current === pinned ? current : pinned,
+            );
+          }}
+          className="no-scrollbar h-full overflow-y-auto px-[var(--tm-report-page-inline)] pb-0 pt-0"
         >
-          {!isV2 && (
-            <div className="mb-3">
-              <PillSelectionControl
-                value={gradeId}
-                items={[{ value: "all", label: "全校" }, ...grades]}
-                onChange={setGradeId}
-                ariaLabel="统计年级"
-                semantics="tabs"
-              />
-            </div>
-          )}
-          <div className={isV2 ? "space-y-4" : "space-y-[var(--tm-space-3)]"}>
-            {isV2 ? (
-              <ClassEvaluationOverviewCard overview={overview} />
-            ) : (
-              <section className={cardClass} aria-label="评价概况">
-                <div className="grid grid-cols-2 gap-6">
-                  {summaryLabels.map(({ value, label }) => (
-                    <div key={value}>
-                      <p className="text-[13px] text-[var(--tm-text-secondary)]">{label}</p>
-                      <p className="mt-2">
-                        <strong className="text-[length:var(--tm-report-summary-primary-value-size)] font-bold tabular-nums">
-                          {counts[value]}
-                        </strong>
-                        <span className="ml-1 text-[12px]">条</span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-            {!isV2 && (
-              <section className="min-w-0" aria-label="指标分布">
-                <SectionHeader
-                  title="指标分布"
-                  action={
-                    <CompactSegmentedControl<ClassReportDirection>
-                      value={direction}
-                      items={directionOptions}
-                      onChange={setDirection}
-                      shape="subtle"
-                      density="compact"
-                      sizing="content"
-                      motion="sliding"
-                      ariaLabel="评价方向"
-                      semantics="tabs"
-                    />
-                  }
+          <div className="space-y-4 pt-1">
+            <ClassEvaluationOverviewCard overview={overview} />
+            <ClassEvaluationRankingCard
+              items={displayedRanking.slice(0, 10)}
+              cycleLabel={periodNames[assessmentCycle]}
+              periodUnitLabel={periodNames[periodType]}
+              rankingBasis={effectiveRanking.basis}
+              displayMode={rankingDisplayMode}
+              onDisplayModeChange={setRankingDisplayMode}
+              onOpenDetail={() => setRankingOpen(true)}
+            />
+            <section
+              ref={detailsShellRef}
+              className="class-report-v2-details-shell min-w-0"
+            >
+              <div
+                className={`class-report-v2-details-sticky ${detailsPinned ? "is-pinned" : ""}`}
+              >
+                <ClassEvaluationDirectionTabs
+                  value={direction}
+                  items={directionTabItems}
+                  onChange={handleDirectionChange}
+                  panelId={reportPanelId}
                 />
-                <ClassEvaluationIndicatorTable
+              </div>
+              <div
+                ref={detailsPanelRef}
+                id={reportPanelId}
+                role="tabpanel"
+                aria-label={`${directionLabel}明细`}
+                className="class-report-v2-direction-panel"
+              >
+                <ClassEvaluationIndicatorDetails
                   key={`${currentSpace.id}-${periodType}-${period.id}-${gradeId}-${direction}`}
                   indicators={indicators}
                   dimensions={data.rules.map((rule) => rule.dimension)}
@@ -489,110 +686,17 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
                   direction={direction}
                   directionLabel={directionLabel}
                   onOpenRecords={openRecords}
+                  onBeforeFilterChange={captureDetailsAnchor}
                 />
-              </section>
-            )}
-            {!isV2 && (
-              <section className={cardClass}>
-                <SectionHeader
-                  title="评价明细"
-                  action={
-                    <button
-                      type="button"
-                      onClick={() => openRecords()}
-                      className={`${touchClass} gap-1 text-[14px] text-[var(--tm-brand-primary)]`}
-                    >
-                      查看全部
-                      <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                    </button>
-                  }
-                />
-                <p className="text-[12px] text-[var(--tm-text-secondary)]">
-                  {scopeLabel} · {directionLabel} · {directionRecords.length}条
-                </p>
-                {directionRecords.length ? (
-                  directionRecords.slice(0, 5).map(renderRecord)
-                ) : (
-                  <p className="py-6 text-center text-[14px] text-[var(--tm-text-secondary)]">
-                    所选范围暂无{directionLabel}记录
-                  </p>
-                )}
-              </section>
-            )}
-            {showRanking && (
-              isV2 ? (
-                <ClassEvaluationRankingCard
-                  items={ranking.slice(0, 10)}
-                  cycleLabel={periodNames[assessmentCycle]}
-                  onOpenDetail={() => setRankingOpen(true)}
-                />
-              ) : (
-                <section className={cardClass}>
-                  <SectionHeader title={`${rankingTitle} TOP5`} />
-                  <p className="mb-2 text-[12px] leading-5 text-[var(--tm-text-secondary)]">
-                    本校按{periodNames[assessmentCycle]}
-                    考核，各指标得分受基础分、上限和下限约束。达到边界后的评价仍计入分布和明细。
-                  </p>
-                  <ClassRankingList
-                    items={ranking.slice(0, 5)}
-                    ariaLabel={rankingTitle}
-                    onViewAll={() => setRankingOpen(true)}
-                  />
-                </section>
-              )
-            )}
-            {!isV2 && (
-              <section className={cardClass}>
-                <SectionHeader title={`${periodNames[periodType]}度趋势`} />
-                <TeacherReportLineChart
-                  ariaLabel={`${scopeLabel}${directionLabel}趋势`}
-                  categories={trend.map((item) => item.label)}
-                  series={visibleTrendSeries}
-                  optionKey={`${periodType}-${period.id}-${gradeId}-${direction}-trend`}
-                  valueLabelSuffix="分"
-                  minValue={0}
-                />
-              </section>
-            )}
-            {isV2 && (
-              <section
-                ref={detailsShellRef}
-                className="class-report-v2-details-shell min-w-0"
-              >
-                <div
-                  className={`class-report-v2-details-sticky ${detailsPinned ? "is-pinned" : ""}`}
-                >
-                  <ClassEvaluationDirectionTabs
-                    value={direction}
-                    items={directionTabItems}
-                    onChange={setDirection}
-                    panelId={reportPanelId}
-                  />
-                </div>
-                <div
-                  id={reportPanelId}
-                  role="tabpanel"
-                  aria-label={`${directionLabel}明细`}
-                  className="class-report-v2-direction-panel"
-                >
-                  <ClassEvaluationIndicatorDetails
-                    key={`${currentSpace.id}-${periodType}-${period.id}-${gradeId}-${direction}`}
-                    indicators={indicators}
-                    dimensions={data.rules.map((rule) => rule.dimension)}
-                    classes={data.classes}
-                    direction={direction}
-                    directionLabel={directionLabel}
-                    onOpenRecords={openRecords}
-                  />
-                </div>
-              </section>
-            )}
+              </div>
+            </section>
           </div>
         </div>
       </div>
+
       {periodType === "day" ? (
-        <MobileDatePickerSheet
-          shape="subtle"
+        <MobileSunlitDatePickerSheet
+          sheetClassName="class-report-v2-sheet"
           open={calendarOpen}
           mode="single"
           title={datePickerTitle}
@@ -603,8 +707,8 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
           onClose={() => setCalendarOpen(false)}
         />
       ) : (
-        <MobileDatePickerSheet
-          shape="subtle"
+        <MobileSunlitDatePickerSheet
+          sheetClassName="class-report-v2-sheet"
           open={calendarOpen}
           mode={periodType}
           title={datePickerTitle}
@@ -615,92 +719,90 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
           onClose={() => setCalendarOpen(false)}
         />
       )}
+
       <MobileBottomSheet
+        sheetClassName="class-report-v2-sheet tm-gold-sheet"
+        themeVariables={
+          teacherMobileYellowSheetVariables as React.CSSProperties
+        }
+        showHandle={false}
+        contentLayout="fill"
+        contentInset="none"
+        flushContentBottom
         open={rankingOpen}
-        title={isV2 ? "班级排行榜" : rankingTitle}
+        title="班级排行榜"
+        header={
+          <MobileSunlitSheetHeader
+            title="班级排行榜"
+            subtitle={`${period.label} · ${scopeLabel}${effectiveRanking.basis === "net_flow" ? " · 净得分流水" : ""}`}
+            onClose={() => setRankingOpen(false)}
+          />
+        }
         onClose={() => setRankingOpen(false)}
         size="tall"
       >
-        {isV2 ? (
-          <div className="pb-4 pt-1">
-            <ClassEvaluationRankingRows items={ranking} ariaLabel="完整班级排名" />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="tm-gold-sheet-toolbar shrink-0">
+            <ClassEvaluationRankingModeToggle
+              value={rankingDisplayMode}
+              onChange={setRankingDisplayMode}
+              ariaLabel="完整榜单切换总分或扣分"
+            />
           </div>
-        ) : (
-          <ClassRankingList items={ranking} ariaLabel="完整班级排名" />
-        )}
+          <div className="tm-gold-sheet-body tm-bottom-action-safe-area no-scrollbar min-h-0 flex-1 overflow-y-auto">
+            <ClassEvaluationRankingRows
+              items={displayedRanking}
+              ariaLabel="完整班级排名"
+              displayMode={rankingDisplayMode}
+              rankingBasis={effectiveRanking.basis}
+              density="sheet"
+            />
+          </div>
+        </div>
       </MobileBottomSheet>
-      {recordsOpen && !preview && (
-        <MobileBottomSheet
-          open={recordsOpen}
-          title={selectedRecord ? "评价记录详情" : "评价明细"}
-          onClose={() => {
-            setRecordsOpen(false);
-            setSelectedRecord(null);
-          }}
-          size="tall"
-        >
-          {selectedRecord ? (
-            <div className="pb-4">
-              <button
-                type="button"
-                className={`${touchClass} gap-1 text-[14px] ${isV2 ? "text-[var(--tm-gold-period-contrast-text)]" : "text-[var(--tm-brand-primary)]"}`}
-                onClick={() => setSelectedRecord(null)}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                返回明细
-              </button>
-              <h3 className="mt-3 text-[17px] font-semibold">
-                {classMap.get(selectedRecord.classId)?.name}
-              </h3>
-              <p className="mt-2 text-[12px] text-[var(--tm-text-secondary)]">
-                {classMap.get(selectedRecord.classId)?.gradeName} ·{" "}
-                {selectedRecord.date}
-              </p>
-              <p className="mt-3 text-[13px] text-[var(--tm-text-secondary)]">
-                {selectedRecord.indicatorPath.join(" / ")}
-              </p>
-              <strong
-                className={`mt-3 block text-[20px] tabular-nums ${getClassEvaluationScoreChange(selectedRecord) > 0 ? "text-[var(--tm-chart-positive-text)]" : "text-[var(--tm-chart-negative-text)]"}`}
-              >
-                {getClassEvaluationScoreChange(selectedRecord) > 0 ? "+" : ""}
-                {getClassEvaluationScoreChange(selectedRecord)}分
-              </strong>
-              <p className="mt-4 whitespace-pre-wrap text-[15px] leading-7">
-                {selectedRecord.finding}
-              </p>
-              <p className="mt-4 text-[13px] leading-6 text-[var(--tm-text-secondary)]">
-                {selectedRecord.rule}
-              </p>
-              {!!selectedRecord.images?.length && (
-                <ImageGallery
-                  images={selectedRecord.images}
-                  label="现场照片"
-                  className="mt-4"
-                  onSelect={(index) =>
-                    setPreview({ images: selectedRecord.images!, index })
-                  }
-                />
-              )}
-            </div>
-          ) : (
-            <>
-              <p className="py-3 text-[12px] leading-5 text-[var(--tm-text-secondary)]">
-                {period.label} · {scopeLabel} · {directionLabel}
-                {recordPath
-                  ? ` · ${JSON.parse(recordPath).join(" / ")}`
-                  : ""} · {detailRecords.length}条
-              </p>
-              {detailRecords.length ? (
-                detailRecords.map(renderRecord)
-              ) : (
-                <p className="py-8 text-center text-[14px] text-[var(--tm-text-secondary)]">
-                  暂无评价记录
-                </p>
-              )}
-            </>
-          )}
-        </MobileBottomSheet>
-      )}
+
+      <ClassEvaluationDetailSheet
+        open={recordsOpen}
+        resetKey={`${currentSpace.id}-${periodType}-${period.id}-${gradeId}-${direction}-${recordPath ?? ""}`}
+        title={detailTitle}
+        subtitle={detailSubtitle}
+        records={detailRecords}
+        classes={data.classes}
+        outerGradeLocked={gradeId !== "all"}
+        onPreviewImages={(images, index) => setPreview({ images, index })}
+        onClose={() => {
+          if (!preview) setRecordsOpen(false);
+        }}
+      />
+
+      <button
+        type="button"
+        onClick={() => setExportOpen(true)}
+        aria-label="导出班级评价报表"
+        aria-haspopup="dialog"
+        className="class-report-v2-export-fab"
+      >
+        <Download aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+        <span>导出</span>
+      </button>
+
+      <ClassEvaluationExportSheet
+        open={exportOpen}
+        periodLabel={periodLabel}
+        scopeLabel={scopeLabel ?? "全校"}
+        sections={exportSections}
+        exportingFormat={exportingFormat}
+        exportProgressText={exportProgressText}
+        onToggleSection={toggleExportSection}
+        onExportExcel={handleExportExcel}
+        onExportPdf={handleExportPdf}
+        onClose={() => {
+          if (exportingFormat === null) setExportOpen(false);
+        }}
+      />
+
+      <MobileToast message={toastMessage} />
+
       {preview && (
         <ImagePreview
           portalRootId="teacher-mobile-overlay-root"

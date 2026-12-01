@@ -87,6 +87,7 @@ import MobilePhotoCapture from './components/ui/MobilePhotoCapture';
 import MobileGradePickerSheet from './components/ui/MobileGradePickerSheet';
 import MobileConfirmSheet from './components/ui/MobileConfirmSheet';
 import { teacherBrandCssVariables } from './styles/teacherMobileTokens';
+import { classDetailYellowVariables } from './styles/teacherMobileYellowTheme';
 import type { TeacherGradientPreviewConfig } from './styles/teacherGradientPreview';
 import { DeviceWrapper } from '../components/DeviceWrapper';
 import PhoneMockup, { type DevicePreviewBounds } from '../components/PhoneMockup';
@@ -372,7 +373,7 @@ const describeGradeScope = (grade: string) => grade === DEFAULT_GRADE_SCOPE ? '�
 const describeSubjectScope = (subject: string) => subject === DEFAULT_SUBJECT_SCOPE ? '全部学科' : `${subject}学科`;
 
 // App View States (Removed 'record_result')
-type ViewState = 'home_log' | 'airec_devices' | 'airec_add_device' | 'indicator_catalog' | 'class_list' | 'class_info' | 'class_detail' | 'student_add' | 'class_report' | 'student_team_detail' | 'student_team_info' | 'student_team_report' | 'student_batch_edit' | 'student_detail' | 'student_archive' | 'student_collection_detail' | 'student_body_measurements' | 'student_basic_edit' | 'student_coin_detail' | 'student_medal_detail' | 'student_initial_imaging_report' | 'term_report' | 'record_input' | 'me' | 'my_files' | 'teacher_profile_edit' | 'mine_settings' | 'subject_management' | 'department_management' | 'coin_issuance' | 'vending_exchange' | 'suggestion_feedback' | 'questionnaire' | 'archive_design' | 'report_management' | 'weekly_duty_schedule' | 'parent_recording_settings' | 'parent_evaluation_visibility' | 'class_pet_settings' | 'medal_settings' | 'homework_batch_import' | 'ai_headteacher_assistant' | 'ai_headteacher_assistant_v2' | 'weekly_action_advice' | 'weekly_action_history' | 'teacher_evaluation_review' | 'teacher_evaluation_review_history' | 'ai_principal_assistant' | 'principal_weekly_report' | 'principal_weekly_history' | 'principal_monthly_report' | 'principal_monthly_history' | 'principal_term_report' | 'principal_term_history' | 'class_leaderboard' | 'class_evaluation_records' | 'leader_report' | 'moral_education_cockpit' | 'class_evaluation_report_v2' | 'reward_verification' | 'class_exchange_records' | 'medal_issuance' | 'face_update' | 'bank_password' | 'homework_entry';
+type ViewState = 'home_log' | 'airec_devices' | 'airec_add_device' | 'indicator_catalog' | 'class_list' | 'class_info' | 'class_detail' | 'student_add' | 'class_report' | 'student_team_detail' | 'student_team_info' | 'student_team_report' | 'student_batch_edit' | 'student_detail' | 'student_archive' | 'student_collection_detail' | 'student_body_measurements' | 'student_basic_edit' | 'student_coin_detail' | 'student_medal_detail' | 'student_initial_imaging_report' | 'term_report' | 'record_input' | 'me' | 'my_files' | 'teacher_profile_edit' | 'mine_settings' | 'subject_management' | 'department_management' | 'coin_issuance' | 'vending_exchange' | 'suggestion_feedback' | 'questionnaire' | 'archive_design' | 'report_management' | 'weekly_duty_schedule' | 'parent_recording_settings' | 'parent_evaluation_visibility' | 'class_pet_settings' | 'medal_settings' | 'homework_batch_import' | 'ai_headteacher_assistant' | 'ai_headteacher_assistant_v2' | 'weekly_action_advice' | 'weekly_action_history' | 'teacher_evaluation_review' | 'teacher_evaluation_review_history' | 'ai_principal_assistant' | 'principal_weekly_report' | 'principal_weekly_history' | 'principal_monthly_report' | 'principal_monthly_history' | 'principal_term_report' | 'principal_term_history' | 'class_leaderboard' | 'class_evaluation_records' | 'leader_report' | 'moral_education_cockpit' | 'reward_verification' | 'class_exchange_records' | 'medal_issuance' | 'face_update' | 'bank_password' | 'homework_entry';
 
 const PRINCIPAL_REPORT_VIEWS: ViewState[] = [
     'principal_weekly_report',
@@ -428,7 +429,6 @@ const PLAIN_BACKGROUND_VIEWS: ViewState[] = [
     'class_pet_settings',
     'medal_settings',
     'moral_education_cockpit',
-    'class_evaluation_report_v2',
 ];
 
 interface MobileAppProps {
@@ -458,6 +458,8 @@ interface MobileAppProps {
     showUnreleasedTools?: boolean;
     showUnreleasedClassTools?: boolean;
     onClassActionsPreviewVisibilityChange?: (visible: boolean) => void;
+    showUnreleasedStudentCardDisplay?: boolean;
+    onStudentCardDisplayPreviewVisibilityChange?: (visible: boolean) => void;
     classExchangePreviewHasCabinet?: boolean;
     onClassExchangePreviewVisibilityChange?: (visible: boolean) => void;
     gradientPreview?: TeacherGradientPreviewConfig;
@@ -493,6 +495,8 @@ const App: React.FC<MobileAppProps> = ({
     showUnreleasedTools = false,
     showUnreleasedClassTools = false,
     onClassActionsPreviewVisibilityChange,
+    showUnreleasedStudentCardDisplay = false,
+    onStudentCardDisplayPreviewVisibilityChange,
     classExchangePreviewHasCabinet,
     onClassExchangePreviewVisibilityChange,
     gradientPreview,
@@ -542,7 +546,7 @@ const App: React.FC<MobileAppProps> = ({
     const getActiveTabIndex = (view: ViewState): number => {
         if (view === 'home_log' || view === 'airec_devices' || view === 'airec_add_device' || view === 'indicator_catalog' || view === 'record_input') return 0;
         if (view === 'class_list' || view === 'class_info' || view === 'class_detail' || view === 'student_add' || view === 'class_report' || view === 'student_team_detail' || view === 'student_team_info' || view === 'student_team_report' || view === 'student_batch_edit' || view === 'student_detail' || view === 'student_initial_imaging_report' || view === 'student_archive' || view === 'student_collection_detail' || view === 'student_body_measurements' || view === 'student_basic_edit' || view === 'student_coin_detail' || view === 'student_medal_detail' || view === 'class_leaderboard' || view === 'class_evaluation_records' || view === 'leader_report' || view === 'reward_verification' || view === 'class_exchange_records' || view === 'medal_issuance' || view === 'face_update' || view === 'bank_password' || view === 'homework_entry') return 1;
-        if (view === 'me' || view === 'my_files' || view === 'teacher_profile_edit' || view === 'mine_settings' || view === 'subject_management' || view === 'department_management' || view === 'coin_issuance' || view === 'vending_exchange' || view === 'suggestion_feedback' || view === 'questionnaire' || view === 'archive_design' || view === 'report_management' || view === 'weekly_duty_schedule' || view === 'parent_recording_settings' || view === 'parent_evaluation_visibility' || view === 'class_pet_settings' || view === 'medal_settings' || view === 'homework_batch_import' || view === 'moral_education_cockpit' || view === 'class_evaluation_report_v2' || view === 'ai_headteacher_assistant' || view === 'ai_headteacher_assistant_v2' || view === 'weekly_action_advice' || view === 'weekly_action_history' || view === 'teacher_evaluation_review' || view === 'teacher_evaluation_review_history' || view === 'ai_principal_assistant' || view === 'principal_weekly_report' || view === 'principal_weekly_history' || view === 'principal_monthly_report' || view === 'principal_monthly_history' || view === 'principal_term_report' || view === 'principal_term_history') return 2;
+        if (view === 'me' || view === 'my_files' || view === 'teacher_profile_edit' || view === 'mine_settings' || view === 'subject_management' || view === 'department_management' || view === 'coin_issuance' || view === 'vending_exchange' || view === 'suggestion_feedback' || view === 'questionnaire' || view === 'archive_design' || view === 'report_management' || view === 'weekly_duty_schedule' || view === 'parent_recording_settings' || view === 'parent_evaluation_visibility' || view === 'class_pet_settings' || view === 'medal_settings' || view === 'homework_batch_import' || view === 'moral_education_cockpit' || view === 'ai_headteacher_assistant' || view === 'ai_headteacher_assistant_v2' || view === 'weekly_action_advice' || view === 'weekly_action_history' || view === 'teacher_evaluation_review' || view === 'teacher_evaluation_review_history' || view === 'ai_principal_assistant' || view === 'principal_weekly_report' || view === 'principal_weekly_history' || view === 'principal_monthly_report' || view === 'principal_monthly_history' || view === 'principal_term_report' || view === 'principal_term_history') return 2;
         return 0;
     };
     const activeIndex = getActiveTabIndex(currentView);
@@ -2055,7 +2059,6 @@ const App: React.FC<MobileAppProps> = ({
             case 'class_evaluation_records': return '评价记录明细';
             case 'leader_report': return '学生评价报表';
             case 'moral_education_cockpit': return '班级评价报表';
-            case 'class_evaluation_report_v2': return '班级评价报表';
             case 'reward_verification': return '班级奖励兑换';
             case 'class_exchange_records': return '兑换记录';
             case 'medal_issuance': return '发放奖章';
@@ -2151,10 +2154,10 @@ const App: React.FC<MobileAppProps> = ({
     const hasHeadteacherReportBackground = HEADTEACHER_REPORT_VIEWS.includes(currentView);
     // 助理各页面（含入口页与报告页）的标题栏必须承接屏幕级角色背景，所以由子页面自己持有滚动容器，
     // 避免透明标题栏与滚动正文互相压盖；滚动记忆与恢复通过 [data-view-scroll-root] 识别该容器。
-    const isClassEvaluationReportV2 = currentView === 'class_evaluation_report_v2';
-    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReportV2 || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'moral_education_cockpit', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
+    const isClassEvaluationReport = currentView === 'moral_education_cockpit';
+    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
     const hasPlainBackground = PLAIN_BACKGROUND_VIEWS.includes(currentView) || isStudentTeamFullPage;
-    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReportV2 || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
+    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
     const hasStudentDetailBackground = currentView === 'student_detail';
     const hasScreenLevelBackground = isAirecView || ['home_log', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_report', 'student_detail', 'student_archive', 'student_body_measurements', 'me', 'mine_settings', 'subject_management', 'department_management', 'coin_issuance', 'suggestion_feedback', 'questionnaire', 'archive_design', 'report_management', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground || hasHeadteacherReportBackground;
     const activeBottomTab: TeacherBottomTab = activeIndex === 1 ? 'class' : activeIndex === 2 ? 'me' : 'record';
@@ -2280,7 +2283,7 @@ const App: React.FC<MobileAppProps> = ({
                 deviceType={previewDevice}
                 onDeviceBoundsChange={onPreviewDeviceBoundsChange}
                 hideCapsule={showRecordCamera || !features.miniProgramCapsule}
-                contentTopInsetMode={showRecordCamera || currentView === 'student_detail' || isStudentMedalDetailView || isClassEvaluationReportV2 ? 'none' : 'status-bar'}
+                contentTopInsetMode={showRecordCamera || currentView === 'student_detail' || isStudentMedalDetailView || isClassEvaluationReport ? 'none' : 'status-bar'}
                 chromeAppearance={showRecordCamera ? 'dark' : 'light'}
                 screenOverlayRootId="teacher-mobile-overlay-root"
                 screenBackground={getPhoneScreenBackground()}
@@ -2296,7 +2299,11 @@ const App: React.FC<MobileAppProps> = ({
                 )}
             >
 
-                    <div className={`flex-1 flex flex-col relative overflow-hidden ${hasStudentDetailBackground ? 'bg-transparent' : hasPlainBackground ? 'bg-[var(--tm-page-plain-content-bg)]' : hasScreenLevelBackground ? 'bg-transparent' : 'bg-white'}`}>
+                    <div
+                        className={`flex-1 flex flex-col relative overflow-hidden ${hasStudentDetailBackground ? 'bg-transparent' : hasPlainBackground ? 'bg-[var(--tm-page-plain-content-bg)]' : hasScreenLevelBackground ? 'bg-transparent' : 'bg-white'}`}
+                        data-color-theme={currentView === 'class_detail' ? 'yellow' : undefined}
+                        style={currentView === 'class_detail' ? classDetailYellowVariables as React.CSSProperties : undefined}
+                    >
                         {hasPlainBackground && !hasStudentDetailBackground && !hasPlainPageOwnHeader && (
                             <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-11 bg-[var(--tm-page-plain-header-bg)]" aria-hidden="true" />
                         )}
@@ -2486,12 +2493,13 @@ const App: React.FC<MobileAppProps> = ({
                                             ];
                                         }),
                                     )}
-                                    canResetStudentEvaluationCounts={selectedClassRole === 'headTeacher' || selectedClassRole === 'deputyHeadTeacher'}
                                     canConfigureCardDisplay={selectedClassRole === 'headTeacher' || selectedClassRole === 'deputyHeadTeacher'}
                                     canAddStudent={selectedClassRole === 'headTeacher' || selectedClassRole === 'deputyHeadTeacher'}
                                     onAddStudent={() => navigateTo('student_add')}
                                     onUpdateStudentCardDisplaySettings={settings => handleUpdateStudentCardDisplaySettings(selectedClassId, settings)}
                                     onUpdateGroupCardDisplaySettings={settings => handleUpdateGroupCardDisplaySettings(selectedClassId, settings)}
+                                    showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay}
+                                    onStudentCardDisplayPreviewVisibilityChange={onStudentCardDisplayPreviewVisibilityChange}
                                 />
                             )}
 
@@ -2515,6 +2523,8 @@ const App: React.FC<MobileAppProps> = ({
                                     onSelectionChange={handleMultiSelectionChange}
                                     canManage={selectedStudentTeam.ownerId === activeTeacherId}
                                     getStudentLabelById={getStudentLabelById}
+                                    showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay}
+                                    onStudentCardDisplayPreviewVisibilityChange={onStudentCardDisplayPreviewVisibilityChange}
                                     performanceByStudentId={Object.fromEntries(
                                         Object.entries(evaluationRecordsByStudentId).map(([studentId, records]) => [
                                             studentId,
@@ -2606,14 +2616,6 @@ const App: React.FC<MobileAppProps> = ({
                                 <MoralEducationCockpitView
                                     currentSpace={activeTeacherSpace}
                                     onBack={goBack}
-                                />
-                            )}
-
-                            {isClassEvaluationReportV2 && (
-                                <MoralEducationCockpitView
-                                    currentSpace={activeTeacherSpace}
-                                    onBack={goBack}
-                                    variant="v2"
                                 />
                             )}
 
@@ -2844,7 +2846,6 @@ const App: React.FC<MobileAppProps> = ({
                                     onOpenTermGenerateModal={handleOpenTermGenModal}
                                     onViewLeaderReport={handleViewLeaderReport}
                                     onOpenMoralEducationCockpit={() => navigateTo('moral_education_cockpit')}
-                                    onOpenClassEvaluationReportV2={() => navigateTo('class_evaluation_report_v2')}
                                     onOpenWeeklyDutySchedule={() => navigateTo('weekly_duty_schedule')}
                                     onOpenClassPetSettings={() => navigateTo('class_pet_settings')}
                                     onOpenMedalSettings={canAccessMedalSettings ? () => navigateTo('medal_settings') : undefined}

@@ -27,7 +27,7 @@ const values = new Map();
 globalThis.window = { localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => { if (failStorage) throw new Error('无法保存领取结果，请重试'); values.set(key, value); } }, dispatchEvent: () => {} };
 api.writeSchoolClassPetSettings('school', { enabled: true, claimMethod: 'teacher', deductExperience: false, levelPoints: api.DEFAULT_PET_LEVEL_POINTS });
 const noop = () => {};
-const props = { schoolId: 'school', classInfo: { id: 'class', name: '1班' }, students: [{ id: 'a', name: '小明', studentNo: '01', gender: 'male' }, { id: 'b', name: '小红', studentNo: '02', gender: 'female' }], currentTeacherName: '任课教师', isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: false, canResetStudentEvaluationCounts: false, canAddStudent: false, onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onAddStudent: noop, onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop };
+const props = { schoolId: 'school', classInfo: { id: 'class', name: '1班' }, students: [{ id: 'a', name: '小明', studentNo: '01', gender: 'male' }, { id: 'b', name: '小红', studentNo: '02', gender: 'female' }], currentTeacherName: '任课教师', isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: false, canAddStudent: false, onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onAddStudent: noop, onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop };
 const find = (node, predicate) => {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node)) { for (const child of node) { const result = find(child, predicate); if (result) return result; } return null; }

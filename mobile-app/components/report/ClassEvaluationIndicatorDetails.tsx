@@ -1,9 +1,10 @@
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type {
-  ClassReportClass,
-  ClassReportDirection,
-  ClassReportIndicator,
+import {
+  formatClassReportClassName,
+  type ClassReportClass,
+  type ClassReportDirection,
+  type ClassReportIndicator,
 } from "../../domain/classEvaluationReport";
 
 interface ClassEvaluationIndicatorDetailsProps {
@@ -13,6 +14,7 @@ interface ClassEvaluationIndicatorDetailsProps {
   direction: ClassReportDirection;
   directionLabel: string;
   onOpenRecords: (path: string) => void;
+  onBeforeFilterChange?: () => void;
 }
 
 type SortKey = "amount" | "recordCount" | "classCount";
@@ -36,9 +38,6 @@ interface IndicatorTableRow {
   allClassNames: string[];
 }
 
-const stripStagePrefix = (name: string) =>
-  name.replace(/^(?:小学|初中|高中|幼小|九年一贯制?)\s*[·・\-/／\s]*/, "").trim();
-
 const SortArrows: React.FC = () => (
   <svg
     aria-hidden="true"
@@ -50,6 +49,16 @@ const SortArrows: React.FC = () => (
   </svg>
 );
 
+const TableColumns: React.FC = () => (
+  <colgroup>
+    <col style={{ width: "104px" }} />
+    <col style={{ width: "50px" }} />
+    <col style={{ width: "62px" }} />
+    <col style={{ width: "50px" }} />
+    <col />
+  </colgroup>
+);
+
 const ClassEvaluationIndicatorDetails: React.FC<
   ClassEvaluationIndicatorDetailsProps
 > = ({
@@ -59,10 +68,18 @@ const ClassEvaluationIndicatorDetails: React.FC<
   direction,
   directionLabel,
   onOpenRecords,
+  onBeforeFilterChange,
 }) => {
   const captionId = useId();
+  const headerScrollRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const bodyTableRef = useRef<HTMLTableElement>(null);
+  const syncingScrollRef = useRef<"header" | "body" | null>(null);
+  const [tableWidth, setTableWidth] = useState<number>();
+  const [scrolledX, setScrolledX] = useState(false);
+
   const positive = direction === "positive";
-  const scoreLabel = positive ? "加分" : "扣分";
+  const scoreLabel = "分数";
   const scoreColor = positive
     ? "text-[var(--tm-chart-positive-text)]"
     : "text-[var(--tm-chart-negative-text)]";
@@ -94,15 +111,12 @@ const ClassEvaluationIndicatorDetails: React.FC<
   }, [dimensions, indicators]);
 
   const [selectedDimension, setSelectedDimension] = useState<string>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("amount");
+  const [sortKey, setSortKey] = useState<SortKey>("recordCount");
   const [sortOrder, setSortOrder] = useState<SortOrder>("descending");
-  const [scrolledX, setScrolledX] = useState(false);
 
-  const hasMultipleDimensions = populatedDimensions.length > 1;
-  const effectiveSelected = !hasMultipleDimensions
-    ? (populatedDimensions[0]?.name ?? "all")
-    : selectedDimension === "all" ||
-        populatedDimensions.some((item) => item.name === selectedDimension)
+  const effectiveSelected =
+    selectedDimension === "all" ||
+    populatedDimensions.some((item) => item.name === selectedDimension)
       ? selectedDimension
       : "all";
 
@@ -124,7 +138,7 @@ const ClassEvaluationIndicatorDetails: React.FC<
           const grouped = new Map<string, ClassGradeGroup>();
           for (const id of leaf.classIds) {
             const info = classMap.get(id);
-            const displayName = stripStagePrefix(info?.name ?? id);
+            const displayName = formatClassReportClassName(info, id);
             const gradeKey = info?.gradeId ?? displayName;
             const gradeOrder = info
               ? (gradeOrderMap.get(info.gradeId) ?? 999)
@@ -169,11 +183,52 @@ const ClassEvaluationIndicatorDetails: React.FC<
     return list.sort(
       (a, b) =>
         factor * (a[sortKey] - b[sortKey]) ||
-        b.amount - a.amount ||
         b.recordCount - a.recordCount ||
+        b.amount - a.amount ||
         collator.compare(a.leafName, b.leafName),
     );
   }, [classMap, gradeOrderMap, sortKey, sortOrder, visibleDimensions]);
+
+  // 保持吸顶表头与全量表体列宽、横向滚动偏移严格一致
+  useEffect(() => {
+    const bodyTable = bodyTableRef.current;
+    if (!bodyTable) return;
+    const syncWidth = () => {
+      const nextWidth = Math.max(
+        bodyTable.scrollWidth,
+        Math.ceil(bodyTable.getBoundingClientRect().width),
+      );
+      setTableWidth((current) => (current === nextWidth ? current : nextWidth));
+    };
+    syncWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(syncWidth);
+    observer.observe(bodyTable);
+    return () => observer.disconnect();
+  }, [rows]);
+
+  const handleHorizontalScroll = (source: "header" | "body") => {
+    if (syncingScrollRef.current && syncingScrollRef.current !== source) {
+      return;
+    }
+    const from =
+      source === "header" ? headerScrollRef.current : bodyScrollRef.current;
+    const to =
+      source === "header" ? bodyScrollRef.current : headerScrollRef.current;
+    if (!from) return;
+    const left = from.scrollLeft;
+    if (to && Math.abs(to.scrollLeft - left) > 0.5) {
+      syncingScrollRef.current = source;
+      to.scrollLeft = left;
+      requestAnimationFrame(() => {
+        if (syncingScrollRef.current === source) {
+          syncingScrollRef.current = null;
+        }
+      });
+    }
+    const nextScrolled = left > 2;
+    if (nextScrolled !== scrolledX) setScrolledX(nextScrolled);
+  };
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -184,6 +239,12 @@ const ClassEvaluationIndicatorDetails: React.FC<
     }
     setSortKey(key);
     setSortOrder("descending");
+  };
+
+  const selectDimension = (name: string) => {
+    if (name === effectiveSelected) return;
+    onBeforeFilterChange?.();
+    setSelectedDimension(name);
   };
 
   if (!populatedDimensions.length) {
@@ -203,113 +264,141 @@ const ClassEvaluationIndicatorDetails: React.FC<
   };
 
   return (
-    <div className="class-report-v2-details-content">
-      <div
-        className="class-report-v2-dim-filter mb-1.5 flex gap-2 overflow-x-auto px-[var(--tm-report-page-inline)] no-scrollbar"
-        role="tablist"
-        aria-label="一级指标快速筛选"
-      >
-        {hasMultipleDimensions && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={effectiveSelected === "all"}
-            onClick={() => setSelectedDimension("all")}
-            className="class-report-v2-dim-pill"
-          >
-            <span>全部指标</span>
-          </button>
-        )}
-        {populatedDimensions.map((dimension) => (
-          <button
-            key={dimension.id}
-            type="button"
-            role="tab"
-            aria-selected={effectiveSelected === dimension.name}
-            onClick={() => setSelectedDimension(dimension.name)}
-            className="class-report-v2-dim-pill"
-          >
-            <span>
-              {dimension.name}
-              <em className="class-report-v2-dim-pill-count tabular-nums">
-                {dimension.recordCount}
-              </em>
-            </span>
-          </button>
-        ))}
-      </div>
-
+    <div
+      className="class-report-v2-details-content"
+      data-scrolled-x={scrolledX || undefined}
+    >
       <p role="status" className="sr-only">
         当前按{sortLabels[sortKey]}
         {sortOrder === "descending" ? "降序" : "升序"}排列，共 {rows.length}{" "}
         项指标
       </p>
 
+      {/* 整页吸顶组合区：一级指标筛选 + 轻表头作为一个整体锁在“表扬/待改进”页签正下方，杜绝接缝与漏行 */}
+      <div className="class-report-v2-table-header-sticky">
+        <div
+          className="class-report-v2-dim-filter flex gap-2 overflow-x-auto px-[var(--tm-report-page-inline)] no-scrollbar"
+          role="tablist"
+          aria-label="一级指标快速筛选"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveSelected === "all"}
+            onClick={() => selectDimension("all")}
+            className="class-report-v2-dim-pill"
+          >
+            <span>全部</span>
+          </button>
+          {populatedDimensions.map((dimension) => (
+            <button
+              key={dimension.id}
+              type="button"
+              role="tab"
+              aria-selected={effectiveSelected === dimension.name}
+              onClick={() => selectDimension(dimension.name)}
+              className="class-report-v2-dim-pill"
+            >
+              <span>
+                {dimension.name}
+                <em className="class-report-v2-dim-pill-count tabular-nums">
+                  {dimension.recordCount}条
+                </em>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div
+          ref={headerScrollRef}
+          onScroll={() => handleHorizontalScroll("header")}
+          className="class-report-v2-table-x-scroll no-scrollbar"
+        >
+          <table
+            className="class-report-v2-compare-table class-report-v2-compare-table--head"
+            style={tableWidth ? { width: `${tableWidth}px` } : undefined}
+          >
+            <TableColumns />
+            <thead>
+              <tr>
+                <th scope="col" className="class-report-v2-col-indicator">
+                  具体指标
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={sortKey === "recordCount" ? sortOrder : undefined}
+                  className="class-report-v2-col-count"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("recordCount")}
+                    className="class-report-v2-sort-btn"
+                  >
+                    <span>条数</span>
+                    <SortArrows />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={sortKey === "amount" ? sortOrder : undefined}
+                  className="class-report-v2-col-metric"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("amount")}
+                    className="class-report-v2-sort-btn"
+                  >
+                    <span>{scoreLabel}</span>
+                    <SortArrows />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={sortKey === "classCount" ? sortOrder : undefined}
+                  className="class-report-v2-col-class-count"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("classCount")}
+                    className="class-report-v2-sort-btn"
+                  >
+                    <span>班数</span>
+                    <SortArrows />
+                  </button>
+                </th>
+                <th scope="col" className="class-report-v2-col-classes">
+                  涉及班级
+                </th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </div>
+
+      {/* 全量展开的表体：无内部竖向滚动，随整个页面自由下滑，仅横向左右滑动且锁定首列 */}
       <div
+        ref={bodyScrollRef}
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
-        data-scrolled-x={scrolledX || undefined}
-        onScroll={(event) => {
-          const next = event.currentTarget.scrollLeft > 2;
-          if (next !== scrolledX) setScrolledX(next);
-        }}
-        className="class-report-v2-table-scroll no-scrollbar"
+        onScroll={() => handleHorizontalScroll("body")}
+        className="class-report-v2-table-x-scroll no-scrollbar"
       >
-        <table className="class-report-v2-compare-table">
+        <table
+          ref={bodyTableRef}
+          className="class-report-v2-compare-table class-report-v2-compare-table--body"
+        >
           <caption id={captionId} className="sr-only">
             一级指标{directionLabel}对比明细表，可左右滑动查看涉及班级
           </caption>
-          <thead>
+          <TableColumns />
+          <thead className="sr-only">
             <tr>
-              <th scope="col" className="class-report-v2-col-indicator">
-                具体指标
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortKey === "amount" ? sortOrder : undefined}
-                className="class-report-v2-col-metric"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleSort("amount")}
-                  className="class-report-v2-sort-btn"
-                >
-                  <span>{scoreLabel}</span>
-                  <SortArrows />
-                </button>
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortKey === "recordCount" ? sortOrder : undefined}
-                className="class-report-v2-col-count"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleSort("recordCount")}
-                  className="class-report-v2-sort-btn"
-                >
-                  <span>条数</span>
-                  <SortArrows />
-                </button>
-              </th>
-              <th
-                scope="col"
-                aria-sort={sortKey === "classCount" ? sortOrder : undefined}
-                className="class-report-v2-col-class-count"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleSort("classCount")}
-                  className="class-report-v2-sort-btn"
-                >
-                  <span>班数</span>
-                  <SortArrows />
-                </button>
-              </th>
-              <th scope="col" className="class-report-v2-col-classes">
-                涉及班级
-              </th>
+              <th scope="col">具体指标</th>
+              <th scope="col">条数</th>
+              <th scope="col">{scoreLabel}</th>
+              <th scope="col">班数</th>
+              <th scope="col">涉及班级</th>
             </tr>
           </thead>
           <tbody>
@@ -319,25 +408,27 @@ const ClassEvaluationIndicatorDetails: React.FC<
                   <button
                     type="button"
                     onClick={() => onOpenRecords(row.id)}
-                    aria-label={`${row.dimensionName}，${row.categoryName}，${row.leafName}，${scoreLabel}${row.amount}分，${row.recordCount}条，涉及${row.classCount}个班：${row.allClassNames.join("、")}，查看明细`}
+                    aria-label={`${row.dimensionName}，${row.categoryName}，${row.leafName}，${row.recordCount}条，${scoreLabel}${positive ? "+" : "−"}${row.amount}分，涉及${row.classCount}个班：${row.allClassNames.join("、")}，查看明细`}
                     className="class-report-v2-indicator-trigger"
                   >
                     <span className="class-report-v2-indicator-leaf">
                       {row.leafName}
                     </span>
                     <span className="class-report-v2-indicator-path">
-                      {row.dimensionName} · {row.categoryName}
+                      {row.categoryName !== row.leafName
+                        ? row.categoryName
+                        : row.dimensionName}
                     </span>
                   </button>
                 </th>
+                <td className="class-report-v2-cell-num tabular-nums text-[14px] font-semibold text-[var(--tm-text-primary)]">
+                  {row.recordCount}
+                </td>
                 <td className="class-report-v2-cell-num tabular-nums">
                   <strong className={`text-[14px] font-bold ${scoreColor}`}>
                     {positive ? "+" : "−"}
                     {row.amount}
                   </strong>
-                </td>
-                <td className="class-report-v2-cell-num tabular-nums text-[14px] font-semibold text-[var(--tm-text-primary)]">
-                  {row.recordCount}
                 </td>
                 <td className="class-report-v2-cell-num tabular-nums text-[14px] font-semibold text-[var(--tm-text-primary)]">
                   {row.classCount}
@@ -358,7 +449,7 @@ const ClassEvaluationIndicatorDetails: React.FC<
                           {group.classNames.map((className) => (
                             <span
                               key={className}
-                              className={`class-report-v2-class-tag ${positive ? "class-report-v2-class-tag--positive" : "class-report-v2-class-tag--negative"}`}
+                              className="class-report-v2-class-tag"
                             >
                               {className}
                             </span>

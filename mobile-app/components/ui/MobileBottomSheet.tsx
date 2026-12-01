@@ -28,6 +28,8 @@ interface MobileBottomSheetProps {
   showHandle?: boolean;
   flushContentBottom?: boolean;
   contentLayout?: 'scroll' | 'fill';
+  sheetClassName?: string;
+  themeVariables?: React.CSSProperties;
 }
 
 const SHEET_EXIT_DURATION = 220;
@@ -58,6 +60,8 @@ const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   showHandle = true,
   flushContentBottom = false,
   contentLayout = 'scroll',
+  sheetClassName = '',
+  themeVariables,
 }) => {
   const dialogRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
@@ -181,12 +185,13 @@ const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         aria-label={title}
         tabIndex={-1}
         style={{
+          ...themeVariables,
           transitionDuration: visible ? 'var(--tm-duration-sheet-enter)' : 'var(--tm-duration-sheet-exit)',
           transitionTimingFunction: visible
             ? 'cubic-bezier(0.22, 1, 0.36, 1)'
             : 'cubic-bezier(0.4, 0, 1, 1)',
         }}
-        className={`relative z-10 flex w-full max-w-[var(--tm-sheet-max-width,28rem)] flex-col overflow-hidden rounded-t-[var(--tm-radius-sheet)] bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-sheet)] will-change-[transform,opacity] transition-[transform,opacity] motion-reduce:transition-none ${visible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${size === 'full' ? 'h-[94%] max-h-[94%]' : size === 'tall' ? 'h-[86%] max-h-[86%]' : 'max-h-[86%]'}`}
+        className={`relative z-10 flex w-full max-w-[var(--tm-sheet-max-width,28rem)] flex-col overflow-hidden rounded-t-[var(--tm-radius-sheet)] bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-sheet)] will-change-[transform,opacity] transition-[transform,opacity] motion-reduce:transition-none ${visible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${size === 'full' ? 'h-[94%] max-h-[94%]' : size === 'tall' ? 'h-[86%] max-h-[86%]' : 'max-h-[86%]'} ${sheetClassName}`}
       >
         <div className="relative z-20 shrink-0 bg-[var(--tm-bg-surface)]">
           {showHandle && <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[var(--tm-border-subtle)]" aria-hidden="true" />}

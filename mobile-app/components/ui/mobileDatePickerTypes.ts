@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { MobileDateRange, MobileDateRangePreset, MobileDateRangeSelectionMode } from './mobileDatePickerModel';
 import type { MobilePeriodOption, MobilePeriodType } from './MobilePeriodPicker';
 
@@ -7,6 +8,8 @@ interface CommonProps {
   title?: string;
   onClose: () => void;
   confirmLabel?: string;
+  sheetClassName?: string;
+  themeVariables?: React.CSSProperties;
 }
 interface DateLimits { min?: string; max?: string }
 

@@ -72,7 +72,6 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
   selected,
   selectionStatus,
   contextLabel,
-  shape = 'default',
   onClick,
 }) => {
   const [bgClass, textClass, borderClass] = getAvatarStyle(index);
@@ -86,6 +85,16 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
   const showPraise = displaySettings.showEvaluation && displaySettings.showPraise;
   const showCriticism = displaySettings.showEvaluation && displaySettings.showCriticism;
   const showPerformanceValues = showPraise || showCriticism;
+  const visibleRowCount = 2
+    + Number(showLevelIcons || showLevelScore)
+    + Number(displaySettings.showFullStudentNo)
+    + Number(showPerformanceValues);
+  const contentGapClass = showLevelIcons
+    ? 'gap-[3px]'
+    : visibleRowCount <= 3
+      ? 'gap-[5px]'
+      : 'gap-[4px]';
+  const avatarSlotSizeClass = showLevelIcons ? 'h-[58px] w-[58px]' : 'h-[50px] w-[50px]';
   const heightClass = getStudentRosterCardHeightClass(displaySettings, Boolean(contextLabel));
   const accessibilityDetails = [
     `${student.name}，学号${studentNo}`,
@@ -109,12 +118,12 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
       onClick={onClick}
       aria-pressed={showSelection ? selected : undefined}
       aria-label={accessibilityDetails}
-      className={`relative flex w-full min-w-0 select-none flex-col items-center overflow-visible ${shape === 'subtle' ? 'rounded-[var(--tm-radius-card-compact)]' : 'rounded-[var(--tm-radius-inner)]'} bg-[var(--tm-bg-surface)] py-[3px] text-center [box-shadow:var(--tm-shadow-card)] ${heightClass}`}
+      className={`relative flex w-full min-w-0 select-none flex-col items-center overflow-visible rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] py-[4px] text-center [box-shadow:var(--tm-shadow-card)] ${heightClass}`}
     >
       {showSelection && (
-        <span className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full animate-in fade-in zoom-in duration-200 ${selected ? 'bg-[var(--tm-brand-primary)]' : 'bg-white'}`}>
+        <span className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full animate-in fade-in zoom-in duration-200 ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]' : 'bg-white'}`}>
           {selected
-            ? <CheckIcon className="h-3 w-3 text-white [stroke-width:3]" />
+            ? <CheckIcon className="h-3 w-3 [stroke-width:3]" />
             : <CircleIcon className="h-[18px] w-[18px] fill-white text-[var(--tm-border-subtle)]" />}
         </span>
       )}
@@ -123,18 +132,18 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
           {contextLabel}
         </span>
       )}
-      <span className="flex min-h-0 w-full flex-1 flex-col items-center justify-start gap-[3px]">
+      <span className={`flex min-h-0 w-full flex-1 flex-col items-center justify-center ${contentGapClass}`}>
         {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
-        {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} className="mt-[2px]" />}
+        {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
         {displaySettings.showFullStudentNo && (
           <span
             aria-hidden="true"
-            className={`min-h-[var(--tm-student-card-identity-height)] w-full shrink-0 px-[var(--tm-space-1)] font-[NumberFont] text-[length:var(--tm-student-card-name-font-size)] leading-[var(--tm-student-card-identity-height)] tabular-nums text-[var(--tm-text-secondary)] [overflow-wrap:anywhere] ${!displaySettings.showLevel && !contextLabel ? 'pt-[var(--tm-space-1)]' : ''}`}
+            className="min-h-[var(--tm-student-card-name-font-size)] w-full shrink-0 px-[var(--tm-space-1)] font-[NumberFont] text-[length:var(--tm-student-card-name-font-size)] leading-none tabular-nums text-[var(--tm-text-secondary)] [overflow-wrap:anywhere]"
           >
             {fullStudentNo}
           </span>
         )}
-        <span className={`relative flex h-[58px] w-[58px] shrink-0 items-center justify-center ${showLevelScore ? '-mt-[2px]' : ''}`}>
+        <span className={`relative flex shrink-0 items-center justify-center ${avatarSlotSizeClass}`}>
           <StudentPerformanceAvatar
             compact
             student={{ ...student, avatar: student.avatar || (student.gender === 'female' ? ASSETS.AVATAR.STUDENT_GIRL_DEFAULT : undefined) }}
@@ -172,16 +181,18 @@ interface StudentRosterAddCardProps {
   shape?: 'default' | 'subtle';
 }
 
-export const StudentRosterAddCard: React.FC<StudentRosterAddCardProps> = ({ displaySettings, onClick, shape = 'default', petView = false }) => (
+export const StudentRosterAddCard: React.FC<StudentRosterAddCardProps> = ({ displaySettings, onClick, petView = false }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label="添加学生"
-    className={`flex w-full min-w-0 select-none items-center justify-center ${shape === 'subtle' ? 'rounded-[var(--tm-radius-card-compact)]' : 'rounded-[var(--tm-radius-inner)]'} bg-[var(--tm-bg-surface)] text-center [box-shadow:var(--tm-shadow-card)] ${petView ? 'min-h-[var(--tm-size-touch)] self-stretch' : getStudentRosterCardHeightClass(displaySettings)}`}
+    className={`flex w-full min-w-0 select-none items-center justify-center rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] text-center [box-shadow:var(--tm-shadow-card)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)] ${petView ? 'min-h-[var(--tm-size-touch)] self-stretch' : getStudentRosterCardHeightClass(displaySettings)}`}
   >
     <span className="flex flex-col items-center justify-center gap-[var(--tm-space-2)]">
-      <PlusIcon className="h-6 w-6 text-[var(--tm-action-icon-brand)]" />
-      <span className="text-[length:var(--tm-font-size-compact)] font-medium leading-4 text-[var(--tm-brand-primary)]">
+      <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]">
+        <PlusIcon className="h-4 w-4 [stroke-width:2.5]" />
+      </span>
+      <span className="text-[length:var(--tm-font-size-compact)] font-medium leading-4 text-[var(--tm-text-primary)]">
         添加学生
       </span>
     </span>

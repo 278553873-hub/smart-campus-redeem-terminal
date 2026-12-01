@@ -23,6 +23,23 @@ export function getStudentIndicatorTotalScore(scores: readonly ScoreItem[], indi
   return scores.reduce((sum, score) => sum + (matchesStudentIndicator(indicator, score.label) ? score.score : 0), 0);
 }
 
+/**
+ * 按「学生评价指标」目录逐项汇总一级指标分数。
+ * 目录由学校维护，可增加指标或改名；旧名称（如“德育”）的分项与记录通过 legacyName 合并到对应指标，
+ * 分类沿用旧分项的固定分类，学校新增指标以自身编号作为分类。
+ */
+export function getStudentIndicatorScores(
+  scores: readonly ScoreItem[],
+  indicators: readonly Pick<TeacherIndicatorLevelOne, 'id' | 'name' | 'legacyName'>[],
+): ScoreItem[] {
+  return indicators.map(indicator => ({
+    label: indicator.name,
+    score: Number(getStudentIndicatorTotalScore(scores, indicator).toFixed(10)),
+    category: scores.find(score => matchesStudentIndicator(indicator, score.label) && score.category !== score.label)?.category
+      ?? indicator.id,
+  }));
+}
+
 export const getStudentEvaluationDate = (record: StudentEvaluationRecord) => record.evaluation_date.slice(0, 10);
 
 export const getTermValueForEvaluationDate = (date: string, terms: readonly StudentTermOption[]) => (

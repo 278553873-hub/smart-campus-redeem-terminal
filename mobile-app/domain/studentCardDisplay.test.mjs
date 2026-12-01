@@ -89,7 +89,7 @@ const fullNoRosterHtml = render('MobileCard', { ...rosterProps, displaySettings:
 assert.ok(fullNoRosterHtml.includes(visibleStudentNo), '完整显示学号并保留前导零');
 assert.ok(fullNoRosterHtml.includes('>78</span>'), '同时保留姓名旁的两位班内号');
 const scorePosition = fullNoRosterHtml.indexOf('>15</span>');
-const avatarPosition = fullNoRosterHtml.indexOf('h-[58px]');
+const avatarPosition = fullNoRosterHtml.indexOf('h-[50px]');
 const fullNoPosition = fullNoRosterHtml.indexOf(visibleStudentNo);
 assert.ok(scorePosition >= 0 && scorePosition < fullNoPosition && fullNoPosition < avatarPosition, '完整学号位于总分下方、头像上方');
 const fullNoWithoutScoreHtml = render('MobileCard', {
@@ -97,8 +97,15 @@ const fullNoWithoutScoreHtml = render('MobileCard', {
   displaySettings: { ...fullNoSettings, showLevel: false, showEvaluation: false },
 });
 assert.ok(fullNoWithoutScoreHtml.includes(visibleStudentNo), '只开启完整学号时仍显示完整学号');
-assert.ok(fullNoWithoutScoreHtml.includes('pt-[var(--tm-space-1)]'), '学号上方补齐头像容器内侧的留白');
-assert.ok(!fullNoRosterHtml.includes('pt-[var(--tm-space-1)]'), '有总分时使用总分与学号之间的常规间距');
+assert.ok(fullNoWithoutScoreHtml.includes('h-[50px] w-[50px]'), '无进度环时头像外盒收缩为50像素以释放底部留白');
+assert.ok(fullNoWithoutScoreHtml.includes('justify-center gap-[5px]'), '仅展示完整学号、头像、姓名时应整体垂直居中并保持外松内紧的5像素间距');
+assert.ok(fullNoWithoutScoreHtml.includes('leading-none'), '完整学号纯数字行应使用紧凑行高消除多余隐形留白');
+assert.ok(fullNoWithoutScoreHtml.includes('rounded-[var(--tm-student-card-radius)]'), '学生花名册卡片应消费8像素组件圆角令牌');
+const iconLevelWithFullNoHtml = render('MobileCard', {
+  ...rosterProps,
+  displaySettings: { ...fullNoSettings, showLevel: true, levelForm: 'icon' },
+});
+assert.ok(iconLevelWithFullNoHtml.includes('h-[58px] w-[58px]'), '开启等级图标进度环时头像外盒保持58像素容纳外环');
 assert.ok(!render('MobileCard', {
   ...rosterProps,
   student: { ...rosterProps.student, studentNo: undefined },

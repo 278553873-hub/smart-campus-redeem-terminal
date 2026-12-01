@@ -60,9 +60,9 @@ export default function StackedGlassCardBackground({
                     <stop offset="0.81" stopColor="#fff" stopOpacity="0.95" />
                 </linearGradient>
                 <linearGradient id={`${id}-rear`} x1="0.28" x2="0.72" y2="1">
-                    <stop stopColor="#ffe492" stopOpacity="0.6" />
-                    <stop offset="0.3" stopColor="#f3bb3d" stopOpacity="0.48" />
-                    <stop offset="0.6" stopColor="#fff0b4" stopOpacity="0.15" />
+                    <stop stopColor="var(--stacked-glass-rear-start, #FFE885)" stopOpacity="0.62" />
+                    <stop offset="0.3" stopColor="var(--stacked-glass-rear-mid, #F2B807)" stopOpacity="0.44" />
+                    <stop offset="0.6" stopColor="var(--stacked-glass-rear-end, #FFF5C8)" stopOpacity="0.18" />
                     <stop offset="1" stopColor="#fff" stopOpacity="0.15" />
                 </linearGradient>
                 <mask id={`${id}-rear-opening`} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>

@@ -1,0 +1,392 @@
+/* 亮黄新体系公共底部弹窗布局原语：全部消费 --tm-gold-sheet-* 光学间距与材质令牌，杜绝业务页重复写死边距 */
+.tm-gold-sheet {
+  --tm-gold-sheet-gradient-space: ;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  .tm-gold-sheet {
+    --tm-gold-sheet-gradient-space: in oklab;
+  }
+}
+
+.tm-gold-sheet > div:first-child {
+  background: linear-gradient(
+    180deg var(--tm-gold-sheet-gradient-space),
+    var(--tm-gold-sheet-header-start) 0%,
+    var(--tm-gold-sheet-header-end) 100%
+  );
+}
+
+.tm-gold-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding:
+    var(--tm-gold-sheet-header-top)
+    var(--tm-gold-sheet-header-close-end)
+    var(--tm-gold-sheet-header-bottom)
+    var(--tm-gold-sheet-inline);
+}
+
+.tm-gold-sheet-title {
+  margin: 0;
+  color: var(--tm-text-primary);
+  font-size: var(--tm-gold-sheet-title-size);
+  font-weight: 700;
+  line-height: var(--tm-gold-sheet-title-line-height);
+  text-wrap: balance;
+}
+
+.tm-gold-sheet-subtitle {
+  margin: var(--tm-gold-sheet-subtitle-gap) 0 0;
+  color: var(--tm-text-tertiary);
+  font-size: var(--tm-gold-sheet-subtitle-size);
+  font-weight: 500;
+  line-height: var(--tm-gold-sheet-subtitle-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-gold-sheet-close {
+  margin-top: var(--tm-gold-sheet-close-optical-offset);
+  transition: background-color var(--tm-duration-fast) ease-out;
+}
+
+.tm-gold-sheet-close:active {
+  background-color: var(--tm-bg-surface-soft);
+}
+
+.tm-gold-sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  background: var(--tm-bg-surface);
+  padding:
+    var(--tm-gold-sheet-toolbar-block)
+    var(--tm-gold-sheet-inline);
+}
+
+.tm-gold-sheet-body {
+  padding-inline: var(--tm-gold-sheet-inline);
+  padding-top: var(--tm-gold-sheet-body-top);
+}
+
+/* 晨光晴金公共日期与周期选择器：严格对齐 20px 视觉纵轴，对称大热区左右翻页、无按压缩放 */
+.tm-gold-picker {
+  padding-top: 2px;
+}
+
+.tm-gold-picker-nav {
+  display: grid;
+  grid-template-columns: var(--tm-size-touch) minmax(0, 1fr) var(--tm-size-touch);
+  min-height: var(--tm-gold-picker-nav-height);
+  align-items: center;
+  gap: 8px;
+  padding-inline: calc(var(--tm-gold-sheet-inline) - 3px);
+  margin-bottom: 6px;
+}
+
+.tm-gold-picker-nav-heading {
+  display: inline-flex;
+  min-height: var(--tm-size-touch);
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  gap: 4px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--tm-text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast) ease;
+}
+
+button.tm-gold-picker-nav-heading:active {
+  background: var(--tm-gold-picker-nav-btn-bg);
+}
+
+button.tm-gold-picker-nav-heading:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -2px;
+}
+
+.tm-gold-picker-nav-caret {
+  color: var(--tm-text-tertiary);
+  transition: transform var(--tm-duration-fast) ease;
+}
+
+.tm-gold-picker-nav-caret.is-open {
+  transform: rotate(180deg);
+}
+
+.tm-gold-picker-shortcut {
+  display: inline-flex;
+  min-height: var(--tm-size-touch);
+  align-items: center;
+  justify-content: center;
+  margin-block: -10px;
+  padding: 0 2px;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tm-gold-picker-shortcut > span {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-gold-picker-shortcut-radius);
+  background: var(--tm-gold-picker-shortcut-bg);
+  padding: 0 10px;
+  color: var(--tm-gold-picker-shortcut-text);
+  font-size: var(--tm-font-size-meta);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color var(--tm-duration-fast) ease;
+}
+
+.tm-gold-picker-shortcut:not(:disabled):active > span {
+  background: var(--tm-gold-picker-shortcut-pressed-bg);
+}
+
+.tm-gold-picker-shortcut:disabled > span {
+  background: var(--tm-gold-picker-cell-bg);
+  color: var(--tm-text-disabled);
+}
+
+.tm-gold-picker-shortcut:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -4px;
+  border-radius: var(--tm-gold-picker-shortcut-radius);
+}
+
+.tm-gold-picker-step {
+  display: inline-flex;
+  height: var(--tm-size-touch);
+  width: var(--tm-size-touch);
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tm-gold-picker-step > span {
+  display: inline-flex;
+  height: var(--tm-gold-picker-nav-btn-size);
+  width: var(--tm-gold-picker-nav-btn-size);
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--tm-gold-picker-nav-btn-bg);
+  color: var(--tm-text-primary);
+  transition: background-color var(--tm-duration-fast) ease;
+}
+
+.tm-gold-picker-step:not(:disabled):active > span {
+  background: var(--tm-gold-picker-nav-btn-pressed-bg);
+}
+
+.tm-gold-picker-step:disabled > span {
+  background: var(--tm-gold-picker-cell-bg);
+  color: var(--tm-text-disabled);
+  opacity: 0.55;
+}
+
+.tm-gold-picker-step:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -3px;
+  border-radius: 999px;
+}
+
+/* 12px 水平内距 + 36px 圆在 7 列中的 8px 光学留白 ≈ 精确对齐 20px 弹层纵轴 */
+.tm-gold-picker-calendar {
+  padding-inline: 12px;
+}
+
+.tm-gold-picker-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 2px 0 6px;
+}
+
+.tm-gold-picker-weekday {
+  text-align: center;
+  color: var(--tm-text-tertiary);
+  font-size: var(--tm-gold-picker-weekday-size);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.tm-gold-picker-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
+}
+
+.tm-gold-picker-day-btn {
+  display: flex;
+  height: var(--tm-gold-picker-day-cell-height);
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tm-gold-picker-day-btn:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -3px;
+  border-radius: var(--tm-gold-picker-day-radius);
+}
+
+.tm-gold-picker-day-pill {
+  position: relative;
+  display: inline-flex;
+  height: var(--tm-gold-picker-day-pill-size);
+  width: var(--tm-gold-picker-day-pill-size);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-gold-picker-day-radius);
+  color: var(--tm-text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.tm-gold-picker-day-btn:not(:disabled):active .tm-gold-picker-day-pill {
+  background: var(--tm-gold-picker-cell-pressed-bg);
+}
+
+/* 今天未选中时绝不加底色块，仅用琥珀文字与极轻“今天”文字标识，避免误解为第二选中态 */
+.tm-gold-picker-day-btn.is-today:not(.is-selected) .tm-gold-picker-day-pill {
+  color: var(--tm-gold-picker-today-text);
+  font-weight: 600;
+}
+
+.tm-gold-picker-today-tag {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 10px;
+  color: var(--tm-gold-picker-today-text);
+}
+
+.tm-gold-picker-day-btn.is-selected .tm-gold-picker-day-pill {
+  background: var(--tm-gold-picker-selected-bg);
+  color: var(--tm-gold-picker-selected-text);
+  font-weight: 700;
+}
+
+.tm-gold-picker-day-btn.is-selected:active .tm-gold-picker-day-pill {
+  background: var(--tm-gold-picker-selected-pressed-bg);
+}
+
+.tm-gold-picker-day-btn:disabled .tm-gold-picker-day-pill {
+  color: var(--tm-text-disabled);
+}
+
+.tm-gold-picker-day-btn.is-outside {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 周期网格（按周 2 列 / 按月 3 列 / 按学期 2 列 / 日历内联快选月份） */
+.tm-gold-picker-grid-wrap {
+  padding-inline: var(--tm-gold-sheet-inline);
+  padding-top: 4px;
+}
+
+.tm-gold-picker-grid {
+  display: grid;
+  gap: var(--tm-gold-picker-grid-gap);
+}
+
+.tm-gold-picker-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tm-gold-picker-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tm-gold-picker-cell {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: var(--tm-gold-picker-cell-radius);
+  background: var(--tm-gold-picker-cell-bg);
+  padding: 0 10px;
+  color: var(--tm-text-primary);
+  font-size: var(--tm-font-size-body);
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.tm-gold-picker-cell--week {
+  min-height: var(--tm-gold-picker-week-cell-height);
+}
+
+.tm-gold-picker-cell--month {
+  min-height: var(--tm-gold-picker-month-cell-height);
+}
+
+.tm-gold-picker-cell--term {
+  min-height: var(--tm-gold-picker-term-cell-height);
+}
+
+.tm-gold-picker-cell:not(:disabled):active {
+  background: var(--tm-gold-picker-cell-pressed-bg);
+}
+
+.tm-gold-picker-cell.is-selected {
+  background: var(--tm-gold-picker-selected-bg);
+  color: var(--tm-gold-picker-selected-text);
+  font-weight: 700;
+}
+
+.tm-gold-picker-cell.is-selected:active {
+  background: var(--tm-gold-picker-selected-pressed-bg);
+}
+
+.tm-gold-picker-cell:disabled {
+  color: var(--tm-text-disabled);
+  opacity: 0.55;
+}
+
+.tm-gold-picker-cell:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-gold-sheet-close,
+  .tm-gold-picker-nav-heading,
+  .tm-gold-picker-nav-caret,
+  .tm-gold-picker-shortcut > span,
+  .tm-gold-picker-step > span,
+  .tm-gold-picker-day-pill,
+  .tm-gold-picker-cell {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tm-gold-picker-day-btn.is-selected .tm-gold-picker-day-pill,
+  .tm-gold-picker-cell.is-selected {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}

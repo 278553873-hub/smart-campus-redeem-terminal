@@ -61,10 +61,23 @@ interface TeacherReportChartTheme {
     labelColors: Record<TeacherReportChartColor, string>;
     textPrimary: string;
     textSecondary: string;
+    axisText: string;
+    axisFontFamily: string;
+    axisFontWeight?: number;
+    axisPointerColor: string;
     gridLine: string;
     tooltip: string;
     surface: string;
     lineGradientTo: string;
+    areaStart: string;
+    areaEnd: string;
+    highlightBg: string;
+    highlightText: string;
+    highlightHalo: string;
+    highlightFontSize: number;
+    highlightRadius: number;
+    xAxisFontSize: number;
+    yAxisFontSize: number;
     mutedOpacity: number;
     spacing: { xs: number; sm: number; md: number; lg: number };
 }
@@ -129,10 +142,23 @@ const readChartTheme = (element: HTMLElement): TeacherReportChartTheme => {
         },
         textPrimary: readToken(style, '--tm-text-primary'),
         textSecondary: readToken(style, '--tm-text-secondary'),
+        axisText: readToken(style, '--tm-chart-axis-text') || readToken(style, '--tm-text-secondary'),
+        axisFontFamily: readToken(style, '--tm-font-family-body'),
+        axisFontWeight: Number.parseInt(readToken(style, '--tm-chart-axis-font-weight'), 10) || undefined,
+        axisPointerColor: readToken(style, '--tm-chart-pointer-line') || readToken(style, '--tm-chart-grid'),
         gridLine: readToken(style, '--tm-chart-grid'),
         tooltip: readToken(style, '--tm-chart-tooltip'),
         surface: readToken(style, '--tm-bg-surface'),
         lineGradientTo: readToken(style, '--tm-chart-line-gradient-to'),
+        areaStart: readToken(style, '--tm-chart-area-start'),
+        areaEnd: readToken(style, '--tm-chart-area-end'),
+        highlightBg: readToken(style, '--tm-chart-highlight-bg'),
+        highlightText: readToken(style, '--tm-chart-highlight-text'),
+        highlightHalo: readToken(style, '--tm-chart-highlight-halo'),
+        highlightFontSize: Number.parseInt(readToken(style, '--tm-chart-highlight-font-size'), 10) || 11,
+        highlightRadius: Number.parseInt(readToken(style, '--tm-chart-highlight-radius'), 10) || 6,
+        xAxisFontSize: Number.parseInt(readToken(style, '--tm-chart-xaxis-font-size'), 10) || 10,
+        yAxisFontSize: Number.parseInt(readToken(style, '--tm-chart-yaxis-font-size'), 10) || 9,
         mutedOpacity: Number.parseFloat(readToken(style, '--tm-chart-series-muted-opacity')) || 0.4,
         spacing: {
             xs: Number.parseFloat(readToken(style, '--tm-space-1')),
@@ -515,6 +541,7 @@ interface TeacherReportLineChartProps {
     showValueLabels?: boolean;
     minValue?: number;
     maxValue?: number;
+    yAxisInterval?: number;
     className?: string;
 }
 
@@ -528,9 +555,18 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
     showValueLabels = false,
     minValue,
     maxValue,
+    yAxisInterval,
     className = 'h-52',
 }) => {
-    const createOption = React.useCallback((theme: TeacherReportChartTheme): EChartsCoreOption => ({
+    const createOption = React.useCallback((theme: TeacherReportChartTheme): EChartsCoreOption => {
+        const axisLabels = [minValue, maxValue].filter((v): v is number => typeof v === 'number');
+        const maxTickChars = axisLabels.length > 0
+            ? Math.max(...axisLabels.map(v => String(v).length))
+            : 3;
+        const gridLeft = maxTickChars <= 2 ? 28 : maxTickChars === 3 ? 34 : 42;
+        const axisFontFamily = theme.axisFontFamily || undefined;
+
+        return ({
         animationDuration: 500,
         animationDurationUpdate: 250,
         color: series.map(item => theme.colors[item.color]),
@@ -538,24 +574,46 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             trigger: 'axis',
             backgroundColor: theme.tooltip,
             borderWidth: 0,
-            textStyle: { color: theme.surface, fontSize: 12 },
+            textStyle: { color: theme.surface, fontSize: 12, fontFamily: axisFontFamily },
+            axisPointer: {
+                type: 'line',
+                lineStyle: { color: theme.axisPointerColor, width: 1, type: 'dashed' },
+            },
             valueFormatter: (value: unknown) => `${value ?? ''}${valueLabelSuffix}`,
         },
-        grid: { left: 36, right: highlightLastValue ? 26 : 12, top: 24, bottom: 30 },
+        grid: {
+            left: gridLeft,
+            right: highlightLastValue ? 28 : 12,
+            top: highlightLastValue ? 28 : 24,
+            bottom: 26,
+        },
         xAxis: {
             type: 'category',
             boundaryGap: false,
             data: categories,
             axisTick: { show: false },
             axisLine: { lineStyle: { color: theme.gridLine } },
-            axisLabel: { color: theme.textSecondary, fontSize: 10, interval: 0 },
+            axisLabel: {
+                color: theme.axisText,
+                fontSize: theme.xAxisFontSize,
+                fontWeight: theme.axisFontWeight,
+                fontFamily: axisFontFamily,
+                interval: 0,
+                margin: 10,
+            },
         },
         yAxis: {
             type: 'value',
             min: minValue,
             max: maxValue,
-            splitNumber: 3,
-            axisLabel: { color: theme.textSecondary, fontSize: 9 },
+            ...(yAxisInterval ? { interval: yAxisInterval } : { splitNumber: 3 }),
+            axisLabel: {
+                color: theme.axisText,
+                fontSize: theme.yAxisFontSize,
+                fontWeight: theme.axisFontWeight,
+                fontFamily: axisFontFamily,
+                margin: 8,
+            },
             axisLine: { show: false },
             axisTick: { show: false },
             splitLine: { lineStyle: { color: theme.gridLine, type: 'dashed' } },
@@ -565,6 +623,24 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             const colorStops = theme.lineGradientTo
                 ? [{ offset: 0, color }, { offset: 1, color: theme.lineGradientTo }]
                 : undefined;
+            const customArea = theme.areaStart
+                ? {
+                    opacity: 1,
+                    color: {
+                        type: 'linear',
+                        x: 0,
+                        y: 0,
+                        x2: 0,
+                        y2: 1,
+                        colorStops: [
+                            { offset: 0, color: theme.areaStart },
+                            { offset: 1, color: theme.areaEnd || 'rgba(255, 255, 255, 0)' },
+                        ],
+                    },
+                }
+                : colorStops
+                    ? { opacity: 0.18, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops } }
+                    : { opacity: 0.08 };
             return {
                 name: item.name,
                 type: 'line',
@@ -577,26 +653,38 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
                     color: colorStops && { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops },
                 },
                 itemStyle: { borderWidth: 2, borderColor: theme.surface },
-                areaStyle: colorStops
-                    ? { opacity: 0.18, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops } }
-                    : { opacity: 0.08 },
+                areaStyle: customArea,
                 label: showValueLabels ? {
                     show: true, position: 'top', formatter: `{c}${valueLabelSuffix}`,
-                    color: theme.textPrimary, fontSize: 10,
+                    color: theme.textPrimary, fontSize: 10, fontFamily: axisFontFamily,
                 } : undefined,
                 data: highlightLastValue ? item.values.map((value, index) => index === item.values.length - 1 ? {
                     value,
                     symbolSize: 10,
+                    ...(theme.highlightHalo ? {
+                        itemStyle: {
+                            borderWidth: 2,
+                            borderColor: theme.surface,
+                            shadowBlur: 10,
+                            shadowColor: theme.highlightHalo,
+                        },
+                    } : {}),
                     label: {
-                        show: true, position: 'top', offset: [-10, 0],
+                        show: true, position: 'top', offset: [-12, -2],
                         formatter: `${value}${valueLabelSuffix}`,
-                        backgroundColor: color, color: theme.textPrimary,
-                        padding: [4, 7], borderRadius: 6, fontSize: 11, fontWeight: 600,
+                        backgroundColor: theme.highlightBg || color,
+                        color: theme.highlightText || theme.textPrimary,
+                        padding: [3, 8],
+                        borderRadius: theme.highlightRadius,
+                        fontSize: theme.highlightFontSize,
+                        fontWeight: 600,
+                        fontFamily: axisFontFamily,
                     },
                 } : value) : item.values,
             };
         }),
-    }), [categories, highlightLastValue, maxValue, minValue, series, showValueLabels, valueLabelSuffix]);
+        });
+    }, [categories, highlightLastValue, maxValue, minValue, series, showValueLabels, valueLabelSuffix, yAxisInterval]);
 
     return (
         <TeacherReportChart

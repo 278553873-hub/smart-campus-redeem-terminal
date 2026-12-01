@@ -80,6 +80,7 @@ for (const required of [
   "'--tm-report-source-pill-height'",
   "'--tm-report-date-indicator-width'",
   "'--tm-report-filter-padding-pinned'",
+  "'--tm-student-card-radius'",
   "'--tm-student-card-name-font-size'",
   "'--tm-student-card-name-font-weight'",
   "'--tm-student-card-roster-font-size'",
@@ -223,6 +224,7 @@ assert.ok(contrast('#F75C03', '#FFFFFF') >= 3, '五育智育分类色白底对�
 assert.ok(contrast('#2F789C', '#FFFFFF') >= 4.5, '学习蓝主题按钮对比度不足');
 assert.ok(contrast('#4F7A43', '#FFFFFF') >= 4.5, '成长绿主题按钮对比度不足');
 assert.ok(contrast('#A86716', '#FFFFFF') >= 4.5, '温暖黄主题按钮对比度不足');
+assert.ok(contrast('#4D5661', '#EAEFF5') >= 4.5, '学生卡两位学号晴空冷灰对比度不足');
 
 for (const legacy of [
   '--ai-primary',

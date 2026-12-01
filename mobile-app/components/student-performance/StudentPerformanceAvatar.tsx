@@ -25,11 +25,15 @@ const StudentPerformanceAvatar: React.FC<StudentPerformanceAvatarProps> = ({
   const progressPercent = Math.round(level.progress * 100);
   const dashOffset = CIRCUMFERENCE * (1 - level.progress);
 
+  const containerSizeClass = compact
+    ? (showLevelProgress ? 'h-[58px] w-[58px]' : 'h-[50px] w-[50px]')
+    : (showLevelProgress ? 'h-[60px] w-[60px]' : 'h-[52px] w-[52px]');
+
   return (
     <div
       role="img"
       aria-label={showLevelProgress ? `${student.name}头像，下一等级图标进度${progressPercent}%` : `${student.name}头像`}
-      className={`relative shrink-0 ${compact ? 'h-[58px] w-[58px]' : 'h-[60px] w-[60px]'}`}
+      className={`relative shrink-0 ${containerSizeClass}`}
     >
       {showLevelProgress && (
         <svg aria-hidden="true" className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 58 58">
@@ -56,7 +60,7 @@ const StudentPerformanceAvatar: React.FC<StudentPerformanceAvatarProps> = ({
         </svg>
       )}
 
-      <div className={`absolute inset-1 overflow-hidden rounded-full ${student.avatar ? '' : fallbackClassName}`}>
+      <div className={`absolute ${showLevelProgress ? 'inset-1' : 'inset-0'} overflow-hidden rounded-full ${student.avatar ? '' : fallbackClassName}`}>
         {student.avatar ? (
           <img src={student.avatar} alt="" className="h-full w-full object-cover" />
         ) : (

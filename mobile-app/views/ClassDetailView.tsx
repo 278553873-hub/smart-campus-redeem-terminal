@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
 import { GET_MOCK_GROUP_PLANS_FOR_CLASS } from '../constants';
-import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CheckCircleIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon, RetryIcon } from '../components/Icons';
+import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
 import { ASSETS } from '../assets/images';
 import {
     getAvailableStudentGroupAvatarKey,
@@ -32,19 +32,16 @@ import {
     createDemoGroupPerformanceSummary,
     type GroupPerformanceSummary,
 } from '../domain/groupPerformance';
-import {
-    createEvaluationCountCheckpoint,
-    getEvaluationCountsSinceCheckpoint,
-    type EvaluationCountCheckpoint,
-} from '../domain/evaluationCountCheckpoint';
 import { getStudentCardDisplaySettings } from '../domain/studentCardDisplay';
 import { getGroupCardDisplaySettings } from '../domain/groupCardDisplay';
 
 import CompactSegmentedControl from '../components/ui/CompactSegmentedControl';
+import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
+import { classDetailYellowSheetVariables, classDetailYellowVariables } from '../styles/teacherMobileYellowTheme';
 import { readSchoolClassPetSettings } from '../../shared/classPetSettings';
 import { CLASS_PET_ROSTER_EVENT, readClassPetRoster, saveClassPetRoster, claimClassPetEggs, getClaimedPetGrowth } from '../../shared/classPetRoster';
 
-type EvaluationRecountTarget = 'student' | 'group';
+type ClassDetailActionTarget = 'student' | 'group';
 
 interface ClassDetailViewProps {
     schoolId?: string;
@@ -65,12 +62,13 @@ interface ClassDetailViewProps {
     performanceByStudentId?: Record<string, StudentPerformanceSummary>;
     groupPerformanceByGroupId?: Record<string, GroupPerformanceSummary>;
     levelNetScoreByStudentId?: Record<string, number>;
-    canResetStudentEvaluationCounts: boolean;
     canConfigureCardDisplay: boolean;
     canAddStudent: boolean;
     onAddStudent: () => void;
     onUpdateStudentCardDisplaySettings: (settings: StudentCardDisplaySettings) => void;
     onUpdateGroupCardDisplaySettings: (settings: GroupCardDisplaySettings) => void;
+    showUnreleasedStudentCardDisplay?: boolean;
+    onStudentCardDisplayPreviewVisibilityChange?: (visible: boolean) => void;
 }
 
 const GroupAvatar: React.FC<{ avatarKey?: StudentGroupAvatarKey; index?: number; size?: 'card' | 'sheet' }> = ({ avatarKey, index = 0, size = 'card' }) => {
@@ -148,9 +146,9 @@ const OnlyUngroupedFilter: React.FC<OnlyUngroupedFilterProps> = ({ checked, ungr
         />
         <span
             aria-hidden="true"
-            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] transition-colors [transition-duration:var(--tm-duration-fast)] ${checked ? 'bg-[var(--tm-brand-primary)]' : 'bg-[var(--tm-bg-surface-muted)]'}`}
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border transition-colors [transition-duration:var(--tm-duration-fast)] ${checked ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}
         >
-            {checked && <CheckIcon className="h-3.5 w-3.5 text-[var(--tm-text-inverse)] [stroke-width:3]" />}
+            {checked && <CheckIcon className="h-3.5 w-3.5 [stroke-width:3]" />}
         </span>
         <span>仅看未分组</span>
         {checked && (
@@ -183,12 +181,13 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     performanceByStudentId = {},
     groupPerformanceByGroupId = {},
     levelNetScoreByStudentId = {},
-    canResetStudentEvaluationCounts,
     canConfigureCardDisplay,
     canAddStudent,
     onAddStudent,
     onUpdateStudentCardDisplaySettings,
     onUpdateGroupCardDisplaySettings,
+    showUnreleasedStudentCardDisplay = false,
+    onStudentCardDisplayPreviewVisibilityChange,
 }) => {
     const [petSettings, setPetSettings] = useState(() => readSchoolClassPetSettings(schoolId));
     const [petRoster, setPetRoster] = useState(() => readClassPetRoster(schoolId, classInfo.id));
@@ -215,7 +214,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         const timer = window.setTimeout(() => setPetNotice(''), 2500);
         return () => window.clearTimeout(timer);
     }, [petNotice]);
-    const showPets = petSettings.enabled && petRoster?.view === 'pet';
+    const showPets = showUnreleasedStudentCardDisplay && petSettings.enabled && petRoster?.view === 'pet';
     const changeStudentView = (view: 'pet' | 'student-info') => {
         if (view === 'pet' && !petRoster) {
             if (petSettings.claimMethod === 'teacher') {
@@ -239,11 +238,14 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             setPetNotice('已为全班学生领取初始蛋');
         } catch (error) { setPetClaimError(error instanceof Error ? error.message : '领取失败，请重试'); }
     };
-    const studentCardDisplaySettings = getStudentCardDisplaySettings(classInfo.studentCardDisplaySettings ?? {
+    const savedStudentCardDisplaySettings = getStudentCardDisplaySettings(classInfo.studentCardDisplaySettings ?? {
         showLevel: false,
         showFullStudentNo: false,
         showEvaluation: false,
     });
+    const studentCardDisplaySettings = showUnreleasedStudentCardDisplay
+        ? savedStudentCardDisplaySettings
+        : { ...savedStudentCardDisplaySettings, showLevel: false, showEvaluation: false };
     const groupCardDisplaySettings = getGroupCardDisplaySettings(classInfo.groupCardDisplaySettings);
     const [activeView, setActiveView] = useState<'student' | 'group'>('student');
     const [searchQuery, setSearchQuery] = useState('');
@@ -276,16 +278,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const [showDiscardGroupingConfirm, setShowDiscardGroupingConfirm] = useState(false);
     const [draftActiveGroupId, setDraftActiveGroupId] = useState('');
     const [draftSearchQuery, setDraftSearchQuery] = useState('');
-    const [moreActionTarget, setMoreActionTarget] = useState<EvaluationRecountTarget | null>(null);
-    const [cardDisplayTarget, setCardDisplayTarget] = useState<EvaluationRecountTarget | null>(null);
-    const [recountTarget, setRecountTarget] = useState<EvaluationRecountTarget | null>(null);
-    const [recountSelectedIds, setRecountSelectedIds] = useState<Set<string>>(new Set());
-    const [showRecountConfirmation, setShowRecountConfirmation] = useState(false);
-    const [recountAcknowledged, setRecountAcknowledged] = useState(false);
-    const [recountCountdown, setRecountCountdown] = useState(5);
-    const [recountConfirmationNotice, setRecountConfirmationNotice] = useState('');
-    const [studentCountCheckpoints, setStudentCountCheckpoints] = useState<Record<string, EvaluationCountCheckpoint>>({});
-    const [groupCountCheckpoints, setGroupCountCheckpoints] = useState<Record<string, EvaluationCountCheckpoint>>({});
+    const [moreActionTarget, setMoreActionTarget] = useState<ClassDetailActionTarget | null>(null);
+    const [cardDisplayTarget, setCardDisplayTarget] = useState<ClassDetailActionTarget | null>(null);
     const activeStudents = useMemo(() => students.filter(student => (student.status ?? 'active') === 'active'), [students]);
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
     const studentsByGender = useMemo(() => ({
@@ -326,14 +320,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setSearchQuery('');
         setMoreActionTarget(null);
         setCardDisplayTarget(null);
-        setRecountTarget(null);
-        setRecountSelectedIds(new Set());
-        setShowRecountConfirmation(false);
-        setRecountAcknowledged(false);
-        setRecountCountdown(5);
-        setRecountConfirmationNotice('');
-        setStudentCountCheckpoints({});
-        setGroupCountCheckpoints({});
     }, [activeStudentKey, classInfo.id, currentTeacherName]);
 
     useEffect(() => {
@@ -349,29 +335,22 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     }, [studentSelectionMoveNotice]);
 
     useEffect(() => {
-        if (!recountConfirmationNotice) return undefined;
-        const timer = window.setTimeout(() => setRecountConfirmationNotice(''), 1800);
-        return () => window.clearTimeout(timer);
-    }, [recountConfirmationNotice]);
-
-    useEffect(() => {
         if (!activeGroupPlanId && groupPlans.length > 0) {
             setActiveGroupPlanId(groupPlans[0].id);
         }
     }, [activeGroupPlanId, groupPlans]);
 
-    useEffect(() => {
-        if (!showRecountConfirmation || recountCountdown <= 0) return undefined;
-        const timer = window.setTimeout(() => setRecountCountdown(current => Math.max(0, current - 1)), 1000);
-        return () => window.clearTimeout(timer);
-    }, [recountCountdown, showRecountConfirmation]);
-
-    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget || recountTarget || showRecountConfirmation);
+    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget);
 
     useEffect(() => {
         onGroupingEditorChange?.(isGroupingEditorOpen);
         return () => onGroupingEditorChange?.(false);
     }, [isGroupingEditorOpen, onGroupingEditorChange]);
+
+    useEffect(() => {
+        onStudentCardDisplayPreviewVisibilityChange?.(cardDisplayTarget === 'student');
+        return () => onStudentCardDisplayPreviewVisibilityChange?.(false);
+    }, [cardDisplayTarget, onStudentCardDisplayPreviewVisibilityChange]);
 
     const orderedGroupPlans = useMemo(() => (
         [...groupPlans].sort((left, right) => {
@@ -390,19 +369,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
     const studentById = useMemo(() => new Map(activeStudents.map(student => [student.id, student])), [activeStudents]);
 
-    const getBaseStudentPerformance = (student: Student) => (
+    const getDisplayedStudentPerformance = (student: Student) => (
         performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)
     );
-    const getDisplayedStudentPerformance = (student: Student) => getEvaluationCountsSinceCheckpoint(
-        getBaseStudentPerformance(student),
-        studentCountCheckpoints[student.id],
-    );
-    const getBaseGroupPerformance = (groupId: string) => (
+    const getDisplayedGroupPerformance = (groupId: string) => (
         groupPerformanceByGroupId[groupId] ?? createDemoGroupPerformanceSummary(groupId)
-    );
-    const getDisplayedGroupPerformance = (groupId: string) => getEvaluationCountsSinceCheckpoint(
-        getBaseGroupPerformance(groupId),
-        groupCountCheckpoints[groupId],
     );
 
     const groupDetailTarget = activeGroupPlan?.groups.find(group => group.id === groupDetailTargetId) ?? null;
@@ -416,10 +387,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     }, [activeGroupPlan]);
 
     const activeGroupUngroupedCount = activeStudents.filter(student => !activeGroupMembershipByStudentId.has(student.id)).length;
-
-    const recountSelectedGroups = activeGroupPlan?.groups.filter(group => recountSelectedIds.has(group.id)) ?? [];
-    const recountSelectedStudents = activeStudents.filter(student => recountSelectedIds.has(student.id));
-    const recountSelectedCount = recountTarget === 'group' ? recountSelectedGroups.length : recountSelectedStudents.length;
 
     const adjustStudentGroupVisibleStudents = useMemo(() => {
         const normalizedQuery = adjustStudentGroupSearchQuery.trim().replace(/\s+/g, '').toLowerCase();
@@ -492,11 +459,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         });
     }, [activeStudents, searchQuery]);
 
-    const isStudentRecountSelection = recountTarget === 'student';
-    const isGroupRecountSelection = recountTarget === 'group';
-    const activeStudentSelectionIds = isStudentRecountSelection ? recountSelectedIds : selectedIds;
-    const isStudentSelectionActive = isSelectionMode || isStudentRecountSelection;
-    const isGroupSelectionActive = isGroupSelectionMode || isGroupRecountSelection;
+    const activeStudentSelectionIds = selectedIds;
+    const isStudentSelectionActive = isSelectionMode;
     const isAllVisibleSelected = useMemo(() => {
         return visibleStudents.length > 0 && visibleStudents.every(student => activeStudentSelectionIds.has(student.id));
     }, [activeStudentSelectionIds, visibleStudents]);
@@ -508,10 +472,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         && studentsByGender.female.every(student => activeStudentSelectionIds.has(student.id));
 
     const updateActiveStudentSelection = (next: Set<string>) => {
-        if (isStudentRecountSelection) {
-            setRecountSelectedIds(next);
-            return;
-        }
         onGroupSelectionStateChange?.({ active: false, count: 0 });
         onSelectionChange(next);
     };
@@ -592,92 +552,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         onSelectionChange(new Set(memberIds));
     };
 
-    const resetRecountConfirmation = () => {
-        setShowRecountConfirmation(false);
-        setRecountAcknowledged(false);
-        setRecountCountdown(5);
-        setRecountConfirmationNotice('');
-    };
-
-    const handleCancelRecount = () => {
-        setMoreActionTarget(null);
-        setRecountTarget(null);
-        setRecountSelectedIds(new Set());
-        resetRecountConfirmation();
-        setSearchQuery('');
-    };
-
-    const handleOpenCardDisplaySettings = (target: EvaluationRecountTarget) => {
+    const handleOpenCardDisplaySettings = (target: ClassDetailActionTarget) => {
         if (target === 'group' && !canConfigureCardDisplay) return;
         setMoreActionTarget(null);
         setCardDisplayTarget(target);
-    };
-
-    const handleStartRecountSelection = (target: EvaluationRecountTarget) => {
-        if (target === 'student' && !canResetStudentEvaluationCounts) return;
-        if (target === 'group' && !isActiveGroupPlanOwnedByCurrentTeacher) return;
-        setMoreActionTarget(null);
-        setRecountTarget(target);
-        setRecountSelectedIds(new Set());
-        resetRecountConfirmation();
-        setSearchQuery('');
-    };
-
-    const handleToggleRecountGroup = (groupId: string) => {
-        const next = new Set(recountSelectedIds);
-        if (next.has(groupId)) next.delete(groupId);
-        else next.add(groupId);
-        setRecountSelectedIds(next);
-    };
-
-    const handleToggleAllRecountGroups = () => {
-        const groupIds = activeGroupPlan?.groups.map(group => group.id) ?? [];
-        const allSelected = groupIds.length > 0 && groupIds.every(groupId => recountSelectedIds.has(groupId));
-        setRecountSelectedIds(allSelected ? new Set() : new Set(groupIds));
-    };
-
-    const handleOpenRecountConfirmation = () => {
-        if (recountSelectedCount === 0) return;
-        setRecountAcknowledged(false);
-        setRecountCountdown(5);
-        setRecountConfirmationNotice('');
-        setShowRecountConfirmation(true);
-    };
-
-    const handleToggleRecountAcknowledgement = (checked: boolean) => {
-        setRecountAcknowledged(checked);
-        if (checked) setRecountConfirmationNotice('');
-    };
-
-    const handleConfirmRecount = () => {
-        if (!recountTarget || recountSelectedCount === 0 || recountCountdown > 0) return;
-        if (!recountAcknowledged) {
-            setRecountConfirmationNotice('请先勾选我已知晓');
-            return;
-        }
-        const resetAt = new Date().toISOString();
-        if (recountTarget === 'student') {
-            setStudentCountCheckpoints(current => {
-                const next = { ...current };
-                recountSelectedStudents.forEach(student => {
-                    next[student.id] = createEvaluationCountCheckpoint(getBaseStudentPerformance(student), resetAt);
-                });
-                return next;
-            });
-        } else {
-            setGroupCountCheckpoints(current => {
-                const next = { ...current };
-                recountSelectedGroups.forEach(group => {
-                    next[group.id] = createEvaluationCountCheckpoint(getBaseGroupPerformance(group.id), resetAt);
-                });
-                return next;
-            });
-        }
-        const successMessage = recountTarget === 'student'
-            ? `${recountSelectedCount}名学生已从现在开始重新计数`
-            : `${recountSelectedCount}个小组已从现在开始重新计数`;
-        handleCancelRecount();
-        setGroupingToastMessage(successMessage);
     };
 
     const createDraftGroups = (planId: string, groupName = '第1组') => ([{
@@ -1071,36 +949,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setActiveView('group');
     };
 
-    const renderStudentToolbar = () => {
-        if (isStudentRecountSelection) {
-            return (
-                <ClassDetailTabToolbar rowClassName="gap-1">
-                    <div className="min-w-0 flex-1">
-                        <MobileSearchInput
-                            value={searchQuery}
-                            onChange={(event) => setSearchQuery(event.target.value)}
-                            placeholder="搜索姓名、学号"
-                            aria-label="搜索要重新计数的学生"
-                            density="compact"
-                            appearance="filled"
-                            containerClassName="flex min-h-11 items-center"
-                        />
-                    </div>
-                    <button
-                        type="button"
-                        onClick={isAllVisibleSelected ? handleClearVisibleStudents : handleSelectAllVisibleStudents}
-                        className="min-h-11 shrink-0 px-2 text-[13px] font-semibold text-[var(--tm-text-primary)]"
-                    >
-                        {isAllVisibleSelected ? '取消全选' : '全选'}
-                    </button>
-                    <button type="button" onClick={handleCancelRecount} className="min-h-11 shrink-0 px-2 text-[13px] font-semibold text-[var(--tm-text-secondary)]">
-                        取消
-                    </button>
-                </ClassDetailTabToolbar>
-            );
-        }
-
-        return (
+    const renderStudentToolbar = () => (
         <ClassDetailTabToolbar rowClassName="student-action-row gap-1.5">
             <div className={`relative text-left transition-all duration-300 ease-out ${isSelectionMode ? 'w-11 flex-none opacity-70' : 'min-w-0 flex-1 opacity-100'}`}>
                     {isSelectionMode ? (
@@ -1188,8 +1037,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     )}
             </div>
         </ClassDetailTabToolbar>
-        );
-    };
+    );
 
     const renderStudentGrid = () => (
         <div data-record-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3">
@@ -1239,50 +1087,33 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         <div className="flex min-h-0 flex-1 flex-col bg-[var(--tm-page-plain-content-bg)]">
             {activeGroupPlan && (hasActiveStudentGroups || orderedGroupPlans.length > 1) && (
                 <ClassDetailTabToolbar rowClassName="justify-between gap-2">
-                    {isGroupRecountSelection ? (
-                        <span className="min-w-0 flex-1 truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">选择小组</span>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => setShowGroupPlanSheet(true)}
-                            aria-label="切换分组"
-                            className="flex min-h-11 min-w-0 flex-1 items-center pr-2 text-left"
-                        >
-                            <span className="flex max-w-full items-center gap-1">
-                                <span className="truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{activeGroupPlan.name}</span>
-                                <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" />
-                            </span>
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        onClick={() => setShowGroupPlanSheet(true)}
+                        aria-label="切换分组"
+                        className="flex min-h-11 min-w-0 flex-1 items-center pr-2 text-left"
+                    >
+                        <span className="flex max-w-full items-center gap-1">
+                            <span className="truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{activeGroupPlan.name}</span>
+                            <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" />
+                        </span>
+                    </button>
                     <div className="flex shrink-0 items-center gap-1">
-                        {isGroupRecountSelection ? (
-                            <>
-                                <button type="button" onClick={handleToggleAllRecountGroups} className="min-h-11 shrink-0 px-2 text-[13px] font-semibold text-[var(--tm-text-primary)]">
-                                    {activeGroupPlan.groups.length > 0 && activeGroupPlan.groups.every(group => recountSelectedIds.has(group.id)) ? '取消全选' : '全选'}
-                                </button>
-                                <button type="button" onClick={handleCancelRecount} className="min-h-11 shrink-0 px-2 text-[13px] font-semibold text-[var(--tm-text-secondary)]">
-                                    取消
-                                </button>
-                            </>
-                        ) : (
-                            <>
-                                <ClassDetailMultiSelectButton
-                                    active={isGroupSelectionMode}
-                                    onClick={() => {
-                                        const nextActive = !isGroupSelectionMode;
-                                        setIsGroupSelectionMode(nextActive);
-                                        setGroupSelectionIds(new Set());
-                                        onSelectionChange(new Set());
-                                        onGroupSelectionStateChange?.({ active: nextActive, count: 0 });
-                                        if (isSelectionMode !== nextActive) onToggleSelectionMode();
-                                    }}
-                                />
-                                {!isGroupSelectionMode && hasActiveStudentGroups && (canConfigureCardDisplay || isActiveGroupPlanOwnedByCurrentTeacher) && (
-                                    <button type="button" onClick={() => setMoreActionTarget('group')} aria-label="小组更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
-                                        <MenuIcon className="h-5 w-5" />
-                                    </button>
-                                )}
-                            </>
+                        <ClassDetailMultiSelectButton
+                            active={isGroupSelectionMode}
+                            onClick={() => {
+                                const nextActive = !isGroupSelectionMode;
+                                setIsGroupSelectionMode(nextActive);
+                                setGroupSelectionIds(new Set());
+                                onSelectionChange(new Set());
+                                onGroupSelectionStateChange?.({ active: nextActive, count: 0 });
+                                if (isSelectionMode !== nextActive) onToggleSelectionMode();
+                            }}
+                        />
+                        {!isGroupSelectionMode && hasActiveStudentGroups && canConfigureCardDisplay && (
+                            <button type="button" onClick={() => setMoreActionTarget('group')} aria-label="小组更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
+                                <MenuIcon className="h-5 w-5" />
+                            </button>
                         )}
                     </div>
                 </ClassDetailTabToolbar>
@@ -1292,7 +1123,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 {activeGroupPlan && hasActiveStudentGroups ? (
                     <div className="space-y-3">
                         {activeGroupPlan.groups.map((group, index) => {
-                            const isSelected = isGroupRecountSelection ? recountSelectedIds.has(group.id) : groupSelectionIds.has(group.id);
+                            const isSelected = groupSelectionIds.has(group.id);
                             const members = group.memberIds.map(id => studentById.get(id)).filter(Boolean) as Student[];
                             const groupPerformance = getDisplayedGroupPerformance(group.id);
                             const groupLevel = getStudentPerformanceLevel(groupPerformance.netScore);
@@ -1302,13 +1133,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                 <button
                                     type="button"
                                     key={group.id}
-                                    onClick={() => isGroupRecountSelection
-                                        ? handleToggleRecountGroup(group.id)
-                                        : isGroupSelectionMode
-                                            ? handleToggleGroupSelection(group.id)
-                                            : handleOpenStudentGroupDetail(group.id)}
-                                    aria-pressed={isGroupSelectionActive ? isSelected : undefined}
-                                    aria-label={isGroupSelectionActive
+                                    onClick={() => isGroupSelectionMode
+                                        ? handleToggleGroupSelection(group.id)
+                                        : handleOpenStudentGroupDetail(group.id)}
+                                    aria-pressed={isGroupSelectionMode ? isSelected : undefined}
+                                    aria-label={isGroupSelectionMode
                                         ? `${isSelected ? '取消选择' : '选择'}${group.name}`
                                         : `查看${group.name}`}
                                     className="relative flex min-h-[76px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-left [box-shadow:var(--tm-shadow-card)]"
@@ -1326,7 +1155,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                         </span>
                                         <span className="mt-1 block truncate text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">{getGroupMemberSummary(members)}</span>
                                     </span>
-                                    {!isGroupSelectionActive && hasGroupEvaluation && (
+                                    {!isGroupSelectionMode && hasGroupEvaluation && (
                                         <GroupPerformanceMeta
                                             summary={groupPerformance}
                                             orientation="vertical"
@@ -1335,21 +1164,29 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                             className="w-6 shrink-0"
                                         />
                                     )}
-                                    {isGroupSelectionActive && (
+                                    {isGroupSelectionMode && (
                                         <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                                            {isSelected ? <CheckCircleIcon className="h-5 w-5 text-[var(--tm-brand-primary)]" /> : <CircleIcon className="h-5 w-5 text-[var(--tm-border-subtle)]" />}
+                                            {isSelected ? (
+                                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
+                                                    <CheckIcon className="h-3.5 w-3.5 [stroke-width:3]" />
+                                                </span>
+                                            ) : (
+                                                <CircleIcon className="h-5 w-5 text-[var(--tm-border-control)]" />
+                                            )}
                                         </span>
                                     )}
                                 </button>
                             );
                         })}
-                        {isActiveGroupPlanOwnedByCurrentTeacher && !isGroupSelectionActive && (
+                        {isActiveGroupPlanOwnedByCurrentTeacher && !isGroupSelectionMode && (
                             <button
                                 type="button"
                                 onClick={handleStartAddStudentGroup}
-                                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]"
+                                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-card)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)]"
                             >
-                                <PlusIcon className="h-4 w-4" />
+                                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
+                                    <PlusIcon className="h-3.5 w-3.5 [stroke-width:2.5]" />
+                                </span>
                                 添加小组
                             </button>
                         )}
@@ -1360,7 +1197,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                         <button
                             type="button"
                             onClick={handleStartFirstGrouping}
-                            className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-control)]"
+                            className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-control)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-pressed)]"
                         >
                             <PlusIcon className="h-4 w-4" />
                             开始分组
@@ -1371,42 +1208,49 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         </div>
     );
 
+    const sunlitSheetProps = {
+        sheetClassName: 'tm-gold-sheet',
+        themeVariables: classDetailYellowSheetVariables as React.CSSProperties,
+        showHandle: false,
+    } as const;
+    const sunlitPrimaryActionClass = 'flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-pressed)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]';
+
     return (
-        <div className="relative flex h-full flex-col bg-transparent">
-            <div className="class-detail-titlebar-switcher sticky top-0 z-[45] flex h-11 items-center justify-between border-b border-white/40 bg-white/38 px-4 backdrop-blur-md">
-                {onBack || recountTarget ? (
-                    <button onClick={recountTarget ? handleCancelRecount : onBack} aria-label={recountTarget ? '退出重新计数' : '返回班级列表'} className="flex h-10 w-10 -ml-2 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
+        <div
+            className="relative flex h-full flex-col bg-transparent"
+            data-color-theme="yellow"
+            style={classDetailYellowVariables as React.CSSProperties}
+        >
+            <div className="class-detail-titlebar-switcher sticky top-0 z-[45] flex h-11 items-center justify-between bg-[var(--tm-page-plain-header-bg)] px-4">
+                {onBack ? (
+                    <button onClick={onBack} aria-label="返回班级列表" className="flex h-10 w-10 -ml-2 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]">
                         <BackIcon className="h-5 w-5 text-[var(--tm-text-secondary)]" />
                     </button>
                 ) : (
                     <div className="w-10" aria-hidden="true" />
                 )}
-                {recountTarget ? (
-                    <h1 className="text-[15px] font-bold text-[var(--tm-text-primary)]">重新计数</h1>
-                ) : (
-                    <div className="grid w-40 grid-cols-2 text-center text-[15px] font-bold" role="tablist" aria-label="班级成员视图">
+                <div className="grid w-40 grid-cols-2 text-center text-[15px]" role="tablist" aria-label="班级成员视图">
                     <button
                         type="button"
                         role="tab"
                         aria-selected={activeView === 'student'}
                         onClick={() => handleSwitchView('student')}
-                        className={`relative h-11 ${activeView === 'student' ? 'text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
+                        className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] ${activeView === 'student' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
                     >
                         学生
-                        {activeView === 'student' && <span className="absolute bottom-0.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
+                        {activeView === 'student' && <span className="absolute bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
                     </button>
                     <button
                         type="button"
                         role="tab"
                         aria-selected={activeView === 'group'}
                         onClick={() => handleSwitchView('group')}
-                        className={`relative h-11 ${activeView === 'group' ? 'text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
+                        className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] ${activeView === 'group' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
                     >
                         分组
-                        {activeView === 'group' && <span className="absolute bottom-0.5 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
+                        {activeView === 'group' && <span className="absolute bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
                     </button>
-                    </div>
-                )}
+                </div>
                 <div className="w-10" aria-hidden="true" />
             </div>
 
@@ -1417,47 +1261,23 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 </>
             ) : renderGroupView()}
 
-            {recountTarget && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[60] mx-auto max-w-md px-4">
-                    <button
-                        type="button"
-                        onClick={handleOpenRecountConfirmation}
-                        disabled={recountSelectedCount === 0}
-                        className="pointer-events-auto mx-auto flex min-h-[var(--tm-recount-bottom-action-height)] w-full max-w-[var(--tm-recount-bottom-action-max-width)] items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-floating)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)] disabled:[box-shadow:var(--tm-shadow-control)]"
-                    >
-                        {`重新计数（${recountSelectedCount}）`}
-                    </button>
-                </div>
-            )}
-
             <MobileBottomSheet
                 open={Boolean(moreActionTarget)}
                 title="更多操作"
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title="更多操作" onClose={() => setMoreActionTarget(null)} />}
                 onClose={() => setMoreActionTarget(null)}
+                {...sunlitSheetProps}
             >
-                <div className="space-y-1 pb-2">
+                <div className="tm-gold-sheet-body space-y-1 pb-4">
                     {moreActionTarget && (moreActionTarget === 'student' || canConfigureCardDisplay) && (
                         <button
                             type="button"
                             onClick={() => handleOpenCardDisplaySettings(moreActionTarget)}
-                            className="flex min-h-[56px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"
+                            className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]"
                         >
                             <EyeIcon className="h-5 w-5 text-[var(--tm-action-icon-neutral)]" />
                             {moreActionTarget === 'group' ? '小组卡片展示' : '学生卡片展示'}
-                        </button>
-                    )}
-                    {moreActionTarget && (
-                        (moreActionTarget === 'student' && canResetStudentEvaluationCounts)
-                        || (moreActionTarget === 'group' && isActiveGroupPlanOwnedByCurrentTeacher)
-                    ) && (
-                        <button
-                            type="button"
-                            onClick={() => handleStartRecountSelection(moreActionTarget)}
-                            disabled={moreActionTarget === 'student' && activeStudents.length === 0}
-                            className="flex min-h-[56px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] disabled:opacity-50"
-                        >
-                            <RetryIcon className="h-5 w-5 text-[var(--tm-action-icon-neutral)]" />
-                            重新计数
                         </button>
                     )}
                 </div>
@@ -1466,12 +1286,20 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             <MobileBottomSheet
                 open={Boolean(cardDisplayTarget)}
                 title={cardDisplayTarget === 'group' ? '小组卡片展示' : '学生卡片展示'}
+                contentInset="none"
+                header={
+                    <MobileSunlitSheetHeader
+                        title={cardDisplayTarget === 'group' ? '小组卡片展示' : '学生卡片展示'}
+                        onClose={() => setCardDisplayTarget(null)}
+                    />
+                }
                 onClose={() => setCardDisplayTarget(null)}
+                {...sunlitSheetProps}
             >
-                <div className="space-y-[var(--tm-layout-card-gap)] pb-2">
+                <div className="tm-gold-sheet-body space-y-[var(--tm-layout-card-gap)] pb-4">
                     {cardDisplayTarget === 'student' ? (
                         <>
-                            {petSettings.enabled && (
+                            {showUnreleasedStudentCardDisplay && petSettings.enabled && (
                                 <div className="flex min-h-[var(--tm-size-touch)] items-center justify-between gap-3">
                                     <span className="text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]">展示内容</span>
                                     <CompactSegmentedControl shape="subtle" value={showPets ? 'pet' : 'student-info'} items={[{ value: 'student-info', label: '学生' }, { value: 'pet', label: '宠物' }]} onChange={changeStudentView} ariaLabel="学生卡片展示内容" semantics="group" variant="settings" sizing="content" />
@@ -1479,22 +1307,26 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                             )}
                             {!showPets && (
                                 <>
-                                    <CardLevelDisplaySettings
-                                        showLevel={studentCardDisplaySettings.showLevel}
-                                        levelForm={studentCardDisplaySettings.levelForm}
-                                        onChange={({ showLevel, levelForm }) => onUpdateStudentCardDisplaySettings({ ...studentCardDisplaySettings, showLevel, levelForm })}
-                                    />
+                                    {showUnreleasedStudentCardDisplay && (
+                                        <CardLevelDisplaySettings
+                                            showLevel={studentCardDisplaySettings.showLevel}
+                                            levelForm={studentCardDisplaySettings.levelForm}
+                                            onChange={({ showLevel, levelForm }) => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, showLevel, levelForm })}
+                                        />
+                                    )}
                                     <MobileSettingsSwitchRow
                                         shape="subtle"
                                         surface="plain"
                                         label="显示完整学号"
-                                        checked={studentCardDisplaySettings.showFullStudentNo}
-                                        onChange={showFullStudentNo => onUpdateStudentCardDisplaySettings({ ...studentCardDisplaySettings, showFullStudentNo })}
+                                        checked={savedStudentCardDisplaySettings.showFullStudentNo}
+                                        onChange={showFullStudentNo => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, showFullStudentNo })}
                                     />
-                                    <CardEvaluationDisplaySettings
-                                        settings={studentCardDisplaySettings}
-                                        onChange={settings => onUpdateStudentCardDisplaySettings({ ...studentCardDisplaySettings, ...settings })}
-                                    />
+                                    {showUnreleasedStudentCardDisplay && (
+                                        <CardEvaluationDisplaySettings
+                                            settings={studentCardDisplaySettings}
+                                            onChange={settings => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, ...settings })}
+                                        />
+                                    )}
                                 </>
                             )}
                         </>
@@ -1516,40 +1348,14 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             </MobileBottomSheet>
 
             <MobileBottomSheet
-                open={showRecountConfirmation}
-                title="确认重新计数"
-                onClose={resetRecountConfirmation}
-                footerDivider={false}
-                footer={(
-                    <div className="relative">
-                        <MobileActionToast message={recountConfirmationNotice} />
-                        <button type="button" onClick={handleConfirmRecount} disabled={recountCountdown > 0} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-status-negative)] px-4 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">
-                            {recountCountdown > 0 ? `${recountCountdown}秒后可确认` : '确认重新计数'}
-                        </button>
-                    </div>
-                )}
+                open={showGroupPlanSheet}
+                title="切换分组方案"
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title="切换分组方案" onClose={() => setShowGroupPlanSheet(false)} />}
+                onClose={() => setShowGroupPlanSheet(false)}
+                {...sunlitSheetProps}
             >
-                <div className="space-y-4 pb-2">
-                    <p className="text-pretty text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-secondary)]">
-                        重新计数以后，卡片上的数字将清零。已有的评价记录、积分等不受影响。
-                    </p>
-                    <label className="flex min-h-11 select-none items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-primary)]">
-                        <input
-                            type="checkbox"
-                            checked={recountAcknowledged}
-                            onChange={event => handleToggleRecountAcknowledgement(event.target.checked)}
-                            className="sr-only"
-                        />
-                        <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] transition-colors [transition-duration:var(--tm-duration-fast)] ${recountAcknowledged ? 'bg-[var(--tm-brand-primary)]' : 'bg-[var(--tm-bg-surface)]'}`}>
-                            {recountAcknowledged && <CheckIcon className="h-3.5 w-3.5 text-[var(--tm-text-inverse)] [stroke-width:3]" />}
-                        </span>
-                        <span>重置后不可恢复，我已知晓</span>
-                    </label>
-                </div>
-            </MobileBottomSheet>
-
-            <MobileBottomSheet open={showGroupPlanSheet} title="切换分组方案" onClose={() => setShowGroupPlanSheet(false)}>
-                <div className="pb-2">
+                <div className="tm-gold-sheet-body pb-4">
                     <div className="space-y-1">
                         {orderedGroupPlans.map(plan => {
                             const memberCount = new Set(plan.groups.flatMap(group => group.memberIds)).size;
@@ -1567,10 +1373,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                             onSelectionChange(new Set());
                                         }}
                                         aria-pressed={isCurrent}
-                                        className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3 text-left"
+                                        className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]"
                                     >
-                                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${isCurrent ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}>
-                                            {isCurrent && <CheckIcon className="h-3 w-3 text-white [stroke-width:3]" />}
+                                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${isCurrent ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}>
+                                            {isCurrent && <CheckIcon className="h-3 w-3 [stroke-width:3]" />}
                                         </span>
                                         <span className="min-w-0 flex-1">
                                             <span className="block truncate text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{plan.name}</span>
@@ -1578,7 +1384,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                         </span>
                                     </button>
                                     {isOwned && (
-                                        <button type="button" onClick={() => handleOpenGroupPlanActions(plan)} aria-label={`管理${plan.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
+                                        <button type="button" onClick={() => handleOpenGroupPlanActions(plan)} aria-label={`管理${plan.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]">
                                             <MenuIcon className="h-5 w-5" />
                                         </button>
                                     )}
@@ -1586,17 +1392,26 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                             );
                         })}
                     </div>
-                    <button type="button" onClick={groupPlans.length > 0 ? handleStartNewGrouping : handleStartFirstGrouping} className="mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-white"><PlusIcon className="h-4 w-4" /></span>
+                    <button type="button" onClick={groupPlans.length > 0 ? handleStartNewGrouping : handleStartFirstGrouping} className="mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)]">
+                        <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]"><PlusIcon className="h-4 w-4 [stroke-width:2.5]" /></span>
                         {groupPlans.length > 0 ? '新建另一套分组' : '开始分组'}
                     </button>
                 </div>
             </MobileBottomSheet>
 
-            <MobileBottomSheet open={showNewGroupNameSheet} title="新建另一套分组" onClose={handleCloseNewGroupingDetails} footerDivider={false} footer={(
-                <button type="button" onClick={handleCreateNamedGrouping} disabled={!newGroupName.trim() || !newStudentGroupName.trim()} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">选择学生</button>
-            )}>
-                <div className="space-y-4 py-2">
+            <MobileBottomSheet
+                open={showNewGroupNameSheet}
+                title="新建另一套分组"
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title="新建另一套分组" onClose={handleCloseNewGroupingDetails} />}
+                onClose={handleCloseNewGroupingDetails}
+                footerDivider={false}
+                {...sunlitSheetProps}
+                footer={(
+                    <button type="button" onClick={handleCreateNamedGrouping} disabled={!newGroupName.trim() || !newStudentGroupName.trim()} className={sunlitPrimaryActionClass}>选择学生</button>
+                )}
+            >
+                <div className="tm-gold-sheet-body space-y-4 pb-2">
                     <label className="block">
                         <span className="mb-2 block text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">分组方案名称</span>
                         <input value={newGroupName} onChange={event => setNewGroupName(event.target.value)} maxLength={20} placeholder="例如：数学分组" aria-label="分组方案名称" className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-input-text)] outline-none placeholder:text-[var(--tm-input-placeholder)]" />
@@ -1611,13 +1426,16 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             <MobileBottomSheet
                 open={showNewStudentGroupNameSheet && addStudentGroupStep === 'name'}
                 title="添加小组"
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title="添加小组" onClose={handleCloseStudentGroupNameSheet} />}
                 onClose={handleCloseStudentGroupNameSheet}
                 footerDivider={false}
+                {...sunlitSheetProps}
                 footer={(
-                    <button type="button" onClick={handleConfirmStudentGroupName} disabled={!newStudentGroupName.trim()} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">选择学生</button>
+                    <button type="button" onClick={handleConfirmStudentGroupName} disabled={!newStudentGroupName.trim()} className={sunlitPrimaryActionClass}>选择学生</button>
                 )}
             >
-                <label className="block py-2">
+                <label className="tm-gold-sheet-body block pb-2">
                     <span className="mb-2 block text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">小组名称</span>
                     <input value={newStudentGroupName} onChange={event => setNewStudentGroupName(event.target.value)} maxLength={20} placeholder="例如：语文1组" aria-label="小组名称" className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-input-text)] outline-none placeholder:text-[var(--tm-input-placeholder)]" />
                 </label>
@@ -1646,10 +1464,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 ) : undefined}
                 emptyImageSrc={draftSearchQuery.trim() ? ASSETS.DEFAULT_STATE.MAGNIFIER : ASSETS.DEFAULT_STATE.CHAIR}
                 emptyTitle={draftSearchQuery.trim() ? '没有匹配的学生' : groupEditor?.mode === 'add-group' && addGroupShowOnlyUngrouped ? '没有未分组学生' : '暂无学生'}
+                {...sunlitSheetProps}
                 footer={(
                     <div className="relative">
                         <MobileActionToast message={studentSelectionMoveNotice} />
-                        <button type="button" onClick={handleFinishGrouping} disabled={!draftActiveGroup?.memberIds.length} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">
+                        <button type="button" onClick={handleFinishGrouping} disabled={!draftActiveGroup?.memberIds.length} className={sunlitPrimaryActionClass}>
                             {draftActiveGroup?.memberIds.length
                                 ? `完成（${draftActiveGroup.memberIds.length}人${addGroupMovedStudentCount > 0 ? `，含移动${addGroupMovedStudentCount}人` : ''}）`
                                 : '完成'}
@@ -1666,6 +1485,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 contentTone="plain"
                 footerDivider={false}
                 onClose={handleCloseStudentGroupDetail}
+                {...sunlitSheetProps}
                 header={(
                     <header className="flex h-14 shrink-0 items-center px-2">
                         {groupDetailMode === 'settings' ? (
@@ -1673,11 +1493,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                 <button type="button" onClick={handleBackToStudentGroupDetail} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]" aria-label="返回小组详情">
                                     <BackIcon className="h-5 w-5" />
                                 </button>
-                                <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">小组设置</h2>
+                                <h2 className="min-w-0 flex-1 truncate text-[17px] font-bold text-[var(--tm-text-primary)]">小组设置</h2>
                             </>
                         ) : (
-                            <div className="min-w-0 flex-1 pl-2">
-                                <h2 className="truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">小组详情</h2>
+                            <div className="min-w-0 flex-1 pl-3">
+                                <h2 className="truncate text-[18px] font-bold text-[var(--tm-text-primary)]">小组详情</h2>
                             </div>
                         )}
                         <div className="flex shrink-0 items-center">
@@ -1688,11 +1508,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     </header>
                 )}
                 footer={groupDetailMode === 'settings' ? (
-                    <button type="button" onClick={handleSaveStudentGroupSettings} disabled={!renameStudentGroupName.trim()} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">
+                    <button type="button" onClick={handleSaveStudentGroupSettings} disabled={!renameStudentGroupName.trim()} className={sunlitPrimaryActionClass}>
                         保存
                     </button>
                 ) : isActiveGroupPlanOwnedByCurrentTeacher ? (
-                    <button type="button" onClick={handleStartAdjustStudentGroup} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)]">
+                    <button type="button" onClick={handleStartAdjustStudentGroup} className={sunlitPrimaryActionClass}>
                         调整学生
                     </button>
                 ) : undefined}
@@ -1795,33 +1615,50 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 )}
                 emptyImageSrc={adjustStudentGroupSearchQuery.trim() ? ASSETS.DEFAULT_STATE.MAGNIFIER : ASSETS.DEFAULT_STATE.CHAIR}
                 emptyTitle={adjustStudentGroupSearchQuery.trim() ? '没有匹配的学生' : adjustStudentGroupShowOnlyUngrouped ? '没有未分组学生' : '暂无学生'}
+                {...sunlitSheetProps}
                 footer={(
                     <div className="relative">
                         <MobileActionToast message={studentSelectionMoveNotice} />
-                        <button type="button" onClick={handleSaveAdjustStudentGroup} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)]">
+                        <button type="button" onClick={handleSaveAdjustStudentGroup} className={sunlitPrimaryActionClass}>
                             {`保存（${adjustStudentGroupMemberIds.size}人${adjustStudentGroupMovedStudentCount > 0 ? `，含移动${adjustStudentGroupMovedStudentCount}人` : ''}）`}
                         </button>
                     </div>
                 )}
             />
 
-            <MobileBottomSheet open={Boolean(groupPlanActionTarget)} title={groupPlanActionTarget?.name || '分组管理'} onClose={() => setGroupPlanActionTarget(null)}>
-                <div className="space-y-1 pb-2">
-                    <button type="button" onClick={handleStartRenameGroupPlan} className="flex min-h-[56px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">
+            <MobileBottomSheet
+                open={Boolean(groupPlanActionTarget)}
+                title={groupPlanActionTarget?.name || '分组管理'}
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title={groupPlanActionTarget?.name || '分组管理'} onClose={() => setGroupPlanActionTarget(null)} />}
+                onClose={() => setGroupPlanActionTarget(null)}
+                {...sunlitSheetProps}
+            >
+                <div className="tm-gold-sheet-body space-y-1 pb-4">
+                    <button type="button" onClick={handleStartRenameGroupPlan} className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]">
                         <EditIcon className="h-5 w-5 text-[var(--tm-action-icon-neutral)]" />
                         重命名
                     </button>
-                    <button type="button" onClick={handleRequestDeleteGroupPlan} className="flex min-h-[56px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative)]">
+                    <button type="button" onClick={handleRequestDeleteGroupPlan} className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-status-negative-soft)]">
                         <DeleteIcon className="h-5 w-5 text-[var(--tm-action-icon-danger)]" />
                         删除这套分组
                     </button>
                 </div>
             </MobileBottomSheet>
 
-            <MobileBottomSheet open={Boolean(renameGroupPlanTarget)} title="重命名分组" onClose={() => setRenameGroupPlanTarget(null)} footerDivider={false} footer={(
-                <button type="button" onClick={handleConfirmRenameGroupPlan} disabled={!renameGroupPlanName.trim()} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">保存</button>
-            )}>
-                <label className="block py-2">
+            <MobileBottomSheet
+                open={Boolean(renameGroupPlanTarget)}
+                title="重命名分组"
+                contentInset="none"
+                header={<MobileSunlitSheetHeader title="重命名分组" onClose={() => setRenameGroupPlanTarget(null)} />}
+                onClose={() => setRenameGroupPlanTarget(null)}
+                footerDivider={false}
+                {...sunlitSheetProps}
+                footer={(
+                    <button type="button" onClick={handleConfirmRenameGroupPlan} disabled={!renameGroupPlanName.trim()} className={sunlitPrimaryActionClass}>保存</button>
+                )}
+            >
+                <label className="tm-gold-sheet-body block pb-2">
                     <span className="mb-2 block text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">分组名称</span>
                     <input value={renameGroupPlanName} onChange={event => setRenameGroupPlanName(event.target.value)} maxLength={20} aria-label="新的分组名称" className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-input-text)] outline-none" />
                 </label>
@@ -1833,8 +1670,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 description={`其中的${deleteGroupPlanTarget?.groups.length || 0}个小组将一起删除，学生信息不会受到影响。`}
                 confirmLabel="确认删除"
                 tone="danger"
+                header={<MobileSunlitSheetHeader title={`删除“${deleteGroupPlanTarget?.name || ''}”？`} onClose={() => setDeleteGroupPlanTarget(null)} />}
                 onClose={() => setDeleteGroupPlanTarget(null)}
                 onConfirm={handleConfirmDeleteGroupPlan}
+                {...sunlitSheetProps}
             />
 
             <MobileConfirmSheet shape="subtle"
@@ -1843,8 +1682,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 description={`组内${dissolveStudentGroupTarget?.memberIds.length || 0}名学生将变为未分组，学生信息不会删除。`}
                 confirmLabel="确认解散"
                 tone="danger"
+                header={<MobileSunlitSheetHeader title={`解散“${dissolveStudentGroupTarget?.name || ''}”？`} onClose={() => setDissolveStudentGroupTargetId(null)} />}
                 onClose={() => setDissolveStudentGroupTargetId(null)}
                 onConfirm={handleConfirmDissolveStudentGroup}
+                {...sunlitSheetProps}
             />
 
             <MobileConfirmSheet shape="subtle"
@@ -1853,11 +1694,25 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 description="已完成的分组内容不会保存。"
                 confirmLabel="放弃创建"
                 tone="danger"
+                header={<MobileSunlitSheetHeader title="放弃本次创建？" onClose={handleCloseDiscardGroupingConfirm} />}
                 onClose={handleCloseDiscardGroupingConfirm}
                 onConfirm={handleConfirmDiscardGrouping}
+                {...sunlitSheetProps}
             />
 
-            <MobileConfirmSheet open={showPetClaim && petSettings.enabled && petSettings.claimMethod === 'teacher'} shape="subtle" title="在本班开启AI宠物" description="学校已开启AI宠物。AI将结合每位学生的画像、评价记录等信息，生成专属宠物。领取后，本班所有学生将获得初始蛋；从领取时起，新增评价将影响宠物的成长与进化。是否在本班使用？" errorMessage={petClaimError} cancelLabel="暂不使用" confirmLabel="领取初始蛋" onClose={() => setShowPetClaim(false)} onConfirm={confirmPetClaim} />
+            <MobileConfirmSheet
+                open={showPetClaim && petSettings.enabled && petSettings.claimMethod === 'teacher'}
+                shape="subtle"
+                title="在本班开启AI宠物"
+                description="学校已开启AI宠物。AI将结合每位学生的画像、评价记录等信息，生成专属宠物。领取后，本班所有学生将获得初始蛋；从领取时起，新增评价将影响宠物的成长与进化。是否在本班使用？"
+                errorMessage={petClaimError}
+                cancelLabel="暂不使用"
+                confirmLabel="领取初始蛋"
+                header={<MobileSunlitSheetHeader title="在本班开启AI宠物" onClose={() => setShowPetClaim(false)} />}
+                onClose={() => setShowPetClaim(false)}
+                onConfirm={confirmPetClaim}
+                {...sunlitSheetProps}
+            />
             <MobileToast message={petNotice || groupingToastMessage} />
 
         </div>

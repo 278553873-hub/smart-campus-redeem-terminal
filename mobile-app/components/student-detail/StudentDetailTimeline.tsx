@@ -14,6 +14,11 @@ interface StudentDetailTimelineProps {
 
 const monthLabel = (value: string) => `${Number(value.slice(5, 7))}月`;
 
+const formatTimelineDelta = (delta: number) => {
+    const clean = Number(delta.toFixed(10));
+    return clean > 0 ? `+${clean}` : String(clean);
+};
+
 export default function StudentDetailTimeline({
     records,
     term,
@@ -41,6 +46,8 @@ export default function StudentDetailTimeline({
                     {recentRecords.map(record => {
                         const date = getStudentEvaluationDate(record);
                         const photo = record.images?.[0];
+                        const scoreDelta = Number.isFinite(record.scoreChange) ? record.scoreChange : 0;
+                        const hasScoreDelta = scoreDelta !== 0;
                         return (
                             <li key={record.id}>
                                 <button type="button" className="student-detail-timeline-row" onClick={() => onOpenRecord(record)}>
@@ -51,7 +58,17 @@ export default function StudentDetailTimeline({
                                     </time>
                                     <span className="student-detail-timeline-copy">
                                         <span className="student-detail-timeline-text">{record.description || record.aiComment}</span>
-                                        <span className="student-detail-timeline-author">{record.teacherName || record.guardianRelation}</span>
+                                        <span className="student-detail-timeline-meta">
+                                            <span className="student-detail-timeline-author">{record.teacherName || record.guardianRelation}</span>
+                                            {hasScoreDelta && (
+                                                <span
+                                                    className={`student-detail-timeline-score ${scoreDelta > 0 ? 'is-positive' : 'is-negative'}`}
+                                                    aria-label={`${scoreDelta > 0 ? '加' : '扣'}${Math.abs(scoreDelta)}分`}
+                                                >
+                                                    {formatTimelineDelta(scoreDelta)}
+                                                </span>
+                                            )}
+                                        </span>
                                     </span>
                                     {photo && <img className="student-detail-timeline-media" src={photo} alt="" loading="lazy" />}
                                 </button>

@@ -61,11 +61,6 @@ import {
   createDemoGroupPerformanceSummary,
   type GroupPerformanceSummary,
 } from '../mobile-app/domain/groupPerformance';
-import {
-  createEvaluationCountCheckpoint,
-  getEvaluationCountsSinceCheckpoint,
-  type EvaluationCountCheckpoint,
-} from '../mobile-app/domain/evaluationCountCheckpoint';
 import type {
   GroupCardDisplaySettings,
   StudentCardDisplaySettings,
@@ -501,13 +496,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     }
     setStudentCardDisplaySettings(current => ({ ...current, ...updates }));
   };
-  const [studentCountCheckpoints, setStudentCountCheckpoints] = useState<Record<string, EvaluationCountCheckpoint>>({});
-  const [groupCountCheckpoints, setGroupCountCheckpoints] = useState<Record<string, EvaluationCountCheckpoint>>({});
-  const [recountTarget, setRecountTarget] = useState<'student' | 'group' | null>(null);
-  const [recountSelectedIds, setRecountSelectedIds] = useState<Set<string>>(new Set());
-  const [recountConfirmationOpen, setRecountConfirmationOpen] = useState(false);
-  const [recountAcknowledged, setRecountAcknowledged] = useState(false);
-  const [recountCountdown, setRecountCountdown] = useState(5);
   const [filterType, setFilterType] = useState<'none' | 'initial' | 'surname'>('none');
   const [filterValue, setFilterValue] = useState<string | null>(null);
   const [filterGender, setFilterGender] = useState<'all' | 'male' | 'female'>('all');
@@ -626,10 +614,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     } catch { setToastMsg('宠物成长记录保存失败，请重试'); }
   };
 
-  const getStudentPerformance = (student: StudentData) => getEvaluationCountsSinceCheckpoint(
-    getBaseStudentPerformance(student),
-    studentCountCheckpoints[student.id],
-  );
+  const getStudentPerformance = (student: StudentData) => getBaseStudentPerformance(student);
 
   const getStudentLevelScore = (
     student: StudentData,
@@ -647,13 +632,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     score: getStudentLevelScore(student, getBaseStudentPerformance(student)),
   }))) : null;
 
-  const getBaseGroupPerformance = (groupId: string) => performanceByGroupId[groupId]
+  const getGroupPerformance = (groupId: string) => performanceByGroupId[groupId]
     ?? createDemoGroupPerformanceSummary(groupId);
-
-  const getGroupPerformance = (groupId: string) => getEvaluationCountsSinceCheckpoint(
-    getBaseGroupPerformance(groupId),
-    groupCountCheckpoints[groupId],
-  );
 
   const updateStudentPerformance = (
     studentIds: string[],
@@ -831,7 +811,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     const nextPlans = GENERATE_MOCK_GROUP_PLANS(currentClass, students);
     setGroupPlans(nextPlans);
     setSelectedGroupPlanId(nextPlans[0]?.id ?? null);
-    setGroupCountCheckpoints({});
     setPerformanceByGroupId({});
     setGroupDrawerMode(null);
     setGroupDrawerTargetId(null);
@@ -867,19 +846,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     if (filterGender !== 'all') result = result.filter(s => s.gender === filterGender);
     return result;
   }, [students, filterType, filterValue, filterGender]);
-
-  const isStudentRecountSelection = recountTarget === 'student';
-  const isGroupRecountSelection = recountTarget === 'group';
-  const isRecountSelection = recountTarget !== null;
-  const recountSelectedStudents = useMemo(
-    () => students.filter(student => recountSelectedIds.has(student.id)),
-    [students, recountSelectedIds]
-  );
-  const recountSelectedGroups = useMemo(
-    () => groups.filter(group => recountSelectedIds.has(group.id)),
-    [groups, recountSelectedIds]
-  );
-  const recountSelectedCount = isGroupRecountSelection ? recountSelectedGroups.length : recountSelectedStudents.length;
 
   const visibleGroupEditorStudents = useMemo(() => {
     const query = groupMemberSearch.trim().replace(/\s+/g, '').toLowerCase();
@@ -999,14 +965,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     setRandomCount(prev => Math.min(prev, maxRandomSelectableCount));
   }, [maxRandomSelectableCount]);
 
-  useEffect(() => {
-    if (!recountConfirmationOpen || recountCountdown <= 0) return;
-    const timer = window.setInterval(() => {
-      setRecountCountdown(current => Math.max(0, current - 1));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [recountConfirmationOpen, recountCountdown]);
-
   const groupedSurnameIndexes = useMemo(() => {
     const groups: Record<string, string[]> = {};
     students.forEach(s => {
@@ -1020,95 +978,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     setFilterType('none');
     setFilterValue(null);
     setFilterGender('all');
-  };
-
-  const openRecountConfirmation = () => {
-    if (recountSelectedCount === 0) return;
-    setRecountAcknowledged(false);
-    setRecountCountdown(5);
-    setRecountConfirmationOpen(true);
-  };
-
-  const startRecountSelection = (target: 'student' | 'group') => {
-    if (target === 'group' && !isActiveGroupPlanOwnedByCurrentTeacher) return;
-    setIsMoreActionsOpen(false);
-    setIsSidebarOpen(false);
-    resetFilters();
-    setStudentCardView('student-info');
-    setViewMode(target);
-    setIsMultiSelect(false);
-    setSelectedIds([]);
-    setRecountTarget(target);
-    setRecountSelectedIds(new Set());
-    closeRecountConfirmation();
-  };
-
-  const closeRecountConfirmation = () => {
-    setRecountConfirmationOpen(false);
-    setRecountAcknowledged(false);
-    setRecountCountdown(5);
-  };
-
-  const cancelRecountSelection = () => {
-    setRecountTarget(null);
-    setRecountSelectedIds(new Set());
-    closeRecountConfirmation();
-  };
-
-  const toggleRecountItem = (itemId: string) => {
-    setRecountSelectedIds(previous => {
-      const next = new Set(previous);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
-  };
-
-  const toggleAllRecountItems = () => {
-    const visibleIds = recountTarget === 'group'
-      ? groups.map(group => group.id)
-      : filteredStudents.map(student => student.id);
-    const allSelected = visibleIds.length > 0 && visibleIds.every(id => recountSelectedIds.has(id));
-    setRecountSelectedIds(previous => {
-      const next = new Set(previous);
-      visibleIds.forEach(id => {
-        if (allSelected) next.delete(id);
-        else next.add(id);
-      });
-      return next;
-    });
-  };
-
-  const confirmRecount = () => {
-    if (recountCountdown > 0 || !recountAcknowledged) {
-      setToastMsg('请等待倒计时结束并勾选“我已知晓”');
-      window.setTimeout(() => setToastMsg(null), 2600);
-      return;
-    }
-
-    const resetAt = new Date().toISOString();
-    if (recountTarget === 'group') {
-      setGroupCountCheckpoints(previous => {
-        const next = { ...previous };
-        recountSelectedGroups.forEach(group => {
-          next[group.id] = createEvaluationCountCheckpoint(getBaseGroupPerformance(group.id), resetAt);
-        });
-        return next;
-      });
-    } else {
-      setStudentCountCheckpoints(previous => {
-        const next = { ...previous };
-        recountSelectedStudents.forEach(student => {
-          next[student.id] = createEvaluationCountCheckpoint(getBaseStudentPerformance(student), resetAt);
-        });
-        return next;
-      });
-    }
-    const selectedCount = recountSelectedCount;
-    const targetLabel = recountTarget === 'group' ? '个小组' : '名学生';
-    cancelRecountSelection();
-    setToastMsg(`${selectedCount}${targetLabel}已从现在开始重新计数`);
-    window.setTimeout(() => setToastMsg(null), 3200);
   };
 
   const closeGroupDrawer = () => {
@@ -1704,14 +1573,12 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   };
 
   const handleCardClick = (student: StudentData) => {
-    if (isStudentRecountSelection) toggleRecountItem(student.id);
-    else if (isMultiSelect) setSelectedIds(p => p.includes(student.id) ? p.filter(i => i !== student.id) : [...p, student.id]);
+    if (isMultiSelect) setSelectedIds(p => p.includes(student.id) ? p.filter(i => i !== student.id) : [...p, student.id]);
     else { setEvalGroup(null); setEvalStudent(student); setEvaluationModalOpen(true); setEvalTab('positive'); setIsManagerMode(false); }
   };
 
   const handleGroupCardClick = (group: GroupData) => {
-    if (isGroupRecountSelection) toggleRecountItem(group.id);
-    else if (isMultiSelect) setSelectedIds(p => p.includes(group.id) ? p.filter(i => i !== group.id) : [...p, group.id]);
+    if (isMultiSelect) setSelectedIds(p => p.includes(group.id) ? p.filter(i => i !== group.id) : [...p, group.id]);
     else {
       setEvalGroup(group);
       openGroupDetail(group);
@@ -1871,7 +1738,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                   setCurrentClass(cls);
                   setIsClassMenuOpen(false);
                   setSelectedIds([]);
-                  cancelRecountSelection();
                   setIsGroupPlanMenuOpen(false);
                   resetFilters();
                 }}
@@ -1899,18 +1765,16 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         aria-label="学生或小组视图"
         className="classroom-segment-track inline-flex border border-slate-200 bg-white/85 p-1 shadow-sm backdrop-blur-md">
       <button
-        onClick={() => { if (isRecountSelection) return; setViewMode('student'); setSelectedIds([]); setIsMultiSelect(false); setIsGroupPlanMenuOpen(false); }}
+        onClick={() => { setViewMode('student'); setSelectedIds([]); setIsMultiSelect(false); setIsGroupPlanMenuOpen(false); }}
         aria-pressed={viewMode === 'student'}
-        disabled={isRecountSelection}
         className={`classroom-segment-option flex items-center gap-2 px-8 font-black transition-all ${viewMode === 'student' ? 'text-white' : 'text-slate-400 hover:text-slate-600'}`}
         style={{ height: pageControls.shell.viewSwitcherHeight, fontSize: pageControls.shell.viewSwitcherFontSize }}
       >
         <User size={pageControls.shell.viewSwitcherIconSize} strokeWidth={2.5} />学生
       </button>
       <button
-        onClick={() => { if (isRecountSelection) return; setViewMode('group'); setSelectedIds([]); setIsMultiSelect(false); setIsSidebarOpen(false); resetFilters(); }}
+        onClick={() => { setViewMode('group'); setSelectedIds([]); setIsMultiSelect(false); setIsSidebarOpen(false); resetFilters(); }}
         aria-pressed={viewMode === 'group'}
-        disabled={isRecountSelection}
         className={`classroom-segment-option flex items-center gap-2 px-8 font-black transition-all ${viewMode === 'group' ? 'text-white' : 'text-slate-400 hover:text-slate-600'}`}
         style={{ height: pageControls.shell.viewSwitcherHeight, fontSize: pageControls.shell.viewSwitcherFontSize }}
       >
@@ -1921,23 +1785,12 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
   const modeUtilityControl = (
     <div className="flex items-center gap-2">
-      {isRecountSelection && (
-        <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 text-blue-700 shadow-sm" style={{ minHeight: pageControls.toolbar.height, maxWidth: pageControls.toolbar.utilityMinWidth + 112 }} role="status" aria-live="polite">
-          <RotateCcw size={pageControls.toolbar.iconSize} strokeWidth={2.5} className="shrink-0" />
-          <span className="shrink-0 font-bold" style={{ fontSize: pageControls.toolbar.fontSize }}>重新计数</span>
-          <span className="truncate font-medium text-blue-600" style={{ fontSize: pageControls.toolbar.countFontSize }}>
-            {recountSelectedCount > 0
-              ? `已选${recountSelectedCount}${isGroupRecountSelection ? '个小组' : '名学生'}`
-              : `请选择${isGroupRecountSelection ? '小组' : '学生'}卡片`}
-          </span>
-        </div>
-      )}
-      {!isRecountSelection && !isSidebarOpen && viewMode === 'student' && (
+      {!isSidebarOpen && viewMode === 'student' && (
         <button onClick={() => setIsSidebarOpen(true)} className="classroom-control flex items-center justify-center gap-2 border border-slate-200 bg-white px-6 text-slate-500 shadow-sm hover:text-blue-600 hover:border-blue-400 transition-all active:scale-95" style={{ minWidth: pageControls.toolbar.utilityMinWidth, height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>
           <Search size={pageControls.toolbar.iconSize} /><span className="font-black tracking-tight">快速定位学生</span>
         </button>
       )}
-      {viewMode === 'group' && !isRecountSelection && (
+      {viewMode === 'group' && (
         <div className="relative">
           {isGroupPlanMenuOpen && <div className="fixed inset-0 z-[60]" onClick={() => setIsGroupPlanMenuOpen(false)} />}
           <button
@@ -2041,7 +1894,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       {((isSidebarOpen && viewMode === 'student') || (!isSidebarOpen && viewMode !== 'student' && viewMode !== 'group')) && (
         <div className="shrink-0" style={{ minWidth: viewMode === 'group' ? pageControls.toolbar.groupPlanMinWidth : pageControls.toolbar.utilityMinWidth, height: pageControls.toolbar.height }} />
       )}
-      {!isRecountSelection && <button
+      <button
         type="button"
         onClick={() => setIsMoreActionsOpen(true)}
         aria-label="更多操作"
@@ -2051,11 +1904,11 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         style={{ width: pageControls.toolbar.menuButtonSize, height: pageControls.toolbar.menuButtonSize }}
       >
         <MoreHorizontal size={pageControls.toolbar.iconSize} strokeWidth={2.5} />
-      </button>}
+      </button>
     </div>
   );
 
-  const displayModeControl = !isRecountSelection ? (
+  const displayModeControl = (
     <div className="flex min-w-0 items-center gap-2 text-slate-500" style={{ fontSize: pageControls.toolbar.fontSize }}>
       <Monitor size={pageControls.toolbar.iconSize} className="shrink-0 text-blue-500" aria-hidden="true" />
       <PreviewSegmentTrack
@@ -2081,7 +1934,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         ))}
       </PreviewSegmentTrack>
     </div>
-  ) : null;
+  );
 
   const showPageVoiceButton = !evaluationModalOpen && !groupDrawerMode && !randomModalOpen && !historyOpen && !classHonorOpen;
   return (
@@ -2162,8 +2015,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                         levelNetScore={getStudentLevelScore(student, performance)}
                         displaySettings={studentCardDisplaySettings}
                         layout={classroomDisplay.studentCard}
-                        selected={isRecountSelection ? recountSelectedIds.has(student.id) : selectedIds.includes(student.id)}
-                        isSelectable={isRecountSelection || isMultiSelect}
+                        selected={selectedIds.includes(student.id)}
+                        isSelectable={isMultiSelect}
                         isFocused={isFocused}
                         onClick={() => handleCardClick(student)}
                       />
@@ -2178,13 +2031,13 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                             performance={getGroupPerformance(group.id)}
                             displaySettings={groupCardDisplaySettings}
                             layout={classroomDisplay.groupCard}
-                            selected={isGroupRecountSelection ? recountSelectedIds.has(group.id) : selectedIds.includes(group.id)}
-                            isSelectable={isGroupRecountSelection || isMultiSelect}
+                            selected={selectedIds.includes(group.id)}
+                            isSelectable={isMultiSelect}
                             onClick={() => handleGroupCardClick(group)}
                           />
                         </div>
                       ))}
-                      {isActiveGroupPlanOwnedByCurrentTeacher && !isMultiSelect && !isRecountSelection && (
+                      {isActiveGroupPlanOwnedByCurrentTeacher && !isMultiSelect && (
                         <div>
                           <button
                             type="button"
@@ -2441,45 +2294,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                 </div>}
               </div>
             </section>
-
-            {(viewMode === 'student' || isActiveGroupPlanOwnedByCurrentTeacher) && <section className="mt-8">
-              <div className="mb-3 flex items-center gap-2 font-bold text-slate-600" style={{ fontSize: classroomDisplay.moreActions.sectionTitleFontSize }}>
-                <RotateCcw size={classroomDisplay.moreActions.iconSize} /> 统计数据
-              </div>
-              <button type="button" onClick={() => startRecountSelection(viewMode)} className="classroom-control flex w-full items-center justify-between border border-slate-200 bg-white px-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
-                <span>
-                  <span className="block font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>重新计数</span>
-                  <span className="mt-1 block font-medium text-slate-400" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>从现在开始重新统计表扬次数和待改进次数</span>
-                </span>
-                <ChevronRight size={18} className="text-slate-300" />
-              </button>
-            </section>}
           </div>
         </GroupDrawerBody>
       </Drawer>
-
-      {recountConfirmationOpen && (
-        <div className="absolute inset-0 z-[10010] flex items-center justify-center px-6">
-          <button type="button" aria-label="关闭重新计数确认" className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={closeRecountConfirmation} />
-          <div role="dialog" aria-modal="true" aria-label="确认重新计数" className="relative w-full rounded-3xl bg-white shadow-[0_30px_90px_rgba(15,23,42,0.24)]" style={{ maxWidth: `min(600px, calc(100vw - 32px))`, padding: classroomDisplay.modal.buttonHeight - 12 }}>
-            <div className="flex items-start gap-3">
-              <div className="flex shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600" style={{ width: classroomDisplay.modal.buttonHeight, height: classroomDisplay.modal.buttonHeight }}><RotateCcw size={classroomDisplay.modal.iconSize} /></div>
-              <div>
-                <h3 className="font-black text-slate-800" style={{ fontSize: classroomDisplay.modal.titleFontSize }}>确认重新计数</h3>
-                <p className="mt-2 font-medium leading-6 text-slate-500" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>已选择 {recountSelectedCount} {recountTarget === 'group' ? '个小组' : '名学生'}。重新计数后，表扬次数和待改进次数从 0 开始，已有评价记录和积分不受影响。</p>
-              </div>
-            </div>
-            <label className="mt-5 flex cursor-pointer select-none items-center gap-3 rounded-xl bg-slate-50 px-3 font-bold text-slate-700" style={{ minHeight: classroomDisplay.modal.buttonHeight + 4, fontSize: classroomDisplay.modal.bodyFontSize }}>
-              <input type="checkbox" checked={recountAcknowledged} onChange={event => setRecountAcknowledged(event.target.checked)} className="accent-blue-600" style={{ width: classroomDisplay.modal.iconSize - 4, height: classroomDisplay.modal.iconSize - 4 }} />
-              <span>重置后不可恢复，我已知晓</span>
-            </label>
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button type="button" onClick={closeRecountConfirmation} className="classroom-control px-5 font-bold text-slate-500 hover:bg-slate-50" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>取消</button>
-              <button type="button" onClick={confirmRecount} disabled={recountCountdown > 0 || !recountAcknowledged} className="classroom-control bg-rose-500 px-5 font-bold text-white shadow-sm transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>{recountCountdown > 0 ? `${recountCountdown}秒后可确认` : '确认重新计数'}</button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <Modal visible={petClaimOpen && petSettings.enabled && petSettings.claimMethod === 'teacher'} title="在本班开启AI宠物" okText="领取初始蛋" cancelText="暂不使用" onCancel={() => setPetClaimOpen(false)} onOk={confirmClassPetClaim} style={{ width: formModalWidth }} unmountOnExit>
         <p className="leading-relaxed text-slate-600" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>学校已开启AI宠物。AI将结合每位学生的画像、评价记录等信息，生成专属宠物。领取后，本班所有学生将获得初始蛋；从领取时起，新增评价将影响宠物的成长与进化。是否在本班使用？</p>
@@ -3120,48 +2937,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
       <footer className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-slate-100 bg-white px-6 z-50 lg:px-10" style={{ paddingTop: pageControls.layout.footerPadding, paddingBottom: pageControls.layout.footerPadding }}>
         <div className="min-w-0 justify-self-start">
-          {!isMultiSelect && !isRecountSelection && displayModeControl}
+          {!isMultiSelect && displayModeControl}
         </div>
-        {isRecountSelection ? (
-          <div className="flex min-w-0 items-center justify-self-center gap-4">
-            <div className="classroom-control-panel flex items-center gap-3 bg-slate-100 p-1 shadow-inner">
-              <button
-                type="button"
-                onClick={toggleAllRecountItems}
-                disabled={(isGroupRecountSelection ? groups : filteredStudents).length === 0}
-                className="classroom-control flex items-center gap-2 border border-slate-100 bg-white px-6 py-2 font-black text-slate-600 shadow-sm transition-all hover:text-blue-600 disabled:cursor-not-allowed disabled:text-slate-300"
-                style={{ minHeight: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}
-              >
-                <Check size={pageControls.toolbar.iconSize} strokeWidth={3} />
-                {(isGroupRecountSelection ? groups : filteredStudents).length > 0
-                  && (isGroupRecountSelection ? groups : filteredStudents).every(item => recountSelectedIds.has(item.id))
-                  ? '清空'
-                  : '全选'}
-              </button>
-              <div className="w-px bg-slate-200" style={{ height: Math.max(24, pageControls.toolbar.iconSize + 6) }} />
-              <button
-                type="button"
-                onClick={openRecountConfirmation}
-                disabled={recountSelectedCount === 0}
-                className="classroom-control flex items-center gap-2 bg-blue-600 px-8 py-2 font-black text-white shadow-lg transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none"
-                style={{ minHeight: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}
-              >
-                {recountSelectedCount > 0
-                  ? `重新计数（${recountSelectedCount}）`
-                  : `请选择${isGroupRecountSelection ? '小组' : '学生'}`}
-              </button>
-              <div className="w-px bg-slate-200" style={{ height: Math.max(24, pageControls.toolbar.iconSize + 6) }} />
-              <button
-                type="button"
-                onClick={cancelRecountSelection}
-                className="classroom-control flex items-center gap-2 border border-slate-100 bg-white px-6 py-2 font-black text-slate-500 shadow-sm transition-all hover:text-rose-500"
-                style={{ minHeight: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}
-              >
-                <X size={pageControls.toolbar.iconSize} strokeWidth={2.5} />取消
-              </button>
-            </div>
-          </div>
-        ) : isMultiSelect ? (
+        {isMultiSelect ? (
           <div className="flex min-w-0 items-center justify-self-center gap-4">
             <div className="classroom-control-panel flex items-center bg-slate-100 p-1 gap-2 shadow-inner">
               <button
@@ -3276,7 +3054,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         )}
 
         <div className="min-w-0 justify-self-end">
-          {!isMultiSelect && !isRecountSelection && (
+          {!isMultiSelect && (
             <button
               onClick={() => setHistoryOpen(true)}
               className="group flex flex-col items-center justify-center gap-1 text-slate-600 transition-all hover:text-blue-700 active:scale-95"

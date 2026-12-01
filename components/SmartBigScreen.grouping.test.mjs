@@ -10,7 +10,6 @@ const requireText = (text, message) => assert.ok(source.includes(text), message)
 requireText('studentGroupAvatarOptions', 'PC小组卡片与设置应复用手机端的系统头像目录');
 requireText('getGroupCardDisplaySettings', 'PC小组卡片应复用统一展示设置');
 requireText('createDemoGroupPerformanceSummary', 'PC小组卡片应接入小组统计摘要');
-requireText('groupCountCheckpoints', 'PC小组重新计数应维护独立统计起点');
 requireText("const [groupPlans, setGroupPlans] = useState<GroupPlan[]>", '分组方案应为可编辑状态，不应继续使用只读派生数据');
 requireText('isActiveGroupPlanOwnedByCurrentTeacher', '分组管理能力应受方案创建人权限约束');
 requireText('新建另一套分组', '方案菜单应支持创建新方案');
@@ -23,7 +22,6 @@ requireText('仅看未分组', '成员调整应支持只查看未分组学生');
 requireText('小组头像', '小组设置应支持选择正式头像');
 requireText('confirmDissolveGroup', '小组详情应提供受权限保护的解散能力');
 requireText("viewMode === 'group' ? '小组卡片展示' : '学生卡片展示'", '更多操作必须按当前视图区分学生和小组展示设置');
-requireText("startRecountSelection(viewMode)", '更多操作中的重新计数必须作用于当前视图对象');
 requireText('updateGroupPerformance(targetGroupIds, scoreChange)', '小组评价应更新小组自身统计');
 requireText("updateGroupPerformance(record.groupIds ?? [], record.scoreChange, 'revert')", '撤销小组评价时应同步恢复小组统计');
 requireText('groupIds: [matchedGroup.id]', '语音识别到小组时应保留小组目标');

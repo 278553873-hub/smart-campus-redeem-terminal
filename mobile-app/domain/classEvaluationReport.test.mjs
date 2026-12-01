@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import {
   filterClassReportRecords,
+  formatClassReportClassName,
+  getClassReportEffectiveRanking,
   getClassReportIndicators,
+  getClassReportNetFlowRanking,
   getClassReportOverview,
   getClassReportPeriod,
   getClassReportPeriods,
   getClassReportRanking,
   getClassReportSummary,
+  sortClassReportRankingByDeduction,
 } from "./classEvaluationReport.ts";
 
 const classes = [
@@ -52,6 +56,28 @@ assert.deepEqual(
     (item) => item.rank,
   ),
   [1, 1],
+);
+assert.deepEqual(
+  getClassReportRanking(
+    [record("d1", "2026-11-23", "A", -5)],
+    classes,
+    ["A", "B", "C", "D"].map((dimension) => ({
+      dimension,
+      baseScore: 20,
+      minScore: 0,
+      maxScore: 20,
+    })),
+    week,
+    "week",
+  ).map((item) => ({
+    id: item.id,
+    score: item.score,
+    assessedDeduction: item.assessedDeduction,
+  })),
+  [
+    { id: "b", score: 80, assessedDeduction: 0 },
+    { id: "a", score: 75, assessedDeduction: 5 },
+  ],
 );
 assert.deepEqual(
   getClassReportRanking(records, classes, rules, day, "week"),
@@ -101,6 +127,23 @@ assert.deepEqual(
   months.map((item) => item.id),
   ["2026-10-01", "2026-11-01"],
 );
+const terms = getClassReportPeriods("term", "2025-11-01", "2026-11-27");
+assert.deepEqual(
+  terms.map((item) => ({
+    id: item.id,
+    label: item.label,
+    schoolYear: item.schoolYear,
+  })),
+  [
+    { id: "2025-09-01", label: "2025-2026学年第一学期", schoolYear: 2025 },
+    { id: "2026-02-01", label: "2025-2026学年第二学期", schoolYear: 2025 },
+    { id: "2026-09-01", label: "2026-2027学年第一学期", schoolYear: 2026 },
+  ],
+);
+assert.equal(
+  getClassReportPeriod("term", "2027-01-15").label,
+  "2026-2027学年第一学期",
+);
 const crossMonthRecords = [
   record("6", "2026-10-31", "A", -1),
   record("7", "2026-11-01", "A", -2),
@@ -149,4 +192,86 @@ assert.deepEqual(overview, {
   negativeDelta: 1,
 });
 assert.equal(getClassReportOverview(records, 2, null).totalDelta, null);
-console.log("指标班级去重与明细汇总检查通过");
+assert.equal(
+  formatClassReportClassName({ name: "小一年级1班", gradeName: "一年级" }),
+  "一年级1班",
+);
+assert.equal(
+  formatClassReportClassName({ name: "初七年级2班", gradeName: "七年级" }),
+  "七年级2班",
+);
+assert.equal(
+  formatClassReportClassName({ name: "小2025级3班", gradeName: "一年级" }),
+  "一年级3班",
+);
+assert.equal(
+  formatClassReportClassName({ name: "高一4班", gradeName: "高一" }),
+  "高一4班",
+);
+
+// 非考核周期（按日/按月/按学期）按原始流水净得分排序，不受考核基础分与上下限截断
+const flowRecords = [
+  record("f1", "2026-11-24", "A", -7),
+  record("f2", "2026-11-24", "B", 8),
+  { ...record("f3", "2026-11-24", "A", -2), classId: "b" },
+];
+const dayFlow = getClassReportNetFlowRanking(flowRecords, classes, day);
+assert.deepEqual(
+  dayFlow.map((item) => ({
+    id: item.id,
+    score: item.score,
+    deduction: item.assessedDeduction,
+    rank: item.rank,
+  })),
+  [
+    { id: "a", score: 1, deduction: 7, rank: 1 },
+    { id: "b", score: -2, deduction: 2, rank: 2 },
+  ],
+);
+assert.equal(
+  getClassReportEffectiveRanking(flowRecords, classes, rules, week, "week")
+    .basis,
+  "assessed",
+);
+const dayEffective = getClassReportEffectiveRanking(
+  flowRecords,
+  classes,
+  rules,
+  day,
+  "week",
+);
+assert.equal(dayEffective.basis, "net_flow");
+assert.equal(dayEffective.items[0].score, 1);
+assert.equal(dayEffective.items[1].score, -2);
+const termEffective = getClassReportEffectiveRanking(
+  flowRecords,
+  classes,
+  rules,
+  getClassReportPeriod("term", "2026-11-24"),
+  "week",
+);
+assert.equal(termEffective.basis, "net_flow");
+assert.equal(termEffective.items.length, 2);
+
+// 扣分榜按扣分由高到低重排并保留同分名次
+const deductionRanked = sortClassReportRankingByDeduction([
+  { id: "c1", name: "一年级1班", gradeId: "g1", gradeName: "一年级", score: 100, assessedDeduction: 0, rank: 1 },
+  { id: "c2", name: "一年级2班", gradeId: "g1", gradeName: "一年级", score: 95, assessedDeduction: 5, rank: 2 },
+  { id: "c3", name: "一年级3班", gradeId: "g1", gradeName: "一年级", score: 95, assessedDeduction: 5, rank: 2 },
+  { id: "c4", name: "一年级4班", gradeId: "g1", gradeName: "一年级", score: 98, assessedDeduction: 2, rank: 4 },
+]);
+assert.deepEqual(
+  deductionRanked.map((item) => ({
+    id: item.id,
+    deduction: item.assessedDeduction,
+    rank: item.rank,
+  })),
+  [
+    { id: "c2", deduction: 5, rank: 1 },
+    { id: "c3", deduction: 5, rank: 1 },
+    { id: "c4", deduction: 2, rank: 3 },
+    { id: "c1", deduction: 0, rank: 4 },
+  ],
+);
+
+console.log("指标班级去重、净得分流水排行、扣分降序榜与明细汇总检查通过");

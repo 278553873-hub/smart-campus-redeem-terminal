@@ -11,6 +11,15 @@ import {
   type ClassReportScoreRule,
 } from "../domain/classEvaluationReport";
 
+const DEMO_EVALUATORS = [
+  "王东桦",
+  "郭相邑",
+  "张瑾",
+  "彭伟",
+  "林晓梅",
+  "陈志远",
+] as const;
+
 // 独立报表演示数据。真实接入时提供原始流水、班级目录与学校计分规则。
 // 复用已有评价案例及现场配图，所有统计均从同一份流水生成。
 export function createClassEvaluationReportDemo(
@@ -55,6 +64,9 @@ export function createClassEvaluationReportDemo(
           id: `report-${date}-${classInfo.id}`,
           classId: classInfo.id,
           date,
+          evaluator:
+            template.evaluator ??
+            DEMO_EVALUATORS[(dayIndex + classIndex) % DEMO_EVALUATORS.length],
         });
       });
       // 每个工作日保留带照片的正、负向案例，便于完整演示记录下钻。
@@ -67,6 +79,9 @@ export function createClassEvaluationReportDemo(
           id: `report-photo-${date}-${index}`,
           classId: classInfo.id,
           date,
+          evaluator:
+            template.evaluator ??
+            DEMO_EVALUATORS[(dayIndex + index) % DEMO_EVALUATORS.length],
         });
       });
     }

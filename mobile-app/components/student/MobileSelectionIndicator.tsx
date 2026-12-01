@@ -16,7 +16,7 @@ const MobileSelectionIndicator: React.FC<MobileSelectionIndicatorProps> = ({
 
   return (
     <span
-      className={`flex h-[18px] w-[18px] items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]' : 'bg-[var(--tm-bg-surface)] text-[var(--tm-border-subtle)]'} ${className}`}
+      className={`flex h-[18px] w-[18px] items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]' : 'bg-[var(--tm-bg-surface)] text-[var(--tm-border-subtle)]'} ${className}`}
       aria-hidden="true"
     >
       {selected

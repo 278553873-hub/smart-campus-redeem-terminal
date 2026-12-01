@@ -18,7 +18,7 @@ interface MobileDangerConfirmSheetProps {
 
 /**
  * 通用危险操作二次确认底部弹层。
- * 用于清空校园币、重新计数等不可逆操作：说明文案 + 勾选知晓 + 倒计时 + 危险色确认按钮。
+ * 用于清空校园币、清空人脸等不可逆操作：说明文案 + 勾选知晓 + 倒计时 + 危险色确认按钮。
  */
 const MobileDangerConfirmSheet: React.FC<MobileDangerConfirmSheetProps> = ({
   open,

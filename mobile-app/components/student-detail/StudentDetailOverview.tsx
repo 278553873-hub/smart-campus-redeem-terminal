@@ -134,13 +134,16 @@ export default function StudentDetailOverview({
                     type="button"
                     className="student-detail-shortcut student-detail-shortcut--medals"
                     onClick={onOpenMedals}
-                    aria-label={`我的奖章，${medalCount}枚`}
+                    aria-label={`获得奖章，${medalCount}枚`}
                 >
                     <span className="student-detail-shortcut-copy">
-                        <span className="student-detail-shortcut-title">我的奖章</span>
+                        <span className="student-detail-shortcut-header">
+                            <span className="student-detail-shortcut-title">获得奖章</span>
+                            <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
                         <span className="student-detail-shortcut-count">
                             <strong className="student-detail-shortcut-value">{medalCount}</strong>
-                            <ChevronRight size={14} aria-hidden="true" />
+                            <span className="student-detail-shortcut-unit" aria-hidden="true">枚</span>
                         </span>
                     </span>
                 </button>
@@ -148,13 +151,16 @@ export default function StudentDetailOverview({
                     type="button"
                     className="student-detail-shortcut student-detail-shortcut--reports"
                     onClick={onOpenReports}
-                    aria-label={`我的报告，${reportCount}份`}
+                    aria-label={`成长报告，${reportCount}份`}
                 >
                     <span className="student-detail-shortcut-copy">
-                        <span className="student-detail-shortcut-title">我的报告</span>
+                        <span className="student-detail-shortcut-header">
+                            <span className="student-detail-shortcut-title">成长报告</span>
+                            <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
                         <span className="student-detail-shortcut-count">
                             <strong className="student-detail-shortcut-value">{reportCount}</strong>
-                            <ChevronRight size={14} aria-hidden="true" />
+                            <span className="student-detail-shortcut-unit" aria-hidden="true">份</span>
                         </span>
                     </span>
                 </button>

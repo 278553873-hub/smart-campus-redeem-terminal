@@ -14,17 +14,8 @@ for (const text of [
   '显示内容',
   "label: '表扬'",
   "label: '待改进'",
-  '次数',
   '分值',
   '等级形式',
-  '从现在开始重新统计表扬次数和待改进次数',
-  '重新计数',
-  '重置后不可恢复，我已知晓',
-  '秒后可确认',
-  '请选择${isGroupRecountSelection ? \'小组\' : \'学生\'}卡片',
-  '已选${recountSelectedCount}${isGroupRecountSelection ? \'个小组\' : \'名学生\'}',
-  'createEvaluationCountCheckpoint',
-  'getEvaluationCountsSinceCheckpoint',
 ]) {
   assert.ok(screenSource.includes(text), `课堂大屏应包含${text}`);
 }
@@ -34,7 +25,7 @@ assert.match(screenSource, /<Drawer[\s\S]*?width=\{groupDrawerWidth\}[\s\S]*?vis
 assert.match(screenSource, /CLASSROOM_DISPLAY_MODE_OPTIONS[\s\S]*?getClassroomDisplayConfig/, '课堂大屏应通过统一配置提供展示档位');
 assert.match(classroomDisplaySource, /\{ value: 'auto', label: '自动' \}[\s\S]*\{ value: 'standard', label: '小' \}[\s\S]*\{ value: 'classroom', label: '标准' \}[\s\S]*\{ value: 'distant', label: '大' \}/, '显示大小应使用自动、小、标准、大的直观文案');
 assert.match(screenSource, /aria-label="显示大小"/, '显示大小控件应使用面向老师的语义名称');
-assert.match(screenSource, /const displayModeControl = !isRecountSelection[\s\S]*CLASSROOM_DISPLAY_MODE_OPTIONS/, '展示档位应作为底部常驻操作控件');
+assert.match(screenSource, /const displayModeControl = \([\s\S]*CLASSROOM_DISPLAY_MODE_OPTIONS/, '展示档位应作为底部常驻操作控件');
 assert.match(screenSource, /<footer[\s\S]*displayModeControl/, '展示档位应放在底部操作区');
 assert.match(screenSource, /<footer className="grid[\s\S]*grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/, '底部操作区应使用左右等宽、中间自适应的三列布局');
 assert.match(screenSource, /min-w-0 justify-self-start[\s\S]*displayModeControl/, '正常状态下展示档位应固定在底部左侧');
@@ -42,7 +33,7 @@ assert.match(screenSource, /min-w-0 items-center justify-self-center[\s\S]*批�
 assert.match(screenSource, /min-w-0 items-center justify-self-center[\s\S]*批量评价[\s\S]*随机点[\s\S]*成长荣誉榜/, '成长荣誉榜应位于底部中央主操作区');
 assert.match(screenSource, /createHonorClassBoard\(classId, currentClass, students\.map[\s\S]*getStudentLevelScore\(student, getBaseStudentPerformance\(student\)\)/, '成长荣誉榜使用当前班级完整名册和本学期总分');
 assert.match(screenSource, /min-w-0 justify-self-end[\s\S]*setHistoryOpen\(true\)/, '点评记录应固定在底部右侧');
-assert.match(screenSource, /!isMultiSelect && !isRecountSelection && displayModeControl/, '进入选择态后应隐藏左侧展示档位，保持任务聚焦');
+assert.match(screenSource, /!isMultiSelect && displayModeControl/, '进入选择态后应隐藏左侧展示档位，保持任务聚焦');
 assert.doesNotMatch(screenSource, /当前：\{classroomDisplay\.label\}/, '展示档位的选中态已表达当前设置，不应重复显示当前档位文案');
 assert.doesNotMatch(screenSource, /<section className="mb-8">[\s\S]{0,500}展示档位/, '展示档位不应继续放在更多操作抽屉');
 assert.match(screenSource, /classroomDisplay\.toolbar\.height[\s\S]*classroomDisplay\.toolbar\.fontSize[\s\S]*classroomDisplay\.toolbar\.iconSize/, '底部操作控件应按展示档位同步放大');
@@ -61,13 +52,6 @@ assert.doesNotMatch(performanceValuesSource, /valueMode|EvaluationCardValueMode/
 assert.match(performanceValuesSource, /if \(visibleValueLabels\.length === 0\) return null/, '关闭全部统计后不应渲染空统计容器');
 assert.match(screenSource, /activeCardDisplaySettings\.showEvaluation && \([\s\S]*显示内容/, '关闭加扣分时应同时隐藏显示内容配置');
 assert.doesNotMatch(screenSource, /数值形式|加扣分显示方式/, '加扣分不再提供次数或分值选择');
-assert.match(screenSource, /const \[recountTarget, setRecountTarget\] = useState<'student' \| 'group' \| null>\(null\)/, '学生与小组重新计数应共享明确的目标状态');
-assert.match(screenSource, /const \[recountSelectedIds, setRecountSelectedIds\] = useState<Set<string>>\(new Set\(\)\)/, '重新计数应使用独立的对象选择集合');
-assert.match(screenSource, /recountSelectedCount > 0[\s\S]*重新计数（\$\{recountSelectedCount\}）/, '重新计数主操作应在有选择时显示已选择人数');
-assert.match(screenSource, /const startRecountSelection = \(target: 'student' \| 'group'\) =>/, '点击更多操作中的重新计数应按当前视图进入对应选择态');
-assert.match(screenSource, /const openRecountConfirmation = \(\) => \{[\s\S]*if \(recountSelectedCount === 0\) return;/, '未选择学生时不能打开确认弹窗');
-assert.match(screenSource, /recountSelectedStudents\.forEach\(student => \{/, '确认重新计数只能为所选学生创建检查点');
-assert.match(screenSource, /recountSelectedGroups\.forEach\(group => \{/, '确认重新计数只能为所选小组创建检查点');
-assert.doesNotMatch(screenSource, /const openRecountConfirmation = \(\) => \{[\s\S]*setRecountConfirmationOpen\(true\)[\s\S]*students\.forEach/, '重新计数入口不应直接对全班打开确认并重置');
+assert.doesNotMatch(screenSource, /重新计数|recountTarget|startRecountSelection|evaluationCountCheckpoint/, '课堂大屏不应再保留学生与小组重新计数功能');
 
 console.log('SmartBigScreen more actions assertions passed');

@@ -518,7 +518,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
                 type="button"
                 onClick={() => toggleStudentSelection(student.id)}
                 aria-pressed={selected}
-                className="relative flex w-full min-w-0 select-none flex-col items-center overflow-visible rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] py-2 text-center [box-shadow:var(--tm-shadow-card)]"
+                className="relative flex w-full min-w-0 select-none flex-col items-center overflow-visible rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] py-2 text-center [box-shadow:var(--tm-shadow-card)]"
               >
                 <span className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)]' : 'bg-white'}`}>
                   {selected

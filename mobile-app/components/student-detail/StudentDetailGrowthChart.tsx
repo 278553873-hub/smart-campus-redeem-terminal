@@ -6,6 +6,7 @@ import type { StudentEvaluationRecord } from '../../views/student-evaluation/typ
 import { TeacherReportLineChart, type TeacherReportLineSeries } from '../report/TeacherReportChart';
 import CompactSegmentedControl from '../ui/CompactSegmentedControl';
 import type { StudentTermOption } from './StudentTermSelector';
+import { getStudentGrowthAxisRange } from './studentDetailGrowthAxis';
 import './StudentDetailGrowthChart.css';
 
 interface StudentDetailGrowthChartProps {
@@ -21,20 +22,6 @@ const PERIOD_OPTIONS = [
     { value: 'month', label: '按月' },
 ] satisfies ReadonlyArray<{ value: StudentGrowthPeriod; label: string }>;
 
-function getAxisRange(values: readonly number[]) {
-    const lowest = Math.min(...values);
-    const highest = Math.max(...values);
-    const padding = Math.max(2, (highest - lowest) / 5);
-    const roughStep = (highest - lowest + 2 * padding) / 3;
-    const magnitude = 10 ** Math.floor(Math.log10(roughStep));
-    const step = ([1, 2, 5, 10].find(interval => interval * magnitude >= roughStep) ?? 10) * magnitude;
-    const minValue = Math.floor((lowest - padding) / step) * step;
-    return {
-        minValue: lowest >= 0 ? Math.max(0, minValue) : minValue,
-        maxValue: Math.ceil((highest + padding) / step) * step,
-    };
-}
-
 export default function StudentDetailGrowthChart({ indicators, scores, records, term, totalScore }: StudentDetailGrowthChartProps) {
     const titleId = useId();
     const [period, setPeriod] = useState<StudentGrowthPeriod>('week');
@@ -48,14 +35,13 @@ export default function StudentDetailGrowthChart({ indicators, scores, records, 
         return { categories: trend.map(point => point.label), series };
     }, [records, indicator, scores, term, period]);
     const chartSummary = series[0]?.values.map((value, index) => `${categories[index]} ${value} 分`).join('，');
-    const isZeroTrend = series[0]?.values.every(value => value === 0) ?? false;
+    const axisRange = series[0] ? getStudentGrowthAxisRange(series[0].values) : undefined;
 
     return (
         <section className="student-detail-growth" aria-labelledby={titleId}>
             <div className="student-detail-growth-header">
-                <h2 id={titleId} className="student-detail-growth-title">五育成长曲线</h2>
-                <div className="student-detail-growth-summary">
-                    <p className="student-detail-growth-total">总分 <strong>{Number(totalScore.toFixed(10))}</strong></p>
+                <div className="student-detail-growth-title-row">
+                    <h2 id={titleId} className="student-detail-growth-title">五育成长曲线</h2>
                     <CompactSegmentedControl<StudentGrowthPeriod>
                         className="student-detail-growth-period teacher-mobile-gold-period"
                         value={period}
@@ -69,6 +55,7 @@ export default function StudentDetailGrowthChart({ indicators, scores, records, 
                         fullWidth
                     />
                 </div>
+                <p className="student-detail-growth-total">总分 <strong>{Number(totalScore.toFixed(10))}</strong></p>
             </div>
             {indicators.length > 0 && (
                 <div className="student-detail-growth-indicators" role="group" aria-label="成长曲线一级指标">
@@ -100,8 +87,7 @@ export default function StudentDetailGrowthChart({ indicators, scores, records, 
                     optionKey={`${term.value}:${period}:${indicator.id}`}
                     valueLabelSuffix=" 分"
                     highlightLastValue
-                    showValueLabels={isZeroTrend}
-                    {...getAxisRange(series[0].values)}
+                    {...axisRange}
                 />
             ) : (
                 <p className="student-detail-growth-empty" role="status">{indicator ? `暂无${indicator.name}积分记录` : '暂无积分记录'}</p>

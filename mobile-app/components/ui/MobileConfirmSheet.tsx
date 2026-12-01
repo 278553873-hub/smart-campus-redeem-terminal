@@ -11,6 +11,10 @@ interface MobileConfirmSheetProps {
   confirmDisabled?: boolean;
   cancelLabel?: string;
   tone?: 'primary' | 'danger';
+  sheetClassName?: string;
+  themeVariables?: React.CSSProperties;
+  header?: React.ReactNode;
+  showHandle?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -27,26 +31,44 @@ const MobileConfirmSheet: React.FC<MobileConfirmSheetProps> = ({
   cancelLabel = '取消',
   shape = 'default',
   tone = 'primary',
+  sheetClassName,
+  themeVariables,
+  header,
+  showHandle,
   onConfirm,
   onClose,
-}) => (
-  <MobileBottomSheet open={open} title={title} onClose={onClose}>
-    <p className="text-pretty text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-secondary)]">{description}</p>
-    {errorMessage && <p role="alert" className="mt-3 text-[length:var(--tm-font-size-compact)] leading-5 text-[var(--tm-status-negative-strong)]">{errorMessage}</p>}
-    <div className={`grid grid-cols-2 ${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)] gap-[var(--tm-layout-card-gap)]' : 'mt-5 gap-3'}`}>
-      <button type="button" onClick={onClose} className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]`}>
-        {cancelLabel}
-      </button>
-      <button
-        type="button"
-        onClick={onConfirm}
-        disabled={confirmDisabled}
-        className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} text-[var(--tm-text-inverse)] disabled:opacity-60 ${tone === 'danger' ? 'bg-[var(--tm-status-negative)]' : 'bg-[var(--tm-brand-primary)]'}`}
-      >
-        {confirmLabel}
-      </button>
-    </div>
-  </MobileBottomSheet>
-);
+}) => {
+  const isSunlitSheet = Boolean(sheetClassName?.includes('tm-gold-sheet'));
+  return (
+    <MobileBottomSheet
+      open={open}
+      title={title}
+      header={header}
+      showHandle={showHandle}
+      contentInset={isSunlitSheet ? 'none' : 'standard'}
+      sheetClassName={sheetClassName}
+      themeVariables={themeVariables}
+      onClose={onClose}
+    >
+      <div className={isSunlitSheet ? 'tm-gold-sheet-body pb-5' : undefined}>
+        <p className="text-pretty text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-secondary)]">{description}</p>
+        {errorMessage && <p role="alert" className="mt-3 text-[length:var(--tm-font-size-compact)] leading-5 text-[var(--tm-status-negative-strong)]">{errorMessage}</p>}
+        <div className={`grid grid-cols-2 ${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)] gap-[var(--tm-layout-card-gap)]' : 'mt-5 gap-3'}`}>
+          <button type="button" onClick={onClose} className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]`}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={confirmDisabled}
+            className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} disabled:opacity-60 ${tone === 'danger' ? 'bg-[var(--tm-status-negative)] text-[var(--tm-text-inverse)]' : 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))] active:bg-[var(--tm-brand-primary-pressed)]'}`}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </MobileBottomSheet>
+  );
+};
 
 export default MobileConfirmSheet;

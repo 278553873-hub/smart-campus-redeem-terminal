@@ -110,7 +110,8 @@ if (studentDetailBackgroundBlock.includes('gradient') || studentDetailBackground
 if (tokenSource.includes("'--tm-student-detail-header-height'")) {
   throw new Error('固定高度线性渐变移除后，应清理失效的学生详情背景高度 Token。');
 }
-requireText(dashboardStyles, '.student-detail-page[data-overview]', '暖色主题应只用于学生详情首页。');
+requireText(dashboardSource, "data-color-theme={isOverview ? 'yellow' : undefined}", '暖色主题应只用于学生详情首页。');
+requireText(read('../components/student-detail/StudentDetailYellowTheme.css'), ".student-detail-page[data-color-theme='yellow']", '暖色主题样式应限定在学生详情首页根元素。');
 requireText(appSource, "hasPlainBackground ? 'z-[2]' : 'z-auto'", '学生详情内容层必须高于纯白标题背景，避免返回、档案和学籍入口被遮挡。');
 requireText(appSource, "'student_collection_detail'", 'App 路由应包含学生采集记录详情页。');
 requireText(appSource, 'getCompletedStudentCollectionHistory(', '学生详情必须从问卷数据层读取已完成采集记录。');
@@ -166,12 +167,12 @@ const overviewCall = dashboardSource.match(/<StudentDetailOverview\b[\s\S]*?onBa
 requireText(overviewCall, 'onBack={onBack}', '学生资料卡应承接首页返回操作。');
 assert.match(overviewSource, /<button\b[^>]*onClick=\{onBack\}[^>]*aria-label="返回"/, '学生资料卡必须有可访问的返回按钮。');
 assert.match(overviewSource, /<h1\b[^>]*id="student-detail-profile-name"/, '学生姓名应成为首页的主标题。');
-requireText(dashboardStyles, '--mini-program-status-bar-height', '资料卡上方应避让模拟手机状态栏。');
+requireText(read('../styles/teacherMobileGoldHeader.css'), '--mini-program-status-bar-height', '资料卡上方应避让模拟手机状态栏。');
 const overviewBackStyle = overviewStyles.match(/\.student-detail-profile-back\s*\{([^}]+)\}/)?.[1] ?? '';
 requireText(overviewBackStyle, 'width: var(--tm-size-touch)', '学生详情返回按钮应保持44像素触控宽度。');
 requireText(overviewBackStyle, 'height: var(--tm-size-touch)', '学生详情返回按钮应保持44像素触控高度。');
-requireText(dashboardStyles, '--mini-program-status-bar-height', '学生详情首页应避让模拟手机状态栏。');
-requireText(appSource, "currentView === 'student_detail' || isStudentMedalDetailView ? 'none' : 'status-bar'", '学生详情和奖章明细应独立管理顶部安全区。');
+requireText(dashboardSource, 'tm-gold-header-screen', '学生详情首页应通过金色头部避让模拟手机状态栏。');
+assert.match(appSource, /currentView === 'student_detail' \|\| isStudentMedalDetailView[^?]*\? 'none' : 'status-bar'/, '学生详情和奖章明细应独立管理顶部安全区。');
 requireText(dashboardSource, '<StudentTermSelector value={selectedTerm}', '成长报告必须使用学期选择器。');
 requireText(termSelectorSource, '<StudentTimeRangeSelector', '学期筛选必须复用学生详情通用时间选择器。');
 requireText(timeRangeSelectorSource, 'h-11 w-full', '时间选择器必须满足 44px 触控高度。');
@@ -245,7 +246,15 @@ requireText(evaluationRecordsSource, '--tm-record-negative-text', '评价记录�
 requireText(dashboardSource, 'showClassAvg', '五育能力模型应保留班级平均开关。');
 requireText(evaluationSource, 'aria-expanded={showAbilityModel}', '五育积分摘要应提供可访问的能力模型展开入口。');
 requireText(evaluationSource, 'showAbilityModel &&', '五育雷达图默认应折叠，避免下压评价记录。');
-requireText(evaluationSource, '<FiveEducationRadar scores={currentScores}', '展开后必须复用现有五育雷达图。');
+requireText(evaluationSource, '<FiveEducationRadar scores={indicatorScores}', '展开后必须复用现有五育雷达图。');
+requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators)', '评价记录分项与雷达图必须按「学生评价指标」目录展示一级指标，兼容旧名称记录。');
+if (dashboardSource.includes("ORDER = ['moral'") || dashboardSource.includes('grid grid-cols-5 px-2 pb-3')) {
+  throw new Error('一级指标数量由学校配置，分项与雷达图不得写死五项。');
+}
+requireText(dashboardSource, '<MobileConfirmSheet', '离校二次确认必须复用公共确认弹窗。');
+if (dashboardSource.includes('leave-student-confirm-title')) {
+  throw new Error('离校确认不应继续使用页面内手写弹层。');
+}
 if (dashboardSource.includes('showFiveComparison') || dashboardSource.includes('班级对比')) {
   throw new Error('五育能力模型不应使用语义重复的班级对比入口。');
 }

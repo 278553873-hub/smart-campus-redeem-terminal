@@ -46,7 +46,7 @@ requireText(viewSource, "activeView, setActiveView] = useState<'student' | 'grou
 
 requireText(viewSource, 'class-detail-titlebar-switcher', '班级详情页应把学生/分组切换放入标题栏。');
 requireText(viewSource, 'onBack?: () => void;', '班级详情页应接管返回按钮，避免 App 额外显示班级标题。');
-requireText(viewSource, "aria-label={recountTarget ? '退出重新计数' : '返回班级列表'}", '班级详情标题栏应保留返回入口，并在重新计数时明确退出当前任务。');
+requireText(viewSource, 'aria-label="返回班级列表"', '班级详情标题栏应保留返回入口。');
 requireText(appSource, "currentView !== 'class_detail'", 'App 不应再为班级详情渲染显示班级名的 LocalHeader。');
 requireText(appSource, 'onBack={goBack}', 'App 应把返回能力传入班级详情内部标题栏。');
 if (appSource.includes("case 'class_detail': return MOCK_CLASSES.find")) {

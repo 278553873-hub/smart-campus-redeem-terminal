@@ -36,10 +36,12 @@
     margin-inline-start: 3px;
     place-items: center;
     border-radius: 50%;
+    color: var(--tm-text-primary);
+    transition: background-color var(--tm-duration-fast) ease;
 }
 
 .student-detail-profile-back:active {
-    background: #fff6be;
+    background: rgb(255 255 255 / 45%);
 }
 
 .student-detail-profile {
@@ -47,7 +49,7 @@
     container-type: inline-size;
     min-width: 0;
     border-radius: 18px;
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-family: var(--tm-font-family-body);
 }
 
 .student-detail-profile-rear {
@@ -76,12 +78,13 @@
     gap: 4px;
     padding: 0 var(--tm-space-2) var(--tm-space-3) var(--tm-space-3);
     border-radius: 0 18px 8px 8px;
-    color: #704710;
-    font-size: 12px;
+    color: var(--student-detail-action-text, var(--tm-brand-primary-strong));
+    font-size: var(--tm-font-size-meta);
     font-weight: 500;
     line-height: 17px;
     white-space: nowrap;
     pointer-events: auto;
+    transition: opacity var(--tm-duration-fast) ease;
 }
 
 .student-detail-profile-edit svg {
@@ -89,7 +92,7 @@
 }
 
 .student-detail-profile-edit:active {
-    opacity: 0.7;
+    opacity: 0.72;
 }
 
 .student-detail-profile-surface {
@@ -122,7 +125,7 @@
     width: 100%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #ffedb6;
+    background: var(--tm-student-detail-avatar-bg, var(--tm-brand-primary-soft-strong));
     object-fit: cover;
 }
 
@@ -133,15 +136,15 @@
     width: 18px;
     height: 18px;
     place-items: center;
-    border: 1px solid #fff;
+    border: 1px solid var(--tm-bg-surface);
     border-radius: 50%;
-    background: #e5faef;
-    color: #159962;
+    background: var(--tm-student-detail-gender-male-bg, var(--tm-chart-positive-soft));
+    color: var(--tm-student-detail-gender-male-text, var(--tm-chart-positive-text-contrast));
 }
 
 .student-detail-profile-gender[data-gender="female"] {
-    background: #fff0f2;
-    color: #e14d64;
+    background: var(--tm-student-detail-gender-female-bg, var(--tm-chart-negative-soft));
+    color: var(--tm-student-detail-gender-female-text, var(--tm-chart-negative-text-contrast));
 }
 
 .student-detail-profile-info {
@@ -158,9 +161,9 @@
 .student-detail-profile-info h1 {
     min-width: 0;
     margin: 0;
-    color: #232321;
+    color: var(--tm-text-primary);
     font-size: 20px;
-    font-weight: 750;
+    font-weight: 700;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
@@ -169,8 +172,8 @@
     display: grid;
     gap: 2px;
     margin-top: 3px;
-    color: #605e56;
-    font-size: 12px;
+    color: var(--tm-text-secondary);
+    font-size: var(--tm-font-size-meta);
     font-weight: 500;
     line-height: 1.35;
     overflow-wrap: anywhere;
@@ -184,14 +187,16 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 3px 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--tm-student-detail-status-active-border, transparent);
     border-radius: 4px;
     background: var(--tm-student-detail-status-active-bg);
-    color: var(--tm-text-inverse);
+    color: var(--tm-student-detail-status-active-text, var(--tm-text-inverse));
     font-size: 11px;
     font-weight: 600;
     line-height: 14px;
     white-space: nowrap;
+    transition: opacity var(--tm-duration-fast) ease;
 }
 
 .student-detail-profile-status::after {
@@ -209,7 +214,8 @@
 
 .student-detail-profile-status[data-left] {
     min-width: 52px;
-    padding: 5px 8px;
+    padding: 4px 8px;
+    border-color: var(--tm-border-subtle);
     background: var(--tm-bg-surface-muted);
     color: var(--tm-text-secondary);
 }
@@ -221,7 +227,7 @@
 }
 
 .student-detail-profile-status:active {
-    opacity: 0.7;
+    opacity: 0.72;
 }
 
 .student-detail-profile-metrics {
@@ -233,7 +239,20 @@
 }
 
 .student-detail-profile-metrics li {
+    position: relative;
     min-width: 0;
+}
+
+.student-detail-profile-metrics li + li::before {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 0;
+    width: 1px;
+    height: 16px;
+    transform: translateY(-50%);
+    background: var(--tm-student-detail-metric-divider, var(--tm-border-subtle));
+    pointer-events: none;
+    content: '';
 }
 
 .student-detail-profile-metric {
@@ -243,35 +262,46 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    padding: 0 4px;
+    gap: 3px;
+    padding: 2px 4px;
     border-radius: var(--tm-radius-control-compact);
     text-align: center;
+    transition: background-color var(--tm-duration-fast) ease;
 }
 
 .student-detail-profile-metric:active {
-    background: #f5e9cb;
+    background: var(--tm-student-detail-press-bg, var(--tm-brand-primary-soft));
 }
 
 .student-detail-profile-metric-value {
     max-width: 100%;
-    color: var(--tm-student-detail-accent);
+    background-image: linear-gradient(
+        180deg,
+        var(--tm-student-detail-metric-gradient-start, var(--tm-student-detail-accent)),
+        var(--tm-student-detail-metric-gradient-end, var(--tm-student-detail-accent))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-family: var(--tm-student-detail-metric-font, inherit);
     font-size: var(--tm-student-detail-metric-size);
     font-weight: var(--tm-student-detail-display-weight);
     font-variant-numeric: tabular-nums;
-    line-height: 1.15;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
     overflow-wrap: anywhere;
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
     .student-detail-profile-metric-value {
+        background-image: none;
         color: var(--tm-text-primary);
     }
 }
 
 .student-detail-profile-metric-label {
     max-width: 100%;
-    color: #575650;
+    color: var(--tm-text-secondary);
     font-size: var(--tm-font-size-meta);
     font-weight: 500;
     line-height: 1.3;
@@ -281,86 +311,147 @@
 .student-detail-shortcuts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--tm-space-2);
+    gap: 10px;
 }
 
 .student-detail-shortcut {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(64px, 42%);
+    grid-template-columns: minmax(0, 1fr) min(54px, 38%);
     min-width: 0;
     min-height: calc(var(--tm-size-touch) + var(--tm-space-4));
+    min-block-size: var(--tm-student-detail-shortcut-height, 74px);
     align-items: center;
     column-gap: var(--tm-space-1);
-    padding-inline-start: var(--tm-space-3);
+    padding-inline: 14px 8px;
     overflow: hidden;
-    border-radius: var(--tm-radius-control-compact);
+    border: 1px solid var(--tm-student-detail-shortcut-border, transparent);
+    border-radius: var(--tm-radius-card-compact, 12px);
     background:
-        radial-gradient(ellipse 61px 36px at 22px -8px, #fff3 66%, #fff9 79%, #fff0 96%),
+        radial-gradient(circle at 86% 82%, var(--shortcut-glow, transparent) 0%, var(--shortcut-glow-soft, transparent) 48%, transparent 74%),
         linear-gradient(110deg, var(--shortcut-surface-start), var(--shortcut-surface-end));
+    box-shadow: var(--tm-shadow-card-ambient);
     text-align: start;
     font-size: var(--tm-font-size-body);
     line-height: 1.25;
+    transition: filter var(--tm-duration-fast) ease;
 }
 
 .student-detail-shortcut::before {
     grid-area: 1 / 2;
     width: 100%;
-    align-self: end;
+    align-self: center;
     aspect-ratio: 1;
-    margin-block-end: calc(0px - var(--tm-space-1));
     background: var(--shortcut-art) center / contain no-repeat;
-    opacity: var(--shortcut-art-opacity, 0.88);
+    filter: var(--shortcut-art-shadow, none);
+    opacity: 1;
     pointer-events: none;
     content: '';
 }
 
 .student-detail-shortcut--medals {
-    --shortcut-accent: #785019;
-    --shortcut-surface-start: #fff9e7;
-    --shortcut-surface-end: #fff0bb;
+    --shortcut-accent: var(--tm-student-detail-shortcut-medals-accent, var(--tm-brand-primary-strong));
+    --shortcut-arrow: var(--tm-student-detail-shortcut-medals-arrow, var(--tm-text-secondary));
+    --shortcut-value-start: var(--tm-student-detail-shortcut-medals-value-start, var(--shortcut-accent));
+    --shortcut-value-end: var(--tm-student-detail-shortcut-medals-value-end, var(--shortcut-accent));
+    --shortcut-glow: var(--tm-student-detail-shortcut-medals-glow, transparent);
+    --shortcut-glow-soft: var(--tm-student-detail-shortcut-medals-glow-soft, transparent);
+    --shortcut-art-shadow: var(--tm-student-detail-shortcut-medals-art-shadow, none);
+    --shortcut-surface-start: var(--tm-student-detail-shortcut-medals-start, var(--tm-bg-surface));
+    --shortcut-surface-end: var(--tm-student-detail-shortcut-medals-end, var(--tm-bg-surface));
     --shortcut-art: url('../../assets/resources/student-detail/shortcut-medals-glass.png');
-    --shortcut-art-opacity: 1;
 }
 
 .student-detail-shortcut--reports {
-    --shortcut-accent: #184e6d;
-    --shortcut-surface-start: #eaf8ff;
-    --shortcut-surface-end: #dcefff;
+    --shortcut-accent: var(--tm-student-detail-shortcut-reports-accent, var(--tm-text-primary));
+    --shortcut-arrow: var(--tm-student-detail-shortcut-reports-arrow, var(--tm-text-secondary));
+    --shortcut-value-start: var(--tm-student-detail-shortcut-reports-value-start, var(--shortcut-accent));
+    --shortcut-value-end: var(--tm-student-detail-shortcut-reports-value-end, var(--shortcut-accent));
+    --shortcut-glow: var(--tm-student-detail-shortcut-reports-glow, transparent);
+    --shortcut-glow-soft: var(--tm-student-detail-shortcut-reports-glow-soft, transparent);
+    --shortcut-art-shadow: var(--tm-student-detail-shortcut-reports-art-shadow, none);
+    --shortcut-surface-start: var(--tm-student-detail-shortcut-reports-start, var(--tm-bg-surface));
+    --shortcut-surface-end: var(--tm-student-detail-shortcut-reports-end, var(--tm-bg-surface));
     --shortcut-art: url('../../assets/resources/student-detail/shortcut-reports-glass.png');
 }
 
 .student-detail-shortcut:active {
-    filter: brightness(0.96);
+    filter: brightness(0.97);
 }
 
 .student-detail-shortcut-copy {
     display: grid;
     grid-area: 1 / 1;
     min-width: 0;
-    gap: 2px;
+    gap: var(--tm-space-1);
     padding-block: var(--tm-space-2);
     overflow-wrap: anywhere;
 }
 
+.student-detail-shortcut-header {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 2px;
+}
+
 .student-detail-shortcut-title {
+    color: var(--tm-text-primary);
+    font-size: var(--tm-font-size-body);
     font-weight: 600;
+    line-height: 1.25;
+}
+
+.student-detail-shortcut-arrow {
+    flex: none;
+    color: var(--shortcut-arrow, var(--tm-text-secondary));
 }
 
 .student-detail-shortcut-count {
     display: flex;
     min-width: 0;
-    align-items: center;
-    gap: var(--tm-space-1);
-    color: var(--shortcut-accent);
+    align-items: baseline;
+    gap: 2px;
 }
 
 .student-detail-shortcut-value {
     min-width: 0;
-    font-size: var(--tm-font-size-group-title);
-    font-weight: 700;
+    background-image: linear-gradient(
+        180deg,
+        var(--shortcut-value-start, var(--shortcut-accent)),
+        var(--shortcut-value-end, var(--shortcut-accent))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-family: var(--tm-student-detail-metric-font, inherit);
+    font-size: var(--tm-student-detail-metric-size, 22px);
+    font-weight: var(--tm-student-detail-display-weight, 700);
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
 }
 
-.student-detail-shortcut-count svg {
+.student-detail-shortcut-unit {
     flex: none;
+    color: var(--tm-text-secondary);
+    font-size: var(--tm-font-size-badge);
+    font-weight: 500;
+    line-height: 1;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+    .student-detail-shortcut-value {
+        background-image: none;
+        color: var(--tm-text-primary);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-detail-profile-back,
+    .student-detail-profile-edit,
+    .student-detail-profile-status,
+    .student-detail-profile-metric,
+    .student-detail-shortcut {
+        transition: none;
+    }
 }

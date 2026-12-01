@@ -2,13 +2,17 @@ import StudentDetailOverview from '../components/student-detail/StudentDetailOve
 import StudentDetailGrowthChart from '../components/student-detail/StudentDetailGrowthChart';
 import StudentDetailTimeline from '../components/student-detail/StudentDetailTimeline';
 import type { MedalSummary } from '../domain/medal';
-import { getStudentDetailScores } from '../domain/studentDetailGrowth';
+import { getStudentDetailScores, getStudentIndicatorScores } from '../domain/studentDetailGrowth';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms';
 import { teacherIndicatorCatalogs } from '../data/teacherIndicatorCatalog';
-import { studentDetailYellowVariables } from '../styles/teacherMobileYellowTheme';
+import {
+    studentDetailYellowVariables,
+    teacherMobileYellowSheetVariables,
+} from '../styles/teacherMobileYellowTheme';
 import '../styles/teacherMobileGoldHeader.css';
 import './DashboardView.css';
 import '../components/student-detail/StudentDetailYellowTheme.css';
+import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Student, ScoreItem, GrowthReportItem, CampusCoinDetail, ClassInfo } from '../types';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
@@ -25,6 +29,7 @@ import { STUDENT_INITIAL_IMAGING_REPORT, isInitialImagingReportInPeriod } from '
 import StudentEvaluationRecordsView, { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
 import { EvaluationRecordDetailContent } from './student-evaluation/EvaluationRecordDetailView';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
+import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import {
     teacherBrandSemantic,
 } from '../styles/teacherMobileTokens';
@@ -118,18 +123,14 @@ const FiveEducationRadar = ({
     const center = size / 2;
     const radius = 118;
     const levels = 4;
-    const ORDER = ['moral', 'intellectual', 'physical', 'aesthetic', 'labor'];
 
-    const activeData = useMemo(() => {
-        return ORDER.map(cat => {
-            const item = scores.find(s => s.category === cat);
-            return item ? { ...item, value: item.score } : null;
-        }).filter(Boolean) as (ScoreItem & { value: number })[];
-    }, [scores]);
+    // 维度按「学生评价指标」目录顺序传入，学校增加或改名的一级指标同样成为雷达轴。
+    const activeData = useMemo(() =>
+        scores.map(item => ({ ...item, value: item.score })), [scores]);
 
     const classAvgData = useMemo(() => {
         return activeData.map(item => {
-            const val = { moral: 78, intellectual: 76, physical: 66, aesthetic: 72, labor: 70 }[item.category] || 70;
+            const val = ({ moral: 78, intellectual: 76, physical: 66, aesthetic: 72, labor: 70 } as Record<string, number>)[item.category] ?? 70;
             return { ...item, score: val, value: val };
         });
     }, [activeData]);
@@ -361,14 +362,19 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         activeEvaluationRecord.teacherId === currentTeacherId || canEditOtherTeachersEvaluationRecords
     ));
     const currentScores = useMemo(() => getStudentDetailScores({
-        scores: scores.filter(score => score.category !== 'creativity'),
+        scores,
         records: evaluationRecords,
         originalRecords: MOCK_BEHAVIOR_RECORDS as StudentEvaluationRecord[],
         terms: STUDENT_TERM_OPTIONS,
         selectedTerm: selectedTermOption.value,
         offsets: TERM_SCORE_OFFSETS[selectedTermOption.value] ?? {},
     }), [evaluationRecords, scores, selectedTermOption.value]);
-    const totalScore = currentScores.reduce((total, item) => total + item.score, 0);
+    const studentIndicators = teacherIndicatorCatalogs.student.levels;
+    const indicatorScores = useMemo(
+        () => getStudentIndicatorScores(currentScores, studentIndicators),
+        [currentScores, studentIndicators],
+    );
+    const totalScore = Number(indicatorScores.reduce((total, item) => total + item.score, 0).toFixed(10));
     const selectedReports = growthReports.filter(report => report.date.slice(0, 7) >= selectedTermOption.startDate.slice(0, 7)
         && report.date.slice(0, 7) <= selectedTermOption.endDate.slice(0, 7));
     const openTermReport = selectedTermOption.isCurrent ? onViewTermReport : undefined;
@@ -430,12 +436,15 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                     </button>
                 </div>
 
-                <div className="grid grid-cols-5 px-2 pb-3">
-                    {currentScores.map(score => {
+                <div
+                    className="grid gap-y-3 px-2 pb-3"
+                    style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(indicatorScores.length, 1), 6)}, minmax(0, 1fr))` }}
+                >
+                    {indicatorScores.map(score => {
                         const tone = getFiveEducationTone(score.category);
                         return (
                             <div key={score.category} className="flex min-w-0 flex-col items-center px-1">
-                                <span className="text-[11px] font-medium text-[var(--tm-text-secondary)]">{score.label}</span>
+                                <span className="max-w-full break-words text-center text-[11px] font-medium text-[var(--tm-text-secondary)]">{score.label}</span>
                                 <span className="mt-1 max-w-full break-all text-lg font-bold leading-none tabular-nums" style={{ color: tone.strong }}>{score.score}</span>
                             </div>
                         );
@@ -444,7 +453,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
 
                 {showAbilityModel && (
                     <div id="student-five-education-model" className="border-t border-[var(--tm-border-subtle)] px-2 pb-3 animate-in fade-in slide-in-from-top-1 duration-200">
-                        <FiveEducationRadar scores={currentScores} showCurrent={showCurrent} showClassAvg={showClassAvg} onToggleCurrent={() => setShowCurrent(prev => !prev)} onToggleClassAvg={() => setShowClassAvg(prev => !prev)} />
+                        <FiveEducationRadar scores={indicatorScores} showCurrent={showCurrent} showClassAvg={showClassAvg} onToggleCurrent={() => setShowCurrent(prev => !prev)} onToggleClassAvg={() => setShowClassAvg(prev => !prev)} />
                     </div>
                 )}
             </section>
@@ -628,15 +637,35 @@ const DashboardView: React.FC<DashboardViewProps> = ({
             <MobileBottomSheet
                 open={Boolean(activeEvaluationRecord)}
                 title="评价详情"
+                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
+                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                showHandle={!isOverview}
+                contentInset={isOverview ? 'none' : 'standard'}
                 onClose={() => setActiveEvaluationRecordId(null)}
-                header={(
+                header={isOverview ? (
+                    <MobileSunlitSheetHeader
+                        title="评价详情"
+                        closeAriaLabel="关闭评价详情"
+                        onClose={() => setActiveEvaluationRecordId(null)}
+                        rightAction={canEditActiveEvaluationRecord ? (
+                            <button
+                                type="button"
+                                onClick={() => setShowEvaluationRecordEditor(true)}
+                                className="tm-gold-sheet-close flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                aria-label="修改评价"
+                            >
+                                <Pencil className="h-4 w-4" />
+                            </button>
+                        ) : undefined}
+                    />
+                ) : (
                     <header className="flex h-14 shrink-0 items-center gap-1 px-4">
                         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">评价详情</h2>
                         {canEditActiveEvaluationRecord && (
                             <button
                                 type="button"
                                 onClick={() => setShowEvaluationRecordEditor(true)}
-                                className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--student-detail-action-text,var(--tm-brand-primary))] active:bg-[var(--tm-brand-primary-soft)]"
+                                className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-brand-primary)] active:bg-[var(--tm-brand-primary-soft)]"
                                 aria-label="修改评价"
                             >
                                 <Pencil className="h-4 w-4" />
@@ -653,74 +682,73 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                     </header>
                 )}
             >
-                {activeEvaluationRecord && <EvaluationRecordDetailContent record={activeEvaluationRecord} />}
+                {activeEvaluationRecord && (
+                    <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
+                        <EvaluationRecordDetailContent record={activeEvaluationRecord} />
+                    </div>
+                )}
             </MobileBottomSheet>
 
             <MobileBottomSheet
                 open={showMoreActionsSheet}
                 title="学籍状态"
+                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
+                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                showHandle={!isOverview}
+                contentInset={isOverview ? 'none' : 'standard'}
+                header={isOverview ? (
+                    <MobileSunlitSheetHeader
+                        title="学籍状态"
+                        onClose={() => setShowMoreActionsSheet(false)}
+                    />
+                ) : undefined}
                 onClose={() => setShowMoreActionsSheet(false)}
             >
-                <div className="flex min-h-[60px] items-center gap-3">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${student.status === 'left' ? 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)]' : 'bg-[var(--tm-status-positive-soft)] text-[var(--tm-status-positive)]'}`}>
-                        <BadgeCheck className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1 text-sm font-semibold text-[var(--tm-text-primary)]">{studentStatusLabel}</span>
-                    {student.status !== 'left' && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setShowMoreActionsSheet(false);
-                                setShowLeaveConfirm(true);
-                            }}
-                            className="flex min-h-[var(--tm-size-touch)] shrink-0 items-center px-1 text-sm font-semibold text-[var(--tm-status-negative-strong)] active:opacity-60"
-                        >
-                            办理离校
-                        </button>
-                    )}
-                </div>
-            </MobileBottomSheet>
-
-            {showLeaveConfirm && (
-                <div
-                    className="absolute inset-0 z-[140] flex items-end bg-[var(--tm-mask)] backdrop-blur-[2px]"
-                    onClick={() => setShowLeaveConfirm(false)}
-                    role="alertdialog"
-                    aria-modal="true"
-                    aria-labelledby="leave-student-confirm-title"
-                    aria-describedby="leave-student-confirm-description"
-                >
-                    <div className="w-full rounded-t-[var(--tm-radius-sheet)] bg-[var(--tm-bg-surface)] px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 [box-shadow:var(--tm-shadow-sheet)]" onClick={event => event.stopPropagation()}>
-                        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[var(--tm-border-subtle)]" />
-                        <div className="py-1">
-                            <h3 id="leave-student-confirm-title" className="text-[17px] font-semibold text-[var(--tm-text-primary)]">确认设为离校？</h3>
-                            <p id="leave-student-confirm-description" className="mt-2 text-sm leading-relaxed text-[var(--tm-text-secondary)]">
-                                设置离校后，该学生将不在学生列表展示。可在班级卡片更多操作中恢复。
-                            </p>
-                        </div>
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setShowLeaveConfirm(false)}
-                                className="h-12 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] text-sm font-semibold text-[var(--tm-text-secondary)] active:scale-[0.98]"
-                            >
-                                取消
-                            </button>
+                <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
+                    <div className="flex min-h-[60px] items-center gap-3">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${student.status === 'left' ? 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)]' : 'bg-[var(--tm-chart-positive-soft)] text-[var(--tm-chart-positive-text)]'}`}>
+                            <BadgeCheck className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1 text-sm font-semibold text-[var(--tm-text-primary)]">{studentStatusLabel}</span>
+                        {student.status !== 'left' && (
                             <button
                                 type="button"
                                 onClick={() => {
-                                    onUpdateStudentStatus(student, 'left');
-                                    setShowLeaveConfirm(false);
-                                    onBack?.();
+                                    setShowMoreActionsSheet(false);
+                                    setShowLeaveConfirm(true);
                                 }}
-                                className="h-12 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-status-negative)] text-sm font-semibold text-[var(--tm-text-inverse)] active:scale-[0.98]"
+                                className="flex min-h-[var(--tm-size-touch)] shrink-0 items-center px-1 text-sm font-semibold text-[var(--tm-status-negative-strong)] active:opacity-60"
                             >
-                                确认离校
+                                办理离校
                             </button>
-                        </div>
+                        )}
                     </div>
                 </div>
-            )}
+            </MobileBottomSheet>
+
+            <MobileConfirmSheet
+                open={showLeaveConfirm}
+                shape="subtle"
+                title="确认设为离校？"
+                description="设置离校后，该学生将不在学生列表展示。可在班级卡片更多操作中恢复。"
+                confirmLabel="确认离校"
+                tone="danger"
+                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
+                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                showHandle={!isOverview}
+                header={isOverview ? (
+                    <MobileSunlitSheetHeader
+                        title="确认设为离校？"
+                        onClose={() => setShowLeaveConfirm(false)}
+                    />
+                ) : undefined}
+                onClose={() => setShowLeaveConfirm(false)}
+                onConfirm={() => {
+                    onUpdateStudentStatus(student, 'left');
+                    setShowLeaveConfirm(false);
+                    onBack?.();
+                }}
+            />
         </div>
     );
 };

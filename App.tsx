@@ -1534,6 +1534,8 @@ const AppSwitcher: React.FC = () => {
   const [showClassExchangePreview, setShowClassExchangePreview] = useState(false);
   const [classExchangePreviewHasCabinet, setClassExchangePreviewHasCabinet] = useState(true);
   const [showUnreleasedClassTools, setShowUnreleasedClassTools] = useState(false);
+  const [showStudentCardDisplayPreview, setShowStudentCardDisplayPreview] = useState(false);
+  const [showUnreleasedStudentCardDisplay, setShowUnreleasedStudentCardDisplay] = useState(false);
   const [showTeacherMePreview, setShowTeacherMePreview] = useState(false);
   const [teacherSupportDialogOpen, setTeacherSupportDialogOpen] = useState(false);
   const [teacherSupportRegistrationIsRegistered, setTeacherSupportRegistrationIsRegistered] = useState(true);
@@ -1990,6 +1992,8 @@ const AppSwitcher: React.FC = () => {
             onAirecPreviewVisibilityChange={setShowAirecDevicePreview}
             showUnreleasedClassTools={showUnreleasedClassTools}
             onClassActionsPreviewVisibilityChange={setShowClassActionsPreview}
+            showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay}
+            onStudentCardDisplayPreviewVisibilityChange={setShowStudentCardDisplayPreview}
             classExchangePreviewHasCabinet={classExchangePreviewHasCabinet}
             onClassExchangePreviewVisibilityChange={setShowClassExchangePreview}
             campaignPreviewEveryEntry
@@ -2270,6 +2274,23 @@ const AppSwitcher: React.FC = () => {
                 <span className="min-w-0 flex-1 pl-1 text-[11px] font-bold text-slate-500">显示未上线功能</span>
                 <span className={`relative h-[22px] w-10 shrink-0 rounded-full p-0.5 transition-colors ${showUnreleasedClassTools ? 'bg-slate-800' : 'bg-slate-300'}`} aria-hidden="true">
                   <span className={`block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${showUnreleasedClassTools ? 'translate-x-[18px]' : 'translate-x-0'}`} />
+                </span>
+              </button>
+            </div>
+            )}
+
+            {showStudentCardDisplayPreview && (
+            <div className="w-full rounded-2xl border border-slate-200/80 bg-white/90 p-2 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-xl">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showUnreleasedStudentCardDisplay}
+                onClick={() => setShowUnreleasedStudentCardDisplay(previous => !previous)}
+                className="flex min-h-11 w-full items-center gap-2 text-left"
+              >
+                <span className="min-w-0 flex-1 pl-1 text-[11px] font-bold text-slate-500">显示未上线功能</span>
+                <span className={`relative h-[22px] w-10 shrink-0 rounded-full p-0.5 transition-colors ${showUnreleasedStudentCardDisplay ? 'bg-slate-800' : 'bg-slate-300'}`} aria-hidden="true">
+                  <span className={`block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${showUnreleasedStudentCardDisplay ? 'translate-x-[18px]' : 'translate-x-0'}`} />
                 </span>
               </button>
             </div>

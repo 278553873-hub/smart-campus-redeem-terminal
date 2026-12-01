@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8f1">
+  <meta name="description" content="11月27日版本更新：一次录入可识别多件事，新增家长记录、学校大屏与人脸数据清空，并优化商品兑换和学校管理。">
+  <meta property="og:title" content="11月27日更新公告｜LetoAI">
+  <meta property="og:description" content="一次录入可识别多件事，家校共同记录成长。查看本次新功能、体验优化与问题修复。">
+  <title>11月27日更新公告｜LetoAI</title>
+  <link rel="stylesheet" href="./notice.css">
+  <script src="./vendor/modern-screenshot.min.js" defer></script>
+  <script src="./notice-export.js" defer></script>
+</head>
+<body>
+  <div class="page">
+    <div class="notice-content">
+      <header class="hero">
+        <div class="hero-bar">
+          <div class="brand">
+            <img src="./images/letoai.webp" alt="LetoAI" width="83" height="22">
+            <span>AI素养评价系统</span>
+          </div>
+          <button class="export-button" type="button" data-export-control>导出图片</button>
+        </div>
+        <div class="export-feedback" data-export-control hidden>
+          <span role="status"></span>
+          <a target="_blank" rel="noopener" hidden>打开长图</a>
+        </div>
+        <div class="hero-content">
+          <time datetime="2026-11-27">2026 年 11 月 27 日</time>
+          <h1>更新公告</h1>
+          <p>一次录入可识别多件事，<br>家长也能记录孩子的日常表现。</p>
+        </div>
+      </header>
+
+      <main class="content-width">
+        <section class="section" id="features" aria-labelledby="features-title">
+          <h2 id="features-title">新功能</h2>
+          <div class="feature-list">
+            <article class="feature">
+              <h3><span class="item-number">01</span><span>一次录入，记录多件事</span></h3>
+              <p>老师可以用语音、文字或拍照一次录入多件事，系统会逐件识别并生成对应的成长记录。</p>
+              <figure class="shot">
+                <a class="shot-link shot-link--mobile" href="./images/multi-record.webp" aria-label="放大查看多事项识别示例">
+                  <img src="./images/multi-record.webp" alt="一条老师语音记录提到两位学生的两件事，下方分别显示课堂守纪扣2分和课后整理讲台加2分的识别结果" width="1056" height="1241" decoding="async">
+                </a>
+                <figcaption>教师小程序 · 多事项识别示例</figcaption>
+              </figure>
+            </article>
+
+            <article class="feature">
+              <h3><span class="item-number">02</span><span>家长也能记录日常表现</span></h3>
+              <p>学校领导在小程序开启家长评价后，家长可随时记录孩子的日常行为，帮助生成更全面的成长报告。</p>
+              <p class="note">家长记录仅用于客观记录，暂不加分或扣分。</p>
+              <figure class="shot">
+                <a class="shot-link shot-link--mobile" href="./images/parent.webp" aria-label="放大查看家长记录截图">
+                  <img src="./images/parent-detail.webp" alt="家长端的家长记录页和已保存的阅读记录" width="764" height="747" loading="lazy" decoding="async">
+                </a>
+                <figcaption>家长端 · 家长记录</figcaption>
+              </figure>
+            </article>
+
+            <article class="feature">
+              <h3><span class="item-number">03</span><span>学校育人成果可在大屏展示</span></h3>
+              <p>学校管理后台新增「学校驾驶舱」和「学生荣誉榜」两个入口，方便学校对外展示育人情况和学生荣誉。</p>
+              <div class="screens">
+                <figure class="shot">
+                  <a class="shot-link" href="./images/school.webp" aria-label="放大查看学校驾驶舱截图">
+                    <img src="./images/school.webp" alt="学校驾驶舱的学校育人全景，展示学校概况、年级评价与育人洞察" width="1600" height="900" loading="lazy" decoding="async">
+                  </a>
+                  <figcaption>学校驾驶舱</figcaption>
+                </figure>
+                <figure class="shot">
+                  <a class="shot-link" href="./images/honor.webp" aria-label="放大查看学生荣誉榜截图">
+                    <img src="./images/honor.webp" alt="学生成长荣誉榜，各年级并列展示前三名和前十名榜单" width="1600" height="900" loading="lazy" decoding="async">
+                  </a>
+                  <figcaption>学生荣誉榜</figcaption>
+                </figure>
+              </div>
+            </article>
+
+            <article class="feature">
+              <h3><span class="item-number">04</span><span>可按学生清空人脸数据</span></h3>
+              <p>如家长对人脸数据保存有顾虑，班主任可在教师小程序中清空指定学生的人脸数据。</p>
+              <p class="path">操作入口 · 班级 → 更多 → 更新人脸</p>
+              <figure class="shot">
+                <a class="shot-link shot-link--mobile" href="./images/face-update.webp" aria-label="放大查看更新人脸页面截图">
+                  <img src="./images/face-update-detail.webp" alt="更新人脸页面的已录入列表，每位学生右侧都有更新和清空按钮" width="768" height="615" loading="lazy" decoding="async">
+                </a>
+                <figcaption>教师小程序 · 更新人脸（演示数据）</figcaption>
+              </figure>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="improvements" aria-labelledby="improvements-title">
+          <h2 id="improvements-title">优化</h2>
+          <div class="changes">
+            <article>
+              <h3><span class="item-number">05</span><span>货柜机出货结果同步更快</span></h3>
+              <p>提升出货结果同步的速度和准确性，减少兑换成功后库存未及时更新的情况。</p>
+            </article>
+            <article>
+              <h3><span class="item-number">06</span><span>学校后台支持批量删除教师</span></h3>
+              <p>学校管理员可一次选中多位教师并删除，减少逐个操作。</p>
+            </article>
+            <article>
+              <h3><span class="item-number">07</span><span>教师小程序首页录入样式更新</span></h3>
+              <p>调整首页录入区的样式，让老师日常录入更顺手。</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="fixes" aria-labelledby="fixes-title">
+          <h2 id="fixes-title">问题修复</h2>
+          <div class="changes">
+            <article>
+              <h3><span class="item-number">08</span><span>修复历史商品兑换状态</span></h3>
+              <p>货柜机历史兑换记录中原先显示为「结果未知」的订单，已更新为实际兑换结果。</p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="footer content-width">
+      <a href="#top">返回顶部 <span aria-hidden="true">↑</span></a>
+    </footer>
+  </div>
+
+  <dialog class="preview" aria-labelledby="preview-title">
+    <form class="preview-header" method="dialog">
+      <div>
+        <h2 id="preview-title"></h2>
+        <p class="preview-hint">左右滑动查看细节</p>
+      </div>
+      <button type="submit" autofocus>关闭</button>
+    </form>
+    <div class="preview-image">
+      <img alt="">
+    </div>
+  </dialog>
+
+  <script>
+    const preview = document.querySelector('.preview');
+    const previewTitle = preview.querySelector('h2');
+    const previewScroller = preview.querySelector('.preview-image');
+    const previewImage = preview.querySelector('img');
+    let activeLink;
+
+    if (typeof preview.showModal === 'function') {
+      document.querySelectorAll('.shot-link').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+
+          const thumbnail = link.querySelector('img');
+          activeLink = link;
+          preview.classList.toggle('preview--wide', !link.classList.contains('shot-link--mobile'));
+          previewTitle.textContent = link.closest('figure').querySelector('figcaption').textContent;
+          previewImage.src = link.href;
+          previewImage.alt = thumbnail.alt;
+          preview.showModal();
+          previewScroller.scrollTo(0, 0);
+        });
+      });
+
+      preview.addEventListener('close', () => {
+        previewImage.removeAttribute('src');
+        activeLink?.focus({ preventScroll: true });
+      });
+
+      preview.addEventListener('click', event => {
+        if (event.target === preview) preview.close();
+      });
+    }
+  </script>
+</body>
+</html>

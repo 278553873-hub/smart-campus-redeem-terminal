@@ -139,7 +139,7 @@ export default function MobileInputComposer({
                     if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
                     event.preventDefault(); submit();
                 }}
-                className="h-11 min-w-0 w-full border-0 bg-transparent px-3 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)] caret-[var(--tm-brand-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)]"
+                className="h-11 min-w-0 w-full border-0 bg-transparent px-3 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)] caret-[var(--tm-brand-primary-strong)] outline-none placeholder:text-[var(--tm-input-placeholder)]"
             />}
             {attachments.length > 0 ? <div className="absolute right-1 top-1 z-10 flex">{mode === 'voice' && <button type="button" disabled={holding} onClick={() => switchMode('text')} aria-label="切换到文字输入" className="mobile-input-composer__icon"><Keyboard className="h-5 w-5" aria-hidden="true" /></button>}<button type="button" disabled={disabled || holding} onClick={submit} aria-label={sendLabel} className="mobile-input-composer__icon mobile-input-composer__send"><ArrowUp className="h-5 w-5" aria-hidden="true" /></button></div> : mode === 'voice' ? <button type="button" disabled={holding} onClick={() => switchMode('text')} aria-label="切换到文字输入" className="mobile-input-composer__icon absolute right-1 top-1 z-10">
                 <Keyboard className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />

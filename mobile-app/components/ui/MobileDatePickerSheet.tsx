@@ -61,7 +61,7 @@ function MobileFixedDatePickerSheet(props: MobileFixedDatePickerSheetProps) {
     </div>
   ) : confirmButton;
   return (
-    <MobileBottomSheet open={open} title={title} onClose={onClose} showHandle={false} contentInset="none" footer={footer} headerAction={!isMonthWheel && currentPeriod && 'periods' in props ? {
+    <MobileBottomSheet open={open} title={title} onClose={onClose} showHandle={false} contentInset="none" footer={footer} sheetClassName={props.sheetClassName} themeVariables={props.themeVariables} headerAction={!isMonthWheel && currentPeriod && 'periods' in props ? {
       label: mode === 'week' ? '本周' : mode === 'month' ? '本月' : '本学期',
       onClick: () => { props.onConfirm(currentPeriod.id); onClose(); },
     } : undefined}>

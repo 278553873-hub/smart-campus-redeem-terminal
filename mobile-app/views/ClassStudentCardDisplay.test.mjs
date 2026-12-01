@@ -17,6 +17,7 @@ const teamDetailSource = read('./student-team/StudentTeamDetailView.tsx');
 const switchSource = read('../components/ui/MobileSettingsSwitchRow.tsx');
 const segmentedControlSource = read('../components/ui/CompactSegmentedControl.tsx');
 const tokenSource = read('../styles/teacherMobileTokens.ts');
+const rootAppSource = read('../../App.tsx');
 const guidelinesSource = read('../../design-system/teacher-mobile/TEACHER_MOBILE_UI_GUIDELINES.md');
 
 assert.match(typesSource, /studentCardDisplaySettings\?: StudentCardDisplaySettings/, '学生卡片显示设置应保存到班级信息。');
@@ -36,6 +37,10 @@ assert.match(detailSource, /aria-label="学生更多操作"/, '学生页应就�
 assert.match(detailSource, /aria-label="小组更多操作"/, '分组页应就近提供更多操作入口。');
 assert.match(detailSource, /open=\{Boolean\(moreActionTarget\)\}[\s\S]*title="更多操作"/, '学生与分组的外层操作抽屉应统一使用“更多操作”。');
 assert.match(detailSource, /moreActionTarget === 'group' \? '小组卡片展示' : '学生卡片展示'/, '学生与分组操作菜单应展示对应的卡片设置入口。');
+assert.match(detailSource, /!isGroupSelectionMode && hasActiveStudentGroups && canConfigureCardDisplay/, '分组更多操作仅在具备卡片展示配置权限且存在小组时显示，避免打开空菜单。');
+assert.doesNotMatch(detailSource, /重新计数|recountTarget|canResetStudentEvaluationCounts|evaluationCountCheckpoint/, '教师手机端学生与小组更多操作不应再保留重新计数功能。');
+assert.doesNotMatch(appSource, /canResetStudentEvaluationCounts/, '应用层不应再向班级详情传递重新计数权限。');
+assert.doesNotMatch(tokenSource, /--tm-recount-/, '教师手机端 Token 不应残留已取消的重新计数变量。');
 assert.match(detailSource, /title=\{cardDisplayTarget === 'group' \? '小组卡片展示' : '学生卡片展示'\}/, '卡片展示设置应使用独立公共底部弹窗。');
 assert.match(levelSettingsSource, /显示总分[\s\S]*showLevel &&[\s\S]*STUDENT_TOTAL_DISPLAY_OPTIONS/, '显示总分开启后才展示三种互斥内容。');
 assert.match(detailSource, /<CardLevelDisplaySettings[\s\S]*<CardEvaluationDisplaySettings/, '学生设置应分开等级与评价数据。');
@@ -86,7 +91,7 @@ assert.doesNotMatch(appSource, /onUpdateStudentLevelDisplayMode|canConfigureLeve
 assert.match(appSource, /getStudentLevelNetScore\([\s\S]*'term'[\s\S]*CURRENT_PRINCIPAL_TERM/, '花名册等级应固定按本学期净得分计算。');
 assert.match(rosterCardSource, /displaySettings\.showLevel && displaySettings\.levelForm === 'icon'/, '只有图标形式才展示星级图标。');
 assert.match(rosterCardSource, /displaySettings\.showLevel && \(displaySettings\.levelForm === 'score'/, '只有分值形式才展示净得分。');
-assert.match(rosterCardSource, /<StudentPerformanceLevelScore netScore=\{shownTotalScore\} className="mt-\[2px\]" \/>/, '分值形式应在等级行展示净得分，并上移2像素居中。');
+assert.match(rosterCardSource, /<StudentPerformanceLevelScore netScore=\{shownTotalScore\} \/>/, '分值形式应在等级行展示净得分并随卡片垂直居中。');
 assert.match(rosterCardSource, /showLevelProgress=\{showLevelIcons\}/, '分值形式不应展示头像等级进度环。');
 assert.match(performanceMetaSource, /isNegative \? 'bg-\[var\(--tm-student-criticism-soft\)\] text-\[var\(--tm-student-criticism\)\]' : 'bg-\[var\(--tm-student-level-score-soft\)\] text-\[var\(--tm-student-level-score\)\]'/, '等级总分应使用蓝色圆角色片，负分切换为负向色片。');
 assert.match(performanceMetaSource, /rounded-\[5px\]/, '等级总分色片应与加扣分色片共用圆角规格。');
@@ -98,5 +103,17 @@ assert.match(performanceMetaSource, /h-\[var\(--tm-student-card-level-row-height
 assert.match(tokenSource, /'--tm-student-card-level-row-height': '16px'[\s\S]*'--tm-student-card-level-score-font-size': '12px'/, '等级行高度与分值字号应由教师手机端 Token 统一管理。');
 assert.match(guidelinesSource, /学生页与分组页普通态工具栏的三点入口[\s\S]*设置按班级保存。未配置的班级默认关闭学生卡片的三个展示开关/, '教师手机端规范应记录就近入口、默认值和保存范围。');
 assert.match(guidelinesSource, /显示总分[\s\S]*总分[\s\S]*总分\+基础分/, '教师手机端规范应记录总分展示的三选一规则。');
+assert.match(rootAppSource, /showStudentCardDisplayPreview[\s\S]*showUnreleasedStudentCardDisplay[\s\S]*显示未上线功能/, '进入学生卡片展示弹窗时，右侧预览卡片应提供显示未上线功能开关。');
+assert.match(rootAppSource, /const \[showUnreleasedStudentCardDisplay, setShowUnreleasedStudentCardDisplay\] = useState\(false\);/, '学生卡片展示右侧预览开关默认应关闭，不显示未上线功能。');
+assert.match(detailSource, /onStudentCardDisplayPreviewVisibilityChange\?\.\(cardDisplayTarget === 'student'\);/, '班级详情仅在打开学生卡片展示弹窗时展示右侧预览卡片，离开时收回。');
+assert.match(detailSource, /showUnreleasedStudentCardDisplay && petSettings\.enabled/, '关闭未上线功能时应隐藏宠物展示切换。');
+assert.match(detailSource, /showUnreleasedStudentCardDisplay && \(\s*<CardLevelDisplaySettings/, '关闭未上线功能时应隐藏显示总分开关。');
+assert.match(detailSource, /showUnreleasedStudentCardDisplay && \(\s*<CardEvaluationDisplaySettings/, '关闭未上线功能时应隐藏显示表扬/待改进开关。');
+assert.match(teamDetailSource, /onStudentCardDisplayPreviewVisibilityChange\?\.\(showCardSettings\);/, '团队成员页打开学生卡片展示弹窗时也应联动右侧预览卡片。');
+assert.match(teamDetailSource, /label="显示完整学号"/, '团队成员页学生卡片展示弹窗应保留已上线的完整学号开关。');
+
+assert.match(detailSource, /style=\{classDetailYellowVariables as React\.CSSProperties\}/, '班级学生列表与分组页应注入晨光晴金新令牌集合。');
+assert.match(detailSource, /sheetClassName: 'tm-gold-sheet'[\s\S]*themeVariables: classDetailYellowSheetVariables/, '班级学生列表与分组页唤起的全部弹层应注入晨光晴金弹层令牌，避免回退经典红。');
+assert.match(appSource, /currentView === 'class_detail' \? classDetailYellowVariables/, '教师手机端主容器在班级详情页应同步注入晨光晴金新令牌，覆盖顶栏与悬浮录入条。');
 
 console.log('学生与小组卡片显示设置校验通过。');

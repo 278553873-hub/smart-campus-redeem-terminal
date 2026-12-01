@@ -27,6 +27,9 @@ interface MobileStudentPickerSheetProps {
   emptyImageSrc: string;
   emptyTitle: string;
   footer: React.ReactNode;
+  sheetClassName?: string;
+  themeVariables?: React.CSSProperties;
+  showHandle?: boolean;
 }
 
 const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
@@ -46,6 +49,9 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
   emptyImageSrc,
   emptyTitle,
   footer,
+  sheetClassName,
+  themeVariables,
+  showHandle,
 }) => {
   const visibleStudentCount = sections.reduce((total, section) => total + section.students.length, 0);
 
@@ -57,6 +63,9 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
       contentInset="compact"
       contentTone="plain"
       footerDivider={false}
+      sheetClassName={sheetClassName}
+      themeVariables={themeVariables}
+      showHandle={showHandle}
       onClose={onClose}
       header={onBack ? (
         <header className="grid h-14 shrink-0 grid-cols-[44px_1fr_44px] items-center px-2">
@@ -93,7 +102,7 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
                 onClick={selectAllAction.onToggle}
                 disabled={selectAllAction.disabled}
                 aria-pressed={selectAllAction.allSelected}
-                className="student-compact-select-last-column flex min-h-11 items-center justify-end text-right text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] disabled:text-[var(--tm-text-disabled)]"
+                className="student-compact-select-last-column flex min-h-11 items-center justify-end text-right text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] disabled:text-[var(--tm-text-disabled)]"
               >
                 {selectAllAction.allSelected ? '取消全选' : '全选'}
               </button>

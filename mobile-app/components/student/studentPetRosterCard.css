@@ -7,7 +7,7 @@
   align-items: center;
   gap: var(--tm-student-pet-card-gap);
   padding: var(--tm-student-pet-card-padding);
-  border-radius: var(--tm-radius-card-compact);
+  border-radius: var(--tm-student-card-radius);
   background: var(--tm-bg-surface);
   color: var(--tm-text-primary);
   box-shadow: var(--tm-shadow-card);

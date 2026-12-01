@@ -4,20 +4,46 @@ import {
 } from "./classEvaluationAssistantV2.ts";
 import type { ClassLeaderboardSettlementCycle } from "./teacherSpaceAccess";
 
-export type ClassReportPeriodType = "day" | "week" | "month";
+export type ClassReportPeriodType = "day" | "week" | "month" | "term";
 export type ClassReportDirection = "negative" | "positive";
+export type ClassReportRankingBasis = "assessed" | "net_flow";
 export interface ClassReportPeriod {
   id: string;
   type: ClassReportPeriodType;
   startDate: string;
   endDate: string;
   label: string;
+  schoolYear?: number;
 }
 export interface ClassReportClass {
   id: string;
   name: string;
   gradeId: string;
   gradeName: string;
+}
+
+/** 班评报表2.0统一展示“一年级1班”格式，剥离小/初/高学段前缀与届别写法。 */
+export function formatClassReportClassName(
+  classInfo?: Pick<ClassReportClass, "name" | "gradeName">,
+  fallbackId = "",
+) {
+  const raw = (classInfo?.name ?? fallbackId).trim();
+  const gradeName = classInfo?.gradeName?.trim() ?? "";
+  if (gradeName) {
+    if (raw.startsWith(gradeName)) return raw;
+    const afterPrefix = raw.replace(
+      /^(?:小学|初中|高中|幼小|九年一贯制?|小|初|高)\s*[·・\-/／\s]*/,
+      "",
+    );
+    if (afterPrefix.startsWith(gradeName)) return afterPrefix;
+    const classSuffix = afterPrefix.match(
+      /(?:\d+|[一二三四五六七八九十]+)班$/,
+    )?.[0];
+    if (classSuffix) return `${gradeName}${classSuffix}`;
+  }
+  return raw
+    .replace(/^(?:小学|初中|高中|幼小|九年一贯制?)\s*[·・\-/／\s]*/, "")
+    .replace(/^[小初高](?=[一二三四五六七八九十]+年级)/, "");
 }
 export interface ClassReportScoreRule {
   dimension: string;
@@ -52,6 +78,8 @@ export function getClassReportPeriod(
   const day = parseDate(date);
   let startDate = date;
   let endDate = date;
+  let schoolYear: number | undefined;
+  let termLabel = "";
   if (type === "week") {
     startDate = shiftReportDate(date, -((day.getDay() + 6) % 7));
     endDate = shiftReportDate(startDate, 6);
@@ -60,12 +88,40 @@ export function getClassReportPeriod(
     startDate = dateKey(new Date(day.getFullYear(), day.getMonth(), 1));
     endDate = dateKey(new Date(day.getFullYear(), day.getMonth() + 1, 0));
   }
+  if (type === "term") {
+    const year = day.getFullYear();
+    const month = day.getMonth() + 1;
+    if (month >= 9) {
+      schoolYear = year;
+      startDate = `${year}-09-01`;
+      endDate = `${year + 1}-01-31`;
+      termLabel = `${year}-${year + 1}学年第一学期`;
+    } else if (month === 1) {
+      schoolYear = year - 1;
+      startDate = `${year - 1}-09-01`;
+      endDate = `${year}-01-31`;
+      termLabel = `${year - 1}-${year}学年第一学期`;
+    } else {
+      schoolYear = year - 1;
+      startDate = `${year}-02-01`;
+      endDate = `${year}-08-31`;
+      termLabel = `${year - 1}-${year}学年第二学期`;
+    }
+  }
   const labels = {
     day: `${date.replaceAll("-", ".")} 周${"日一二三四五六"[day.getDay()]}`,
     week: `${startDate.replaceAll("-", ".")}–${endDate.slice(5).replace("-", ".")}`,
     month: `${day.getFullYear()}年${day.getMonth() + 1}月`,
+    term: termLabel,
   };
-  return { id: startDate, type, startDate, endDate, label: labels[type] };
+  return {
+    id: startDate,
+    type,
+    startDate,
+    endDate,
+    label: labels[type],
+    ...(schoolYear !== undefined ? { schoolYear } : {}),
+  };
 }
 
 export function getClassReportPeriods(
@@ -219,6 +275,17 @@ export function getClassReportIndicators(
   return roots;
 }
 
+export interface ClassReportRankingEntry extends ClassReportClass {
+  score: number;
+  assessedDeduction: number;
+  rank: number;
+}
+
+export interface ClassReportEffectiveRanking {
+  basis: ClassReportRankingBasis;
+  items: ClassReportRankingEntry[];
+}
+
 /** 上下限仅应用于考核分；月度从当月流水重算，不相加周得分。 */
 export function getClassReportRanking(
   records: readonly ClassEvaluationRecord[],
@@ -226,7 +293,7 @@ export function getClassReportRanking(
   rules: readonly ClassReportScoreRule[],
   period: ClassReportPeriod,
   assessmentCycle: ClassLeaderboardSettlementCycle,
-) {
+): ClassReportRankingEntry[] {
   if (period.type !== assessmentCycle) return [];
   const periodRecords = filterClassReportRecords(
     records,
@@ -238,24 +305,28 @@ export function getClassReportRanking(
       const classRecords = periodRecords.filter(
         (record) => record.classId === classInfo.id,
       );
-      const score = round(
-        rules.reduce((total, rule) => {
-          const delta = classRecords
-            .filter((record) => record.dimension === rule.dimension)
-            .reduce(
-              (sum, record) => sum + getClassEvaluationScoreChange(record),
-              0,
-            );
-          return (
-            total +
-            Math.max(
-              rule.minScore,
-              Math.min(rule.maxScore, rule.baseScore + delta),
-            )
+      let score = 0;
+      let assessedDeduction = 0;
+      for (const rule of rules) {
+        const delta = classRecords
+          .filter((record) => record.dimension === rule.dimension)
+          .reduce(
+            (sum, record) => sum + getClassEvaluationScoreChange(record),
+            0,
           );
-        }, 0),
-      );
-      return { ...classInfo, score, rank: 0 };
+        const clamped = Math.max(
+          rule.minScore,
+          Math.min(rule.maxScore, rule.baseScore + delta),
+        );
+        score += clamped;
+        assessedDeduction += Math.max(0, rule.baseScore - clamped);
+      }
+      return {
+        ...classInfo,
+        score: round(score),
+        assessedDeduction: round(assessedDeduction),
+        rank: 0,
+      };
     })
     .sort(
       (a, b) =>
@@ -265,5 +336,90 @@ export function getClassReportRanking(
   return ranked.map((item) => ({
     ...item,
     rank: ranked.findIndex((other) => other.score === item.score) + 1,
+  }));
+}
+
+/** 非考核周期排行榜：按周期内原始评价流水的净得分（加分合计 − 扣分合计）排名，不受基础分与上下限截断。 */
+export function getClassReportNetFlowRanking(
+  records: readonly ClassEvaluationRecord[],
+  classes: readonly ClassReportClass[],
+  period: ClassReportPeriod,
+): ClassReportRankingEntry[] {
+  const periodRecords = filterClassReportRecords(
+    records,
+    period,
+    classes.map((item) => item.id),
+  );
+  const ranked = classes
+    .map((classInfo) => {
+      const classRecords = periodRecords.filter(
+        (record) => record.classId === classInfo.id,
+      );
+      let netScore = 0;
+      let rawDeduction = 0;
+      for (const record of classRecords) {
+        const delta = getClassEvaluationScoreChange(record);
+        netScore += delta;
+        if (delta < 0) rawDeduction += -delta;
+      }
+      return {
+        ...classInfo,
+        score: round(netScore),
+        assessedDeduction: round(rawDeduction),
+        rank: 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.name.localeCompare(b.name, "zh-CN", { numeric: true }),
+    );
+  return ranked.map((item) => ({
+    ...item,
+    rank: ranked.findIndex((other) => other.score === item.score) + 1,
+  }));
+}
+
+/** 全周期排行榜入口：等于学校考核周期时按考核得分，其余周期按原始流水净得分。 */
+export function getClassReportEffectiveRanking(
+  records: readonly ClassEvaluationRecord[],
+  classes: readonly ClassReportClass[],
+  rules: readonly ClassReportScoreRule[],
+  period: ClassReportPeriod,
+  assessmentCycle: ClassLeaderboardSettlementCycle,
+): ClassReportEffectiveRanking {
+  if (period.type === assessmentCycle) {
+    return {
+      basis: "assessed",
+      items: getClassReportRanking(
+        records,
+        classes,
+        rules,
+        period,
+        assessmentCycle,
+      ),
+    };
+  }
+  return {
+    basis: "net_flow",
+    items: getClassReportNetFlowRanking(records, classes, period),
+  };
+}
+
+/** 扣分榜：按周期内扣分由高到低排序，保留真实同分名次，扣 0 分排在末尾。 */
+export function sortClassReportRankingByDeduction(
+  items: readonly ClassReportRankingEntry[],
+): ClassReportRankingEntry[] {
+  const sorted = [...items].sort(
+    (a, b) =>
+      b.assessedDeduction - a.assessedDeduction ||
+      a.name.localeCompare(b.name, "zh-CN", { numeric: true }),
+  );
+  return sorted.map((item) => ({
+    ...item,
+    rank:
+      sorted.findIndex(
+        (other) => other.assessedDeduction === item.assessedDeduction,
+      ) + 1,
   }));
 }

@@ -3,7 +3,6 @@ import {
     Award,
     BookOpen,
     Bluetooth,
-    ChartNoAxesCombined,
     PawPrint,
     CalendarRange,
     Camera,
@@ -54,7 +53,6 @@ interface MeViewProps {
     onOpenTermGenerateModal?: () => void;
     onViewLeaderReport?: () => void;
     onOpenMoralEducationCockpit?: () => void;
-    onOpenClassEvaluationReportV2?: () => void;
     onOpenWeeklyDutySchedule?: () => void;
     onOpenParentRecordingSettings?: () => void;
     onOpenParentEvaluationVisibility?: () => void;
@@ -141,7 +139,6 @@ const MeView: React.FC<MeViewProps> = ({
     onOpenTermGenerateModal,
     onViewLeaderReport,
     onOpenMoralEducationCockpit,
-    onOpenClassEvaluationReportV2,
     onOpenWeeklyDutySchedule,
     onOpenParentRecordingSettings,
     onOpenParentEvaluationVisibility,
@@ -214,13 +211,6 @@ const MeView: React.FC<MeViewProps> = ({
             onClick: onOpenMoralEducationCockpit,
         },
         {
-            id: 'classEvaluationReportV2',
-            title: '班评报表2.0',
-            icon: ChartNoAxesCombined,
-            iconColorClassName: 'bg-[var(--tm-report-v2-icon-bg)] text-[var(--tm-report-v2-ink)]',
-            onClick: onOpenClassEvaluationReportV2,
-        },
-        {
             id: 'termReport',
             title: '期末报告',
             imageSrc: ASSETS.MANAGEMENT.TERM_REPORT_V2,
@@ -231,7 +221,7 @@ const MeView: React.FC<MeViewProps> = ({
         },
     ];
     const primaryTools = allPrimaryTools.filter(item => (
-        allowedManagementTools.has(item.id === 'classEvaluationReportV2' ? 'moralEducationCockpit' : item.id)
+        allowedManagementTools.has(item.id)
         && Boolean(item.onClick)
     ));
 

@@ -50,8 +50,8 @@ requireText(detailSource, '修改记录', '评价详情必须展示修改留痕�
 requireText(detailSource, 'LockKeyhole', '原始记录应明确保持只读。');
 
 assert.ok(!editSource.includes('record.description') && !editSource.includes('setDescription'), '编辑页不得修改原始记录。');
-requireText(dashboardSource, 'evaluationScoreDeltas', '评价分值修改后必须回算对应学期的五育积分。');
-requireText(dashboardSource, 'getTermValueForEvaluationDate', '五育积分回算必须按评价日期归属学期。');
+requireText(dashboardSource, 'getStudentDetailScores({', '评价分值修改后必须回算对应学期的五育积分。');
+requireText(read('../domain/studentDetailGrowth.ts'), 'getTermValueForEvaluationDate(getStudentEvaluationDate(record), terms) !== selectedTerm', '五育积分回算必须按评价日期归属学期。');
 
 for (const source of [listSource, timeFilterSource, teacherFilterSource, indicatorFilterSource, detailSource, editSource, sheetSource]) {
   assert.ok(!source.match(/#[0-9a-fA-F]{3,8}\b/), '评价记录相关界面不得新增十六进制颜色。');

@@ -66,7 +66,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ images, initialIndex
   const controlClass = 'flex h-11 min-w-11 items-center justify-center rounded-full bg-white/10 px-3 text-white active:bg-white/20 disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
   const confirmationButtonClass = 'h-12 min-w-[72px] rounded-[var(--tm-radius-control-compact,8px)] px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
   const content = (
-    <div ref={dialogRef} style={{ paddingTop: topInset }} role="dialog" aria-modal="true" aria-label={label} className="absolute inset-0 z-[150] pointer-events-auto flex flex-col overscroll-contain bg-neutral-950 text-white" onKeyDown={event => {
+    <div ref={dialogRef} style={{ paddingTop: topInset }} role="dialog" aria-modal="true" aria-label={label} className="absolute inset-0 z-[1100] pointer-events-auto flex flex-col overscroll-contain bg-neutral-950 text-white" onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); onClose(); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
       if (event.key === 'ArrowRight') { event.preventDefault(); move(1); }

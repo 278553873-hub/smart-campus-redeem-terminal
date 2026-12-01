@@ -1,17 +1,56 @@
 import React from "react";
 import { ChevronRight, Info } from "lucide-react";
+import type { ClassReportRankingBasis } from "../../domain/classEvaluationReport";
+import CompactSegmentedControl from "../ui/CompactSegmentedControl";
 import MobileRankingBadge from "../ui/MobileRankingBadge";
+
+export type ClassEvaluationRankingDisplayMode = "score" | "deduction";
 
 export interface ClassEvaluationRankingItem {
   id: string;
   name: string;
   rank: number;
   score: number;
+  deduction: number;
 }
+
+const RANKING_MODE_OPTIONS: ReadonlyArray<{
+  value: ClassEvaluationRankingDisplayMode;
+  label: string;
+}> = [
+  { value: "score", label: "总分" },
+  { value: "deduction", label: "扣分" },
+];
+
+interface ClassEvaluationRankingModeToggleProps {
+  value: ClassEvaluationRankingDisplayMode;
+  onChange: (value: ClassEvaluationRankingDisplayMode) => void;
+  ariaLabel?: string;
+}
+
+export const ClassEvaluationRankingModeToggle: React.FC<
+  ClassEvaluationRankingModeToggleProps
+> = ({ value, onChange, ariaLabel = "排行榜切换总分或扣分" }) => (
+  <CompactSegmentedControl<ClassEvaluationRankingDisplayMode>
+    className="class-report-v2-rank-mode-toggle"
+    value={value}
+    items={RANKING_MODE_OPTIONS}
+    onChange={onChange}
+    ariaLabel={ariaLabel}
+    semantics="tabs"
+    density="small"
+    shape="pill"
+    motion="sliding"
+  />
+);
 
 interface ClassEvaluationRankingRowsProps {
   items: ReadonlyArray<ClassEvaluationRankingItem>;
   ariaLabel: string;
+  displayMode?: ClassEvaluationRankingDisplayMode;
+  rankingBasis?: ClassReportRankingBasis;
+  density?: "card" | "sheet";
+  emptyText?: string;
 }
 
 const formatRankNumber = (rank: number) =>
@@ -26,84 +65,155 @@ const getRowTierClass = (rank: number) => {
 
 export const ClassEvaluationRankingRows: React.FC<
   ClassEvaluationRankingRowsProps
-> = ({ items, ariaLabel }) => (
-  <div role="list" aria-label={ariaLabel} className="class-report-v2-rank-list">
-    {items.map((item) => {
-      const isTopThree = item.rank <= 3;
-      return (
-        <div
-          key={item.id}
-          role="listitem"
-          className={`class-report-v2-rank-row ${getRowTierClass(item.rank)}`}
-        >
-          <span className="class-report-v2-rank-slot">
-            {isTopThree ? (
-              <MobileRankingBadge rank={item.rank} size="standard" />
-            ) : (
-              <span
-                aria-label={`第${item.rank}名`}
-                className="text-[length:var(--tm-font-size-compact)] font-bold tabular-nums text-[var(--tm-text-secondary)]"
-              >
-                {formatRankNumber(item.rank)}
-              </span>
-            )}
-          </span>
-          <span
-            className={`min-w-0 truncate text-[length:var(--tm-font-size-body)] ${isTopThree ? "font-semibold text-[var(--tm-text-primary)]" : "font-medium text-[var(--tm-text-primary)]"}`}
+> = ({
+  items,
+  ariaLabel,
+  displayMode = "score",
+  rankingBasis = "assessed",
+  density = "card",
+  emptyText = "当前范围本周期暂无班级排名",
+}) => {
+  if (!items.length) {
+    return (
+      <p className="py-10 text-center text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-secondary)]">
+        {emptyText}
+      </p>
+    );
+  }
+
+  return (
+    <div
+      role="list"
+      aria-label={ariaLabel}
+      className={`class-report-v2-rank-list ${density === "sheet" ? "class-report-v2-rank-list--sheet" : ""}`}
+    >
+      {items.map((item) => {
+        const showDeduction = displayMode === "deduction";
+        const isTopThree = item.rank <= 3;
+        const showMedal = !showDeduction && isTopThree;
+        const hasDeduction = item.deduction > 0;
+        const emphasizeRow = showMedal || (showDeduction && isTopThree && hasDeduction);
+
+        return (
+          <div
+            key={item.id}
+            role="listitem"
+            className={`class-report-v2-rank-row ${showMedal ? getRowTierClass(item.rank) : "class-report-v2-rank-row--regular"}`}
           >
-            {item.name}
-          </span>
-          <span className="shrink-0 text-right tabular-nums">
-            <strong
-              className={`text-[15px] font-bold ${item.rank === 1 ? "class-report-v2-rank-score--first" : "text-[var(--tm-text-primary)]"}`}
-            >
-              {item.score}
-            </strong>
-            <span className="ml-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
-              分
+            <span className="class-report-v2-rank-slot">
+              {showMedal ? (
+                <MobileRankingBadge rank={item.rank} size="standard" />
+              ) : (
+                <span
+                  aria-label={`第${item.rank}名`}
+                  className={`text-[length:var(--tm-font-size-compact)] font-bold tabular-nums ${emphasizeRow ? "text-[var(--tm-text-primary)]" : "text-[var(--tm-text-secondary)]"}`}
+                >
+                  {formatRankNumber(item.rank)}
+                </span>
+              )}
             </span>
-          </span>
-        </div>
-      );
-    })}
-  </div>
-);
+            <span
+              className={`min-w-0 truncate text-[length:var(--tm-font-size-body)] ${emphasizeRow ? "font-semibold text-[var(--tm-text-primary)]" : "font-medium text-[var(--tm-text-primary)]"}`}
+            >
+              {item.name}
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              {showDeduction ? (
+                <>
+                  <span className="mr-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                    扣
+                  </span>
+                  <strong
+                    className={`text-[15px] font-bold ${
+                      hasDeduction
+                        ? "text-[var(--tm-chart-negative-text)]"
+                        : "text-[var(--tm-text-primary)]"
+                    }`}
+                  >
+                    {item.deduction}
+                  </strong>
+                  <span className="ml-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                    分
+                  </span>
+                </>
+              ) : (
+                <>
+                  <strong
+                    className={`text-[15px] font-bold ${item.rank === 1 ? "class-report-v2-rank-score--first" : "text-[var(--tm-text-primary)]"}`}
+                  >
+                    {item.score}
+                  </strong>
+                  <span className="ml-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                    分
+                  </span>
+                </>
+              )}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 interface ClassEvaluationRankingCardProps {
   items: ReadonlyArray<ClassEvaluationRankingItem>;
   cycleLabel: string;
+  periodUnitLabel: string;
+  rankingBasis: ClassReportRankingBasis;
+  displayMode: ClassEvaluationRankingDisplayMode;
+  onDisplayModeChange: (value: ClassEvaluationRankingDisplayMode) => void;
   onOpenDetail: () => void;
 }
 
 const ClassEvaluationRankingCard: React.FC<ClassEvaluationRankingCardProps> = ({
   items,
   cycleLabel,
+  periodUnitLabel,
+  rankingBasis,
+  displayMode,
+  onDisplayModeChange,
   onOpenDetail,
 }) => (
   <section className="class-report-v2-ribbon-card class-report-v2-ranking-card">
     <div className="class-report-v2-ribbon-header">
       <h2 className="class-report-v2-ribbon-title">班级排行榜</h2>
-      <button
-        type="button"
-        onClick={onOpenDetail}
-        aria-label="查看班级排行榜完整榜单"
-        className="class-report-v2-ranking-detail-btn inline-flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-gold-period-focus-ring)]"
-      >
-        <span>详情</span>
-        <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
-      </button>
     </div>
     <div className="class-report-v2-ribbon-body">
-      <ClassEvaluationRankingRows items={items} ariaLabel="班级排行榜" />
-      <div className="mt-2.5 border-t border-[var(--tm-border-subtle)] pt-2.5">
-        <p className="class-report-v2-ranking-note flex items-start gap-1 text-[length:var(--tm-font-size-badge)] leading-4">
+      <div className="class-report-v2-ranking-toolbar">
+        <ClassEvaluationRankingModeToggle
+          value={displayMode}
+          onChange={onDisplayModeChange}
+          ariaLabel="排行榜切换总分或扣分"
+        />
+        <button
+          type="button"
+          onClick={onOpenDetail}
+          aria-label="查看班级排行榜完整榜单"
+          className="class-report-v2-ranking-more-btn -mr-1 inline-flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-0.5 pl-2 pr-1 text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-gold-period-focus-ring)]"
+        >
+          <span>完整榜单</span>
+          <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+        </button>
+      </div>
+      <ClassEvaluationRankingRows
+        items={items}
+        ariaLabel="班级排行榜"
+        displayMode={displayMode}
+        rankingBasis={rankingBasis}
+        density="card"
+      />
+      <div className="mt-3 border-t border-[var(--tm-border-subtle)] pt-2.5">
+        <p className="class-report-v2-ranking-note flex items-start gap-1.5 text-[length:var(--tm-font-size-badge)] leading-4 [text-wrap:pretty]">
           <Info
             aria-hidden="true"
             className="mt-[2px] h-3 w-3 shrink-0"
             strokeWidth={2}
           />
           <span>
-            当前学校设置按{cycleLabel}考核，各指标达到分数上下限后不再增减，超出后的评价仍会记入下方明细。
+            {rankingBasis === "assessed"
+              ? `当前学校设置按${cycleLabel}考核，各指标达到分数上下限后不再增减，超出后的评价仍会记入下方明细。`
+              : `当前学校设置按${cycleLabel}考核，按${periodUnitLabel}排行按周期内原始流水统计，不受考核上下限约束。`}
           </span>
         </p>
       </div>

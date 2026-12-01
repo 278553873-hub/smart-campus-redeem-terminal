@@ -25,7 +25,11 @@ export default function StudentPetRosterCard({ student, pet, showSelection, sele
     <button type="button" onClick={onClick} aria-pressed={showSelection ? selected : undefined}
       aria-label={`${student.name}，学号${studentNo}，${pet === 'unclaimed' ? '尚未领取宠物' : `${PET_STAGE_LABELS[pet.stage]}，${pet.level}级，经验${pet.experience}`}`}
       data-selectable={showSelection || undefined} className="tm-student-pet-card">
-      {showSelection && <span aria-hidden="true" className="absolute -right-1 -top-1 z-20 rounded-full bg-[var(--tm-bg-surface)]">{selected ? <CheckIcon className="h-[18px] w-[18px] text-[var(--tm-brand-primary)]" /> : <CircleIcon className="h-[18px] w-[18px] text-[var(--tm-border-subtle)]" />}</span>}
+      {showSelection && (
+        <span aria-hidden="true" className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]' : 'bg-[var(--tm-bg-surface)]'}`}>
+          {selected ? <CheckIcon className="h-3 w-3 [stroke-width:3]" /> : <CircleIcon className="h-[18px] w-[18px] text-[var(--tm-border-subtle)]" />}
+        </span>
+      )}
       <span className="tm-student-pet-card__identity">
         <StudentRosterNumber studentNo={studentNo} variant="student-card" />
         <span title={student.name} className="min-w-0 truncate text-[length:var(--tm-student-card-name-font-size)] font-semibold">{student.name}</span>

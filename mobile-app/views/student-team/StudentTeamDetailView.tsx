@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye } from 'lucide-react';
 import type { SchoolStudentTeam, Student, StudentCardDisplaySettings, StudentTeamLabel } from '../../types';
 import { BackIcon, FemaleIcon, MaleIcon, MenuIcon, SearchIcon } from '../../components/Icons';
@@ -6,6 +6,7 @@ import StudentRosterCard from '../../components/student/StudentRosterCard';
 import MobileBottomSheet from '../../components/ui/MobileBottomSheet';
 import MobileEmptyState from '../../components/ui/MobileEmptyState';
 import MobileSearchInput from '../../components/ui/MobileSearchInput';
+import MobileSettingsSwitchRow from '../../components/ui/MobileSettingsSwitchRow';
 import CardLevelDisplaySettings from '../../components/student-performance/CardLevelDisplaySettings';
 import CardEvaluationDisplaySettings from '../../components/student-performance/CardEvaluationDisplaySettings';
 import { ASSETS } from '../../assets/images';
@@ -24,6 +25,8 @@ interface StudentTeamDetailViewProps {
   performanceByStudentId?: Record<string, StudentPerformanceSummary>;
   canManage: boolean;
   getStudentLabelById: (studentId: string) => StudentTeamLabel | undefined;
+  showUnreleasedStudentCardDisplay?: boolean;
+  onStudentCardDisplayPreviewVisibilityChange?: (visible: boolean) => void;
 }
 
 const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
@@ -38,11 +41,24 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
   performanceByStudentId = {},
   canManage,
   getStudentLabelById,
+  showUnreleasedStudentCardDisplay = false,
+  onStudentCardDisplayPreviewVisibilityChange,
 }) => {
   const [query, setQuery] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [showCardSettings, setShowCardSettings] = useState(false);
-  const [displaySettings, setDisplaySettings] = useState<StudentCardDisplaySettings>(() => getStudentCardDisplaySettings());
+  const [displaySettings, setDisplaySettings] = useState<StudentCardDisplaySettings>(() => getStudentCardDisplaySettings({
+    showLevel: false,
+    showFullStudentNo: false,
+    showEvaluation: false,
+  }));
+  const effectiveDisplaySettings = showUnreleasedStudentCardDisplay
+    ? displaySettings
+    : { ...displaySettings, showLevel: false, showEvaluation: false };
+  useEffect(() => {
+    onStudentCardDisplayPreviewVisibilityChange?.(showCardSettings);
+    return () => onStudentCardDisplayPreviewVisibilityChange?.(false);
+  }, [onStudentCardDisplayPreviewVisibilityChange, showCardSettings]);
   const normalizedQuery = query.trim().replace(/\s+/g, '').toLowerCase();
   const visibleStudents = useMemo(() => students.filter(student => (
     !normalizedQuery
@@ -165,7 +181,7 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
                       student={student}
                       index={index}
                       performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
-                      displaySettings={displaySettings}
+                      displaySettings={effectiveDisplaySettings}
                       showSelection={isSelectionMode}
                       selected={selectedIds.has(student.id)}
                       onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
@@ -184,7 +200,7 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
                 student={student}
                 index={index}
                 performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
-                displaySettings={displaySettings}
+                displaySettings={effectiveDisplaySettings}
                 showSelection={isSelectionMode}
                 selected={selectedIds.has(student.id)}
                 onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
@@ -206,15 +222,26 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
 
       <MobileBottomSheet open={showCardSettings} title="学生卡片展示" onClose={() => setShowCardSettings(false)}>
         <div className="space-y-[var(--tm-layout-card-gap)] pb-2">
-          <CardLevelDisplaySettings
-            showLevel={displaySettings.showLevel}
-            levelForm={displaySettings.levelForm}
-            onChange={({ showLevel, levelForm }) => setDisplaySettings(current => ({ ...current, showLevel, levelForm }))}
+          {showUnreleasedStudentCardDisplay && (
+            <CardLevelDisplaySettings
+              showLevel={displaySettings.showLevel}
+              levelForm={displaySettings.levelForm}
+              onChange={({ showLevel, levelForm }) => setDisplaySettings(current => ({ ...current, showLevel, levelForm }))}
+            />
+          )}
+          <MobileSettingsSwitchRow
+            shape="subtle"
+            surface="plain"
+            label="显示完整学号"
+            checked={displaySettings.showFullStudentNo}
+            onChange={showFullStudentNo => setDisplaySettings(current => ({ ...current, showFullStudentNo }))}
           />
-          <CardEvaluationDisplaySettings
-            settings={displaySettings}
-            onChange={settings => setDisplaySettings(current => ({ ...current, ...settings }))}
-          />
+          {showUnreleasedStudentCardDisplay && (
+            <CardEvaluationDisplaySettings
+              settings={displaySettings}
+              onChange={settings => setDisplaySettings(current => ({ ...current, ...settings }))}
+            />
+          )}
         </div>
       </MobileBottomSheet>
 
