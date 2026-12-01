@@ -1,6 +1,9 @@
-import React from "react";
-import { ChevronRight, Info } from "lucide-react";
-import type { ClassReportRankingBasis } from "../../domain/classEvaluationReport";
+import React, { useId } from "react";
+import { ChevronRight, CircleHelp, Info } from "lucide-react";
+import {
+  formatClassReportScore,
+  type ClassReportRankingBasis,
+} from "../../domain/classEvaluationReport";
 import CompactSegmentedControl from "../ui/CompactSegmentedControl";
 import MobileRankingBadge from "../ui/MobileRankingBadge";
 
@@ -14,35 +17,38 @@ export interface ClassEvaluationRankingItem {
   deduction: number;
 }
 
-const RANKING_MODE_OPTIONS: ReadonlyArray<{
-  value: ClassEvaluationRankingDisplayMode;
-  label: string;
-}> = [
-  { value: "score", label: "总分" },
-  { value: "deduction", label: "扣分" },
-];
-
 interface ClassEvaluationRankingModeToggleProps {
   value: ClassEvaluationRankingDisplayMode;
+  rankingBasis?: ClassReportRankingBasis;
   onChange: (value: ClassEvaluationRankingDisplayMode) => void;
   ariaLabel?: string;
 }
 
 export const ClassEvaluationRankingModeToggle: React.FC<
   ClassEvaluationRankingModeToggleProps
-> = ({ value, onChange, ariaLabel = "排行榜切换总分或扣分" }) => (
-  <CompactSegmentedControl<ClassEvaluationRankingDisplayMode>
-    className="class-report-v2-rank-mode-toggle"
-    value={value}
-    items={RANKING_MODE_OPTIONS}
-    onChange={onChange}
-    ariaLabel={ariaLabel}
-    semantics="tabs"
-    density="small"
-    shape="pill"
-    motion="sliding"
-  />
-);
+> = ({ value, rankingBasis = "assessed", onChange, ariaLabel }) => {
+  const scoreLabel = rankingBasis === "net_flow" ? "净得分" : "总分";
+  const options: ReadonlyArray<{
+    value: ClassEvaluationRankingDisplayMode;
+    label: string;
+  }> = [
+    { value: "score", label: scoreLabel },
+    { value: "deduction", label: "扣分" },
+  ];
+  return (
+    <CompactSegmentedControl<ClassEvaluationRankingDisplayMode>
+      className="class-report-v2-rank-mode-toggle"
+      value={value}
+      items={options}
+      onChange={onChange}
+      ariaLabel={ariaLabel ?? `排行榜切换${scoreLabel}或扣分`}
+      semantics="tabs"
+      density="small"
+      shape="pill"
+      motion="sliding"
+    />
+  );
+};
 
 interface ClassEvaluationRankingRowsProps {
   items: ReadonlyArray<ClassEvaluationRankingItem>;
@@ -141,7 +147,7 @@ export const ClassEvaluationRankingRows: React.FC<
                   <strong
                     className={`text-[15px] font-bold ${item.rank === 1 ? "class-report-v2-rank-score--first" : "text-[var(--tm-text-primary)]"}`}
                   >
-                    {item.score}
+                    {formatClassReportScore(item.score, rankingBasis)}
                   </strong>
                   <span className="ml-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
                     分
@@ -164,6 +170,7 @@ interface ClassEvaluationRankingCardProps {
   displayMode: ClassEvaluationRankingDisplayMode;
   onDisplayModeChange: (value: ClassEvaluationRankingDisplayMode) => void;
   onOpenDetail: () => void;
+  onOpenRules?: () => void;
 }
 
 const ClassEvaluationRankingCard: React.FC<ClassEvaluationRankingCardProps> = ({
@@ -174,18 +181,24 @@ const ClassEvaluationRankingCard: React.FC<ClassEvaluationRankingCardProps> = ({
   displayMode,
   onDisplayModeChange,
   onOpenDetail,
-}) => (
-  <section className="class-report-v2-ribbon-card class-report-v2-ranking-card">
-    <div className="class-report-v2-ribbon-header">
-      <h2 className="class-report-v2-ribbon-title">班级排行榜</h2>
-    </div>
-    <div className="class-report-v2-ribbon-body">
-      <div className="class-report-v2-ranking-toolbar">
-        <ClassEvaluationRankingModeToggle
-          value={displayMode}
-          onChange={onDisplayModeChange}
-          ariaLabel="排行榜切换总分或扣分"
-        />
+  onOpenRules,
+}) => {
+  const titleId = useId();
+  const scoreLabel = rankingBasis === "net_flow" ? "净得分" : "总分";
+  const noteText =
+    rankingBasis === "assessed"
+      ? `当前学校设置按${cycleLabel}考核，各指标达到分数上下限后不再增减，超出后的评价仍会记入下方明细。`
+      : `当前学校设置按${cycleLabel}考核，按${periodUnitLabel}排行按净得分统计，不计基础分，不受考核上下限约束。`;
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="class-report-v2-card class-report-v2-ranking-card"
+    >
+      <div className="class-report-v2-card-header">
+        <h2 id={titleId} className="class-report-v2-section-title">
+          班级排行榜
+        </h2>
         <button
           type="button"
           onClick={onOpenDetail}
@@ -193,8 +206,35 @@ const ClassEvaluationRankingCard: React.FC<ClassEvaluationRankingCardProps> = ({
           className="class-report-v2-ranking-more-btn -mr-1 inline-flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-0.5 pl-2 pr-1 text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-gold-period-focus-ring)]"
         >
           <span>完整榜单</span>
-          <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+          <ChevronRight
+            aria-hidden="true"
+            className="h-4 w-4"
+            strokeWidth={2.2}
+          />
         </button>
+      </div>
+      <div className="class-report-v2-ranking-toolbar">
+        <ClassEvaluationRankingModeToggle
+          value={displayMode}
+          rankingBasis={rankingBasis}
+          onChange={onDisplayModeChange}
+          ariaLabel={`排行榜切换${scoreLabel}或扣分`}
+        />
+        {onOpenRules && (
+          <button
+            type="button"
+            onClick={onOpenRules}
+            aria-label="查看计分规则说明"
+            className="class-report-v2-rules-trigger"
+          >
+            <CircleHelp
+              aria-hidden="true"
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={2}
+            />
+            <span>规则说明</span>
+          </button>
+        )}
       </div>
       <ClassEvaluationRankingRows
         items={items}
@@ -210,15 +250,11 @@ const ClassEvaluationRankingCard: React.FC<ClassEvaluationRankingCardProps> = ({
             className="mt-[2px] h-3 w-3 shrink-0"
             strokeWidth={2}
           />
-          <span>
-            {rankingBasis === "assessed"
-              ? `当前学校设置按${cycleLabel}考核，各指标达到分数上下限后不再增减，超出后的评价仍会记入下方明细。`
-              : `当前学校设置按${cycleLabel}考核，按${periodUnitLabel}排行按周期内原始流水统计，不受考核上下限约束。`}
-          </span>
+          <span>{noteText}</span>
         </p>
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};
 
 export default ClassEvaluationRankingCard;

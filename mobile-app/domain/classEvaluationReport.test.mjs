@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   filterClassReportRecords,
   formatClassReportClassName,
+  formatClassReportScore,
   getClassReportEffectiveRanking,
   getClassReportIndicators,
   getClassReportNetFlowRanking,
@@ -10,6 +11,8 @@ import {
   getClassReportPeriods,
   getClassReportRanking,
   getClassReportSummary,
+  getClassReportTrend,
+  getClassReportTrendAxisRange,
   sortClassReportRankingByDeduction,
 } from "./classEvaluationReport.ts";
 
@@ -59,7 +62,11 @@ assert.deepEqual(
 );
 assert.deepEqual(
   getClassReportRanking(
-    [record("d1", "2026-11-23", "A", -5)],
+    [
+      record("d1", "2026-11-23", "A", -3),
+      record("d2", "2026-11-23", "A", 1),
+      record("d3", "2026-11-24", "B", -25),
+    ],
     classes,
     ["A", "B", "C", "D"].map((dimension) => ({
       dimension,
@@ -76,9 +83,15 @@ assert.deepEqual(
   })),
   [
     { id: "b", score: 80, assessedDeduction: 0 },
-    { id: "a", score: 75, assessedDeduction: 5 },
+    // 总分：A(20-3+1=18) + B(触底0) + C(20) + D(20) = 58；扣分全周期统一为实际待改进扣分合计 3 + 25 = 28
+    { id: "a", score: 58, assessedDeduction: 28 },
   ],
 );
+assert.equal(formatClassReportScore(98.4, "assessed"), "98.4");
+assert.equal(formatClassReportScore(-5, "assessed"), "-5");
+assert.equal(formatClassReportScore(1.2, "net_flow"), "+1.2");
+assert.equal(formatClassReportScore(0, "net_flow"), "0");
+assert.equal(formatClassReportScore(-1.9, "net_flow"), "-1.9");
 assert.deepEqual(
   getClassReportRanking(records, classes, rules, day, "week"),
   [],
@@ -274,4 +287,67 @@ assert.deepEqual(
   ],
 );
 
-console.log("指标班级去重、净得分流水排行、扣分降序榜与明细汇总检查通过");
+// 周期趋势：以当前周期为终点回溯最多 4 期，与排行榜保持考核/流水同口径
+const trendPeriods = getClassReportPeriods("week", "2026-10-19", "2026-11-30");
+const currentTrendPeriod = trendPeriods[trendPeriods.length - 1];
+const trendRecords = [
+  record("t1", "2026-11-10", "A", -2),
+  record("t2", "2026-11-18", "A", -4),
+  record("t3", "2026-11-25", "A", -1),
+  record("t4", "2026-11-30", "A", -3),
+];
+const assessedTrend = getClassReportTrend(
+  trendRecords,
+  classes,
+  rules,
+  trendPeriods,
+  currentTrendPeriod.id,
+  "week",
+);
+assert.equal(assessedTrend.length, 4);
+assert.deepEqual(
+  assessedTrend.map((item) => item.label),
+  ["11.9-11.15", "11.16-11.22", "11.23-11.29", "11.30-12.6"],
+);
+assert.deepEqual(
+  assessedTrend.map((item) => item.averageScore),
+  [9, 8, 9.5, 8.5],
+);
+assert.deepEqual(
+  assessedTrend.map((item) => item.deduction),
+  [2, 4, 1, 3],
+);
+
+// 非考核周期趋势：切到按月但学校按周考核时，按原始流水计算班均净得分与累计扣分
+const monthTrendPeriods = getClassReportPeriods("month", "2026-09-01", "2026-11-30");
+const netFlowTrend = getClassReportTrend(
+  [record("m1", "2026-11-10", "A", -4), record("m2", "2026-11-12", "B", 2)],
+  classes,
+  rules,
+  monthTrendPeriods,
+  monthTrendPeriods[monthTrendPeriods.length - 1].id,
+  "week",
+);
+assert.equal(netFlowTrend.length, 3);
+assert.deepEqual(
+  netFlowTrend.map((item) => item.label),
+  ["9月", "10月", "11月"],
+);
+assert.equal(netFlowTrend[2].averageScore, -1);
+assert.equal(netFlowTrend[2].deduction, 4);
+
+// 纵轴刻度规整验证：匹配 1.0 经典 3 段 4 线区间
+assert.deepEqual(
+  getClassReportTrendAxisRange([100, 97.6, 99.3, 97.8], "averageScore"),
+  { minValue: 96, maxValue: 102, yAxisInterval: 2 },
+);
+assert.deepEqual(
+  getClassReportTrendAxisRange([9, 15, 43, 12], "deduction"),
+  { minValue: 0, maxValue: 60, yAxisInterval: 20 },
+);
+assert.deepEqual(
+  getClassReportTrendAxisRange([-2.4, -0.8, 0.2, -1.2], "averageScore"),
+  { minValue: -4, maxValue: 2, yAxisInterval: 2 },
+);
+
+console.log("指标班级去重、净得分流水排行、扣分降序榜、周期趋势与明细汇总检查通过");

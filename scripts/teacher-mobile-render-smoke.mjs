@@ -990,14 +990,17 @@ for (const schoolType of ['primary', 'middle']) {
     if (gradesIndex < 0 || scrollRootIndex < 0 || gradesIndex >= scrollRootIndex) throw new Error('年级切换应位于顶部筛选区、滚动内容区上方');
     const statsIndex = html.indexOf('aria-label="当前周期评价统计"');
     const rankingIndex = html.indexOf('>班级排行榜<');
+    const trendIndex = html.indexOf('>周期趋势<');
     const detailsTabsIndex = html.indexOf('class-report-v2-direction-tabs');
     const detailsPanelIndex = html.indexOf('role="tabpanel" aria-label="待改进明细"');
-    if (statsIndex < 0 || rankingIndex <= statsIndex || detailsTabsIndex <= rankingIndex || detailsPanelIndex <= detailsTabsIndex) throw new Error('班级评价报表应按统计卡片→班级排行榜→底部吸顶表扬/待改进明细顺序展示');
-    if (html.includes('已评班级') || html.includes('全校加分与扣分趋势')) throw new Error('班级评价报表应移除旧班级覆盖统计与趋势图');
-    if (!html.includes('class-report-v2-ribbon-title') || !html.includes('class-report-v2-details-sticky') || !html.includes('class-report-v2-cycle-badge')) throw new Error('班级评价报表应保留排行榜飘带标题、考核方式浮标和底部表扬/待改进吸顶页签');
+    if (statsIndex < 0 || rankingIndex <= statsIndex || trendIndex <= rankingIndex || detailsTabsIndex <= trendIndex || detailsPanelIndex <= detailsTabsIndex) throw new Error('班级评价报表应按统计卡片→班级排行榜→周期趋势→底部吸顶表扬/待改进明细顺序展示');
+    if (html.includes('已评班级') || html.includes('全校加分与扣分趋势')) throw new Error('班级评价报表应移除旧班级覆盖统计与旧双线趋势图');
+    if (html.includes('class-report-v2-ribbon-title')) throw new Error('班级评价报表排行榜应取消飘带标题');
+    if (!html.includes('class-report-v2-card class-report-v2-ranking-card') || !html.includes('class-report-v2-card class-report-v2-trend-card') || !html.includes('class-report-v2-section-title') || !html.includes('class-report-v2-details-sticky') || !html.includes('class-report-v2-cycle-badge')) throw new Error('班级评价报表应使用统一玻璃卡片、渐变竖标标题、考核方式浮标和底部表扬/待改进吸顶页签');
+    if ((html.match(/class-report-v2-rules-trigger/g) ?? []).length !== 1 || html.includes('查看规则')) throw new Error('班级评价报表应只保留一个规则说明入口');
     if (/<h2[^>]*>(指标分布|评价明细)<\/h2>/.test(html)) throw new Error('班级评价报表应移除旧指标分布标题和独立评价明细板块');
     if (!html.includes('class-report-v2-compare-table') || !html.includes('具体指标') || !html.includes('涉及班级') || !html.includes('class-report-v2-class-tag')) throw new Error('班级评价报表应展示轻量化锁定对比表及同年级分行班级标签');
-    for (const label of ['班级评价报表', '按日', '按周', '按月', '按学期', '表扬', '待改进', '导出']) {
+    for (const label of ['班级评价报表', '按日', '按周', '按月', '按学期', '规则说明', '周期趋势', '平均得分', '累计扣分', '表扬', '待改进', '导出']) {
       if (!plainText(html).includes(label)) throw new Error('班级评价报表缺少：' + label);
     }
     const dateLabel = settlementCycle === 'week' ? '选择周' : '选择月份';
@@ -1005,6 +1008,54 @@ for (const schoolType of ['primary', 'middle']) {
     if (!html.includes('aria-label="统计周期"') || html.includes('aria-controls="class-report-period-menu"')) throw new Error('班级评价报表应直接显示周期切换');
   });
 }
+await renderPage('班级评价报表规则说明正文', async () => ({
+  default: (await import('../mobile-app/components/report/ClassEvaluationRulesSheet')).ClassEvaluationRulesContent,
+}), {}, html => {
+  const text = plainText(html);
+  for (const label of ['假设当前学校设置的考核方式 = 按周', '日榜、月榜、学期榜', '周榜', '所有榜', '净得分']) {
+    if (!text.includes(label)) throw new Error('排行榜规则说明缺少：' + label);
+  }
+  for (const forbidden of ['本校共', '健体班级', '同分同名次']) {
+    if (text.includes(forbidden)) throw new Error('排行榜规则说明不应包含：' + forbidden);
+  }
+});
+await renderPage('班级排行榜非考核周期净得分模式', () => import('../mobile-app/components/report/ClassEvaluationRankingCard'), {
+  items: [
+    { id: 'c1', name: '一年级1班', rank: 1, score: 1.2, deduction: 0.5 },
+    { id: 'c2', name: '一年级2班', rank: 2, score: -1.9, deduction: 2.3 },
+  ],
+  cycleLabel: '周',
+  periodUnitLabel: '月',
+  rankingBasis: 'net_flow',
+  displayMode: 'score',
+  onDisplayModeChange: noop,
+  onOpenDetail: noop,
+  onOpenRules: noop,
+}, html => {
+  const text = plainText(html);
+  for (const label of ['净得分', '+1.2', '-1.9', '规则说明']) {
+    if (!text.includes(label)) throw new Error('非考核周期班级排行榜缺少：' + label);
+  }
+  if (text.includes('查看规则') || (html.match(/class-report-v2-rules-trigger/g) ?? []).length !== 1) {
+    throw new Error('班级排行榜应只保留一个规则说明入口');
+  }
+});
+await renderPage('周期趋势非考核周期平均净得分模式', () => import('../mobile-app/components/report/ClassEvaluationTrendCard'), {
+  points: [
+    { periodId: '2026-10-01', label: '10月', fullLabel: '2026年10月', averageScore: 0.6, deduction: 4 },
+    { periodId: '2026-11-01', label: '11月', fullLabel: '2026年11月', averageScore: -0.8, deduction: 9 },
+  ],
+  metric: 'averageScore',
+  onMetricChange: noop,
+  periodType: 'month',
+  rankingBasis: 'net_flow',
+  optionKey: 'smoke-net-flow',
+}, html => {
+  const text = plainText(html);
+  for (const label of ['周期趋势', '平均净得分', '累计扣分']) {
+    if (!text.includes(label)) throw new Error('非考核周期趋势卡缺少：' + label);
+  }
+});
 for (const settlementCycle of ['week', 'month']) {
   await renderPage('班级排行榜（' + settlementCycle + '）', () => import('../mobile-app/views/ClassLeaderboardView'), {
     settlementCycle, currentSpace: { id: 'ranking-school', title: '示范学校', type: 'school', role: 'administrator', schoolType: 'primary' },

@@ -403,7 +403,14 @@ const ClassEvaluationIndicatorDetails: React.FC<
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="class-report-v2-table-row">
+              <tr
+                key={row.id}
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("button")) return;
+                  onOpenRecords(row.id);
+                }}
+                className="class-report-v2-table-row"
+              >
                 <th scope="row" className="class-report-v2-cell-indicator">
                   <button
                     type="button"
@@ -434,12 +441,7 @@ const ClassEvaluationIndicatorDetails: React.FC<
                   {row.classCount}
                 </td>
                 <td className="class-report-v2-cell-classes">
-                  <button
-                    type="button"
-                    onClick={() => onOpenRecords(row.id)}
-                    aria-label={`查看${row.leafName}的评价明细`}
-                    className="class-report-v2-classes-trigger"
-                  >
+                  <div className="class-report-v2-classes-trigger">
                     <span className="class-report-v2-grade-rows">
                       {row.gradeGroups.map((group) => (
                         <span
@@ -461,7 +463,7 @@ const ClassEvaluationIndicatorDetails: React.FC<
                       aria-hidden="true"
                       className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]"
                     />
-                  </button>
+                  </div>
                 </td>
               </tr>
             ))}

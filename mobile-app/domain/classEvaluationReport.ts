@@ -7,6 +7,7 @@ import type { ClassLeaderboardSettlementCycle } from "./teacherSpaceAccess";
 export type ClassReportPeriodType = "day" | "week" | "month" | "term";
 export type ClassReportDirection = "negative" | "positive";
 export type ClassReportRankingBasis = "assessed" | "net_flow";
+export type ClassReportTrendMetric = "averageScore" | "deduction";
 export interface ClassReportPeriod {
   id: string;
   type: ClassReportPeriodType;
@@ -286,7 +287,22 @@ export interface ClassReportEffectiveRanking {
   items: ClassReportRankingEntry[];
 }
 
-/** 上下限仅应用于考核分；月度从当月流水重算，不相加周得分。 */
+/** 按口径格式化班级排行榜分值：净得分口径下正数显式带 + 号，考核总分直接展示数值（下限为负时原样带负号）。 */
+export function formatClassReportScore(
+  score: number,
+  rankingBasis: ClassReportRankingBasis,
+): string {
+  if (rankingBasis === "net_flow" && score > 0) {
+    return `+${score}`;
+  }
+  return String(score);
+}
+
+/**
+ * 考核周期排行榜：
+ * - 总分按各一级指标基础分与上下限截断后求和（月度从当月流水重算，不相加周得分）；
+ * - 扣分全周期统一为本周期内实际待改进扣分合计（不被表扬抵消，也不受下限封顶），与下方待改进明细一致。
+ */
 export function getClassReportRanking(
   records: readonly ClassEvaluationRecord[],
   classes: readonly ClassReportClass[],
@@ -306,7 +322,6 @@ export function getClassReportRanking(
         (record) => record.classId === classInfo.id,
       );
       let score = 0;
-      let assessedDeduction = 0;
       for (const rule of rules) {
         const delta = classRecords
           .filter((record) => record.dimension === rule.dimension)
@@ -319,12 +334,16 @@ export function getClassReportRanking(
           Math.min(rule.maxScore, rule.baseScore + delta),
         );
         score += clamped;
-        assessedDeduction += Math.max(0, rule.baseScore - clamped);
+      }
+      let rawDeduction = 0;
+      for (const record of classRecords) {
+        const delta = getClassEvaluationScoreChange(record);
+        if (delta < 0) rawDeduction += -delta;
       }
       return {
         ...classInfo,
         score: round(score),
-        assessedDeduction: round(assessedDeduction),
+        assessedDeduction: round(rawDeduction),
         rank: 0,
       };
     })
@@ -422,4 +441,180 @@ export function sortClassReportRankingByDeduction(
         (other) => other.assessedDeduction === item.assessedDeduction,
       ) + 1,
   }));
+}
+
+export interface ClassReportTrendPoint {
+  periodId: string;
+  label: string;
+  fullLabel: string;
+  averageScore: number;
+  deduction: number;
+}
+
+export interface ClassReportTrendAxisRange {
+  minValue: number;
+  maxValue: number;
+  yAxisInterval: number;
+}
+
+const roundOne = (value: number) =>
+  Math.round((value + Number.EPSILON) * 10) / 10;
+
+const formatMonthDayShort = (date: string) => {
+  const [, month, day] = date.split("-");
+  return `${Number(month)}.${Number(day)}`;
+};
+
+/** 生成趋势图横轴紧凑标签，确保手机端 4 个周期单行完整可读。 */
+export function formatClassReportTrendLabel(
+  period: ClassReportPeriod,
+  spansYears: boolean,
+): string {
+  if (period.type === "day") {
+    return formatMonthDayShort(period.startDate);
+  }
+  if (period.type === "week") {
+    return `${formatMonthDayShort(period.startDate)}-${formatMonthDayShort(period.endDate)}`;
+  }
+  if (period.type === "month") {
+    const year = period.startDate.slice(2, 4);
+    const month = Number(period.startDate.slice(5, 7));
+    return spansYears ? `${year}.${month}月` : `${month}月`;
+  }
+  if (period.schoolYear !== undefined) {
+    const startYear = String(period.schoolYear).slice(2);
+    const endYear = String(period.schoolYear + 1).slice(2);
+    const half = period.label.includes("第一学期") ? "上" : "下";
+    return `${startYear}-${endYear}${half}`;
+  }
+  return period.label;
+}
+
+/**
+ * 计算班级评价周期趋势：以当前选中周期为终点回溯最近最多 4 个有效周期，
+ * 与班级排行榜共用同一口径（考核周期取考核得分与考核扣分，非考核周期取原始流水净得分与原始扣分）。
+ */
+export function getClassReportTrend(
+  records: readonly ClassEvaluationRecord[],
+  classes: readonly ClassReportClass[],
+  rules: readonly ClassReportScoreRule[],
+  periods: readonly ClassReportPeriod[],
+  currentPeriodId: string,
+  assessmentCycle: ClassLeaderboardSettlementCycle,
+  maxPoints = 4,
+): ClassReportTrendPoint[] {
+  if (!periods.length) return [];
+  const rawIndex = periods.findIndex((item) => item.id === currentPeriodId);
+  const currentIndex = rawIndex >= 0 ? rawIndex : periods.length - 1;
+  const windowPeriods = periods.slice(
+    Math.max(0, currentIndex - Math.max(1, maxPoints) + 1),
+    currentIndex + 1,
+  );
+  const spansYears =
+    new Set(windowPeriods.map((item) => item.startDate.slice(0, 4))).size > 1;
+
+  return windowPeriods.map((period) => {
+    const { items } = getClassReportEffectiveRanking(
+      records,
+      classes,
+      rules,
+      period,
+      assessmentCycle,
+    );
+    const totalScore = items.reduce((sum, item) => sum + item.score, 0);
+    const totalDeduction = items.reduce(
+      (sum, item) => sum + item.assessedDeduction,
+      0,
+    );
+    return {
+      periodId: period.id,
+      label: formatClassReportTrendLabel(period, spansYears),
+      fullLabel: period.label,
+      averageScore: items.length > 0 ? roundOne(totalScore / items.length) : 0,
+      deduction: round(totalDeduction),
+    };
+  });
+}
+
+const TREND_AXIS_SEGMENTS = 3;
+const TREND_SCORE_STEPS = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500] as const;
+const TREND_DEDUCTION_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000] as const;
+
+/**
+ * 为周期趋势折线图计算规整的 3 段 4 线纵轴刻度：
+ * - 累计扣分固定从 0 起步，顶部预留呼吸余量；
+ * - 平均得分自动聚焦波动区间，避免高分段小幅变化被压缩成直线，同时兼容非考核周期负分。
+ */
+export function getClassReportTrendAxisRange(
+  values: readonly number[],
+  metric: ClassReportTrendMetric,
+): ClassReportTrendAxisRange {
+  const finite = values.filter(Number.isFinite);
+  if (!finite.length) {
+    return { minValue: 0, maxValue: 15, yAxisInterval: 5 };
+  }
+
+  const lowest = Math.min(...finite);
+  const highest = Math.max(...finite);
+
+  if (metric === "deduction") {
+    if (highest <= 0) {
+      return { minValue: 0, maxValue: 15, yAxisInterval: 5 };
+    }
+    const targetTop = Math.max(highest * 1.12, highest + 0.5);
+    const interval =
+      TREND_DEDUCTION_STEPS.find(
+        (step) => step * TREND_AXIS_SEGMENTS >= targetTop,
+      ) ?? Math.ceil(targetTop / TREND_AXIS_SEGMENTS);
+    return {
+      minValue: 0,
+      maxValue: round(interval * TREND_AXIS_SEGMENTS),
+      yAxisInterval: interval,
+    };
+  }
+
+  if (lowest === highest) {
+    if (lowest === 0) {
+      return { minValue: 0, maxValue: 15, yAxisInterval: 5 };
+    }
+    const step = Math.abs(lowest) >= 20 ? 2 : 1;
+    let minValue = round(Math.floor((lowest - step) / step) * step);
+    if (lowest > 0) minValue = Math.max(0, minValue);
+    return {
+      minValue,
+      maxValue: round(minValue + step * TREND_AXIS_SEGMENTS),
+      yAxisInterval: step,
+    };
+  }
+
+  const headroom = Math.max((highest - lowest) * 0.12, 0.2);
+  const requiredTop = highest + headroom;
+  for (const step of TREND_SCORE_STEPS) {
+    let minValue = round(Math.floor(lowest / step) * step);
+    if (lowest >= 0) minValue = Math.max(0, minValue);
+    if (lowest > 0 && minValue === lowest) {
+      const shifted = round(minValue - step);
+      if (shifted >= 0 && shifted + step * TREND_AXIS_SEGMENTS >= requiredTop) {
+        minValue = shifted;
+      }
+    }
+    const maxValue = round(minValue + step * TREND_AXIS_SEGMENTS);
+    if (minValue <= lowest && maxValue >= requiredTop) {
+      return { minValue, maxValue, yAxisInterval: step };
+    }
+  }
+
+  const fallbackStep = Math.max(
+    1,
+    Math.ceil((requiredTop - lowest) / TREND_AXIS_SEGMENTS),
+  );
+  const minValue =
+    lowest >= 0
+      ? Math.max(0, Math.floor(lowest / fallbackStep) * fallbackStep)
+      : Math.floor(lowest / fallbackStep) * fallbackStep;
+  return {
+    minValue,
+    maxValue: round(minValue + fallbackStep * TREND_AXIS_SEGMENTS),
+    yAxisInterval: fallbackStep,
+  };
 }

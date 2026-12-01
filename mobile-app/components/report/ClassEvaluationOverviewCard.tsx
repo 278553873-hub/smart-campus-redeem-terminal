@@ -12,7 +12,7 @@ const ClassEvaluationOverviewCard: React.FC<ClassEvaluationOverviewCardProps> = 
 
   return (
     <section
-      className="class-report-v2-overview rounded-[var(--tm-radius-inner)] p-3.5 [box-shadow:var(--tm-shadow-card-ambient)]"
+      className="class-report-v2-card class-report-v2-overview"
       aria-label="当前周期评价统计"
     >
       <div className="grid grid-cols-2 gap-2.5">

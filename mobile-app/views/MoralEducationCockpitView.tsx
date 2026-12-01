@@ -32,9 +32,11 @@ import {
   getClassReportPeriod,
   getClassReportPeriods,
   getClassReportSummary,
+  getClassReportTrend,
   sortClassReportRankingByDeduction,
   type ClassReportDirection,
   type ClassReportPeriodType,
+  type ClassReportTrendMetric,
 } from "../domain/classEvaluationReport";
 import {
   DEFAULT_CLASS_REPORT_EXPORT_SECTIONS,
@@ -52,10 +54,12 @@ import ClassEvaluationRankingCard, {
   ClassEvaluationRankingRows,
   type ClassEvaluationRankingDisplayMode,
 } from "../components/report/ClassEvaluationRankingCard";
+import ClassEvaluationTrendCard from "../components/report/ClassEvaluationTrendCard";
 import ClassEvaluationDirectionTabs from "../components/report/ClassEvaluationDirectionTabs";
 import ClassEvaluationIndicatorDetails from "../components/report/ClassEvaluationIndicatorDetails";
 import ClassEvaluationDetailSheet from "../components/report/ClassEvaluationDetailSheet";
 import ClassEvaluationExportSheet from "../components/report/ClassEvaluationExportSheet";
+import ClassEvaluationRulesSheet from "../components/report/ClassEvaluationRulesSheet";
 import { createClassEvaluationReportDemo } from "../data/classEvaluationReportDemo";
 import "./MoralEducationCockpitView.css";
 
@@ -107,7 +111,10 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   const [direction, setDirection] = useState<ClassReportDirection>("negative");
   const [rankingDisplayMode, setRankingDisplayMode] =
     useState<ClassEvaluationRankingDisplayMode>("score");
+  const [trendMetric, setTrendMetric] =
+    useState<ClassReportTrendMetric>("averageScore");
   const [rankingOpen, setRankingOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<
     "excel" | "pdf" | null
@@ -346,6 +353,25 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   );
   const displayedRanking =
     rankingDisplayMode === "deduction" ? deductionRanking : scoreRanking;
+  const trendPoints = useMemo(
+    () =>
+      getClassReportTrend(
+        data.records,
+        gradeClasses,
+        data.rules,
+        periods,
+        period.id,
+        assessmentCycle,
+      ),
+    [
+      assessmentCycle,
+      data.records,
+      data.rules,
+      gradeClasses,
+      period.id,
+      periods,
+    ],
+  );
   const directionLabel = direction === "positive" ? "表扬" : "待改进";
   const scopeLabel =
     gradeId === "all"
@@ -361,8 +387,10 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     }
     setRecordsOpen(false);
     setRankingOpen(false);
+    setRulesOpen(false);
     setExportOpen(false);
     setRankingDisplayMode("score");
+    setTrendMetric("averageScore");
     setPreview(null);
   }, [currentSpace.id, assessmentCycle]);
 
@@ -656,6 +684,15 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
               displayMode={rankingDisplayMode}
               onDisplayModeChange={setRankingDisplayMode}
               onOpenDetail={() => setRankingOpen(true)}
+              onOpenRules={() => setRulesOpen(true)}
+            />
+            <ClassEvaluationTrendCard
+              points={trendPoints}
+              metric={trendMetric}
+              onMetricChange={setTrendMetric}
+              periodType={periodType}
+              rankingBasis={effectiveRanking.basis}
+              optionKey={`${currentSpace.id}-${periodType}-${period.id}-${gradeId}`}
             />
             <section
               ref={detailsShellRef}
@@ -734,7 +771,7 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
         header={
           <MobileSunlitSheetHeader
             title="班级排行榜"
-            subtitle={`${period.label} · ${scopeLabel}${effectiveRanking.basis === "net_flow" ? " · 净得分流水" : ""}`}
+            subtitle={`${period.label} · ${scopeLabel}${effectiveRanking.basis === "net_flow" ? " · 按净得分统计" : ""}`}
             onClose={() => setRankingOpen(false)}
           />
         }
@@ -745,8 +782,9 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
           <div className="tm-gold-sheet-toolbar shrink-0">
             <ClassEvaluationRankingModeToggle
               value={rankingDisplayMode}
+              rankingBasis={effectiveRanking.basis}
               onChange={setRankingDisplayMode}
-              ariaLabel="完整榜单切换总分或扣分"
+              ariaLabel={`完整榜单切换${effectiveRanking.basis === "net_flow" ? "净得分" : "总分"}或扣分`}
             />
           </div>
           <div className="tm-gold-sheet-body tm-bottom-action-safe-area no-scrollbar min-h-0 flex-1 overflow-y-auto">
@@ -760,6 +798,11 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
           </div>
         </div>
       </MobileBottomSheet>
+
+      <ClassEvaluationRulesSheet
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
 
       <ClassEvaluationDetailSheet
         open={recordsOpen}

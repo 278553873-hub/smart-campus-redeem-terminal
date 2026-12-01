@@ -160,6 +160,12 @@ const basePayload = {
   sections: DEFAULT_CLASS_REPORT_EXPORT_SECTIONS,
 };
 
+assert.deepEqual(DEFAULT_CLASS_REPORT_EXPORT_SECTIONS, {
+  overview: true,
+  ranking: true,
+  positiveDetails: true,
+  negativeDetails: true,
+});
 assert.equal(
   hasSelectedClassReportExportSection({
     overview: false,
@@ -171,6 +177,19 @@ assert.equal(
 );
 assert.equal(
   buildClassReportExportFileBaseName(basePayload),
+  "成都市实验小学_班级评价报表_2026年11月_全校",
+);
+const detailsOnlyPayload = {
+  ...basePayload,
+  sections: {
+    overview: false,
+    ranking: false,
+    positiveDetails: true,
+    negativeDetails: true,
+  },
+};
+assert.equal(
+  buildClassReportExportFileBaseName(detailsOnlyPayload),
   "成都市实验小学_班级评价明细_2026年11月_全校",
 );
 
@@ -192,8 +211,8 @@ assert.deepEqual(
   [],
 );
 
-// 默认仅导出表扬与待改进明细时，XLSX 不包含概况与排行榜工作表，且按一级/二级指标归类并内嵌真实图片
-const defaultXlsx = buildClassReportXlsxBytes(basePayload, imageAssets);
+// 仅勾选表扬与待改进明细时，XLSX 不包含概况与排行榜工作表，且按一级/二级指标归类并内嵌真实图片
+const defaultXlsx = buildClassReportXlsxBytes(detailsOnlyPayload, imageAssets);
 const defaultEntries = parseZipEntries(defaultXlsx);
 const defaultWorkbookXml = decoder.decode(defaultEntries.get("xl/workbook.xml"));
 assert.ok(defaultWorkbookXml.includes('name="表扬明细"'));
@@ -256,8 +275,8 @@ assert.ok(fullWorkbookXml.includes('name="班级排行榜"'));
 const rankingSheetXml = decoder.decode(
   fullEntries.get("xl/worksheets/sheet2.xml"),
 );
-assert.ok(rankingSheetXml.includes("总分（净流水）"));
-assert.ok(rankingSheetXml.includes("0.4分"));
+assert.ok(rankingSheetXml.includes(">净得分<"));
+assert.ok(rankingSheetXml.includes("+0.4分"));
 assert.ok(rankingSheetXml.includes("扣0分"));
 assert.ok(rankingSheetXml.includes("-1.9分"));
 

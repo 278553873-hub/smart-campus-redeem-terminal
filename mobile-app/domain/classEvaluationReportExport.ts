@@ -4,6 +4,7 @@ import {
 } from "./classEvaluationAssistantV2.ts";
 import {
   formatClassReportClassName,
+  formatClassReportScore,
   getClassReportIndicators,
   type ClassReportClass,
   type ClassReportIndicator,
@@ -32,8 +33,8 @@ export interface ClassReportExportSections {
 }
 
 export const DEFAULT_CLASS_REPORT_EXPORT_SECTIONS: ClassReportExportSections = {
-  overview: false,
-  ranking: false,
+  overview: true,
+  ranking: true,
   positiveDetails: true,
   negativeDetails: true,
 };
@@ -153,9 +154,9 @@ export function formatExportRank(rank: number) {
 
 export function formatExportScore(
   score: number,
-  _rankingBasis: ClassReportRankingBasis,
+  rankingBasis: ClassReportRankingBasis,
 ) {
-  return `${score}分`;
+  return `${formatClassReportScore(score, rankingBasis)}分`;
 }
 
 function formatActionDelta(delta: number) {
@@ -516,7 +517,7 @@ export function buildClassReportXlsxBytes(
 
   if (payload.sections.ranking) {
     const scoreHeader =
-      payload.rankingBasis === "assessed" ? "总分" : "总分（净流水）";
+      payload.rankingBasis === "assessed" ? "总分" : "净得分";
     const rows: XlsxRow[] = [
       {
         heightPt: 28,
@@ -892,7 +893,8 @@ export function buildClassReportPdfHtml(
 
   const rankingHtml = (() => {
     if (!payload.sections.ranking) return "";
-    const scoreColLabel = "总分";
+    const scoreColLabel =
+      payload.rankingBasis === "assessed" ? "总分" : "净得分";
     const deductionColLabel = "扣分";
     const usePairedGrid = payload.ranking.length > 10;
     const rowsHtml = (() => {

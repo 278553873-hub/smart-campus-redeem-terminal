@@ -199,6 +199,10 @@ const classReportV2SunlitSurfaceVariables = {
     '--tm-gold-ribbon-mid': sunlitGold[300],
     '--tm-gold-ribbon-end': '#FFEC8F',
     '--tm-gold-ribbon-fold': '#D99B00',
+    '--tm-gold-card-accent-bar': 'linear-gradient(180deg, #FF9F0A 0%, #FFCE26 100%)',
+    '--tm-gold-card-border': 'rgb(255 255 255 / 96%)',
+    '--tm-gold-card-surface': 'linear-gradient(180deg, rgb(255 253 247 / 90%) 0%, rgb(255 255 255 / 88%) 26%, rgb(255 255 255 / 95%) 100%)',
+    '--tm-gold-card-shadow': '0 1px 3px rgb(64 60 58 / 4%), 0 10px 24px -14px rgb(64 60 58 / 10%), inset 0 1px 0 rgb(255 255 255 / 95%)',
     '--tm-gold-glass-muted-text': sunlitNeutral[700],
     '--tm-gold-sort-arrow-inactive': sunlitNeutral[500],
     '--tm-gold-rank-first-start': '#FFF7D6',
@@ -237,6 +241,16 @@ const classReportV2SunlitSurfaceVariables = {
     '--tm-gold-picker-selected-bg': sunlitGold[400],
     '--tm-gold-picker-selected-pressed-bg': sunlitGold[500],
     '--tm-gold-picker-selected-text': sunlitGold[900],
+    '--tm-gold-trend-score-line': '#F5A600',
+    '--tm-gold-trend-score-line-end': '#FFCA28',
+    '--tm-gold-trend-score-area-start': 'rgba(255, 206, 38, 0.24)',
+    '--tm-gold-trend-score-area-end': 'rgba(255, 253, 242, 0)',
+    '--tm-gold-trend-score-contrast': sunlitGold[800],
+    '--tm-gold-trend-deduction-area-start': 'rgba(255, 92, 88, 0.18)',
+    '--tm-gold-trend-deduction-area-end': 'rgba(255, 244, 242, 0)',
+    '--tm-gold-trend-axis-text': sunlitNeutral[600],
+    '--tm-gold-trend-grid': '#EEF2F6',
+    '--tm-gold-trend-pointer': sunlitNeutral[300],
 } as const;
 
 /**

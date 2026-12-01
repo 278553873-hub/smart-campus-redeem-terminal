@@ -82,7 +82,16 @@ interface TeacherReportChartTheme {
     spacing: { xs: number; sm: number; md: number; lg: number };
 }
 
-const readToken = (style: CSSStyleDeclaration, name: string) => style.getPropertyValue(name).trim();
+const normalizeChartColor = (value: string): string => {
+    const match = /^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)(%?)\s*\)$/i.exec(value);
+    if (!match) return value;
+    const [, r, g, b, alphaRaw, isPercent] = match;
+    const alpha = isPercent ? Number(alphaRaw) / 100 : Number(alphaRaw);
+    if (!Number.isFinite(alpha)) return value;
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+};
+
+const readToken = (style: CSSStyleDeclaration, name: string) => normalizeChartColor(style.getPropertyValue(name).trim());
 
 const readChartTheme = (element: HTMLElement): TeacherReportChartTheme => {
     const style = getComputedStyle(element);
@@ -200,7 +209,18 @@ const TeacherReportChart: React.FC<TeacherReportChartProps> = ({
 
             const chart = echartsCore.init(chartRef.current, undefined, { renderer: 'canvas' });
             chartInstanceRef.current = chart;
-            resizeObserver = new ResizeObserver(() => chart.resize());
+            let lastWidth = Math.round(chartRef.current.clientWidth);
+            let lastHeight = Math.round(chartRef.current.clientHeight);
+            resizeObserver = new ResizeObserver((entries) => {
+                const entry = entries[entries.length - 1];
+                const nextWidth = Math.round(entry?.contentRect.width ?? chartRef.current?.clientWidth ?? 0);
+                const nextHeight = Math.round(entry?.contentRect.height ?? chartRef.current?.clientHeight ?? 0);
+                if (nextWidth <= 0 || nextHeight <= 0) return;
+                if (nextWidth === lastWidth && nextHeight === lastHeight) return;
+                lastWidth = nextWidth;
+                lastHeight = nextHeight;
+                chart.resize();
+            });
             resizeObserver.observe(chartRef.current);
             setChartReady(true);
         };
@@ -539,6 +559,8 @@ interface TeacherReportLineChartProps {
     valueLabelSuffix?: string;
     highlightLastValue?: boolean;
     showValueLabels?: boolean;
+    smooth?: boolean | number;
+    preventEdgeLabelClip?: boolean;
     minValue?: number;
     maxValue?: number;
     yAxisInterval?: number;
@@ -553,6 +575,8 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
     valueLabelSuffix = '',
     highlightLastValue = false,
     showValueLabels = false,
+    smooth = 0.25,
+    preventEdgeLabelClip = false,
     minValue,
     maxValue,
     yAxisInterval,
@@ -561,14 +585,19 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
     const createOption = React.useCallback((theme: TeacherReportChartTheme): EChartsCoreOption => {
         const axisLabels = [minValue, maxValue].filter((v): v is number => typeof v === 'number');
         const maxTickChars = axisLabels.length > 0
-            ? Math.max(...axisLabels.map(v => String(v).length))
+            ? Math.max(...axisLabels.map(v => v.toLocaleString('en-US').length))
             : 3;
-        const gridLeft = maxTickChars <= 2 ? 28 : maxTickChars === 3 ? 34 : 42;
+        const gridLeft = maxTickChars <= 2 ? 28 : maxTickChars === 3 ? 34 : maxTickChars <= 5 ? 42 : 48;
         const axisFontFamily = theme.axisFontFamily || undefined;
+        const prefersReducedMotion = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         return ({
-        animationDuration: 500,
-        animationDurationUpdate: 250,
+        // 关闭折线入场的左到右 clipPath 拉幕动画，彻底避免切换指标/周期或交互打断时线条停在半截、尾点缺失；
+        // 搭配稳定 series.id，切换数据时直接复用折线平滑过渡，所有节点全程完整可见。
+        animationDuration: 0,
+        animationDurationUpdate: prefersReducedMotion ? 0 : 220,
         color: series.map(item => theme.colors[item.color]),
         tooltip: {
             trigger: 'axis',
@@ -583,8 +612,8 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
         },
         grid: {
             left: gridLeft,
-            right: highlightLastValue ? 28 : 12,
-            top: highlightLastValue ? 28 : 24,
+            right: highlightLastValue ? 28 : (preventEdgeLabelClip ? 16 : 12),
+            top: highlightLastValue ? 28 : (preventEdgeLabelClip ? 18 : 24),
             bottom: 26,
         },
         xAxis: {
@@ -600,6 +629,7 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
                 fontFamily: axisFontFamily,
                 interval: 0,
                 margin: 10,
+                ...(preventEdgeLabelClip ? { alignMinLabel: 'left', alignMaxLabel: 'right' } : {}),
             },
         },
         yAxis: {
@@ -618,7 +648,7 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             axisTick: { show: false },
             splitLine: { lineStyle: { color: theme.gridLine, type: 'dashed' } },
         },
-        series: series.map(item => {
+        series: series.map((item, seriesIndex) => {
             const color = theme.colors[item.color];
             const colorStops = theme.lineGradientTo
                 ? [{ offset: 0, color }, { offset: 1, color: theme.lineGradientTo }]
@@ -642,9 +672,11 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
                     ? { opacity: 0.18, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops } }
                     : { opacity: 0.08 };
             return {
+                id: `teacher-report-line-${seriesIndex}`,
                 name: item.name,
                 type: 'line',
-                smooth: 0.25,
+                clip: false,
+                smooth,
                 symbol: 'circle',
                 symbolSize: 7,
                 showSymbol: true,
@@ -684,7 +716,7 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             };
         }),
         });
-    }, [categories, highlightLastValue, maxValue, minValue, series, showValueLabels, valueLabelSuffix, yAxisInterval]);
+    }, [categories, highlightLastValue, maxValue, minValue, preventEdgeLabelClip, series, showValueLabels, smooth, valueLabelSuffix, yAxisInterval]);
 
     return (
         <TeacherReportChart

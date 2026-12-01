@@ -210,9 +210,53 @@
   }
 }
 
+/* 通用晨光玻璃卡片与左侧渐变竖标标题（对齐学生个人详情页视觉层级） */
+.class-report-v2-card {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border: 1px solid var(--tm-gold-card-border, transparent);
+  border-radius: var(--tm-radius-inner);
+  background: var(--tm-gold-card-surface, var(--tm-bg-surface));
+  box-shadow: var(--tm-gold-card-shadow, var(--tm-shadow-card-ambient));
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+
+.class-report-v2-card-header {
+  display: flex;
+  min-height: var(--tm-size-touch);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tm-space-2);
+}
+
+.class-report-v2-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tm-space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--tm-text-primary);
+  font-family: var(--tm-font-family-body);
+  font-size: var(--tm-font-size-card-title);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.class-report-v2-section-title::before {
+  width: 3.5px;
+  height: 14px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--tm-gold-card-accent-bar, var(--tm-brand-primary));
+  content: "";
+}
+
 /* 第 1 卡：极简表扬/待改进笔数与笔数占比卡 */
 .class-report-v2-overview {
-  background: var(--tm-bg-surface);
+  padding: 14px;
 }
 
 .class-report-v2-stat-tile--positive {
@@ -257,90 +301,9 @@
   );
 }
 
-/* 破框折角渐变飘带标题卡片（班级排行榜 TOP10） */
-.class-report-v2-ribbon-card {
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-  padding-bottom: 12px;
-}
-
-.class-report-v2-ribbon-card::before {
-  position: absolute;
-  z-index: -1;
-  inset: var(--tm-space-3) 0 0;
-  border-radius: var(--tm-radius-inner);
-  background: var(--tm-bg-surface);
-  box-shadow: var(--tm-shadow-card-ambient);
-  content: "";
-}
-
-.class-report-v2-ribbon-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--tm-space-2);
-  padding-inline-end: 14px;
-}
-
-.class-report-v2-ribbon-title {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  max-width: 78%;
-  min-block-size: 32px;
-  margin: 0;
-  margin-inline-start: calc(0px - var(--tm-space-2));
-  padding-block: var(--tm-space-1);
-  padding-inline: calc(var(--tm-space-4) + var(--tm-space-2)) calc(var(--tm-space-4) + 2px);
-  color: var(--tm-gold-pill-active-text);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-}
-
-.class-report-v2-ribbon-title::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: 9px 10px 8px 0;
-  background: linear-gradient(
-    112deg var(--tm-v2-gradient-space),
-    var(--tm-gold-ribbon-start) 0%,
-    var(--tm-gold-ribbon-mid) 54%,
-    var(--tm-gold-ribbon-end) 100%
-  );
-  filter: drop-shadow(0 4px 8px rgb(204 133 0 / 22%));
-  content: "";
-}
-
-@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
-  .class-report-v2-ribbon-title::before {
-    border-radius: 0;
-    clip-path: shape(
-      from 0 100%,
-      line to 4px 7px,
-      curve to 11px 0 with 5px 3px / 8px 0,
-      line to calc(100% - 11px) 0,
-      curve to calc(100% - 4px) 6px with calc(100% - 7px) 0 / calc(100% - 5px) 2px,
-      line to 100% calc(100% - 7px),
-      curve to calc(100% - 7px) 100% with 100% calc(100% - 3px) / calc(100% - 3px) 100%,
-      close
-    );
-  }
-}
-
-.class-report-v2-ribbon-title::after {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
-  width: var(--tm-space-2);
-  height: 6px;
-  background: var(--tm-gold-ribbon-fold);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
-  content: "";
+/* 第 2 卡：班级排行榜（取消飘带，统一玻璃卡片 + 左侧渐变条形标题 + 单一规则说明入口） */
+.class-report-v2-ranking-card {
+  padding: 6px 16px 12px;
 }
 
 .class-report-v2-ranking-detail-btn,
@@ -353,16 +316,86 @@
   opacity: 0.72;
 }
 
+/* 排行榜工具栏右侧单一规则说明入口（保留 44px 触控高度，右内边距 10px 与下方分值右边缘精准对齐） */
+.class-report-v2-rules-trigger {
+  display: inline-flex;
+  min-height: var(--tm-size-touch);
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  padding: 0 10px 0 6px;
+  border-radius: 6px;
+  color: var(--tm-text-tertiary);
+  font-size: var(--tm-font-size-meta);
+  font-weight: 500;
+  line-height: 18px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--tm-duration-fast) ease, opacity var(--tm-duration-fast) ease;
+}
+
+.class-report-v2-rules-trigger:active {
+  color: var(--tm-gold-period-contrast-text);
+  opacity: 0.8;
+}
+
+.class-report-v2-rules-trigger:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring);
+  outline-offset: 2px;
+}
+
 .class-report-v2-ranking-note {
   color: var(--tm-text-tertiary);
 }
 
-.class-report-v2-ribbon-body {
-  padding-inline: 16px;
-  padding-top: 10px;
+/* 计分规则说明抽屉正文（复用晨光晴金弹层令牌，通用精简三段式卡片） */
+.class-report-v2-rules-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-/* 丝带标题下方独立工具行：左放得分/扣分胶囊（远离顶边不拥挤），右放完整榜单入口 */
+.class-report-v2-rule-premise {
+  margin: 0 2px 2px;
+  color: var(--tm-gold-period-contrast-text);
+  font-size: var(--tm-font-size-meta);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.class-report-v2-rule-card {
+  border-radius: var(--tm-gold-sheet-item-radius);
+  background: var(--tm-gold-sheet-option-bg);
+  padding: 12px 14px;
+}
+
+.class-report-v2-rule-title {
+  margin: 0;
+  color: var(--tm-text-primary);
+  font-size: var(--tm-font-size-body);
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.class-report-v2-rule-desc {
+  margin: 6px 0 0;
+  color: var(--tm-gold-detail-body-text);
+  font-size: var(--tm-font-size-compact);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.class-report-v2-rule-example {
+  margin: 6px 0 0;
+  border-radius: var(--tm-gold-sheet-control-radius);
+  background: var(--tm-bg-surface);
+  padding: 6px 10px;
+  color: var(--tm-text-secondary);
+  font-size: var(--tm-font-size-meta);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+/* 标题下方工具行：左放得分/扣分胶囊，右放单一规则说明入口 */
 .class-report-v2-ranking-toolbar {
   display: flex;
   align-items: center;
@@ -439,6 +472,48 @@
 
 .class-report-v2-rank-score--first {
   color: var(--tm-gold-period-contrast-text);
+}
+
+/* 第 3 卡：周期趋势（与排行榜共用玻璃卡片与左侧渐变竖标标题） */
+.class-report-v2-trend-card {
+  padding: 8px 16px 10px;
+}
+
+.class-report-v2-trend-header {
+  margin-bottom: 4px;
+}
+
+.class-report-v2-trend-plot {
+  --tm-chart-axis-text: var(--tm-gold-trend-axis-text);
+  --tm-chart-axis-font-weight: 500;
+  --tm-chart-grid: var(--tm-gold-trend-grid);
+  --tm-chart-pointer-line: var(--tm-gold-trend-pointer);
+  --tm-chart-xaxis-font-size: 10;
+  --tm-chart-yaxis-font-size: 10;
+  height: 176px;
+}
+
+.class-report-v2-trend-plot--score {
+  --tm-brand-reward: var(--tm-gold-trend-score-line);
+  --tm-chart-line-gradient-to: var(--tm-gold-trend-score-line-end);
+  --tm-chart-area-start: var(--tm-gold-trend-score-area-start);
+  --tm-chart-area-end: var(--tm-gold-trend-score-area-end);
+}
+
+.class-report-v2-trend-plot--deduction {
+  --tm-chart-line-gradient-to: ;
+  --tm-chart-area-start: var(--tm-gold-trend-deduction-area-start);
+  --tm-chart-area-end: var(--tm-gold-trend-deduction-area-end);
+}
+
+.class-report-v2-trend-empty {
+  display: grid;
+  height: 140px;
+  margin: 0;
+  place-items: center;
+  color: var(--tm-text-secondary);
+  font-size: var(--tm-font-size-body);
+  font-weight: 500;
 }
 
 /* 最下方表扬/待改进通栏区域：无缝紧贴吸顶 + 仿图1柔和暖黄渐变斜切页签 */
@@ -740,11 +815,22 @@ th[aria-sort="descending"] .sort-arrow-down {
   fill: var(--tm-gold-period-contrast-text);
 }
 
+.class-report-v2-table-row {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .class-report-v2-table-row > th,
 .class-report-v2-table-row > td {
   border-bottom: 1px solid rgb(43 49 54 / 5%);
   background: var(--tm-bg-surface);
   vertical-align: middle;
+  transition: background-color var(--tm-duration-fast) ease;
+}
+
+.class-report-v2-table-row:active > th,
+.class-report-v2-table-row:active > td {
+  background: var(--tm-bg-surface-soft);
 }
 
 .class-report-v2-table-row:last-child > th,
@@ -794,10 +880,7 @@ th[aria-sort="descending"] .sort-arrow-down {
   gap: 2px;
   padding: 8px 6px 8px var(--tm-report-page-inline);
   text-align: left;
-}
-
-.class-report-v2-indicator-trigger:active {
-  background: var(--tm-bg-surface-soft);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .class-report-v2-indicator-trigger:focus-visible {
@@ -846,15 +929,6 @@ th[aria-sort="descending"] .sort-arrow-down {
   gap: 8px;
   padding: 9px var(--tm-report-page-inline) 9px 14px;
   text-align: left;
-}
-
-.class-report-v2-classes-trigger:active {
-  background: var(--tm-bg-surface-soft);
-}
-
-.class-report-v2-classes-trigger:focus-visible {
-  outline: 2px solid var(--tm-gold-period-focus-ring);
-  outline-offset: -2px;
 }
 
 .class-report-v2-grade-rows {
@@ -1286,9 +1360,12 @@ th[aria-sort="descending"] .sort-arrow-down {
   .class-report-v2-direction-tabs,
   .class-report-v2-direction-tab,
   .class-report-v2-dim-pill > span,
+  .class-report-v2-table-row > th,
+  .class-report-v2-table-row > td,
   .class-report-v2-col-indicator::after,
   .class-report-v2-cell-indicator::after,
   .class-report-v2-ranking-more-btn,
+  .class-report-v2-rules-trigger,
   .class-report-v2-export-fab,
   .class-report-v2-export-option,
   .class-report-v2-export-checkbox,
@@ -1307,9 +1384,28 @@ th[aria-sort="descending"] .sort-arrow-down {
     --tm-chart-negative-text: var(--tm-chart-negative-text-contrast);
   }
 
-  .class-report-v2-ribbon-title {
-    color: var(--tm-text-primary);
-    text-shadow: none;
+  .class-report-v2-card {
+    border-color: var(--tm-border-subtle);
+    background: var(--tm-bg-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .class-report-v2-section-title::before {
+    background: var(--tm-gold-period-contrast-text);
+  }
+
+  .class-report-v2-trend-plot {
+    --tm-chart-axis-text: var(--tm-text-primary);
+  }
+
+  .class-report-v2-trend-plot--score {
+    --tm-brand-reward: var(--tm-gold-trend-score-contrast);
+    --tm-chart-line-gradient-to: ;
+  }
+
+  .class-report-v2-trend-plot--deduction {
+    --tm-chart-negative: var(--tm-chart-negative-text-contrast);
   }
 }
 
