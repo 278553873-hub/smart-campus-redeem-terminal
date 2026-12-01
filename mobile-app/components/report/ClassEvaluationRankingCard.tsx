@@ -112,7 +112,7 @@ export const ClassEvaluationRankingRows: React.FC<
               ) : (
                 <span
                   aria-label={`第${item.rank}名`}
-                  className={`text-[length:var(--tm-font-size-compact)] font-bold tabular-nums ${emphasizeRow ? "text-[var(--tm-text-primary)]" : "text-[var(--tm-text-secondary)]"}`}
+                  className={`tm-numeral text-[length:var(--tm-font-size-compact)] font-bold ${emphasizeRow ? "text-[var(--tm-text-primary)]" : "text-[var(--tm-text-secondary)]"}`}
                 >
                   {formatRankNumber(item.rank)}
                 </span>
@@ -130,7 +130,7 @@ export const ClassEvaluationRankingRows: React.FC<
                     扣
                   </span>
                   <strong
-                    className={`text-[15px] font-bold ${
+                    className={`tm-numeral text-[16px] font-bold ${
                       hasDeduction
                         ? "text-[var(--tm-chart-negative-text)]"
                         : "text-[var(--tm-text-primary)]"
@@ -145,7 +145,7 @@ export const ClassEvaluationRankingRows: React.FC<
               ) : (
                 <>
                   <strong
-                    className={`text-[15px] font-bold ${item.rank === 1 ? "class-report-v2-rank-score--first" : "text-[var(--tm-text-primary)]"}`}
+                    className={`tm-numeral text-[16px] font-bold ${item.rank === 1 ? "class-report-v2-rank-score--first" : "text-[var(--tm-text-primary)]"}`}
                   >
                     {formatClassReportScore(item.score, rankingBasis)}
                   </strong>

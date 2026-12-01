@@ -156,12 +156,12 @@ const StudentCoinDetailView: React.FC<StudentCoinDetailViewProps> = ({ student, 
                 <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] items-center gap-[var(--tm-space-3)] text-[length:var(--tm-font-size-body)]">
                   <div className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
                     <span className="shrink-0 text-[var(--tm-text-secondary)]">{GROWTH_COIN_TERMS.available}</span>
-                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-text-primary)]">{formatCoinAmount(coinDetail.balance)}</span>
+                    <span className="tm-numeral min-w-0 truncate text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-text-primary)]">{formatCoinAmount(coinDetail.balance)}</span>
                   </div>
                   <span className="h-3 w-px bg-[var(--tm-border-subtle)]" aria-hidden="true" />
                   <div className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
                     <span className="shrink-0 text-[var(--tm-text-secondary)]">{GROWTH_COIN_TERMS.saved}</span>
-                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-text-primary)]">{formatCoinAmount(coinDetail.bankDeposit)}</span>
+                    <span className="tm-numeral min-w-0 truncate text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-text-primary)]">{formatCoinAmount(coinDetail.bankDeposit)}</span>
                   </div>
                 </div>
               </section>
@@ -182,7 +182,7 @@ const StudentCoinDetailView: React.FC<StudentCoinDetailViewProps> = ({ student, 
                   <div className="flex min-h-[var(--tm-size-touch)] items-center justify-between gap-[var(--tm-space-3)]">
                     <div className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
                       <span className="shrink-0 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">{estimateTitle}</span>
-                      <strong className="truncate text-[length:var(--tm-font-size-body)] font-semibold leading-none tabular-nums text-[var(--tm-text-primary)]">
+                      <strong className="tm-numeral truncate text-[length:var(--tm-font-size-body)] font-semibold leading-none tabular-nums text-[var(--tm-text-primary)]">
                         {formatCoinAmount(settlementEstimate.estimatedTotal)}
                       </strong>
                     </div>
@@ -275,7 +275,7 @@ const StudentCoinDetailView: React.FC<StudentCoinDetailViewProps> = ({ student, 
                                 {formatCampusCoinFlowTime(item.time)}
                               </time>
                             </div>
-                            <span className="shrink-0 pt-[var(--tm-space-1)] text-[length:var(--tm-font-size-card-title)] font-semibold leading-none tabular-nums text-[var(--tm-text-primary)]">
+                            <span className="tm-numeral shrink-0 pt-[var(--tm-space-1)] text-[length:var(--tm-font-size-card-title)] font-semibold leading-none tabular-nums text-[var(--tm-text-primary)]">
                               {item.type === 'income' ? '+' : '-'}{formatCoinAmount(item.amount)}
                             </span>
                           </div>

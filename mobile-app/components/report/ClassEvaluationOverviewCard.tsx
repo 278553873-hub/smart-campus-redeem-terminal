@@ -25,7 +25,7 @@ const ClassEvaluationOverviewCard: React.FC<ClassEvaluationOverviewCardProps> = 
             表扬
           </span>
           <p className="mt-2.5 flex items-baseline gap-1">
-            <strong className="text-[28px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[var(--tm-text-primary)]">
+            <strong className="tm-numeral text-[28px] font-bold leading-none tracking-[0.01em] text-[var(--tm-text-primary)]">
               {overview.positiveCount}
             </strong>
             <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
@@ -43,7 +43,7 @@ const ClassEvaluationOverviewCard: React.FC<ClassEvaluationOverviewCardProps> = 
             待改进
           </span>
           <p className="mt-2.5 flex items-baseline gap-1">
-            <strong className="text-[28px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[var(--tm-text-primary)]">
+            <strong className="tm-numeral text-[28px] font-bold leading-none tracking-[0.01em] text-[var(--tm-text-primary)]">
               {overview.negativeCount}
             </strong>
             <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">

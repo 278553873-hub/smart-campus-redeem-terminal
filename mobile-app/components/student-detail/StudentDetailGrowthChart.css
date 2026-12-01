@@ -60,10 +60,11 @@
 
 .student-detail-growth-total strong {
     color: var(--tm-text-primary);
-    font-family: var(--tm-student-detail-metric-font, inherit);
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
     font-size: var(--tm-font-size-metric);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
     letter-spacing: 0.01em;
     line-height: 1.1;
 }

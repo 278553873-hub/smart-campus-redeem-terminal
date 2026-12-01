@@ -1068,6 +1068,7 @@ export const teacherBrandCssVariables = {
   '--tm-airec-progress-duration': '300ms',
   '--tm-airec-scan-size': '280px',
   '--tm-airec-device-row-height': '56px',
+  '--tm-font-family-numeral': '"DIN Alternate", "Bahnschrift", "Avenir Next Condensed", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", sans-serif',
   '--tm-font-size-document-title': '26px',
   '--tm-font-size-page-title': '22px',
   '--tm-font-size-group-title': '18px',

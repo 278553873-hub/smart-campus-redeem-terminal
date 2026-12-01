@@ -14,7 +14,7 @@ export function ReportEvaluationRecordList({ records, onSelect }: {
         <span className="block truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{record.studentName}　{record.indicatorPath.at(-1)}</span>
         <span className="mt-1 block truncate text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">{record.indicatorPath[0]} · {record.teacherName} · {record.evaluation_date.slice(5)}</span>
       </span>
-      <span className={`shrink-0 text-[length:var(--tm-font-size-body)] font-semibold tabular-nums ${record.scoreChange < 0 ? 'text-[var(--tm-chart-negative-text)]' : 'text-[var(--tm-chart-positive-text)]'}`}>{record.scoreChange > 0 ? '+' : ''}{record.scoreChange}分</span>
+      <span className={`tm-numeral shrink-0 text-[length:var(--tm-font-size-body)] font-semibold ${record.scoreChange < 0 ? 'text-[var(--tm-chart-negative-text)]' : 'text-[var(--tm-chart-positive-text)]'}`}>{record.scoreChange > 0 ? '+' : ''}{record.scoreChange}分</span>
       <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" />
     </button>
   </li>)}</ul>;

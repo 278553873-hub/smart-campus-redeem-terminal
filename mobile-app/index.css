@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 统一数字排版类：iOS/macOS 优先系统原生 DIN Alternate，安卓走系统自带现代无衬线体（0 KB 零外置字体包），纵向榜单/表格默认等宽对齐 */
+.tm-numeral {
+  font-family: var(--tm-font-family-numeral);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
 .student-roster-grid {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 }

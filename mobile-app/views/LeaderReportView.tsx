@@ -231,7 +231,7 @@ const MetricUnit = ({
             </div>
             <div className="mt-3">
                 <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
-                    <div className="text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">
+                    <div className="tm-numeral text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">
                         {showProgress ? `${displayedPercent}%` : <AnimatedNumber value={Number(value ?? 0)} replayKey={numberReplayKey} />}
                     </div>
                     {fraction && (
@@ -507,7 +507,7 @@ const getIndicatorUsageItems = (
 const IndicatorUsageRow = ({ item }: { item: IndicatorUsageListItem }) => (
     <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2">
         <div className="min-w-0 truncate text-[15px] font-semibold text-[var(--tm-text-primary)]">{item.path}</div>
-        <div className={`w-14 shrink-0 text-right text-xl font-black tabular-nums ${item.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{item.count}</div>
+        <div className={`tm-numeral w-14 shrink-0 text-right text-xl font-black ${item.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{item.count}</div>
     </div>
 );
 
@@ -1105,7 +1105,7 @@ const FiveEducationDonutChart = ({
                     <div ref={chartRef} className="h-56 w-full" />
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                         <div className="text-[11px] font-semibold text-[var(--tm-text-secondary)]">{metricLabel}</div>
-                        <div className="mt-1 text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">{displayedTotalEvents}</div>
+                        <div className="tm-numeral mt-1 text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">{displayedTotalEvents}</div>
                         <div className="mt-1 text-[11px] font-medium text-[var(--tm-text-secondary)]">次</div>
                     </div>
                     {!chartReady && (
@@ -1201,7 +1201,7 @@ const IndicatorCoverageChartRow = ({
                     <div className={`mt-1 text-[11px] font-medium opacity-70 ${tone.text}`}>未覆盖 {item.uncovered}</div>
                 </div>
                 <div className={`shrink-0 tabular-nums ${tone.text}`}>
-                    <span className="text-2xl font-bold leading-none">{item.coverageRate}</span>
+                    <span className="text-2xl font-bold leading-none tm-numeral">{item.coverageRate}</span>
                     <span className="ml-0.5 text-sm font-semibold">%</span>
                 </div>
             </div>
@@ -1275,7 +1275,7 @@ const IndicatorUsageSheet = ({
                                 {secondItems.map(second => (
                                     <div key={second.id} className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3 py-2.5">
                                         <div className="min-w-0 truncate text-[15px] font-semibold text-[var(--tm-text-primary)]">{second.name}</div>
-                                        <div className={`w-14 shrink-0 text-right text-xl font-black tabular-nums ${second.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{second.count}</div>
+                                        <div className={`tm-numeral w-14 shrink-0 text-right text-xl font-black ${second.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{second.count}</div>
                                     </div>
                                 ))}
                             </section>
@@ -1295,7 +1295,7 @@ const IndicatorUsageSheet = ({
                                                 {thirdItems.map(third => (
                                                     <div key={third.id} className="flex min-h-[38px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3 py-2">
                                                         <div className="min-w-0 truncate text-sm font-semibold text-[var(--tm-text-primary)]">{third.name}</div>
-                                                        <div className={`w-14 shrink-0 text-right text-lg font-black tabular-nums ${third.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{third.count}</div>
+                                                        <div className={`tm-numeral w-14 shrink-0 text-right text-lg font-black ${third.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{third.count}</div>
                                                     </div>
                                                 ))}
                                             </div>

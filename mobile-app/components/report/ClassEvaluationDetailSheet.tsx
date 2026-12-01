@@ -321,7 +321,7 @@ const ClassEvaluationDetailSheet: React.FC<ClassEvaluationDetailSheetProps> = ({
                         {displayClassName}
                       </span>
                       <strong
-                        className={`class-report-v2-record-score shrink-0 tabular-nums ${
+                        className={`class-report-v2-record-score tm-numeral shrink-0 ${
                           score > 0
                             ? "text-[var(--tm-chart-positive-text)]"
                             : "text-[var(--tm-chart-negative-text)]"

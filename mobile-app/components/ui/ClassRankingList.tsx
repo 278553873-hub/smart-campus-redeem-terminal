@@ -34,7 +34,7 @@ const ClassRankingList: React.FC<ClassRankingListProps> = ({
           <MobileRankingBadge rank={item.rank} />
           <span className="min-w-0 truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">{item.name}</span>
           <span className="text-right">
-            <strong className="block text-[15px] font-bold tabular-nums text-[var(--tm-text-primary)]">{item.score}分</strong>
+            <strong className="tm-numeral block text-[15px] font-bold text-[var(--tm-text-primary)]">{item.score}分</strong>
             {item.deduction !== undefined && (
               <span className="mt-0.5 block text-[11px] tabular-nums text-[var(--tm-chart-negative-text)]">扣{item.deduction}分</span>
             )}

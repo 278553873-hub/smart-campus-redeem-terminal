@@ -94,11 +94,12 @@
 
 .student-detail-timeline-date strong {
     color: var(--tm-text-primary);
-    font-family: var(--tm-student-detail-metric-font, inherit);
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
     font-size: 20px;
     font-weight: 700;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
     letter-spacing: 0.01em;
 }
 

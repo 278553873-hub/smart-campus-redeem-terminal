@@ -428,16 +428,16 @@ const ClassEvaluationIndicatorDetails: React.FC<
                     </span>
                   </button>
                 </th>
-                <td className="class-report-v2-cell-num tabular-nums text-[14px] font-semibold text-[var(--tm-text-primary)]">
+                <td className="class-report-v2-cell-num tm-numeral text-[15px] font-semibold text-[var(--tm-text-primary)]">
                   {row.recordCount}
                 </td>
-                <td className="class-report-v2-cell-num tabular-nums">
-                  <strong className={`text-[14px] font-bold ${scoreColor}`}>
+                <td className="class-report-v2-cell-num">
+                  <strong className={`tm-numeral text-[15px] font-bold ${scoreColor}`}>
                     {positive ? "+" : "−"}
                     {row.amount}
                   </strong>
                 </td>
-                <td className="class-report-v2-cell-num tabular-nums text-[14px] font-semibold text-[var(--tm-text-primary)]">
+                <td className="class-report-v2-cell-num tm-numeral text-[15px] font-semibold text-[var(--tm-text-primary)]">
                   {row.classCount}
                 </td>
                 <td className="class-report-v2-cell-classes">

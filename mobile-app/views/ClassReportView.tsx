@@ -153,7 +153,7 @@ const StatCell = ({
                 {hint && <MobileInfoHint label={`查看${label}定义`} align={hintAlign}>{hint}</MobileInfoHint>}
             </div>
             <div className="mt-2 flex items-baseline gap-1">
-                <strong className="text-[var(--tm-font-size-metric)] leading-none">{value}</strong>
+                <strong className="tm-numeral text-[var(--tm-font-size-metric)] leading-none">{value}</strong>
                 <span className="text-[var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">{unit}</span>
             </div>
 
@@ -187,7 +187,7 @@ const FocusStudentList = ({ rows, tone, onSelectStudent }: FocusStudentListProps
                 key={row.student.id}
                 className="grid min-h-[var(--tm-size-touch)] grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-1 px-1"
             >
-                <span className="text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
+                <span className="tm-numeral text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
                     {index + 1}
                 </span>
                 <button
@@ -198,7 +198,7 @@ const FocusStudentList = ({ rows, tone, onSelectStudent }: FocusStudentListProps
                 >
                     <span className="truncate">{row.student.name}</span>
                 </button>
-                <span className={`text-[length:var(--tm-font-size-body)] font-semibold tabular-nums ${
+                <span className={`tm-numeral text-[length:var(--tm-font-size-body)] font-semibold ${
                     tone === 'positive' ? 'text-[var(--tm-chart-positive-text)]' : 'text-[var(--tm-chart-negative-text)]'
                 }`}>
                     {tone === 'positive' ? '+' : '-'}{row.score}
@@ -231,7 +231,7 @@ const ScoreRankingList = ({ rows, rankingMode, onSelectStudent }: {
                     >
                         <MobileRankingBadge rank={index + 1} />
                         <span className="truncate text-[var(--tm-font-size-body)] font-medium">{row.student.name}</span>
-                        <span className={`text-[var(--tm-font-size-body)] font-semibold ${score >= 0
+                        <span className={`tm-numeral text-[var(--tm-font-size-body)] font-semibold ${score >= 0
                             ? 'text-[var(--tm-chart-positive-text)]'
                             : 'text-[var(--tm-chart-negative-text)]'}`}>
                             {score >= 0 ? '+' : ''}{score}
@@ -314,7 +314,7 @@ const StudentCoverageList = ({
                             </button>
                             <span
                                 aria-label={`${row.evaluationCount}条记录`}
-                                className={`flex h-[var(--tm-report-coverage-value-height)] items-center justify-center text-[length:var(--tm-font-size-compact)] tabular-nums ${
+                                className={`tm-numeral flex h-[var(--tm-report-coverage-value-height)] items-center justify-center text-[length:var(--tm-font-size-compact)] ${
                                     evaluationMissing
                                         ? 'font-semibold text-[var(--tm-status-negative-strong)]'
                                         : 'tm-font-regular text-[var(--tm-text-secondary)]'
@@ -324,7 +324,7 @@ const StudentCoverageList = ({
                             </span>
                             <span
                                 aria-label={`${row.teacherCount}位老师评价`}
-                                className={`flex h-[var(--tm-report-coverage-value-height)] items-center justify-center text-[length:var(--tm-font-size-compact)] tabular-nums ${
+                                className={`tm-numeral flex h-[var(--tm-report-coverage-value-height)] items-center justify-center text-[length:var(--tm-font-size-compact)] ${
                                     teacherMissing
                                         ? 'font-semibold text-[var(--tm-status-negative-strong)]'
                                         : 'tm-font-regular text-[var(--tm-text-secondary)]'

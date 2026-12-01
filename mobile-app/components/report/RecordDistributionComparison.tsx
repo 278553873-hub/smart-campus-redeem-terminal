@@ -39,14 +39,14 @@ const RecordDistributionComparison: React.FC<RecordDistributionComparisonProps> 
             <div className="flex items-baseline gap-2">
                 <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--tm-chart-positive)]" />
                 <span className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">正向</span>
-                <strong className="ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-chart-positive-text)]">
+                <strong className="tm-numeral ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-chart-positive-text)]">
                     {overview.positivePercentage}%
                 </strong>
             </div>
             <div className="flex items-baseline gap-2">
                 <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--tm-chart-negative)]" />
                 <span className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">负向</span>
-                <strong className="ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold tabular-nums text-[var(--tm-chart-negative-text)]">
+                <strong className="tm-numeral ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-chart-negative-text)]">
                     {overview.negativePercentage}%
                 </strong>
             </div>
@@ -78,10 +78,10 @@ export const RecordDistributionDetails: React.FC<RecordDistributionDetailsProps>
                     >
                         {row.label}
                     </th>
-                    <td className="whitespace-nowrap px-1 py-4 text-center text-[length:var(--tm-font-size-body)] font-semibold tabular-nums text-[var(--tm-text-primary)]">
+                    <td className="tm-numeral whitespace-nowrap px-1 py-4 text-center text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">
                         {row.current}条
                     </td>
-                    <td className="whitespace-nowrap px-1 py-4 text-center text-[length:var(--tm-font-size-body)] tm-font-regular tabular-nums text-[var(--tm-text-secondary)]">
+                    <td className="tm-numeral whitespace-nowrap px-1 py-4 text-center text-[length:var(--tm-font-size-body)] tm-font-regular text-[var(--tm-text-secondary)]">
                         {row.gradeAverage}条
                     </td>
                 </tr>

@@ -283,10 +283,9 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    font-family: var(--tm-student-detail-metric-font, inherit);
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
     font-size: var(--tm-student-detail-metric-size);
     font-weight: var(--tm-student-detail-display-weight);
-    font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
     line-height: 1.1;
     overflow-wrap: anywhere;
@@ -423,10 +422,9 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    font-family: var(--tm-student-detail-metric-font, inherit);
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
     font-size: var(--tm-student-detail-metric-size, 22px);
     font-weight: var(--tm-student-detail-display-weight, 700);
-    font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
     line-height: 1.05;
 }
