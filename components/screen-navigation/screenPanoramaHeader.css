@@ -9,7 +9,7 @@
 .screen-panorama-header-right { display:flex; align-items:center; justify-content:flex-end; gap:16px; }
 .screen-panorama-header time { display:flex; flex-direction:column; align-items:flex-end; gap:2px; text-align:right; font-size:20px; line-height:1.4; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .screen-panorama-weekday { font-size:16px; color:#b8aea3; }
-.screen-panorama-header .screen-panorama-fullscreen { display:grid; place-content:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:inherit; cursor:pointer; }
+.screen-panorama-header .screen-panorama-fullscreen { display:grid; place-content:center; flex:none; width:44px; height:44px; padding:0; border:0; background:transparent; color:inherit; cursor:pointer; }
 .screen-panorama-fullscreen:hover { background:#fff1d614; color:#ffd08a; }
 .screen-panorama-fullscreen:focus-visible { outline:2px solid #ffd08a; outline-offset:4px; }
 .screen-panorama-notice { position:absolute; right:0; top:100%; z-index:4; margin:0; padding:8px 12px; background:#171411; color:#f3f0ea; font-size:18px; }
@@ -17,3 +17,10 @@
 .screen-panorama-header .screen-panorama-theme-toggle.arco-btn { display:grid; place-content:center; flex:none; width:44px; height:44px; padding:0; color:inherit; background:transparent; border:0; }
 .screen-panorama-header .screen-panorama-theme-toggle.arco-btn:hover { background:#fff1d614; color:#ffd08a; }
 .screen-panorama-header .screen-panorama-theme-toggle.arco-btn:focus-visible { outline:2px solid #ffd08a; outline-offset:4px; }
+.screen-panorama-header .screen-panorama-background-toggle { display:inline-flex; flex:none; align-items:center; gap:8px; height:44px; padding:0 8px; border:0; border-radius:8px; background:transparent; color:inherit; font:inherit; font-size:var(--screen-caption); white-space:nowrap; cursor:pointer; }
+.screen-panorama-header .screen-panorama-background-toggle:hover { background:#fff1d614; }
+.screen-panorama-header .screen-panorama-background-toggle:focus-visible { outline:2px solid var(--screen-accent-light); outline-offset:2px; }
+.screen-panorama-background-toggle-track { display:inline-flex; align-items:center; width:34px; height:20px; box-sizing:border-box; padding:2px; border:1px solid #a99a85; border-radius:12px; }
+.screen-panorama-background-toggle-track::before { content:''; width:14px; height:14px; border-radius:50%; background:#d8cbbb; }
+.screen-panorama-background-toggle[aria-checked='true'] .screen-panorama-background-toggle-track { justify-content:flex-end; border-color:var(--screen-accent-light); background:var(--screen-accent-light); }
+.screen-panorama-background-toggle[aria-checked='true'] .screen-panorama-background-toggle-track::before { background:#412609; }

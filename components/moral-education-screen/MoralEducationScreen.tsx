@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@arco-design/web-react';
 import { RefreshCw } from 'lucide-react';
 import { ScreenPanoramaHeader } from '../screen-navigation/ScreenPanoramaHeader';
-import { ScreenThemeToggle, type ScreenTheme } from '../screen-navigation/ScreenThemeToggle';
+import { ScreenPanoramaControls, type ScreenPanoramaDisplayProps } from '../screen-navigation/ScreenPanoramaControls';
 import { useScreenCanvasLayout } from '../screen-navigation/useScreenCanvasLayout';
-import { ScreenParticleBackground } from '../screen-effects/ScreenParticleBackground';
+import { ScreenBackground } from '../screen-effects/ScreenBackground';
 import { loadMoralScreenDataset, selectMoralScreen, type MoralScreenDataset, type MoralScreenSnapshot } from './moralEducationScreenModel';
 import { MoralOverview, MoralRanking, MoralProblems } from './MoralEducationPanels';
 import { MoralGradeProblems } from './MoralGradeProblems';
@@ -36,7 +36,8 @@ export function MoralEducationContent({ snapshot, active = true }: {
   </main>;
 }
 
-export default function MoralEducationScreen({ active = true, theme, onThemeChange }: { active?: boolean; theme: ScreenTheme; onThemeChange: (theme: ScreenTheme) => void }) {
+export default function MoralEducationScreen({ active = true, backgroundActive, ...display }: { active?: boolean } & ScreenPanoramaDisplayProps) {
+  const { theme, backgroundMode } = display;
   const { viewportRef, scale, canvasWidth, canvasHeight } = useScreenCanvasLayout();
   const [dataset, setDataset] = useState<MoralScreenDataset | null>(null);
   const [error, setError] = useState(false);
@@ -53,8 +54,8 @@ export default function MoralEducationScreen({ active = true, theme, onThemeChan
   const snapshot = useMemo(() => dataset ? selectMoralScreen(dataset, dataset.periods.at(-1)?.id ?? '') : null, [dataset]);
   return <div ref={viewportRef} className="moral-viewport screen-visual-theme" data-theme={theme}>
     <div className="moral-screen" data-theme={theme} style={{ width: canvasWidth, height: canvasHeight, zoom: scale || 1, visibility: scale > 0 ? 'visible' : 'hidden' }}>
-      {theme === 'dark' && <ScreenParticleBackground visible={active} />}
-      <ScreenPanoramaHeader current="moral" schoolName="星河实验学校" active={active} actions={<ScreenThemeToggle theme={theme} onChange={onThemeChange} />} />
+      {theme === 'dark' && <ScreenBackground mode={backgroundMode} active={backgroundActive && scale > 0} />}
+      <ScreenPanoramaHeader current="moral" schoolName="星河实验学校" active={active} actions={<ScreenPanoramaControls {...display} />} />
       {snapshot ? <MoralEducationContent snapshot={snapshot} active={active} /> : <main className="moral-loading" role="status">
         {error ? <><p>班级评价数据暂时未能加载</p><Button type="text" onClick={() => setReload(value => value + 1)} icon={<RefreshCw size={18} aria-hidden="true" />}>重新加载</Button></> : dataset ? <p>暂无可展示的班级评价报表</p> : <p>正在读取班级评价数据…</p>}
       </main>}

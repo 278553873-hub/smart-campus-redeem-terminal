@@ -14,9 +14,13 @@ export const AiEducationInsights = ({ digest, active = 0, onSelect, onFocusChang
     <div className="demo-insight-header">
       <div className="demo-insight-identity">
         <span className="demo-insight-ai-mark" aria-hidden="true">AI</span>
-        <h2 id={`${id}-heading`} aria-label="AI 育人分析">育人分析</h2>
+        <div className="demo-insight-heading">
+          <h2 id={`${id}-heading`} aria-label="AI 育人分析">育人分析</h2>
+          {digest.periodLabel && <p className="demo-insight-period">
+            基于{digest.periodIsPreviousWeek ? `上周（${digest.periodLabel}）` : digest.periodLabel}的记录生成
+          </p>}
+        </div>
       </div>
-      {digest.periodLabel && <span className="demo-insight-period">{digest.periodLabel}</span>}
     </div>
     {!insight ? <p className="demo-evaluation-screen-empty">暂无可展示的育人分析</p> : <>
       <div className="demo-insight-topics" role="tablist" aria-label="育人洞察专题">

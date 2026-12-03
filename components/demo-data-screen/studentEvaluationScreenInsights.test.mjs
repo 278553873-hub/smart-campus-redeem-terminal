@@ -33,6 +33,12 @@ try {
         assert.equal(digest.periodLabel, '11月2日–11月8日');
         const monday = await loadStudentEvaluationScreen(new Date('2026-11-16T09:29:01+08:00').getTime());
         assert.equal(buildScreenInsightDigest(monday.week).periodLabel, '11月9日–11月15日', '周一显示刚结束的完整自然周');
+        const thursday = await loadStudentEvaluationScreen(new Date('2026-12-03T10:30:00+08:00').getTime());
+        const thursdayHtml = renderToStaticMarkup(React.createElement(AiEducationInsights, { digest: buildScreenInsightDigest(thursday.week) }));
+        assert.ok(thursdayHtml.includes('class="demo-insight-period">基于上周（11月23日–11月29日）的记录生成</p>'), '12月3日用一句话介绍上一完整周');
+        const earlierDigest = buildScreenInsightDigest({ ...week, updatedAt: thursday.week.updatedAt });
+        const earlierHtml = renderToStaticMarkup(React.createElement(AiEducationInsights, { digest: earlierDigest }));
+        assert.ok(earlierHtml.includes('class="demo-insight-period">基于11月2日–11月8日的记录生成</p>'), '较早的报告保留实际覆盖日期');
         assert.equal(getPrincipalWeeklyReport(new Date('2026-11-15T23:59:59+08:00').getTime()).periodLabel, '2026.11.02 - 2026.11.08', '周日尚未结束，不提前切换分析周');
         assert.equal(getPrincipalWeeklyReport(new Date('2026-11-15T16:00:00Z').getTime()).periodLabel, '2026.11.09 - 2026.11.15', '周界以中国时区计算');
         assert.equal(getPrincipalWeeklyReport(new Date('2027-01-04T09:00:00+08:00').getTime()).periodLabel, '2026.12.28 - 2027.01.03', '跨年仍取完整周');
@@ -112,13 +118,18 @@ try {
         assert.deepEqual(emptyDigest.insights, []);
         assert.equal(emptyDigest.periodLabel, undefined, '无报告不编造分析周期');
         assert.ok(refreshScreenInsightDigest(emptyDigest, week).insights.length);
-        assert.ok(renderToStaticMarkup(React.createElement(AiEducationInsights, { digest: emptyDigest })).includes('暂无可展示的育人分析'));
+        const emptyHtml = renderToStaticMarkup(React.createElement(AiEducationInsights, { digest: emptyDigest }));
+        assert.ok(emptyHtml.includes('暂无可展示的育人分析') && !emptyHtml.includes('demo-insight-period'));
+        const invalidPeriod = clone(week);
+        invalidPeriod.principalReports.weekly.period.label = '本周';
+        const invalidHtml = renderToStaticMarkup(React.createElement(AiEducationInsights, { digest: buildScreenInsightDigest(invalidPeriod) }));
+        assert.ok(invalidHtml.includes(strength.items[0].headline) && !invalidHtml.includes('demo-insight-period'), '无有效日期时保留分析正文并隐藏时段说明');
         const mobile = renderToStaticMarkup(React.createElement(PrincipalPeriodicReportView, { kind: 'weekly', schoolName: week.schoolName, generated: true, onBack: () => {} }));
         for (const item of strength.items) assert.ok(mobile.includes(item.headline) && mobile.includes(item.summary), '手机端显示相同亮点原文');
         for (let index = 0; index < digest.insights.length; index++) {
           const page = digest.insights[index];
           const html = renderToStaticMarkup(React.createElement(AiEducationInsights, { digest, active: index }));
-          assert.ok(html.includes('class="demo-insight-period">11月2日–11月8日</span>'), '两页在共同标题右侧显示同一份周报的日期');
+          assert.ok(html.includes('class="demo-insight-period">基于上周（11月2日–11月8日）的记录生成</p>'), '两页共用同一条周报时段说明');
           assert.equal((html.match(/role="tab"/g) ?? []).length, 2, '只有亮点和改进重点两页');
           for (const item of page.items) {
             assert.ok(html.includes(item.headline) && html.includes(item.summary));
@@ -137,19 +148,24 @@ try {
             assert.ok(html.includes('class="demo-insight-finding-title"') && html.includes('class="demo-insight-advice-title"'));
             assert.ok(!html.includes('42名') && !html.includes('对照当前') && !html.includes('<dl'), '改进重点使用自然段，不创建专项名单或字段表');
           }
-          for (const hidden of ['推广建议', '改进建议', '看变化', '超过13人', '高于13.8%', '示例', '演示', '模拟', '数据截至', '上周', '依据', '来源', '行动回看', '已采纳', '2026', 'demo-insight-chart']) assert.ok(!html.includes(hidden), hidden);
+          for (const hidden of ['推广建议', '改进建议', '看变化', '超过13人', '高于13.8%', '示例', '演示', '模拟', '数据截至', '依据', '来源', '行动回看', '已采纳', '2026', 'demo-insight-chart']) assert.ok(!html.includes(hidden), hidden);
           const full = renderToStaticMarkup(React.createElement(EvaluationScreenContent, { snapshot: periods.term, liveSnapshot: week, insightDigest: digest, activeInsight: index }));
           assert.ok(full.includes('成长趋势') && full.includes('指标使用情况') && full.includes('成长动态'));
         }
         const privateEvent = { ...week.recentEvaluations[0], students: [{ ...week.recentEvaluations[0].students[0], displayName: '李宇航' }] };
         const feed = renderToStaticMarkup(React.createElement(GrowthActivityFeed, { events: [privateEvent] }));
         assert.ok(feed.includes('李*航') && !feed.includes('李宇航'), '动态可见文案与辅助阅读均脱敏');
-        const root = renderToStaticMarkup(React.createElement(Screen, {theme:'dark',onThemeChange:()=>{}}));
+        const display = { theme:'dark', onThemeChange:()=>{}, backgroundMode:'subtle', backgroundActive:true, onBackgroundModeChange:()=>{} };
+        const root = renderToStaticMarkup(React.createElement(Screen, display));
         assert.ok(root.includes('<span>学生成长全景驾驶舱</span>') && !root.includes('AI素养评价系统'));
         assert.ok(root.includes('href="?app=data-screen" aria-current="page">学校育人全景</a>'));
         assert.ok(root.includes('href="?app=moral-education-screen">德育管理全景</a>'));
+        assert.ok(root.includes('role="switch" aria-checked="false"') && root.includes('screen-background-still'));
+        assert.ok(root.includes('title="开启光效">光效<span'));
+        const lightRoot = renderToStaticMarkup(React.createElement(Screen, { ...display, theme:'light', backgroundMode:'particles' }));
+        assert.ok(lightRoot.includes('demo-evaluation-screen-light-background') && !lightRoot.includes('role="switch"'));
         globalThis.window = { localStorage: { getItem: key => key === 'campus-school-basic-info:v1:school-star' ? JSON.stringify({ version: 1, displayName: '星河实验小学', logoUrl: '', features: '' }) : null } };
-        const namedRoot = renderToStaticMarkup(React.createElement(Screen, {theme:'dark',onThemeChange:()=>{}}));
+        const namedRoot = renderToStaticMarkup(React.createElement(Screen, display));
         assert.ok(namedRoot.includes('aria-label="星河实验小学学生成长全景驾驶舱"'));
         assert.ok(namedRoot.includes('screen-panorama-school-name">星河实验小学</span><span>学生成长全景驾驶舱</span>'));
         assert.ok(!namedRoot.includes('<span title="星河实验小学">'), '左上角不重复显示学校名称');

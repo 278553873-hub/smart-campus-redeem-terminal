@@ -64,9 +64,6 @@
   font-family: var(--es-font-text);
   font-size: var(--es-body); font-weight: var(--es-weight-regular); line-height: 1.4; color-scheme: dark;
 }
-.demo-evaluation-screen-background { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 1; overflow: hidden; }
-/* 暖光属于连续背景，穿过全部玻璃卡片，避免每个面板各自叠一层金色。 */
-.demo-evaluation-screen-background::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 32% 15% at 50% 68%, #ffa62b8c 0%, #f47a1052 32%, #aa470621 66%, transparent 100%), radial-gradient(ellipse 48% 30% at 50% 66%, #b65b1b33, transparent 80%); }
 .demo-student-evaluation-data-screen *, .demo-student-evaluation-data-screen *::before, .demo-student-evaluation-data-screen *::after { box-sizing: border-box; }
 .demo-student-evaluation-data-screen h1, .demo-student-evaluation-data-screen h2, .demo-student-evaluation-data-screen p { margin: 0; }
 .demo-student-evaluation-data-screen ul, .demo-student-evaluation-data-screen ol { margin: 0; padding: 0; list-style: none; }

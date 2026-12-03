@@ -8,9 +8,9 @@ import { AiEducationInsights } from './AiEducationInsights';
 import { buildScreenInsightDigest, type ScreenInsightDigest } from './studentEvaluationScreenInsights';
 import { useScreenInsightDigest, useScreenInsightPlayback } from './useScreenInsightPlayback';
 import { FiveEducationHero } from './FiveEducationHero';
-import { ScreenBackground } from './ScreenBackground';
+import { ScreenBackground } from '../screen-effects/ScreenBackground';
 import { ScreenPanoramaHeader } from '../screen-navigation/ScreenPanoramaHeader';
-import { ScreenThemeToggle, type ScreenTheme } from '../screen-navigation/ScreenThemeToggle';
+import { ScreenPanoramaControls, type ScreenPanoramaDisplayProps } from '../screen-navigation/ScreenPanoramaControls';
 import { SCREEN_PERIODS, screenFiveEducationStats, type EvaluationScreenSnapshot } from './studentEvaluationScreenModel';
 import { useStudentEvaluationScreen } from './useStudentEvaluationScreen';
 import { useScreenCanvasLayout } from './useScreenCanvasLayout';
@@ -60,7 +60,8 @@ export const EvaluationScreenContent = ({ snapshot, liveSnapshot = snapshot, ins
   </main>;
 };
 
-const StudentEvaluationDataScreen = ({ active = true, onReady, theme, onThemeChange }: { active?: boolean; onReady?: () => void; theme: ScreenTheme; onThemeChange: (theme: ScreenTheme) => void }) => {
+const StudentEvaluationDataScreen = ({ active = true, onReady, backgroundActive, ...display }: { active?: boolean; onReady?: () => void } & ScreenPanoramaDisplayProps) => {
+  const { theme, backgroundMode } = display;
   const { viewportRef: screenRef, scale, canvasWidth, canvasHeight } = useScreenCanvasLayout();
   const { periods, error, retry, visible: pageVisible, reducedMotion } = useStudentEvaluationScreen(active);
   const visible = pageVisible && active;
@@ -72,8 +73,8 @@ const StudentEvaluationDataScreen = ({ active = true, onReady, theme, onThemeCha
   return (
     <div ref={screenRef} className="demo-evaluation-screen-viewport" data-theme={theme}>
     <div className={`demo-student-evaluation-data-screen screen-visual-theme ${reducedMotion ? 'has-reduced-motion' : ''}`} data-theme={theme} style={{ width: canvasWidth, height: canvasHeight, zoom: scale || 1, visibility: scale > 0 ? 'visible' : 'hidden' }}>
-      <ScreenBackground visible={visible && theme === 'dark'} reducedMotion={reducedMotion} />
-      <ScreenPanoramaHeader current="school" schoolName={snapshot?.schoolName ?? '星河实验学校'} active={visible} actions={<ScreenThemeToggle theme={theme} onChange={onThemeChange} />} />
+      {theme === 'dark' ? <ScreenBackground mode={backgroundMode} active={backgroundActive && scale > 0} /> : <div className="demo-evaluation-screen-light-background" aria-hidden="true" />}
+      <ScreenPanoramaHeader current="school" schoolName={snapshot?.schoolName ?? '星河实验学校'} active={visible} actions={<ScreenPanoramaControls {...display} />} />
       {snapshot ? <EvaluationScreenContent snapshot={snapshot} liveSnapshot={periods?.week} insightDigest={insightDigest} activeInsight={playback.active} insightPage={playback.page} onInsightChange={playback.setActive} onInsightFocusChange={playback.setFocused} visible={visible} reducedMotion={reducedMotion} /> : <main className="demo-evaluation-screen-loading" role="status">
         {error ? <><span>评价数据暂时未能加载</span><button type="button" onClick={retry}><RefreshCw size={18} />重新加载</button></> : <><span className="demo-evaluation-screen-loading-dot" />正在汇聚校园成长数据</>}
       </main>}

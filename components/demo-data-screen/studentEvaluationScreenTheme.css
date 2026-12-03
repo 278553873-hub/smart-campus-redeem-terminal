@@ -72,10 +72,8 @@
 .demo-student-evaluation-data-screen[data-theme='light'] .screen-panorama-theme-toggle.arco-btn:hover { background:var(--es-surface-raised); color:var(--es-accent); }
 .demo-student-evaluation-data-screen[data-theme='light'] .screen-panorama-notice { border:1px solid var(--es-border); background:var(--es-surface); color:var(--es-text); }
 
-/* 静态柔光透过面板；深色光纤保持隐藏及暂停，不增加浅色动画开销。 */
-.demo-student-evaluation-data-screen[data-theme='light'] .demo-evaluation-screen-background { display:block; }
-.demo-student-evaluation-data-screen[data-theme='light'] .demo-evaluation-screen-background::before { background:linear-gradient(125deg, transparent 18%, #ffffff59 34%, transparent 49%), linear-gradient(68deg, transparent 20%, #c8ae7c1f 46%, transparent 64%); }
-.demo-student-evaluation-data-screen[data-theme='light'] .screen-ghost-fibers-container { display:none; }
+/* 浅色模式的静态柔光透过面板。 */
+.demo-evaluation-screen-light-background { position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(125deg, transparent 18%, #ffffff59 34%, transparent 49%), linear-gradient(68deg, transparent 20%, #c8ae7c1f 46%, transparent 64%); }
 /* 全部卡片共用透明度、模糊与投影，避免各区质感不一致。 */
 .demo-student-evaluation-data-screen[data-theme='light'] .demo-evaluation-screen-metric,
 .demo-student-evaluation-data-screen[data-theme='light'] .demo-evaluation-screen-panel { box-shadow:var(--es-glass-shadow); }

@@ -1,4 +1,5 @@
 import type { AssistantReportDocument, AssistantReportInsight, AssistantReportAction } from '../../mobile-app/domain/assistantReport';
+import { screenGrowthWeekStart } from './studentEvaluationScreenGrowth';
 import type { EducationKey, EvaluationScreenSnapshot } from './studentEvaluationScreenModel';
 
 export const SCREEN_INSIGHT_INTERVAL = 30_000;
@@ -25,11 +26,12 @@ export interface ScreenInsightDigest {
   version: string;
   generatedAt: number;
   periodLabel?: string;
+  periodIsPreviousWeek?: boolean;
   insights: ScreenEducationInsight[];
 }
 
 /** 使用报告覆盖日期，不以生成日期或大屏当前日期代替。 */
-export const formatScreenInsightPeriod = (label: string): string | undefined => {
+const readScreenInsightPeriod = (label: string) => {
   const range = label.trim().match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})\s*[-–—~至]\s*(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
   if (!range) return undefined;
   const values = range.slice(1).map(Number);
@@ -39,8 +41,10 @@ export const formatScreenInsightPeriod = (label: string): string | undefined => 
     const date = new Date(times[index]);
     return date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day;
   }) || times[0] > times[1]) return undefined;
-  return dates.map(([, month, day]) => `${month}月${day}日`).join('–');
+  return { label: dates.map(([, month, day]) => `${month}月${day}日`).join('–'), startDay: times[0], endDay: times[1] };
 };
+
+export const formatScreenInsightPeriod = (label: string) => readScreenInsightPeriod(label)?.label;
 
 export const screenInsightVersion = (snapshot: EvaluationScreenSnapshot) => (
   `${snapshot.schoolName}:${Math.floor((snapshot.updatedAt + DAY / 3) / DAY)}:${JSON.stringify(snapshot.principalReports?.weekly ?? {})}`
@@ -83,9 +87,12 @@ export const projectPrincipalReport = (report: AssistantReportDocument): ScreenE
 export const buildScreenInsightDigest = (snapshot: EvaluationScreenSnapshot): ScreenInsightDigest => {
   const weekly = snapshot.principalReports?.weekly;
   const report = weekly?.reportType === 'principal_weekly' && weekly.scope.name === snapshot.schoolName ? weekly : undefined;
+  const period = report && readScreenInsightPeriod(report.period.label);
+  const currentMonday = screenGrowthWeekStart(snapshot.updatedAt) + DAY / 3;
   return {
     mode: 'demo', version: screenInsightVersion(snapshot), generatedAt: snapshot.updatedAt,
-    periodLabel: report ? formatScreenInsightPeriod(report.period.label) : undefined,
+    periodLabel: period?.label,
+    periodIsPreviousWeek: period && period.startDay === currentMonday - 7 * DAY && period.endDay === currentMonday - DAY,
     insights: report ? projectPrincipalReport(report) : [],
   };
 };

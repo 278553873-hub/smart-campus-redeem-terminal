@@ -28,9 +28,11 @@ let mediaChange;
 const media = { matches: false, addEventListener: (_, fn) => { mediaChange = fn; }, removeEventListener: () => {} };
 const document = { hidden: false, addEventListener: (k, fn) => documentListeners.set(k, fn), removeEventListener: k => documentListeners.delete(k) };
 let url = 'http://localhost/?app=data-screen&school=star';
+const preferences = new Map();
 const window = {
   location: { get href() { return url; }, get search() { return new URL(url).search; } },
   history: { state: null, replaceState: (_, __, next) => { url = String(next); } },
+  localStorage: { getItem: key => preferences.get(key) ?? null, setItem: (key, value) => preferences.set(key, value) },
   matchMedia: () => media,
   setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
   clearInterval: id => timers.delete(id),
@@ -50,6 +52,7 @@ const render = () => {
   } while (dirty);
 };
 const layers = () => tree.props.children[0].props.children;
+const page = i => layers()[i].props.children[0].props;
 const isCurrent = i => layers()[i].props.className.includes('is-current');
 const select = next => { tree.props.value(next); render(); };
 render();
@@ -57,11 +60,20 @@ assert.ok(isCurrent(0));
 assert.equal(timers.size, 0, '学校育人全景不创建自动切页计时器');
 assert.equal(layers()[0].props.children[0].props.theme, 'dark');
 assert.equal(layers()[1].props.children[0].props.theme, 'dark');
+assert.equal(page(0).backgroundMode, 'subtle', '首次打开默认粒子定格图');
+assert.equal(page(0).backgroundActive, true);
+assert.equal(page(1).backgroundActive, false);
+page(0).onBackgroundModeChange('particles'); render();
+assert.equal(page(0).backgroundMode, 'particles');
+assert.equal(page(1).backgroundMode, 'particles', '两张全景同步共享光效设置');
 layers()[0].props.children[0].props.onThemeChange('light'); render();
 assert.equal(layers()[0].props.children[0].props.theme, 'light');
 assert.equal(layers()[1].props.children[0].props.theme, 'light', '学校页的太阳按钮同步切换德育页');
 select('moral');
 assert.ok(isCurrent(1));
+assert.equal(page(0).backgroundActive, false);
+assert.equal(page(1).backgroundActive, true);
+assert.equal(page(1).backgroundMode, 'particles', '切主题和切页保留背景选择');
 assert.equal(layers()[1].props.children[0].props.theme, 'light', '切换页签保留整个驾驶舱的浅色模式');
 layers()[1].props.children[0].props.onThemeChange('dark'); render();
 assert.equal(layers()[0].props.children[0].props.theme, 'dark', '德育页的月亮按钮同步切换学校页');
@@ -81,11 +93,13 @@ assert.equal(layers()[1].props['aria-hidden'], true);
 assert.equal(timers.size, 0);
 document.hidden = true; documentListeners.get('visibilitychange')(); render();
 assert.equal(layers()[0].props.children[0].props.active, false, '后台暂停学校页内部动画');
+assert.equal(page(0).backgroundActive, false, '隐藏浏览器时背景动效停止');
 assert.ok(isCurrent(0), '隐藏页面不改变手动选择');
 document.hidden = false; documentListeners.get('visibilitychange')(); render();
 assert.equal(layers()[0].props.children[0].props.active, true);
 tree.props.children[0].props.onFocusCapture({ target: { matches: () => true } }); render();
 assert.equal(layers()[0].props.children[0].props.active, false, '键盘操作时暂停学校页内部轮播');
+assert.equal(page(0).backgroundActive, true, '用键盘切换光效时可立即看到效果');
 tree.props.children[0].props.onBlurCapture({ currentTarget: { contains: () => false }, relatedTarget: null }); render();
 assert.equal(layers()[0].props.children[0].props.active, true);
 url = 'http://localhost/?app=student-growth-screen&school=star'; windowListeners.get('popstate')(); render();
@@ -97,6 +111,15 @@ for (const slot of slots) slot?.cleanup?.();
 assert.equal(timers.size, 0, '卸载清理定时器');
 assert.equal(documentListeners.size, 0);
 assert.equal(windowListeners.size, 0);
+
+slots.length = 0;
+render();
+assert.equal(page(0).backgroundMode, 'particles', '刷新后读取浏览器保存的模式');
+page(0).onBackgroundModeChange('subtle'); render();
+assert.equal(page(0).backgroundMode, 'subtle');
+assert.equal(page(1).backgroundMode, 'subtle');
+assert.deepEqual([...preferences.values()], ['subtle'], '关闭粒子后也保存新选择');
+for (const slot of slots) slot?.cleanup?.();
 
 // 同一个导航在宿主内拦截普通点击，同时保留新窗口和组合键的原生行为。
 let selected;
@@ -114,4 +137,4 @@ assert.equal(prevented, true); assert.equal(selected, 'moral');
 prevented = false; selected = null;
 moralLink.props.onClick({ button: 0, ctrlKey: true, preventDefault: () => { prevented = true; } });
 assert.equal(prevented, false); assert.equal(selected, null);
-console.log('全景切换检查通过：仅手动切页、新名称和地址、学生页替换、状态保留、隐藏/键盘暂停内部动画、旧地址兼容与组合键。');
+console.log('全景切换检查通过：手动切页、样式及动效同步与记忆、隐藏/键盘暂停规则、旧地址兼容与组合键。');
