@@ -14,7 +14,12 @@ import EvaluationTimeFilterSheet, {
   getEvaluationTimeFilterLabel,
   type EvaluationTimeFilterValue,
 } from './student-evaluation/EvaluationTimeFilterSheet';
-import type { StudentEvaluationRecord, StudentEvaluationRecordRevision, StudentEvaluationRecordUpdate } from './student-evaluation/types';
+import {
+  syncEvaluationTimestampDate,
+  type StudentEvaluationRecord,
+  type StudentEvaluationRecordRevision,
+  type StudentEvaluationRecordUpdate,
+} from './student-evaluation/types';
 
 export type { StudentEvaluationRecord } from './student-evaluation/types';
 
@@ -223,6 +228,7 @@ const StudentEvaluationRecordsView: React.FC<StudentEvaluationRecordsViewProps> 
     const updatedRecord: StudentEvaluationRecord = {
       ...activeRecord,
       ...update,
+      timestamp: syncEvaluationTimestampDate(activeRecord.timestamp, update.evaluation_date),
       isBad: update.scoreChange < 0,
       revisions: [...(activeRecord.revisions ?? []), revision],
     };

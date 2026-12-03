@@ -1,3 +1,4 @@
+import { CURRENT_STUDENT_TERM } from './domain/studentTerms';
 import { readParentBehaviorRecords } from '../shared/parentBehaviorRecords';
 import { parentRecordingSchoolId } from '../shared/parentRecordingSettings';
 import ParentRecordingSettingsView from './views/ParentRecordingSettingsView';
@@ -557,6 +558,7 @@ const App: React.FC<MobileAppProps> = ({
     const [isStudentTeamFullPageOpen, setIsStudentTeamFullPageOpen] = useState(false);
     const [selectedStudent, setSelectedStudent] = useState<Student>(MOCK_STUDENTS_CLASS_1[0]);
     const [studentDetailInitialSection, setStudentDetailInitialSection] = useState<'evaluation' | 'report' | 'collection'>('evaluation');
+    const [studentDetailTerm, setStudentDetailTerm] = useState<string>(CURRENT_STUDENT_TERM.value);
     const [activeStudentCollectionRecord, setActiveStudentCollectionRecord] = useState<StudentCollectionHistoryItem | null>(null);
     const [studentOverrides, setStudentOverrides] = useState<Record<string, Student>>({});
     const [studentAdditionsByClassId, setStudentAdditionsByClassId] = useState<Record<string, Student[]>>({});
@@ -676,14 +678,21 @@ const App: React.FC<MobileAppProps> = ({
         ...readParentBehaviorRecords().filter(record =>
             parentRecordingSchoolId(record.subject.schoolCode) === activeTeacherSpace.id
             && record.subject.studentNo === (activeStudent.studentNo || activeStudent.id)
-        ).map(record => ({
-            id: `parent:${record.id}`, source: 'parent' as const,
-            evaluation_date: record.occurredOn, images: record.images,
-            description: record.content, aiComment: '', indicatorPath: [],
-            scoreChange: 0, isBad: false,
-            teacherId: `parent:${record.guardianId}`, teacherName: record.author,
-            guardianRelation: activeStudent.guardianContacts?.find(contact => contact.phone === record.guardianId)?.relation || record.author || '监护人',
-        })),
+        ).map(record => {
+            const createdDate = Number.isFinite(record.createdAt) ? new Date(record.createdAt) : null;
+            const timePart = createdDate && !Number.isNaN(createdDate.getTime())
+                ? `${String(createdDate.getHours()).padStart(2, '0')}:${String(createdDate.getMinutes()).padStart(2, '0')}:${String(createdDate.getSeconds()).padStart(2, '0')}`
+                : '';
+            const timestamp = timePart ? `${record.occurredOn} ${timePart}` : record.occurredOn;
+            return {
+                id: `parent:${record.id}`, source: 'parent' as const,
+                evaluation_date: record.occurredOn, timestamp, images: record.images,
+                description: record.content, aiComment: '', indicatorPath: [],
+                scoreChange: 0, isBad: false,
+                teacherId: `parent:${record.guardianId}`, teacherName: record.author,
+                guardianRelation: activeStudent.guardianContacts?.find(contact => contact.phone === record.guardianId)?.relation || record.author || '家长',
+            };
+        }),
     ];
     const activeSchoolTermReportProfile = getSchoolTermReportProfile(activeTeacherSpace.id);
     const activeStudentReportContent = getSchoolStudentReportContent(activeTeacherSpace.id, activeStudent.name);
@@ -1223,6 +1232,7 @@ const App: React.FC<MobileAppProps> = ({
     const handleSelectStudent = (student: Student) => {
         setSelectedStudent(studentOverrides[student.id] ?? student);
         setStudentDetailInitialSection('evaluation');
+        setStudentDetailTerm(CURRENT_STUDENT_TERM.value);
         navigateTo('student_detail');
     };
 
@@ -2702,6 +2712,9 @@ const App: React.FC<MobileAppProps> = ({
                                     scores={MOCK_SCORES}
                                     growthReports={MOCK_GROWTH_REPORTS}
                                     medals={activeStudentMedalTerms.find(({ term }) => term.isCurrent)?.medals}
+                                    medalTerms={activeStudentMedalTerms}
+                                    initialTerm={studentDetailTerm}
+                                    onSelectedTermChange={setStudentDetailTerm}
                                     archiveCount={getCurrentStudentArchives(readArchiveWorkspace({
                                         spaceId: activeTeacherSpace.id,
                                         teacherName: teacherProfile.name,
@@ -2799,6 +2812,7 @@ const App: React.FC<MobileAppProps> = ({
                                     studentName={activeStudent.name}
                                     medalTerms={activeStudentMedalTerms}
                                     onBack={goBack}
+                                    initialTerm={studentDetailTerm}
                                 />
                             )}
 

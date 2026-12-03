@@ -1,21 +1,20 @@
-/* 页脚已有左右留白，按弹窗总宽计算 80% 的居中按钮组。 */
+/* 页脚已有左右留白，经典旧弹层保留 80% 居中按钮组；晨光晴金新体系严格对齐 20px 内容纵轴全宽。 */
 .tm-date-range-actions {
   width: calc((100% + 2 * var(--tm-sheet-inline)) * 0.8);
   max-width: 100%;
   margin-inline: auto;
 }
 
-/* 按时间段编辑区的实际组成预留高度，切换月份时保持按钮位置稳定。 */
+.tm-gold-sheet {
+  --tm-sheet-inline: var(--tm-gold-sheet-inline, 20px);
+  --tm-wheel-inset: calc(var(--tm-gold-sheet-inline, 20px) - var(--tm-space-1, 4px));
+}
+
+.tm-gold-sheet .tm-date-range-actions {
+  width: 100%;
+}
+
+/* 遵循 Apple Sheet Detent 自适应内容高度：选择月份自然贴合 5 行滚轮，不强行继承时间段高度留下大块空白。 */
 .tm-date-filter-content {
-  min-height: calc(6 * var(--tm-date-row-height) + var(--tm-space-5) + var(--tm-space-2) + 2 * var(--tm-space-4));
-}
-
-.tm-date-filter-content[data-presets="true"] {
-  min-height: calc(6 * var(--tm-date-row-height) + var(--tm-space-5) + var(--tm-space-2) + 3 * var(--tm-space-4) + var(--tm-selection-touch-height));
-}
-
-.tm-date-filter-content[data-selection-mode="month"] {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  min-height: calc(5 * var(--tm-date-row-height));
 }

@@ -42,7 +42,7 @@ assert.match(classList, /gap-x-\[var\(--tm-space-3\)\] gap-y-\[var\(--tm-space-3
 assert.match(classList, /pb-\[var\(--tm-class-action-header-bottom-space\)\]/, '班级信息与首个操作分组之间应使用独立组件间距。');
 assert.match(classList, /space-y-\[var\(--tm-class-action-group-gap\)\]/, '操作分组之间应使用紧凑的组件间距。');
 assert.match(tokens, /'--tm-class-action-group-gap': '24px'/, '班级操作分组间距应按4像素步进调整为24像素。');
-assert.match(classList, /mb-\[var\(--tm-class-action-title-grid-gap\)\][\s\S]*font-size-compact[\s\S]*font-bold[\s\S]*text-\[var\(--tm-text-tertiary\)\]/, '分组标题应使用独立间距连接对应图标栅格。');
+assert.match(classList, /mb-\[var\(--tm-class-action-title-grid-gap\)\][\s\S]*font-size-compact[\s\S]*font-semibold[\s\S]*text-\[var\(--tm-text-tertiary\)\]/, '分组标题应使用独立间距连接对应图标栅格，字重不超过弹层主标题。');
 assert.match(tokens, /'--tm-class-action-title-grid-gap': '8px'/, '分组标题与图标栅格之间应使用8像素间距。');
 assert.match(classList, /gap-\[var\(--tm-space-2\)\]/, '图标与文案应保持8像素垂直间距。');
 assert.match(classList, /h-\[var\(--tm-action-grid-label-height\)\][\s\S]*whitespace-nowrap[\s\S]*font-medium leading-\[18px\]/, '金刚区标签应使用单行18像素高度，避免空白第二行拉高分组。');

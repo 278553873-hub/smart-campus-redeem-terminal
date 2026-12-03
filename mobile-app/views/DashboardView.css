@@ -4,6 +4,7 @@
     padding: var(--tm-gold-header-content-top) var(--tm-gold-header-gutter) 16px;
 }
 
+.student-detail-page button:focus-visible,
 .student-detail-content button:focus-visible,
 .student-detail-header button:focus-visible {
     outline: 2px solid var(--tm-focus-ring);

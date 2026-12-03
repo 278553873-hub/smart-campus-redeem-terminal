@@ -36,15 +36,17 @@ export default function TeacherClassDirectoryView({
         && (!showTeachingOnly || assignedIds.has(item.id)));
 
     return <div className={classNames.root ?? 'relative flex h-full min-h-0 flex-col overflow-hidden'}>
-        <header className={classNames.header ?? `shrink-0 px-5 ${addDemoTopBreathingSpace ? 'pt-5' : ''}`}>
+        <header className={classNames.header ?? `shrink-0 px-4 ${addDemoTopBreathingSpace ? 'pt-5' : ''}`}>
+            <div className="px-1">
             <TeacherClassListToolbar gradeFilter={gradeFilter} showGradeFilter={showGradeFilter}
                 showTeachingOnly={showTeachingOnly} onOpenGradeFilter={() => setShowGradeFilter(true)}
                 onTeachingOnlyChange={setShowTeachingOnly}
                 showLeaderboard={showLeaderboard && Boolean(onViewLeaderboard) && canViewClassLeaderboard(currentSpace)}
                 onViewLeaderboard={() => onViewLeaderboard?.()} />
+            </div>
         </header>
-        <div className={classNames.content ?? 'min-h-0 flex-1 overflow-y-auto px-5 pt-[var(--tm-space-2)] pb-[calc(var(--teacher-tabbar-height)+var(--teacher-tabbar-bottom)+var(--teacher-tabbar-content-gap))]'}>
-            <p className="mb-2 pl-[var(--tm-space-1)] text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]" aria-live="polite">共{visibleClasses.length}个</p>
+        <div className={classNames.content ?? 'min-h-0 flex-1 overflow-y-auto px-4 pt-[var(--tm-space-2)] pb-[calc(var(--teacher-tabbar-height)+var(--teacher-tabbar-bottom)+var(--teacher-tabbar-content-gap))]'}>
+            <p className="mb-2 pl-2 text-[length:var(--tm-font-size-meta)] font-medium leading-[18px] tabular-nums text-[var(--tm-text-secondary)]" aria-live="polite">共{visibleClasses.length}个</p>
             <div className={classNames.grid ?? 'grid grid-cols-1 gap-[var(--tm-layout-card-gap)]'}>
                 {visibleClasses.map(classInfo => <TeacherClassListCard key={classInfo.id} classInfo={classInfo}
                     teacherProfile={teacherProfile} currentSpace={currentSpace} />)}

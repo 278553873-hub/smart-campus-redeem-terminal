@@ -21,10 +21,12 @@ const StudentTermSelector: React.FC<StudentTermSelectorProps> = ({
   <StudentTimeRangeSelector
     shape={variant === 'glass' ? 'glass' : 'subtle'}
     value={value}
-    options={options.map(option => ({
-      value: option.value,
-      label: variant === 'glass' ? option.label.replace(/\s+/g, '') : `${option.label}${option.isCurrent ? '（本学期）' : ''}`,
-    }))}
+    options={[...options]
+      .sort((left, right) => left.startDate.localeCompare(right.startDate))
+      .map(option => ({
+        value: option.value,
+        label: variant === 'glass' ? option.label.replace(/\s+/g, '') : `${option.label}${option.isCurrent ? '（本学期）' : ''}`,
+      }))}
     onChange={onChange}
     ariaLabel={ariaLabel}
   />

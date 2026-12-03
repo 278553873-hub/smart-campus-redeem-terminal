@@ -11,6 +11,7 @@ interface StudentDetailOverviewProps {
     student: Student;
     titleRef?: React.Ref<HTMLHeadingElement>;
     termSelector: React.ReactNode;
+    termEyebrow?: React.ReactNode;
     className: string;
     medalCount: number;
     archiveCount: number;
@@ -31,6 +32,7 @@ export default function StudentDetailOverview({
     student,
     titleRef,
     termSelector,
+    termEyebrow,
     className: displayClassName,
     medalCount,
     archiveCount,
@@ -129,6 +131,7 @@ export default function StudentDetailOverview({
                     </ul>
                 </div>
             </section>
+            {termEyebrow}
             <div className="student-detail-shortcuts">
                 <button
                     type="button"

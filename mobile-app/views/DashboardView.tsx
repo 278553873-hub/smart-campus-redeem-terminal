@@ -1,7 +1,7 @@
 import StudentDetailOverview from '../components/student-detail/StudentDetailOverview';
 import StudentDetailGrowthChart from '../components/student-detail/StudentDetailGrowthChart';
 import StudentDetailTimeline from '../components/student-detail/StudentDetailTimeline';
-import type { MedalSummary } from '../domain/medal';
+import type { MedalSummary, StudentMedalTerm } from '../domain/medal';
 import { getStudentDetailScores, getStudentIndicatorScores } from '../domain/studentDetailGrowth';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms';
 import { teacherIndicatorCatalogs } from '../data/teacherIndicatorCatalog';
@@ -20,19 +20,27 @@ import {
     ChevronDownIcon, ChevronRightIcon,
     GrowthIcon
 } from '../components/Icons';
-import { BadgeCheck, ChevronDown, ChevronLeft, ClipboardList, FileText, Pencil, X } from 'lucide-react';
+import { BadgeCheck, Check, ChevronDown, ChevronLeft, ClipboardList, FileText, Pencil, X } from 'lucide-react';
 import { MOCK_BEHAVIOR_RECORDS } from '../constants';
 import type { StudentCollectionHistoryItem } from '../../shared/questionnaireStore';
 import StudentCollectionHistoryTab from './student-collection/StudentCollectionHistoryTab';
-import StudentTermSelector, { type StudentTermOption } from '../components/student-detail/StudentTermSelector';
+import StudentTermSelector from '../components/student-detail/StudentTermSelector';
 import { STUDENT_INITIAL_IMAGING_REPORT, isInitialImagingReportInPeriod } from '../data/studentInitialImagingReport';
-import StudentEvaluationRecordsView, { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
-import { EvaluationRecordDetailContent } from './student-evaluation/EvaluationRecordDetailView';
+import { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
+import {
+    EvaluationOriginalRecordSection,
+    EvaluationRecordDetailContent,
+} from './student-evaluation/EvaluationRecordDetailView';
+import EvaluationRecordEditForm, {
+    useEvaluationRecordEditDraft,
+} from './student-evaluation/EvaluationRecordEditForm';
+import {
+    buildUpdatedStudentEvaluationRecord,
+    type StudentEvaluationRecordUpdate,
+} from './student-evaluation/types';
+import { getTodayChinaDate } from '../components/student-detail/studentDetailTimelineFilter';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
-import {
-    teacherBrandSemantic,
-} from '../styles/teacherMobileTokens';
 
 interface DashboardViewProps {
     student: Student;
@@ -41,6 +49,9 @@ interface DashboardViewProps {
     scores: ScoreItem[];
     growthReports: GrowthReportItem[];
     medals?: MedalSummary[];
+    medalTerms?: readonly StudentMedalTerm[];
+    initialTerm?: string;
+    onSelectedTermChange?: (termValue: string) => void;
     archiveCount?: number;
     onViewTermReport?: () => void; // New optional prop
     onViewInitialImagingReport?: () => void;
@@ -64,24 +75,55 @@ interface DashboardViewProps {
 
 const SHOW_OVERVIEW_TERM_SELECTOR = false;
 
+interface InlineEvaluationEditorProps {
+    record: StudentEvaluationRecord;
+    isEditingOthersRecord: boolean;
+    termStartDate: string;
+    termEndDate: string;
+    submitRef: React.MutableRefObject<(() => void) | null>;
+    onSave: (update: StudentEvaluationRecordUpdate) => void;
+}
+
+const InlineEvaluationEditor: React.FC<InlineEvaluationEditorProps> = ({
+    record,
+    isEditingOthersRecord,
+    termStartDate,
+    termEndDate,
+    submitRef,
+    onSave,
+}) => {
+    const draft = useEvaluationRecordEditDraft({
+        record,
+        isEditingOthersRecord,
+        termStartDate,
+        termEndDate,
+        onSave,
+    });
+    submitRef.current = draft.submit;
+    useEffect(() => () => {
+        submitRef.current = null;
+    }, [submitRef]);
+    const timeMatch = record.timestamp?.match(/\b(\d{2}:\d{2})/);
+
+    return (
+        <EvaluationRecordEditForm
+            draft={draft}
+            timeLabel={timeMatch?.[1]}
+            isEditingOthersRecord={isEditingOthersRecord}
+            termStartDate={termStartDate}
+            termEndDate={termEndDate}
+            originalReference={<EvaluationOriginalRecordSection record={record} compact />}
+        />
+    );
+};
+
 const TERM_SCORE_OFFSETS: Record<string, Record<string, number>> = {
     '2026-fall': {},
     '2025-spring': { moral: -4, intellectual: 3, physical: 5, aesthetic: -2, labor: 6 },
     '2025-fall': { moral: -8, intellectual: -2, physical: 2, aesthetic: 4, labor: -3 },
 };
 
-const getFiveEducationTone = (category: string) => {
-    switch (category) {
-        case 'moral': return { main: 'var(--tm-chart-edu-virtue)', soft: 'var(--tm-brand-primary-soft)', strong: 'var(--tm-edu-virtue)' };
-        case 'intellectual': return { main: 'var(--tm-chart-edu-wisdom)', soft: 'var(--tm-brand-secondary-soft)', strong: 'var(--tm-edu-wisdom)' };
-        case 'physical': return { main: 'var(--tm-chart-edu-fitness)', soft: 'var(--tm-status-positive-soft)', strong: 'var(--tm-edu-fitness)' };
-        case 'aesthetic': return { main: 'var(--tm-chart-edu-aesthetic)', soft: 'var(--tm-tag-jade-soft)', strong: 'var(--tm-edu-aesthetic)' };
-        case 'labor': return { main: 'var(--tm-chart-edu-labor)', soft: 'var(--tm-brand-reward-soft)', strong: 'var(--tm-edu-labor)' };
-        default: return { main: teacherBrandSemantic.textSecondary, soft: teacherBrandSemantic.surfaceSoft, strong: teacherBrandSemantic.textPrimary };
-    }
-};
-
-type StudentDetailSection = 'overview' | 'evaluation' | 'report' | 'collection';
+type StudentDetailSection = 'overview' | 'report' | 'collection';
 
 const StudentDetailHeader = ({ title, onBack, titleRef }: {
     title: string;
@@ -105,192 +147,6 @@ const StudentDetailHeader = ({ title, onBack, titleRef }: {
     </header>
 );
 
-// Helper: Radar Chart Component
-const FiveEducationRadar = ({
-    scores,
-    showCurrent,
-    showClassAvg,
-    onToggleCurrent,
-    onToggleClassAvg
-}: {
-    scores: ScoreItem[],
-    showCurrent: boolean,
-    showClassAvg: boolean,
-    onToggleCurrent: () => void,
-    onToggleClassAvg: () => void
-}) => {
-    const size = 360;
-    const center = size / 2;
-    const radius = 118;
-    const levels = 4;
-
-    // 维度按「学生评价指标」目录顺序传入，学校增加或改名的一级指标同样成为雷达轴。
-    const activeData = useMemo(() =>
-        scores.map(item => ({ ...item, value: item.score })), [scores]);
-
-    const classAvgData = useMemo(() => {
-        return activeData.map(item => {
-            const val = ({ moral: 78, intellectual: 76, physical: 66, aesthetic: 72, labor: 70 } as Record<string, number>)[item.category] ?? 70;
-            return { ...item, score: val, value: val };
-        });
-    }, [activeData]);
-
-    const scaleMin = Math.min(0, ...activeData.map(item => item.value), ...classAvgData.map(item => item.value));
-    const scaleMax = Math.max(1, ...activeData.map(item => item.value), ...classAvgData.map(item => item.value));
-
-    const getCoordinates = (value: number, index: number, total: number) => {
-        const angle = (Math.PI * 2 * index) / total - Math.PI / 2;
-        const r = (value / 100) * radius;
-        return {
-            x: center + r * Math.cos(angle),
-            y: center + r * Math.sin(angle)
-        };
-    };
-
-    const getScoreCoordinates = (value: number, index: number, total: number) =>
-        getCoordinates(((value - scaleMin) / (scaleMax - scaleMin)) * 100, index, total);
-
-    const generatePoints = (data: { value: number }[]) => data.map((s, i) => {
-        const coords = getScoreCoordinates(s.value, i, data.length);
-        return `${coords.x},${coords.y}`;
-    }).join(' ');
-
-    const studentPoints = generatePoints(activeData);
-    const classAvgPoints = generatePoints(classAvgData);
-
-    return (
-        <div className="relative flex flex-col items-center justify-center py-2">
-            <div className="relative aspect-square w-full max-w-[340px]">
-                <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full overflow-visible">
-                    {[...Array(levels)].map((_, i) => (
-                        <polygon
-                            key={i}
-                            points={activeData.map((_, idx) => {
-                                const val = 100 * ((levels - i) / levels);
-                                const c = getCoordinates(val, idx, activeData.length);
-                                return `${c.x},${c.y}`;
-                            }).join(' ')}
-                            fill={i === 0 ? teacherBrandSemantic.surfaceSoft : "transparent"}
-                            stroke={teacherBrandSemantic.gridLine}
-                            strokeWidth="1"
-                            strokeDasharray="4 4"
-                        />
-                    ))}
-
-                    {activeData.map((_, i) => {
-                        const end = getCoordinates(100, i, activeData.length);
-                        return <line key={i} x1={center} y1={center} x2={end.x} y2={end.y} stroke={teacherBrandSemantic.gridLine} strokeWidth="1" />;
-                    })}
-
-                    {activeData.map((s, i) => {
-                        const labelCoords = getCoordinates(112, i, activeData.length);
-                        return (
-                            <text key={`label-${s.category}`} x={labelCoords.x} y={labelCoords.y} textAnchor="middle" dominantBaseline="middle" className="text-sm font-medium" fill={teacherBrandSemantic.textSecondary}>
-                                {s.label}
-                            </text>
-                        );
-                    })}
-
-                    {showClassAvg && (
-                        <g className="animate-in fade-in duration-500">
-                            <polygon
-                                points={classAvgPoints}
-                                fill={teacherBrandSemantic.textDisabled}
-                                fillOpacity="0.04"
-                                stroke={teacherBrandSemantic.textDisabled}
-                                strokeWidth="1.8"
-                            />
-                            {classAvgData.map((s, i) => {
-                                const coords = getScoreCoordinates(s.value, i, classAvgData.length);
-                                const valueY = coords.y + 18;
-                                return (
-                                    <g key={`class-${s.category}`}>
-                                        <circle cx={coords.x} cy={coords.y} r="3.5" fill="white" stroke={teacherBrandSemantic.textDisabled} strokeWidth="1.5" />
-                                        <text
-                                            x={coords.x}
-                                            y={valueY + 1}
-                                            textAnchor="middle"
-                                            className="text-[12px] font-medium"
-                                            fill={teacherBrandSemantic.textTertiary}
-                                        >
-                                            {s.score}
-                                        </text>
-                                    </g>
-                                );
-                            })}
-                        </g>
-                    )}
-
-                    {showCurrent && (
-                        <g>
-                            <polygon
-                                points={studentPoints}
-                                fill={teacherBrandSemantic.primary}
-                                fillOpacity="0.10"
-                                stroke={teacherBrandSemantic.primary}
-                                strokeWidth="2.4"
-                            />
-                            {activeData.map((s, i) => {
-                                const coords = getScoreCoordinates(s.value, i, activeData.length);
-                                const valueY = coords.y - 17;
-                                const tone = getFiveEducationTone(s.category);
-
-                                return (
-                                    <g key={i}>
-                                        <circle cx={coords.x} cy={coords.y} r="5" fill="white" stroke={tone.main} strokeWidth="2.5" />
-                                        <rect
-                                            x={coords.x - Math.max(28, String(s.score).length * 8 + 12) / 2}
-                                            y={valueY - 14}
-                                            width={Math.max(28, String(s.score).length * 8 + 12)}
-                                            height="21"
-                                            rx="10.5"
-                                            fill={tone.soft}
-                                        />
-                                        <text
-                                            x={coords.x}
-                                            y={valueY + 1}
-                                            textAnchor="middle"
-                                            className="text-[12px] font-medium"
-                                            fill={tone.strong}
-                                        >
-                                            {s.score}
-                                        </text>
-                                    </g>
-                                );
-                            })}
-                        </g>
-                    )}
-                </svg>
-            </div>
-
-            <p className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                刻度：中心 {scaleMin} 分 · 外圈 {scaleMax} 分
-            </p>
-            <div className="mt-1 flex items-center gap-2">
-                <button
-                    type="button"
-                    onClick={onToggleCurrent}
-                    className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all ${showCurrent ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] ring-1 ring-[var(--tm-border-subtle)]'}`}
-                    aria-pressed={showCurrent}
-                >
-                    <div className={`h-3 w-3 rounded-full border-2 bg-[var(--tm-bg-surface)] ${showCurrent ? 'border-[var(--tm-brand-primary)]' : 'border-[var(--tm-border-subtle)]'}`}></div>
-                    当前
-                </button>
-
-                <button
-                    type="button"
-                    onClick={onToggleClassAvg}
-                    className={`flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all ${showClassAvg ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] ring-1 ring-[var(--tm-border-subtle)]' : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-tertiary)]'}`}
-                    aria-pressed={showClassAvg}
-                >
-                    <div className={`h-0 w-6 border-t-2 ${showClassAvg ? 'border-[var(--tm-text-disabled)]' : 'border-[var(--tm-border-subtle)]'}`}></div>
-                    班级平均
-                </button>
-            </div>
-        </div>
-    );
-};
-
 const DashboardView: React.FC<DashboardViewProps> = ({
     student,
     classInfo,
@@ -298,6 +154,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     scores,
     growthReports,
     medals = [],
+    medalTerms,
+    initialTerm,
+    onSelectedTermChange,
     archiveCount = 0,
     onViewTermReport,
     onViewInitialImagingReport,
@@ -321,9 +180,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [section, setSection] = useState<StudentDetailSection>(
         initialSection === 'evaluation' ? 'overview' : initialSection,
     );
-    const [selectedTerm, setSelectedTerm] = useState(CURRENT_STUDENT_TERM.value);
+    const [selectedTerm, setSelectedTerm] = useState(initialTerm ?? CURRENT_STUDENT_TERM.value);
     const titleRef = useRef<HTMLHeadingElement>(null);
     const focusSectionTitle = useRef(false);
+
+    useEffect(() => {
+        onSelectedTermChange?.(selectedTerm);
+    }, [onSelectedTermChange, selectedTerm]);
 
     useEffect(() => {
         if (!focusSectionTitle.current) return;
@@ -332,9 +195,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     }, [section]);
 
     const openSection = (nextSection: StudentDetailSection) => {
-        if (nextSection === 'overview' && !SHOW_OVERVIEW_TERM_SELECTOR) {
-            setSelectedTerm(CURRENT_STUDENT_TERM.value);
-        }
         focusSectionTitle.current = true;
         setSection(nextSection);
     };
@@ -343,11 +203,14 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [activeEvaluationRecordId, setActiveEvaluationRecordId] = useState<string | null>(null);
     const [showEvaluationRecordEditor, setShowEvaluationRecordEditor] = useState(false);
-    const [showAbilityModel, setShowAbilityModel] = useState(false);
-    const [showCurrent, setShowCurrent] = useState(true);
-    const [showClassAvg, setShowClassAvg] = useState(true);
     const [showMoreActionsSheet, setShowMoreActionsSheet] = useState(false);
+    const [showTermSheet, setShowTermSheet] = useState(false);
     const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+    const [isOverviewScrolled, setIsOverviewScrolled] = useState(false);
+    const [isTimelineStuck, setIsTimelineStuck] = useState(false);
+    const [timelineStickyHost, setTimelineStickyHost] = useState<HTMLDivElement | null>(null);
+    const mainScrollRef = useRef<HTMLElement>(null);
+    const evaluationEditSubmitRef = useRef<(() => void) | null>(null);
 
     const toggleSection = (id: string) => {
         const newSet = new Set(expandedSections);
@@ -355,6 +218,12 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         else newSet.add(id);
         setExpandedSections(newSet);
     };
+
+    useEffect(() => {
+        const scrollTop = mainScrollRef.current?.scrollTop ?? 0;
+        setIsOverviewScrolled(section === 'overview' && scrollTop > 120);
+        setIsTimelineStuck(false);
+    }, [section, student.id]);
 
     const selectedTermOption = STUDENT_TERM_OPTIONS.find(option => option.value === selectedTerm) ?? CURRENT_STUDENT_TERM;
     const activeEvaluationRecord = evaluationRecords.find(record => record.id === activeEvaluationRecordId) ?? null;
@@ -380,10 +249,38 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const openTermReport = selectedTermOption.isCurrent ? onViewTermReport : undefined;
     const reportCount = selectedReports.length + Number(Boolean(openTermReport)) + Number(Boolean(onViewInitialImagingReport)
         && isInitialImagingReportInPeriod(selectedTermOption.startDate, selectedTermOption.endDate));
-    const medalCount = medals.reduce((total, medal) => total + medal.quantity, 0);
+    const activeTermMedals = medalTerms
+        ? (medalTerms.find(entry => entry.term.value === selectedTermOption.value)?.medals ?? [])
+        : medals;
+    const medalCount = activeTermMedals.reduce((total, medal) => total + medal.quantity, 0);
+    const compactTermLabel = selectedTermOption.label.replace(/\s+/g, '').replace('学年', '');
+    const overviewTermEyebrowLabel = selectedTermOption.isCurrent
+        ? `${compactTermLabel}（本学期）`
+        : compactTermLabel;
     const openEvaluationRecord = (record: StudentEvaluationRecord) => {
         setShowEvaluationRecordEditor(false);
         setActiveEvaluationRecordId(record.id);
+    };
+    const closeEvaluationRecordSheet = () => {
+        setShowEvaluationRecordEditor(false);
+        setActiveEvaluationRecordId(null);
+    };
+    const todayDate = getTodayChinaDate();
+    const editTermMaxDate = selectedTermOption.isCurrent
+        && todayDate >= selectedTermOption.startDate
+        && todayDate < selectedTermOption.endDate
+        ? todayDate
+        : selectedTermOption.endDate;
+    const handleSaveEvaluationRecordEdit = (update: StudentEvaluationRecordUpdate) => {
+        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord) return;
+        const updatedRecord = buildUpdatedStudentEvaluationRecord(
+            activeEvaluationRecord,
+            update,
+            currentTeacherId,
+            currentTeacherName,
+        );
+        onUpdateEvaluationRecord(updatedRecord);
+        setShowEvaluationRecordEditor(false);
     };
     const studentStatusLabel = student.status === 'left' ? '离校' : '在校';
     const formatCompactClassName = (className: string) => {
@@ -407,73 +304,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const displayStudentClassName = classInfo
         ? getTeacherClassDisplayName(classInfo, currentSpace)
         : formatCompactClassName(student.class);
-
-    // --- Sub-renderers ---
-
-    const renderEvaluationTab = () => (
-        <div className="space-y-[var(--tm-layout-card-gap)] pb-24 animate-in fade-in duration-300">
-            <StudentTermSelector value={selectedTerm} options={STUDENT_TERM_OPTIONS} onChange={setSelectedTerm} ariaLabel="选择评价记录学期" />
-
-            {/* C. Compact Selected-Term Five-Education Summary */}
-            <section className="relative overflow-hidden rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-card)]">
-                <h3 className="px-4 pt-4 text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">
-                    {selectedTermOption.isCurrent ? '本学期' : '该学期'}五育积分
-                </h3>
-                <div className="flex items-center justify-between gap-3 px-4 py-2">
-                    <p className="flex min-w-0 flex-wrap items-baseline gap-2 text-[var(--tm-text-primary)]">
-                        <span className="text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-secondary)]">总分</span>
-                        <span className="break-all text-[length:var(--tm-font-size-metric)] font-semibold tabular-nums">{totalScore}</span>
-                    </p>
-                    <button
-                        type="button"
-                        onClick={() => setShowAbilityModel(current => !current)}
-                        aria-expanded={showAbilityModel}
-                        aria-controls="student-five-education-model"
-                        className="flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-1 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)] active:text-[var(--tm-text-primary)]"
-                    >
-                        {showAbilityModel ? '收起' : '能力模型'}
-                        <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showAbilityModel ? 'rotate-180' : ''}`} />
-                    </button>
-                </div>
-
-                <div
-                    className="grid gap-y-3 px-2 pb-3"
-                    style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(indicatorScores.length, 1), 6)}, minmax(0, 1fr))` }}
-                >
-                    {indicatorScores.map(score => {
-                        const tone = getFiveEducationTone(score.category);
-                        return (
-                            <div key={score.category} className="flex min-w-0 flex-col items-center px-1">
-                                <span className="max-w-full break-words text-center text-[11px] font-medium text-[var(--tm-text-secondary)]">{score.label}</span>
-                                <span className="mt-1 max-w-full break-all text-lg font-bold leading-none tabular-nums" style={{ color: tone.strong }}>{score.score}</span>
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {showAbilityModel && (
-                    <div id="student-five-education-model" className="border-t border-[var(--tm-border-subtle)] px-2 pb-3 animate-in fade-in slide-in-from-top-1 duration-200">
-                        <FiveEducationRadar scores={indicatorScores} showCurrent={showCurrent} showClassAvg={showClassAvg} onToggleCurrent={() => setShowCurrent(prev => !prev)} onToggleClassAvg={() => setShowClassAvg(prev => !prev)} />
-                    </div>
-                )}
-            </section>
-
-            <StudentEvaluationRecordsView
-                embedded
-                records={evaluationRecords}
-                selectedTerm={selectedTerm}
-                termOptions={STUDENT_TERM_OPTIONS}
-                currentTeacherId={currentTeacherId}
-                currentTeacherName={currentTeacherName}
-                canEditOtherTeachersRecords={canEditOtherTeachersEvaluationRecords}
-                onSelectedTermChange={setSelectedTerm}
-                onDeleteRecord={onDeleteEvaluationRecord}
-                onUpdateRecord={onUpdateEvaluationRecord}
-                onBack={() => undefined}
-                onSelectRecord={openEvaluationRecord}
-            />
-        </div>
-    );
 
     const renderReportTab = () => (
         <div className="space-y-[var(--tm-layout-card-gap)] pb-24 animate-in fade-in duration-300">
@@ -540,40 +370,48 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
     );
 
-    if (showEvaluationRecordEditor && activeEvaluationRecordId) {
-        return (
-            <StudentEvaluationRecordsView
-                records={evaluationRecords}
-                selectedTerm={selectedTerm}
-                termOptions={STUDENT_TERM_OPTIONS}
-                currentTeacherId={currentTeacherId}
-                currentTeacherName={currentTeacherName}
-                canEditOtherTeachersRecords={canEditOtherTeachersEvaluationRecords}
-                onSelectedTermChange={() => undefined}
-                onDeleteRecord={onDeleteEvaluationRecord}
-                onUpdateRecord={onUpdateEvaluationRecord}
-                onBack={() => setShowEvaluationRecordEditor(false)}
-                initialRecordId={activeEvaluationRecordId}
-                initialRecordPage="edit"
-            />
-        );
-    }
-
-    const sectionTitles = { evaluation: '评价记录', report: '成长报告', collection: '问卷采集记录' };
+    const sectionTitles = { report: '成长报告', collection: '问卷采集记录' };
     const isOverview = section === 'overview';
 
     return (
         <div
-            className={`student-detail-page relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent font-sans ${isOverview ? "tm-gold-header-screen" : ""}`}
+            className={`student-detail-page relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent font-sans ${isOverview ? 'tm-gold-header-screen tm-gold-header--silk' : ''}`}
             data-overview={isOverview || undefined}
             data-color-theme={isOverview ? 'yellow' : undefined}
             style={isOverview ? studentDetailYellowVariables as React.CSSProperties : undefined}
         >
+            {isOverview && (
+                <div
+                    className="tm-gold-header-status-shield"
+                    data-visible={(isOverviewScrolled && !isTimelineStuck) || undefined}
+                    aria-hidden="true"
+                />
+            )}
+
+            {isOverview && (
+                <div
+                    ref={setTimelineStickyHost}
+                    className="student-detail-timeline-pinned-host"
+                    data-stuck={isTimelineStuck || undefined}
+                >
+                    <div className="student-detail-timeline-safe-measure" aria-hidden="true" />
+                </div>
+            )}
+
             {!isOverview && (
                 <StudentDetailHeader title={sectionTitles[section]} titleRef={titleRef} onBack={() => openSection('overview')} />
             )}
 
-            <main key={section} data-view-scroll-root className="min-h-0 flex-1 overflow-y-auto pb-safe no-scrollbar">
+            <main
+                ref={mainScrollRef}
+                key={section}
+                data-view-scroll-root
+                className="min-h-0 flex-1 overflow-y-auto pb-safe no-scrollbar"
+                onScroll={isOverview ? (event) => {
+                    const next = event.currentTarget.scrollTop > 120;
+                    setIsOverviewScrolled(current => (current === next ? current : next));
+                } : undefined}
+            >
                 {isOverview ? (
                     <div className="student-detail-content">
                         <StudentDetailOverview
@@ -587,6 +425,20 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                                     variant="glass"
                                     ariaLabel="选择学生详情学期"
                                 />
+                            )}
+                            termEyebrow={(
+                                <div className="student-detail-term-eyebrow">
+                                    <button
+                                        type="button"
+                                        className="student-detail-term-eyebrow-trigger"
+                                        aria-label={`当前查看${overviewTermEyebrowLabel}，点击切换学期`}
+                                        aria-haspopup="dialog"
+                                        onClick={() => setShowTermSheet(true)}
+                                    >
+                                        <span>{overviewTermEyebrowLabel}</span>
+                                        <ChevronDown size={13} strokeWidth={2.2} aria-hidden="true" />
+                                    </button>
+                                </div>
                             )}
                             className={displayStudentClassName}
                             medalCount={medalCount}
@@ -611,15 +463,18 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                             totalScore={totalScore}
                         />
                         <StudentDetailTimeline
+                            indicators={teacherIndicatorCatalogs.student.levels}
                             records={evaluationRecords}
                             term={selectedTermOption}
+                            studentName={student.name}
+                            onBack={onBack}
                             onOpenRecord={openEvaluationRecord}
-                            onViewAll={() => openSection('evaluation')}
+                            stickyHost={timelineStickyHost}
+                            onStickyChange={setIsTimelineStuck}
                         />
                     </div>
                 ) : (
                     <div className="px-4 pb-5 pt-4">
-                        {section === 'evaluation' && renderEvaluationTab()}
                         {section === 'report' && renderReportTab()}
                         {section === 'collection' && (
                             <StudentCollectionHistoryTab
@@ -641,39 +496,43 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
                 showHandle={!isOverview}
                 contentInset={isOverview ? 'none' : 'standard'}
-                onClose={() => setActiveEvaluationRecordId(null)}
+                onClose={closeEvaluationRecordSheet}
                 header={isOverview ? (
                     <MobileSunlitSheetHeader
-                        title="评价详情"
-                        closeAriaLabel="关闭评价详情"
-                        onClose={() => setActiveEvaluationRecordId(null)}
-                        rightAction={canEditActiveEvaluationRecord ? (
+                        title={showEvaluationRecordEditor ? '修改评价' : '评价详情'}
+                        closeAriaLabel={showEvaluationRecordEditor ? '关闭修改评价' : '关闭评价详情'}
+                        onClose={closeEvaluationRecordSheet}
+                        rightAction={!showEvaluationRecordEditor && canEditActiveEvaluationRecord ? (
                             <button
                                 type="button"
                                 onClick={() => setShowEvaluationRecordEditor(true)}
-                                className="tm-gold-sheet-close flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                className="tm-gold-sheet-close mr-1 inline-flex h-[var(--tm-size-touch)] shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 aria-label="修改评价"
                             >
-                                <Pencil className="h-4 w-4" />
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>编辑</span>
                             </button>
                         ) : undefined}
                     />
                 ) : (
                     <header className="flex h-14 shrink-0 items-center gap-1 px-4">
-                        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">评价详情</h2>
-                        {canEditActiveEvaluationRecord && (
+                        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">
+                            {showEvaluationRecordEditor ? '修改评价' : '评价详情'}
+                        </h2>
+                        {!showEvaluationRecordEditor && canEditActiveEvaluationRecord && (
                             <button
                                 type="button"
                                 onClick={() => setShowEvaluationRecordEditor(true)}
-                                className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-brand-primary)] active:bg-[var(--tm-brand-primary-soft)]"
+                                className="inline-flex h-[var(--tm-size-touch)] shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]"
                                 aria-label="修改评价"
                             >
-                                <Pencil className="h-4 w-4" />
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>编辑</span>
                             </button>
                         )}
                         <button
                             type="button"
-                            onClick={() => setActiveEvaluationRecordId(null)}
+                            onClick={closeEvaluationRecordSheet}
                             className="-mr-2 flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]"
                             aria-label="关闭评价详情"
                         >
@@ -681,10 +540,39 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                         </button>
                     </header>
                 )}
+                footer={activeEvaluationRecord && showEvaluationRecordEditor ? (
+                    <div className="grid grid-cols-2 gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowEvaluationRecordEditor(false)}
+                            className="flex h-[var(--tm-sheet-action-height,48px)] items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] text-[length:var(--tm-sheet-action-font-size,15px)] font-semibold text-[var(--tm-text-primary)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            取消
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => evaluationEditSubmitRef.current?.()}
+                            className="flex h-[var(--tm-sheet-action-height,48px)] items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-sheet-action-font-size,15px)] font-bold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-pressed,var(--tm-brand-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            保存修改
+                        </button>
+                    </div>
+                ) : undefined}
             >
                 {activeEvaluationRecord && (
                     <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
-                        <EvaluationRecordDetailContent record={activeEvaluationRecord} />
+                        {showEvaluationRecordEditor && canEditActiveEvaluationRecord ? (
+                            <InlineEvaluationEditor
+                                record={activeEvaluationRecord}
+                                isEditingOthersRecord={activeEvaluationRecord.teacherId !== currentTeacherId}
+                                termStartDate={selectedTermOption.startDate}
+                                termEndDate={editTermMaxDate}
+                                submitRef={evaluationEditSubmitRef}
+                                onSave={handleSaveEvaluationRecordEdit}
+                            />
+                        ) : (
+                            <EvaluationRecordDetailContent record={activeEvaluationRecord} />
+                        )}
                     </div>
                 )}
             </MobileBottomSheet>
@@ -722,6 +610,69 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                                 办理离校
                             </button>
                         )}
+                    </div>
+                </div>
+            </MobileBottomSheet>
+
+            <MobileBottomSheet
+                open={showTermSheet}
+                title="选择学期"
+                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
+                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                showHandle={!isOverview}
+                contentInset={isOverview ? 'none' : 'standard'}
+                header={isOverview ? (
+                    <MobileSunlitSheetHeader
+                        title="选择学期"
+                        onClose={() => setShowTermSheet(false)}
+                    />
+                ) : undefined}
+                onClose={() => setShowTermSheet(false)}
+            >
+                <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
+                    <div className="space-y-2" role="radiogroup" aria-label="选择学生成长学期">
+                        {STUDENT_TERM_OPTIONS.map(option => {
+                            const active = option.value === selectedTermOption.value;
+                            const label = `${option.label.replace(/\s+/g, '')}${option.isCurrent ? '（本学期）' : ''}`;
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    onClick={() => {
+                                        setSelectedTerm(option.value);
+                                        setShowTermSheet(false);
+                                    }}
+                                    className="flex min-h-[var(--tm-gold-sheet-item-height,46px)] w-full items-center justify-between gap-3 rounded-[var(--tm-gold-sheet-control-radius,8px)] border px-[var(--tm-gold-sheet-item-inline,12px)] text-left text-[14px] font-semibold transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                    style={{
+                                        backgroundColor: active
+                                            ? 'var(--tm-gold-sheet-option-active-bg, #FFFDF2)'
+                                            : 'var(--tm-gold-sheet-option-bg, #F7F9FB)',
+                                        borderColor: active
+                                            ? 'var(--tm-gold-sheet-option-active-border, #F2B807)'
+                                            : 'transparent',
+                                        color: active
+                                            ? 'var(--tm-brand-primary-foreground, #4A2B04)'
+                                            : 'var(--tm-text-primary, #262D34)',
+                                    }}
+                                >
+                                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                                    {active && (
+                                        <span
+                                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+                                            style={{
+                                                backgroundColor: 'var(--tm-gold-sheet-checkbox-bg, #FFCE26)',
+                                                color: 'var(--tm-gold-sheet-checkbox-check, #4A2B04)',
+                                            }}
+                                            aria-hidden="true"
+                                        >
+                                            <Check className="h-3 w-3" strokeWidth={2.8} />
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
             </MobileBottomSheet>

@@ -12,7 +12,7 @@ const toneClasses = {
     jade: 'bg-[var(--tm-tag-jade-soft)] tm-font-regular text-[var(--tm-tag-jade-strong)]',
     gold: 'bg-[var(--tm-tag-gold-soft)] tm-font-regular text-[var(--tm-tag-gold-strong)]',
     orange: 'bg-[var(--tm-tag-orange-soft)] tm-font-regular text-[var(--tm-tag-orange-strong)]',
-    brand: 'bg-[var(--tm-brand-primary-soft)] font-semibold text-[var(--tm-brand-primary)]',
+    brand: 'bg-[var(--tm-brand-primary-soft)] tm-font-regular text-[var(--tm-brand-primary)]',
     secondary: 'bg-[var(--tm-brand-secondary-soft)] tm-font-regular text-[var(--tm-brand-secondary)]',
     positive: 'bg-[var(--tm-status-positive-soft)] tm-font-regular text-[var(--tm-status-positive-strong)]',
     negative: 'bg-[var(--tm-status-negative-soft)] tm-font-regular text-[var(--tm-status-negative-strong)]',

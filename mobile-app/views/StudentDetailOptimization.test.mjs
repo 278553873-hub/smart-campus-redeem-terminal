@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import { formatGrowthAwardDetail, getGrowthCoinFlowDetail, toGrowthCoinExpenseFlow } from '../../shared/growthCoinFlow.ts';
 import { getStudentGrowthTrend } from '../domain/studentDetailGrowth.ts';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms.ts';
+import {
+  buildCatalogIndicatorTree,
+  buildGlobalTimelineTimeOptions,
+  buildSchoolResultCounts,
+  buildScopedAuthors,
+  buildTimelineFilterSummary,
+  countDeepFilters,
+  DEFAULT_TIMELINE_FILTER,
+  formatTimelineRangeLabel,
+  getFamilyIdentityLabel,
+  matchesRecordFilter,
+  normalizeRecordIndicatorPath,
+  resolveTimelineWeekRange,
+  trimIndicatorPathToTree,
+} from '../components/student-detail/studentDetailTimelineFilter.ts';
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const appSource = read('../App.tsx');
@@ -110,8 +125,8 @@ if (studentDetailBackgroundBlock.includes('gradient') || studentDetailBackground
 if (tokenSource.includes("'--tm-student-detail-header-height'")) {
   throw new Error('固定高度线性渐变移除后，应清理失效的学生详情背景高度 Token。');
 }
-requireText(dashboardSource, "data-color-theme={isOverview ? 'yellow' : undefined}", '暖色主题应只用于学生详情首页。');
-requireText(read('../components/student-detail/StudentDetailYellowTheme.css'), ".student-detail-page[data-color-theme='yellow']", '暖色主题样式应限定在学生详情首页根元素。');
+requireText(dashboardSource, "data-color-theme={isOverview ? 'yellow' : undefined}", '学生详情首页应启用最新晨光晴金主题。');
+requireText(read('../components/student-detail/StudentDetailYellowTheme.css'), ".student-detail-page[data-color-theme='yellow']", '暖色主题样式应限定在启用晨光晴金主题的学生详情根元素。');
 requireText(appSource, "hasPlainBackground ? 'z-[2]' : 'z-auto'", '学生详情内容层必须高于纯白标题背景，避免返回、档案和学籍入口被遮挡。');
 requireText(appSource, "'student_collection_detail'", 'App 路由应包含学生采集记录详情页。');
 requireText(appSource, 'getCompletedStudentCollectionHistory(', '学生详情必须从问卷数据层读取已完成采集记录。');
@@ -126,7 +141,7 @@ requireText(dashboardSource, 'onEditBasicInfo', '学生详情总览应接收基�
 const scrollHandledViews = appSource.match(/const viewHandlesScroll = [^\n]*?\[([^\]]+)\]/)?.[1] ?? '';
 requireText(scrollHandledViews, "'student_detail'", '学生详情页应在手机屏幕内自行管理滚动。');
 requireText(scrollHandledViews, "'student_initial_imaging_report'", '初成像报告页应使用嵌入页面自身滚动。');
-requireText(dashboardSource, 'relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent', '学生详情根容器应占满屏幕并容纳独立滚动区域。');
+requireText(dashboardSource, 'relative flex h-full min-h-0 flex-col overflow-hidden', '学生详情根容器应占满屏幕并容纳独立滚动区域。');
 requireText(dashboardSource, 'min-h-0 flex-1 overflow-y-auto pb-safe no-scrollbar', '学生详情内容应独立滚动，避免底部抽屉挂到长页面底部。');
 requireText(dashboardSource, '<StudentDetailOverview', '学生详情首页应通过独立组件展示资料和快捷入口。');
 requireText(overviewSource, '编辑信息', '资料卡右上角应展示编辑信息入口。');
@@ -167,27 +182,39 @@ const overviewCall = dashboardSource.match(/<StudentDetailOverview\b[\s\S]*?onBa
 requireText(overviewCall, 'onBack={onBack}', '学生资料卡应承接首页返回操作。');
 assert.match(overviewSource, /<button\b[^>]*onClick=\{onBack\}[^>]*aria-label="返回"/, '学生资料卡必须有可访问的返回按钮。');
 assert.match(overviewSource, /<h1\b[^>]*id="student-detail-profile-name"/, '学生姓名应成为首页的主标题。');
-requireText(read('../styles/teacherMobileGoldHeader.css'), '--mini-program-status-bar-height', '资料卡上方应避让模拟手机状态栏。');
+const goldHeaderStyles = read('../styles/teacherMobileGoldHeader.css');
+const profileGlassSource = read('../components/student-detail/StudentDetailProfileGlass.tsx');
+const stackedGlassStyles = read('../components/ui/StackedGlassCardBackground.css');
+requireText(goldHeaderStyles, '--mini-program-status-bar-height', '资料卡上方应避让模拟手机状态栏。');
+requireText(goldHeaderStyles, '.tm-gold-header-screen.tm-gold-header--silk', '金色头部样式应提供学生详情专用的丝绸柔波变体。');
+requireText(goldHeaderStyles, '--tm-gold-silk-wave', '丝绸柔波变体应定义双层丝绸波面图形变量。');
+if (goldHeaderStyles.includes('.tm-gold-header-screen.tm-gold-header--silk::before')) {
+  throw new Error('丝绸柔波变体不得拆分为状态栏与正文两段背景，避免跨浏览器缩放或滑动时出现缝隙。');
+}
+requireText(goldHeaderStyles, '.tm-gold-header-screen.tm-gold-header--silk .student-detail-content', '丝绸柔波变体应由滚动内容容器统一承接顶部安全区，保证单层连续画布。');
+requireText(dashboardSource, 'tm-gold-header-status-shield', '滚动越过金色头部后应由柔和渐隐层保障状态栏可读性且不产生硬边缝隙。');
+requireText(profileGlassSource, 'frosted', '学生资料卡玻璃底应启用磨砂透光模式，使卡片浮在丝绸背景之上。');
+requireText(stackedGlassStyles, 'backdrop-filter: blur(16px)', '磨砂透光玻璃卡应通过光学模糊让卡片上部柔和透出背后背景。');
 const overviewBackStyle = overviewStyles.match(/\.student-detail-profile-back\s*\{([^}]+)\}/)?.[1] ?? '';
 requireText(overviewBackStyle, 'width: var(--tm-size-touch)', '学生详情返回按钮应保持44像素触控宽度。');
 requireText(overviewBackStyle, 'height: var(--tm-size-touch)', '学生详情返回按钮应保持44像素触控高度。');
-requireText(dashboardSource, 'tm-gold-header-screen', '学生详情首页应通过金色头部避让模拟手机状态栏。');
+requireText(dashboardSource, 'tm-gold-header-screen tm-gold-header--silk', '学生详情首页应通过浓郁晨光丝绸柔波金色头部避让模拟手机状态栏。');
 assert.match(appSource, /currentView === 'student_detail' \|\| isStudentMedalDetailView[^?]*\? 'none' : 'status-bar'/, '学生详情和奖章明细应独立管理顶部安全区。');
-requireText(dashboardSource, '<StudentTermSelector value={selectedTerm}', '成长报告必须使用学期选择器。');
+requireText(dashboardSource, '<StudentTermSelector', '成长报告必须使用学期选择器。');
 requireText(termSelectorSource, '<StudentTimeRangeSelector', '学期筛选必须复用学生详情通用时间选择器。');
 requireText(timeRangeSelectorSource, 'h-11 w-full', '时间选择器必须满足 44px 触控高度。');
 requireText(timeRangeSelectorSource, 'bg-[var(--tm-bg-surface)]', '学生学期筛选必须使用白色表面。');
 requireText(timeRangeSelectorSource, '[box-shadow:var(--tm-shadow-control)]', '学生学期筛选必须使用统一控件轻阴影。');
 requireText(timeRangeSelectorSource, 'focus-visible:bg-[var(--tm-bg-surface)]', '学生学期筛选聚焦后必须保持白色表面。');
 requireText(termSelectorSource, '（本学期）', '学期选择器必须明确当前学期。');
-requireText(dashboardSource, "selectedTermOption.isCurrent ? '本学期' : '该学期'", '五育积分标题应根据当前选择的学期显示。');
+requireText(timelineSource, "term.isCurrent ? '本学期' : '该学期'", '动态时间流空态与底栏应根据当前选择的学期显示。');
 if (dashboardSource.includes('>实时</span>')) {
   throw new Error('五育积分板块不应显示实时标签。');
 }
-requireText(dashboardSource, 'selectedTermOption', '评价记录页必须读取当前选择的学期数据。');
-const evaluationSource = dashboardSource.slice(dashboardSource.indexOf('const renderEvaluationTab'), dashboardSource.indexOf('const renderReportTab'));
-requireText(evaluationSource, '<StudentTermSelector value={selectedTerm}', '评价记录页必须提供学期筛选。');
-requireText(evaluationSource, 'onChange={setSelectedTerm}', '评价记录页学期筛选必须更新详情页当前学期。');
+requireText(dashboardSource, 'selectedTermOption', '学生详情页必须读取当前选择的学期数据。');
+if (dashboardSource.includes('FiveEducationRadar') || dashboardSource.includes('renderEvaluationTab') || dashboardSource.includes('showAbilityModel')) {
+  throw new Error('旧版五育能力模型雷达图与独立评价子页已由五育成长曲线与页内吸顶动态流替代，不应继续保留。');
+}
 if (dashboardSource.includes('Filter Bar (Term Selector)') || dashboardSource.includes('merged basic info')) {
   throw new Error('学生信息、资产和学期筛选不应继续使用旧的混合布局。');
 }
@@ -203,76 +230,49 @@ if (dashboardSource.includes('预留手机 {reservedPhoneCount} 个')) {
 if (dashboardSource.includes('姓名、学号、班级和预留手机')) {
   throw new Error('基础信息不应再作为独立入口卡，应合并到顶部学生身份卡。');
 }
-requireText(dashboardSource, '班级平均', '五育能力模型应展示班级平均对比。');
-requireText(dashboardSource, 'classAvgData.map', '五育能力模型应在图像上展示班级平均具体数值。');
-requireText(dashboardSource, 'text-[12px] font-medium', '五育雷达图数值应使用 12px 常规字重。');
-requireText(dashboardSource, 'fill={teacherBrandSemantic.textTertiary}', '五育雷达图班级平均分值应使用弱化的中性 Token。');
-requireText(dashboardSource, 'width={Math.max(28, String(s.score).length * 8 + 12)}', '当前分值底色标签应适应负分与多位积分。');
-requireText(dashboardSource, 'showCurrent', '五育能力模型当前标签应可点击隐藏/显示当前分值。');
-requireText(dashboardSource, 'onToggleCurrent', '五育能力模型当前图例标签应承担开关功能。');
-requireText(dashboardSource, 'onToggleClassAvg', '五育能力模型班级平均图例标签应承担开关功能。');
-requireText(dashboardSource, 'aspect-square w-full max-w-[340px]', '五育雷达图应使用响应式正方形，避免小屏溢出。');
-requireText(dashboardSource, 'stroke={teacherBrandSemantic.textDisabled}', '班级平均应使用弱化的中性实线展示。');
-requireText(dashboardSource, 'border-[var(--tm-text-disabled)]', '班级平均图例应使用中性实线 Token。');
-requireText(dashboardSource, 'getFiveEducationTone', '当前分值标签应使用固定五育分类色。');
-if (dashboardSource.includes('fill="#F5F3FF"')) {
-  throw new Error('班级平均数值不应再使用背景填充。');
-}
-if (dashboardSource.includes('text-[17px] font-black') || dashboardSource.includes('text-[15px] font-black fill-violet-600')) {
-  throw new Error('五育雷达图数值不应加粗显示。');
-}
-if (dashboardSource.includes('stroke="#C4B5FD"') || dashboardSource.includes('strokeWidth="1.2"')) {
-  throw new Error('当前值和班级平均数值标签不应继续使用边框描边样式。');
-}
-if (dashboardSource.includes('strokeDasharray="6 4"') || dashboardSource.includes('scale-[0.9]')) {
-  throw new Error('班级平均不应使用虚线，雷达图也不应继续缩小显示。');
-}
 for (const legacyColor of ['blue-', 'purple-', 'violet-', 'indigo-', 'cyan-', 'pink-', 'slate-', 'amber-', 'emerald-']) {
   if (dashboardSource.includes(legacyColor)) {
     throw new Error(`学生详情页仍残留旧颜色体系：${legacyColor}`);
   }
 }
 for (const required of [
-  '--tm-chart-edu-virtue',
-  '--tm-edu-virtue',
-  '--tm-brand-reward-soft',
   '--tm-brand-primary-soft',
   '办理离校',
 ]) {
   requireText(dashboardSource, required, `学生详情页未完整接入新设计 Token：${required}`);
 }
+if (overviewStyles.includes("[data-history='true']") || termSelectorSource.includes('data-history')) {
+  throw new Error('学生详情首页眉标与成长报告学期筛选不应再按是否本学期改变文字颜色。');
+}
 requireText(evaluationRecordsSource, '--tm-record-positive-text', '评价记录正分应使用统一文字色。');
 requireText(evaluationRecordsSource, '--tm-record-negative-text', '评价记录负分应使用统一文字色。');
-requireText(dashboardSource, 'showClassAvg', '五育能力模型应保留班级平均开关。');
-requireText(evaluationSource, 'aria-expanded={showAbilityModel}', '五育积分摘要应提供可访问的能力模型展开入口。');
-requireText(evaluationSource, 'showAbilityModel &&', '五育雷达图默认应折叠，避免下压评价记录。');
-requireText(evaluationSource, '<FiveEducationRadar scores={indicatorScores}', '展开后必须复用现有五育雷达图。');
-requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators)', '评价记录分项与雷达图必须按「学生评价指标」目录展示一级指标，兼容旧名称记录。');
+requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators)', '学生详情五育总分与曲线必须按「学生评价指标」目录计算，兼容旧名称记录。');
 if (dashboardSource.includes("ORDER = ['moral'") || dashboardSource.includes('grid grid-cols-5 px-2 pb-3')) {
-  throw new Error('一级指标数量由学校配置，分项与雷达图不得写死五项。');
+  throw new Error('一级指标数量由学校配置，不得写死五项。');
 }
 requireText(dashboardSource, '<MobileConfirmSheet', '离校二次确认必须复用公共确认弹窗。');
 if (dashboardSource.includes('leave-student-confirm-title')) {
   throw new Error('离校确认不应继续使用页面内手写弹层。');
 }
-if (dashboardSource.includes('showFiveComparison') || dashboardSource.includes('班级对比')) {
-  throw new Error('五育能力模型不应使用语义重复的班级对比入口。');
-}
-requireText(evaluationSource, '<StudentEvaluationRecordsView', '评价记录页必须直接展示评价记录列表。');
-requireText(evaluationSource, 'embedded', '评价记录必须复用页内模式，避免复制筛选与列表逻辑。');
-requireText(evaluationSource, 'selectedTerm={selectedTerm}', '评价记录必须跟随当前选择的学期。');
-requireText(evaluationSource, 'onSelectRecord={openEvaluationRecord}', '全部评价点击记录后应打开对应详情。');
 requireText(dashboardSource, 'setActiveEvaluationRecordId(record.id);', '选择评价后应保存记录编号。');
-if (evaluationSource.includes('bodyGrowthMetrics') || evaluationSource.includes('onViewBodyMeasurements') || evaluationSource.includes('>成长数据<')) {
-  throw new Error('评价记录页不应展示成长数据摘要或入口。');
-}
-if (dashboardSource.includes('上月对比') || dashboardSource.includes('showLastMonth') || dashboardSource.includes('年级平均')) {
-  throw new Error('五育能力模型不应再展示上月对比或年级平均，应改为当前与班级平均。');
-}
 assert.match(dashboardSource, /<StudentDetailGrowthChart\s+indicators=\{teacherIndicatorCatalogs\.student\.levels\}\s+scores=\{currentScores\}\s+records=\{evaluationRecords\}\s+term=\{selectedTermOption\}\s+totalScore=\{totalScore\}/, '首页曲线应读取学生评价目录、所选学期积分和实际评价。');
 assert.match(dashboardSource, /termSelector=\{SHOW_OVERVIEW_TERM_SELECTOR && \(\s*<StudentTermSelector\s+value=\{selectedTerm\}[\s\S]*?onChange=\{setSelectedTerm\}\s+variant="glass"/, '顶部学期胶囊启用时应复用详情页学期状态。');
 assert.match(overviewStyles, /\.student-detail-profile-toolbar\s*\{[^}]*position:\s*relative;\s*z-index:\s*[1-9]\d*;/, '整个工具栏应显示在向上延伸的金色背景之上。');
+requireText(dashboardSource, 'student-detail-term-eyebrow', '学生资料卡下方应提供无框透明学期眉标以区分历史资产与本学期板块。');
+requireText(dashboardSource, '`${compactTermLabel}（本学期）`', '本学期眉标应采用简洁格式（如 2026-2027上学期（本学期））。');
+if (dashboardSource.includes('回到本学期') || dashboardSource.includes('往期 · ')) {
+  throw new Error('切换往期学期时不应显示往期前缀或回到本学期快捷按钮。');
+}
+requireText(dashboardSource, 'title="选择学期"', '点击透明学期眉标应复用公共晨光晴金「选择学期」底部弹层。');
+requireText(dashboardSource, 'role="radiogroup" aria-label="选择学生成长学期"', '选择学期弹层应提供无障碍单选学期列表。');
+if (dashboardSource.includes('切换下方奖章、报告、成长曲线与动态；资料卡资产为历史累计')) {
+  throw new Error('选择学期弹层不应展示冗余提示说明文案。');
+}
+requireText(dashboardSource, 'medalTerms', '切换学生详情学期时应同步更新该学期的奖章数量。');
 assert.match(dashboardSource, /<StudentDetailTimeline\b[^>]*records=\{evaluationRecords\}\s+term=\{selectedTermOption\}/, '动态应使用所选学期的评价记录。');
+const yellowThemeSource = read('../styles/teacherMobileYellowTheme.ts');
+requireText(yellowThemeSource, "'--tm-student-detail-pill-active-bg': sunlitGold[400]", '学生详情选中胶囊底色应使用纯净实色 gold-400，避免小尺寸渐变导致边缘发虚。');
+requireText(yellowThemeSource, "'--tm-student-detail-pill-active-shadow': 'none'", '学生详情选中胶囊不应添加彩色外晕或内白高光，保持边缘清晰锐利。');
 requireText(growthChartSource, '五育成长曲线', '学生详情应展示五育成长曲线。');
 requireText(growthChartSource, '按周', '五育曲线应能按周查看。');
 requireText(growthChartSource, '按月', '五育曲线应能按月查看。');
@@ -286,18 +286,353 @@ for (const period of ['week', 'month']) {
   const scores = [{ category: 'physical', label: '体育', score: 60 }];
   assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores }).map(point => point.value), Array(expectedCount).fill(60), '已知的学期积分无变化时应保留真实累计值。');
 }
+const evaluationDetailSource = read('./student-evaluation/EvaluationRecordDetailView.tsx');
+const evaluationEditFormSource = read('./student-evaluation/EvaluationRecordEditForm.tsx');
+const timelineFilterSheetSource = read('../components/student-detail/StudentDetailTimelineFilterSheet.tsx');
+const dateRangeSheetSource = read('../components/ui/MobileDateRangeSheet.tsx');
+const dateRangePickerSource = read('../components/ui/MobileDateRangePicker.tsx');
+const wheelPickerSource = read('../components/ui/MobileWheelPicker.tsx');
+const timelineStyles = read('../components/student-detail/StudentDetailTimeline.css');
 assert.match(timelineSource, /<h2\b[^>]*>动态<\/h2>/, '首页动态应使用板块标题。');
-assert.doesNotMatch(timelineSource, /里程碑|aria-pressed/, '首页动态应直接展示评价记录。');
-requireText(timelineSource, 'record.images?.[0]', '动态缩略图应读取评价附图。');
-requireText(timelineSource, '全部评价', '首页应可打开完整的评价记录。');
-requireText(dashboardSource, "section === 'evaluation' && renderEvaluationTab()", '全部评价应保留完整筛选和五育摘要。');
+requireText(dashboardSource, 'student-detail-timeline-pinned-host', '吸顶顶栏应挂载在页面级滚动容器之外，实现全屏通栏纯白覆盖。');
+requireText(dashboardSource, 'isOverviewScrolled && !isTimelineStuck', '吸顶通栏出现时应隐藏顶部半透明状态栏遮罩，防止文字蒙雾发虚。');
+requireText(timelineSource, 'student-detail-timeline-pinned-bar', '滑动吸顶后应以页面级纯白通栏承接筛选栏并收起“动态”标题行。');
+requireText(timelineSource, 'student-detail-timeline-pinned-nav', '吸顶顶栏第一行应承载返回与学生姓名，使筛选行位于微信胶囊正下方。');
+requireText(timelineSource, 'student-detail-timeline-pinned-toolbar', '吸顶工具行应以“左月份 · 右筛选”一左一右并排排布。');
+requireText(timelineSource, 'student-detail-timeline-time-trigger', '左侧应提供可点击的吸顶月份与时间筛选入口。');
+requireText(timelineSource, 'data-timeline-month={group.monthKey}', '各月份区块应标注月份锚点以支持滚动时吸顶月份实时跟随更新。');
+requireText(timelineSource, '<MobileDatePickerSheet', '点击左侧月份应复用升级后的公共日期范围滚轮选择器。');
+requireText(timelineSource, 'presets={datePickerPresets}', '学生详情动态自定义时间段应提供本周、本月、本学期等快捷选项。');
+requireText(timelineSource, 'quickResetAction={isTimeFiltered', '已限定月份或时间段时应在弹窗标题右侧提供一键回跳本学期的快捷胶囊。');
+requireText(dateRangeSheetSource, '<MobileSunlitSheetHeader', '晨光体系下的公共日期范围弹层应接入光学顶栏，避免回退经典红。');
+requireText(dateRangePickerSource, 'rounded-[var(--tm-gold-pill-radius,999px)]', '晨光体系下的日期快捷选项应使用 999px 全圆角胶囊与实色选中态。');
+requireText(wheelPickerSource, 'bg-[var(--tm-wheel-indicator-bg,var(--tm-bg-surface-soft))]', '公共滚轮选择器应消费 --tm-wheel-indicator-bg 选中高亮条令牌。');
+requireText(wheelPickerSource, "text-[16px] leading-6 font-semibold' : 'text-[14px] leading-5 font-normal'", '滚轮选中项与未选候选应保持 16px/600 vs 14px/400 的清晰景深层级。');
+requireText(yellowThemeSource, "'--tm-wheel-indicator-bg': sunlitNeutral[75]", '晨光体系主题应提供晴空冷灰滚轮高亮条令牌。');
+const yellowSheetBlock = yellowThemeSource.match(/export const teacherMobileYellowSheetVariables = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
+requireText(yellowSheetBlock, "'--tm-domain-accent': sunlitGold[400]", '晨光暖金弹窗令牌应提供 --tm-domain-accent，防止页签底线回退经典红。');
+requireText(yellowSheetBlock, "'--tm-brand-primary-foreground': sunlitGold[900]", '晨光暖金弹窗确认主按钮应采用深焦糖前景色配亮晴金实底。');
+requireText(timelineSource, 'stickyFloorHeight', '在吸顶状态下筛选动态后，应维持当前吸顶视图高度并停留在结果顶部，不应弹回完整首页。');
+requireText(timelineSource, '<span>筛选</span>', '筛选按钮文案应保持精简的“筛选”，不再重复拼接与下方标签重叠的数字。');
+if (timelineSource.includes('筛选 · ${deepFilterCount}') || timelineSource.includes('student-detail-timeline-chip-clear')) {
+  throw new Error('筛选按钮不应重复展示数字，条件标签后也不应占用空间放置“清空”按钮。');
+}
+requireText(timelineStyles, '--mini-program-capsule-right-inset', '吸顶导航行必须预留微信右上角胶囊安全区，避免遮挡筛选按钮。');
+if (timelineStyles.includes('position: sticky')) {
+  throw new Error('动态吸顶不应放在卡片内使用 position: sticky，避免留出两侧灰边及缩放壳下文字重绘发虚。');
+}
+const scoreStyleBlock = timelineStyles.match(/\.student-detail-timeline-score\s*\{([^}]+)\}/)?.[1] ?? '';
+requireText(scoreStyleBlock, 'font-size: 14px', '学校加分与减分分值胶囊应提升至 14px，确保清晰易读。');
+requireText(timelineSource, 'LOAD_MORE_STEP = 10', '动态页内时间流应默认展示10条并支持滑动分批加载更多。');
+requireText(timelineSource, '<StudentDetailTimelineFilterSheet', '动态板块应提供全局筛选底部抽屉。');
+requireText(timelineSource, 'student-detail-timeline-spine', '首页动态应采用连续时间轴骨架以自然承接评价与里程碑。');
+requireText(timelineSource, 'student-detail-timeline-path', '学校动态应在正文下方以全宽路径条完整展示三级指标。');
+requireText(timelineSource, 'student-detail-timeline-gallery', '动态多图应使用自适应图片画廊展示全部缩略图与 +N 角标。');
+requireText(timelineSource, '<ImagePreview', '点击动态缩略图应直接唤起公共大图画廊预览。');
+requireText(timelineSource, 'if (presentTypes < 2) return [];', '单排来源与里程碑筛选胶囊应仅在存在多种类型时条件显隐，常态保持纯净。');
+requireText(timelineSource, "label: '学校'", '动态来源胶囊应使用“学校”而非“校内”。');
+requireText(timelineSource, "label: '家庭'", '动态筛选与卡片术语应统一为“家庭”，而非“家长”。');
+requireText(timelineSource, "label: '里程碑'", '动态时间轴应支持单排轻胶囊单独筛选未来里程碑节点。');
+requireText(timelineSource, 'student-detail-timeline-family-pill', '家庭记录应以轻量“家庭”微标签标识来源。');
+if (timelineSource.includes('全部评价') || timelineSource.includes('仅查看') || timelineSource.includes('家长 · ') || timelineSource.includes("label: '校内'")) {
+  throw new Error('动态列表不应再保留跳转全部评价入口、仅查看文案、“家长 · ”前缀或旧称“校内”。');
+}
+if (timelineStyles.includes('#FDE2C4') || timelineStyles.includes('#FFF9F2')) {
+  throw new Error('家庭记录卡片不应继续使用抢眼的橙色边框或暖橙卡片底色。');
+}
+requireText(timelineSource, 'student-detail-timeline-month-header', '跨月交界处应保留清晰的月份分隔头与该月条数。');
+if (timelineSource.includes('student-detail-timeline-line-top') || timelineSource.includes('isSameDayAsPrev')) {
+  throw new Error('每条动态均应清晰展示日号与星期，不应合并隐藏同日后续记录的日期导致滚动迷失。');
+}
+requireText(appSource, 'evaluation_date: record.occurredOn, timestamp, images: record.images', '家长家庭记录汇总至动态列表时必须携带具体时间字段以便展示时分。');
+requireText(dashboardSource, 'indicators={teacherIndicatorCatalogs.student.levels}', '学生详情动态筛选应接入项目真实学生评价指标目录。');
+requireText(timelineFilterSheetSource, 'titleContent={hasBothDomains', '双来源时应将“学校 / 家庭”开放式双页签直接放入弹窗标题栏与关闭按钮同行，避免两层标题堆叠和悬空分隔线。');
+requireText(timelineFilterSheetSource, 'role="tablist"', '筛选弹窗顶部应采用开放式双页签并列切换“学校 / 家庭”。');
+requireText(timelineFilterSheetSource, 'h-[2.5px] w-5', '开放式双页签选中态应使用底部 20×2.5px 精炼晨光晴金短线表达。');
+requireText(timelineFilterSheetSource, "{ value: 'school', label: '学校' }", '筛选弹窗顶部同级分段应使用“学校”。');
+requireText(timelineFilterSheetSource, "{ value: 'family', label: '家庭' }", '筛选弹窗顶部同级分段应包含“家庭”。');
+requireText(timelineFilterSheetSource, 'rounded-[var(--tm-gold-pill-radius,999px)]', '筛选弹窗流式选项应统一消费晨光晴金 999px 全圆角胶囊令牌。');
+if (timelineFilterSheetSource.includes('aria-label="时间"')) {
+  throw new Error('时间筛选已上提为左侧独立的全局时间选择器，右侧筛选抽屉内不应重复堆叠时间区块。');
+}
+if (timelineFilterSheetSource.includes('校内') || timelineFilterSheetSource.includes('评价老师') || timelineFilterSheetSource.includes('家庭成员')) {
+  throw new Error('筛选弹窗应统一改称“学校”与“评价人”，不应残留“校内”“评价老师”或“家庭成员”。');
+}
+requireText(timelineFilterSheetSource, "{ value: 'praise', label: '表扬' }", '全局筛选评价结果应精简为“表扬”。');
+requireText(timelineFilterSheetSource, "{ value: 'improve', label: '待改进' }", '全局筛选评价结果应精简为“待改进”。');
+if (timelineFilterSheetSource.includes('加分') || timelineFilterSheetSource.includes('扣分')) {
+  throw new Error('动态筛选文案应保持精简，不提及加分或扣分。');
+}
+assert.ok(
+  timelineFilterSheetSource.indexOf('aria-label="评价人"') < timelineFilterSheetSource.indexOf('aria-label="评价结果"'),
+  '学校筛选应按真实使用顺序先展示评价人及条数，再在下方联动展示表扬与待改进条数。',
+);
+requireText(timelineFilterSheetSource, '{author.count}', '评价人应直观展示对应评价条数。');
+requireText(timelineFilterSheetSource, 'buildScopedAuthors(records, activeDomain, activeTime, weekRange)', '评价人列表与条数应实时跟随左侧所选全局时间范围联动。');
+requireText(timelineFilterSheetSource, 'buildSchoolResultCounts(records, validAuthorId, activeTime, weekRange)', '评价结果条数应随左侧全局时间与所选评价人实时联动计算。');
+requireText(timelineFilterSheetSource, 'buildCatalogIndicatorTree(scopedRecords, indicators)', '评价指标应基于项目真实学生指标目录构建并实时统计条数。');
+requireText(timelineFilterSheetSource, '{scopedIndicatorTotal}', '评价指标一级中的“全部”按钮应与其他筛选组的“全部”按钮保持一致，统一展示统计数字。');
+requireText(timelineFilterSheetSource, 'grid-cols-[112px_minmax(0,1fr)]', '选中一级指标后应展示紧凑“左二级 / 右三级”双栏级联区。');
+requireText(timelineFilterSheetSource, '查看结果（{matchedCount} 条）', '全局筛选抽屉底部主按钮应实时显示命中动态条数。');
+if (timelineFilterSheetSource.includes('border-t ')) {
+  throw new Error('公共底部弹窗的按钮区不应自行添加顶部横线。');
+}
+requireText(evaluationDetailSource, '家庭', '家庭记录详情应使用轻量“家庭”徽标。');
+requireText(evaluationDetailSource, 'detailDateTime', '评价详情应同时展示日期与具体时间。');
+requireText(evaluationDetailSource, '语音转写', '录音评价详情应明确标识语音转写并展示转写文案。');
+requireText(evaluationDetailSource, '播放原始录音', '录音评价详情应支持点击收听原声录音与暂停切换。');
+requireText(evaluationDetailSource, 'AI 评语', '评价详情应清晰区分 AI 评语与只读原始记录。');
+requireText(evaluationEditFormSource, '<EvaluationIndicatorCascadePicker', '评价编辑应使用真实学校三级指标级联选择器，取代手工输入。');
+requireText(evaluationEditFormSource, '<MobileSunlitDatePickerSheet', '评价编辑日期应复用晨光晴金公共日期选择抽屉，避免系统原生日期框。');
+requireText(evaluationEditFormSource, 'SCORE_PRESETS', '评价编辑分值应提供常用快选与步进微调。');
+requireText(evaluationEditFormSource, 'AI 评语', '评价编辑应支持直接修改 AI 生成评语。');
+if (evaluationDetailSource.includes('仅支持查看，不可编辑') || evaluationDetailSource.includes('border-[#FDE2C4]')) {
+  throw new Error('家庭记录详情应移除橙色边框与固定只读提示，以便未来开放编辑能力。');
+}
+if (dashboardSource.includes('onViewAll')) {
+  throw new Error('首页动态已采用页内吸顶完整时间流，不应再跳转独立全部评价子页。');
+}
+// 动态筛选、真实指标目录映射与家庭身份纯逻辑回归验证
+{
+  const mockCatalog = [
+    {
+      id: 'student-崇德',
+      name: '崇德',
+      legacyName: '德育',
+      children: [
+        { id: 'c1', name: '文明守纪', children: [{ id: 'c1-1', name: '遵守纪律', positiveReason: '', negativeReason: '', examples: [] }] },
+      ],
+    },
+    {
+      id: 'student-求知',
+      name: '求知',
+      legacyName: '智育',
+      children: [
+        { id: 'q1', name: '学科评价', children: [{ id: 'q1-1', name: '语文学科', positiveReason: '', negativeReason: '', examples: [] }] },
+      ],
+    },
+    {
+      id: 'student-向阳',
+      name: '向阳',
+      legacyName: '体育',
+      children: [
+        { id: 'x1', name: '体质健康', children: [{ id: 'x1-1', name: '运动达人', positiveReason: '', negativeReason: '', examples: [] }] },
+      ],
+    },
+  ];
+  const sampleRecords = [
+    {
+      id: 'r1',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 't-chen',
+      teacherName: '陈老师',
+      scoreChange: 2,
+      isBad: false,
+      description: '积极回答问题',
+      indicatorPath: ['智育', '学科评价', '语文学科'],
+      evaluation_date: '2026-11-10',
+      timestamp: '2026-11-10 10:15',
+      source: 'school',
+    },
+    {
+      id: 'r2',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 't-chen',
+      teacherName: '陈老师',
+      scoreChange: -1,
+      isBad: true,
+      description: '作业漏写两题',
+      indicatorPath: ['求知', '学习态度', '自主学习'],
+      evaluation_date: '2026-11-11',
+      timestamp: '2026-11-11 16:20',
+      source: 'school',
+    },
+    {
+      id: 'r5',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 't-lin',
+      teacherName: '林老师',
+      scoreChange: 3,
+      isBad: false,
+      description: '主动帮助同学打扫卫生',
+      indicatorPath: ['德育', '文明守纪', '遵守纪律'],
+      evaluation_date: '2026-11-12',
+      timestamp: '2026-11-12 11:00',
+      source: 'school',
+    },
+    {
+      id: 'r3',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 'parent-1',
+      teacherName: '妈妈',
+      guardianRelation: '妈妈',
+      scoreChange: 0,
+      isBad: false,
+      description: '在家坚持阅读半小时',
+      indicatorPath: [],
+      evaluation_date: '2026-11-12',
+      timestamp: '2026-11-12 20:10',
+      source: 'parent',
+    },
+    {
+      id: 'r4',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 'parent-2',
+      teacherName: '',
+      scoreChange: 0,
+      isBad: false,
+      description: '主动分担家务',
+      indicatorPath: [],
+      evaluation_date: '2026-11-13',
+      timestamp: '2026-11-13 19:00',
+      source: 'parent',
+    },
+  ];
+  assert.deepEqual(
+    normalizeRecordIndicatorPath(['智育', '学科评价', '语文学科'], mockCatalog),
+    ['求知', '学科评价', '语文学科'],
+    '旧版五育一级名称应自动归并至学校当前真实一级指标名称。',
+  );
+  assert.equal(getFamilyIdentityLabel(sampleRecords[3]), '妈妈', '家长已设置具体身份时应直接展示身份名称，不重复前缀。');
+  assert.equal(getFamilyIdentityLabel(sampleRecords[4]), '家长', '家长未修改身份时应默认展示“家长”。');
+  const summary = buildTimelineFilterSummary(sampleRecords, mockCatalog);
+  assert.equal(summary.schoolCount, 3);
+  assert.equal(summary.familyCount, 2);
+  assert.deepEqual(summary.schoolTeachers.map(t => `${t.name}:${t.count}`), ['陈老师:2', '林老师:1']);
+  assert.deepEqual(summary.familyMembers.map(m => `${m.name}:${m.count}`), ['家长:1', '妈妈:1']);
+  assert.deepEqual(
+    summary.indicatorTree.map(n => `${n.label}:${n.count}`),
+    ['崇德:1', '求知:2'],
+    '真实指标目录应按学校配置顺序合并旧名计数，且过滤无数据的 0 条指标避免无效展示。',
+  );
+  if (timelineFilterSheetSource.includes("effectiveDraft.indicatorPath.join(' / ')")) {
+    throw new Error('评价指标标题旁不应重复拼接已选路径冗余文案。');
+  }
+  assert.deepEqual(
+    buildSchoolResultCounts(sampleRecords, 'all'),
+    { all: 3, praise: 2, improve: 1 },
+    '未限定评价人时应统计全部学校记录的表扬与待改进数量。',
+  );
+  assert.deepEqual(
+    buildSchoolResultCounts(sampleRecords, summary.schoolTeachers[0].id),
+    { all: 2, praise: 1, improve: 1 },
+    '选中陈老师后，表扬与待改进数量应实时联动为陈老师的统计。',
+  );
+  assert.deepEqual(
+    buildSchoolResultCounts(sampleRecords, summary.schoolTeachers[1].id),
+    { all: 1, praise: 1, improve: 0 },
+    '选中林老师后，表扬与待改进数量应实时联动为林老师的统计。',
+  );
+  assert.equal(
+    sampleRecords.filter(r => matchesRecordFilter(r, { ...DEFAULT_TIMELINE_FILTER, indicatorPath: ['求知'] }, mockCatalog)).length,
+    2,
+    '筛选“求知”时应同时命中“智育”旧名与“求知”新名记录。',
+  );
+  const linTree = buildCatalogIndicatorTree(
+    sampleRecords.filter(r => matchesRecordFilter(r, { type: 'school', time: 'all', authorId: summary.schoolTeachers[1].id, result: 'all', indicatorPath: [] }, mockCatalog)),
+    mockCatalog,
+  );
+  assert.deepEqual(
+    trimIndicatorPathToTree(['求知', '学习态度'], linTree),
+    [],
+    '切换评价人后，不再命中的旧指标路径应自动清空避免空结果陷阱。',
+  );
+  assert.equal(
+    sampleRecords.filter(r => matchesRecordFilter(r, { ...DEFAULT_TIMELINE_FILTER, result: 'improve' }, mockCatalog)).length,
+    1,
+    '按“待改进”筛选应精准命中待改进学校记录。',
+  );
+  const momOption = summary.familyMembers.find(m => m.name === '妈妈');
+  assert.ok(momOption, '家庭筛选项应包含“妈妈”。');
+  assert.equal(
+    sampleRecords.filter(r => matchesRecordFilter(r, { ...DEFAULT_TIMELINE_FILTER, authorId: momOption.id }, mockCatalog)).length,
+    1,
+    '按家庭评价人身份筛选应精准命中该家长记录。',
+  );
+  const weekRange = resolveTimelineWeekRange(CURRENT_STUDENT_TERM, '2026-11-12');
+  assert.deepEqual(weekRange, { startDate: '2026-11-09', endDate: '2026-11-15' }, '当前学期的“本周”应准确计算周一至周日自然周。');
+  assert.equal(resolveTimelineWeekRange(STUDENT_TERM_OPTIONS[1], '2026-11-12'), null, '往期学期不应生成“本周”选项。');
+  const multiMonthRecords = [
+    ...sampleRecords,
+    {
+      id: 'r6',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 't-lin',
+      teacherName: '林老师',
+      scoreChange: 1,
+      isBad: false,
+      description: '十月表现良好',
+      indicatorPath: ['崇德', '文明守纪', '遵守纪律'],
+      evaluation_date: '2026-10-18',
+      timestamp: '2026-10-18 14:20',
+      source: 'school',
+    },
+  ];
+  assert.deepEqual(
+    buildGlobalTimelineTimeOptions(multiMonthRecords, [], 'all', CURRENT_STUDENT_TERM, weekRange).map(o => `${o.label}:${o.count}`),
+    ['全部（本学期）:6', '本周:5', '2026年11月:5', '2026年10月:1'],
+    '全局时间选择应按“全部（本学期）→ 本周（若有）→ 本学期全部有效月份倒序”排列并带准确条数。',
+  );
+  // 即使学校记录仅落在单一月份，切到“学校”时仍应展示全学期所有有效月份，彻底杜绝仅家庭可筛时间的问题
+  const schoolSingleMonthWithFamilyOct = [
+    ...sampleRecords,
+    {
+      id: 'r-parent-oct',
+      studentId: 's1',
+      studentName: '学生A',
+      teacherId: 'parent-1',
+      teacherName: '妈妈',
+      guardianRelation: '妈妈',
+      scoreChange: 0,
+      isBad: false,
+      description: '十月在家坚持跳绳',
+      indicatorPath: [],
+      evaluation_date: '2026-10-15',
+      timestamp: '2026-10-15 19:30',
+      source: 'parent',
+    },
+  ];
+  assert.deepEqual(
+    buildGlobalTimelineTimeOptions(schoolSingleMonthWithFamilyOct, [], 'school', CURRENT_STUDENT_TERM, weekRange).map(o => `${o.label}:${o.count}`),
+    ['全部（本学期）:3', '本周:3', '2026年11月:3', '2026年10月:0'],
+    '切换至“学校”时全局时间选项仍应包含本学期全部月份，并准确标注学校条数。',
+  );
+  assert.deepEqual(
+    buildScopedAuthors(multiMonthRecords, 'school', 'month:2026-10', weekRange).authors.map(a => `${a.name}:${a.count}`),
+    ['林老师:1'],
+    '选择 10 月后，右侧筛选抽屉内的评价人列表与条数应实时联动为 10 月份实际评价人。',
+  );
+  assert.equal(
+    countDeepFilters({ type: 'all', time: 'month:2026-11', result: 'praise', authorId: summary.schoolTeachers[0].id, indicatorPath: ['求知', '学科评价'] }),
+    3,
+    '右侧深度筛选计数应仅统计结果、评价人与指标三类条件，与左侧独立时间筛选互不重复高亮。',
+  );
+  assert.equal(
+    multiMonthRecords.filter(r => matchesRecordFilter(r, { ...DEFAULT_TIMELINE_FILTER, time: 'range:2026-10-18:2026-11-11' }, mockCatalog, weekRange)).length,
+    3,
+    '按自定义起止日期筛选应精准命中闭区间内的全部跨月动态。',
+  );
+  assert.equal(formatTimelineRangeLabel('2026-11-03', '2026-11-03'), '11月3日', '单日自定义时间段应简化展示单日。');
+  assert.equal(formatTimelineRangeLabel('2026-10-15', '2026-11-05'), '10月15日–11月5日', '同年自定义时间段应采用紧凑月日区间格式。');
+  assert.equal(formatTimelineRangeLabel('2026-12-28', '2027-01-03'), '2026/12/28–2027/01/03', '跨年自定义时间段应自动补全年份。');
+}
 requireText(dashboardSource, "section === 'report' && renderReportTab()", '成长报告应在独立目录呈现。');
 requireText(evaluationRecordsSource, '>评价记录</h3>', '评价记录应保留完整板块。');
 requireText(dashboardSource, 'title="评价详情"', '单条评价记录详情必须使用公共底部抽屉。');
 requireText(dashboardSource, 'open={Boolean(activeEvaluationRecord)}', '评价详情抽屉应由当前选中的记录控制。');
 requireText(dashboardSource, '<EvaluationRecordDetailContent record={activeEvaluationRecord} />', '评价详情抽屉必须复用通用详情内容。');
-requireText(dashboardSource, 'initialRecordPage="edit"', '修改评价应从详情抽屉渐进披露到独立编辑页。');
-requireText(dashboardSource, 'onBack={() => setShowEvaluationRecordEditor(false)}', '取消或保存修改后应回到同一条详情抽屉。');
+requireText(dashboardSource, '<InlineEvaluationEditor', '评价修改应在同一个晨光晴金详情抽屉内切换完成，避免卸载首页导致返回顶部白条与丢失滚动位置。');
+requireText(dashboardSource, '保存修改', '同抽屉编辑态底部应提供清晰的保存修改与取消操作。');
+requireText(dashboardSource, 'buildUpdatedStudentEvaluationRecord', '保存修改后应同步更新时间戳日期并记录修改留痕。');
+if (dashboardSource.includes('initialRecordPage="edit"')) {
+  throw new Error('学生详情页编辑评价不应再卸载首页跳去老版独立红主题编辑页。');
+}
 if (dashboardSource.includes('if (activeEvaluationRecordId) {')) {
   throw new Error('点击单条评价记录后不应再切换为完整详情页。');
 }

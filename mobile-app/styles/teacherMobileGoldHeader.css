@@ -65,3 +65,96 @@
         --tm-gold-header-gutter: 10px;
     }
 }
+
+/* 学生详情专用：浓郁晨光晴金丝绸柔波变体（单层连续画布贯穿状态栏与资料卡上半部，彻底消除跨浏览器子像素缝隙与滑动撕裂） */
+.tm-gold-header-screen.tm-gold-header--silk {
+    --tm-gold-silk-space: ;
+    --tm-gold-silk-overscroll: 120px;
+    --tm-gold-silk-body-height: 196px;
+    --tm-gold-silk-height: calc(var(--tm-gold-header-safe-top) + var(--tm-gold-silk-body-height));
+    --tm-gold-silk-top-anchor: calc(var(--tm-gold-header-safe-top) + var(--tm-gold-header-offset));
+    --tm-gold-silk-base: linear-gradient(
+        180deg var(--tm-gold-silk-space),
+        #FFBE0B 0%,
+        #FFCE26 28%,
+        #FFE062 54%,
+        #FFF3BE 76%,
+        #FFFDF4 90%,
+        transparent 100%
+    );
+    --tm-gold-silk-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 393 250' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FF9E00' stop-opacity='0.44'/%3E%3Cstop offset='54%25' stop-color='%23FFB800' stop-opacity='0.36'/%3E%3Cstop offset='100%25' stop-color='%23FFD438' stop-opacity='0.14'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='1' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FFF7CC' stop-opacity='0.60'/%3E%3Cstop offset='52%25' stop-color='%23FFE26E' stop-opacity='0.34'/%3E%3Cstop offset='100%25' stop-color='%23FFB800' stop-opacity='0.08'/%3E%3C/linearGradient%3E%3ClinearGradient id='r1' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%23FFFDF0' stop-opacity='0'/%3E%3Cstop offset='30%25' stop-color='%23FFFDF0' stop-opacity='0.46'/%3E%3Cstop offset='72%25' stop-color='%23FFFDF0' stop-opacity='0.34'/%3E%3Cstop offset='100%25' stop-color='%23FFFDF0' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='s' x='-8%25' y='-12%25' width='116%25' height='128%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M0,0 L393,0 L393,146 C306,182 214,118 116,156 C62,178 24,170 0,158 Z' fill='url(%23a)' filter='url(%23s)'/%3E%3Cpath d='M0,0 L393,0 L393,86 C308,116 216,126 122,88 C68,66 26,78 0,94 Z' fill='url(%23b)'/%3E%3Cpath d='M0,94 C26,78 68,66 122,88 C216,126 308,116 393,86' fill='none' stroke='url(%23r1)' stroke-width='1.1'/%3E%3C/svg%3E");
+    padding-top: 0;
+    background: var(--tm-gold-header-background);
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+    .tm-gold-header-screen.tm-gold-header--silk {
+        --tm-gold-silk-space: in oklab;
+    }
+}
+
+.tm-gold-header-screen.tm-gold-header--silk .student-detail-content {
+    padding-top: calc(var(--tm-gold-header-safe-top) + var(--tm-gold-header-content-top));
+}
+
+.tm-gold-header-screen.tm-gold-header--silk .tm-gold-header-surface::before {
+    inset-block: calc(0px - var(--tm-gold-silk-top-anchor) - var(--tm-gold-silk-overscroll)) auto;
+    height: calc(var(--tm-gold-silk-overscroll) + var(--tm-gold-silk-height));
+    background-image:
+        var(--tm-gold-silk-wave),
+        var(--tm-gold-silk-base),
+        linear-gradient(90deg, #FFB006 0%, #FFC933 48%, #FFE078 100%);
+    background-position:
+        center var(--tm-gold-silk-overscroll),
+        center var(--tm-gold-silk-overscroll),
+        center top;
+    background-size:
+        100% var(--tm-gold-silk-height),
+        100% var(--tm-gold-silk-height),
+        100% calc(var(--tm-gold-silk-overscroll) + 2px);
+    background-repeat: no-repeat;
+    mask-image: linear-gradient(
+        180deg,
+        #000 0%,
+        #000 calc(var(--tm-gold-silk-overscroll) + var(--tm-gold-header-safe-top) + var(--tm-gold-silk-body-height) * 0.48),
+        rgb(0 0 0 / 46%) calc(var(--tm-gold-silk-overscroll) + var(--tm-gold-header-safe-top) + var(--tm-gold-silk-body-height) * 0.74),
+        transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+        180deg,
+        #000 0%,
+        #000 calc(var(--tm-gold-silk-overscroll) + var(--tm-gold-header-safe-top) + var(--tm-gold-silk-body-height) * 0.48),
+        rgb(0 0 0 / 46%) calc(var(--tm-gold-silk-overscroll) + var(--tm-gold-header-safe-top) + var(--tm-gold-silk-body-height) * 0.74),
+        transparent 100%
+    );
+}
+
+.tm-gold-header-screen.tm-gold-header--silk .tm-gold-header-surface::after {
+    content: none;
+}
+
+.tm-gold-header-status-shield {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 20;
+    height: calc(var(--tm-gold-header-safe-top) + 12px);
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgb(247 249 251 / 94%) 0%,
+        rgb(247 249 251 / 72%) 68%,
+        transparent 100%
+    );
+    opacity: 0;
+    transition: opacity var(--tm-duration-fast, 180ms) ease;
+}
+
+.tm-gold-header-status-shield[data-visible='true'] {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tm-gold-header-status-shield {
+        transition: none;
+    }
+}

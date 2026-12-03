@@ -5,6 +5,7 @@ import '../../styles/teacherMobileYellowSheet.css';
 interface MobileSunlitSheetHeaderProps {
   title: string;
   subtitle?: string;
+  titleContent?: React.ReactNode;
   titleExtra?: React.ReactNode;
   rightAction?: React.ReactNode;
   onClose: () => void;
@@ -18,6 +19,7 @@ interface MobileSunlitSheetHeaderProps {
 const MobileSunlitSheetHeader: React.FC<MobileSunlitSheetHeaderProps> = ({
   title,
   subtitle,
+  titleContent,
   titleExtra,
   rightAction,
   onClose,
@@ -25,10 +27,12 @@ const MobileSunlitSheetHeader: React.FC<MobileSunlitSheetHeaderProps> = ({
 }) => (
   <header className="tm-gold-sheet-header">
     <div className="min-w-0 flex-1 pr-2">
-      <div className="flex items-center gap-2.5">
-        <h2 className="tm-gold-sheet-title truncate">{title}</h2>
-        {titleExtra}
-      </div>
+      {titleContent ?? (
+        <div className="flex items-center gap-2.5">
+          <h2 className="tm-gold-sheet-title truncate">{title}</h2>
+          {titleExtra}
+        </div>
+      )}
       {subtitle && <p className="tm-gold-sheet-subtitle truncate">{subtitle}</p>}
     </div>
     <div className="flex shrink-0 items-center gap-0.5">

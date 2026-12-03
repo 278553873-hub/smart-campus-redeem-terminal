@@ -21,6 +21,10 @@ export type MobileDateRangeSheetProps = CommonProps & DateLimits & {
   onConfirm: (range: MobileDateRange, selectionMode: MobileDateRangeSelectionMode) => void;
   showPresets?: boolean;
   presets?: ReadonlyArray<MobileDateRangePreset>;
+  quickResetAction?: {
+    label: string;
+    onClick: () => void;
+  };
   validate?: (range: MobileDateRange) => string;
 };
 

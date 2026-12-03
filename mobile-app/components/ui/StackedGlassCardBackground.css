@@ -1,0 +1,31 @@
+svg[data-frosted='true'] {
+    filter:
+        drop-shadow(0 10px 22px rgb(158 93 0 / 10%))
+        drop-shadow(0 1px 2px rgb(38 45 52 / 5%));
+}
+
+.stacked-glass-card-frost,
+.stacked-glass-card-rear-frost {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .stacked-glass-card-rear-frost {
+        inset: var(--stacked-glass-rear-top, 8px) 1px auto var(--stacked-glass-rear-left, 65%);
+        height: 42px;
+        border-radius: 0 18px 0 0;
+        -webkit-backdrop-filter: blur(10px) saturate(1.12);
+        backdrop-filter: blur(10px) saturate(1.12);
+    }
+}
+
+@supports (clip-path: path('M 0 0')) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .stacked-glass-card-frost {
+        inset: 0;
+        clip-path: var(--stacked-glass-front-path);
+        -webkit-backdrop-filter: blur(16px) saturate(1.18);
+        backdrop-filter: blur(16px) saturate(1.18);
+    }
+}

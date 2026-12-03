@@ -1,5 +1,5 @@
 .student-detail-timeline {
-    padding: 6px var(--tm-space-4) var(--tm-space-2);
+    padding: 0 var(--tm-space-4) var(--tm-space-3);
     border: 1px solid var(--tm-student-detail-card-border, transparent);
     border-radius: var(--tm-radius-card-compact, 12px);
     background: var(--tm-bg-surface);
@@ -7,11 +7,143 @@
     color: var(--tm-text-primary);
 }
 
+.student-detail-timeline-sticky-sentinel {
+    height: 0;
+    pointer-events: none;
+}
+
+/* 页面级纯白通栏吸顶宿主：位于滚动容器之外，铺满屏幕全宽与状态栏，彻底消除半透明遮罩与缩放重绘发虚 */
+.student-detail-timeline-pinned-host {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 30;
+    pointer-events: none;
+}
+
+.student-detail-timeline-safe-measure {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--tm-gold-header-safe-top, 0px) + var(--mini-program-title-bar-height, 44px));
+    pointer-events: none;
+}
+
+.student-detail-timeline-pinned-bar {
+    position: relative;
+    width: 100%;
+    padding-top: var(--tm-gold-header-safe-top, 0px);
+    border-bottom: 1px solid var(--tm-border-subtle, #EAEFF5);
+    background: var(--tm-bg-surface, #FFFFFF);
+    box-shadow: 0 4px 12px -8px rgb(38 45 52 / 14%);
+    color: var(--tm-text-primary);
+    pointer-events: auto;
+}
+
+/* 微信胶囊同行导航栏：左侧返回 + 学生姓名，右侧严格避让微信右上角胶囊按钮 */
+.student-detail-timeline-pinned-nav {
+    display: flex;
+    height: var(--mini-program-title-bar-height, 44px);
+    align-items: center;
+    gap: 2px;
+    padding-left: 6px;
+    padding-right: max(var(--tm-gold-header-gutter, 14px), var(--mini-program-capsule-right-inset, 0px));
+}
+
+.student-detail-timeline-pinned-back {
+    display: inline-flex;
+    flex: none;
+    width: var(--tm-size-touch, 44px);
+    height: var(--tm-size-touch, 44px);
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: var(--tm-text-primary);
+    transition: opacity var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-pinned-back:active {
+    opacity: 0.65;
+}
+
+.student-detail-timeline-pinned-name {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--tm-text-primary);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.student-detail-timeline-pinned-pills-row {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    padding: 2px var(--tm-gold-header-gutter, 14px) 0;
+}
+
+.student-detail-timeline-pinned-pills {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.student-detail-timeline-pinned-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.student-detail-timeline-pinned-pills .student-detail-timeline-filter {
+    min-height: 36px;
+}
+
+.student-detail-timeline-pinned-toolbar {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 var(--tm-gold-header-gutter, 14px) 2px;
+}
+
+.student-detail-timeline-pinned-toolbar .student-detail-timeline-time-trigger,
+.student-detail-timeline-pinned-toolbar .student-detail-timeline-filter-trigger {
+    min-height: 40px;
+}
+
+.student-detail-timeline-pinned-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 var(--tm-gold-header-gutter, 14px) 8px;
+}
+
+/* 卡内原位头部 */
+.student-detail-timeline-head {
+    padding-top: 6px;
+}
+
+.student-detail-timeline-head.has-toolbar {
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--tm-border-subtle, #EAEFF5);
+}
+
 .student-detail-timeline-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    gap: 8px;
+}
+
+.student-detail-timeline-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .student-detail-timeline-title {
@@ -36,66 +168,225 @@
     content: '';
 }
 
-.student-detail-timeline-all {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 2px;
-    min-height: var(--tm-size-touch);
-    padding-left: 4px;
-    color: var(--tm-text-secondary);
+.student-detail-timeline-total {
+    color: var(--tm-text-tertiary);
     font-size: 12px;
-    font-weight: 600;
-    transition: opacity var(--tm-duration-fast) ease;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
-.student-detail-timeline-all:active {
+/* 左月份 · 右筛选工具行（卡内原位与吸顶栏结构对称） */
+.student-detail-timeline-toolbar {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.student-detail-timeline-time-trigger {
+    display: inline-flex;
+    min-width: 0;
+    min-height: var(--tm-size-touch);
+    align-items: center;
+    gap: 4px;
+    padding-inline: 2px 8px;
+    border-radius: var(--tm-radius-control-compact, 8px);
+    color: var(--tm-text-primary);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: opacity var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-time-caret {
+    flex: none;
+    color: var(--tm-text-tertiary);
+    transition: color var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-time-trigger.is-filtered {
+    color: var(--tm-brand-primary-strong, #9E5D00);
+}
+
+.student-detail-timeline-time-trigger.is-filtered .student-detail-timeline-time-caret {
+    color: currentColor;
+}
+
+.student-detail-timeline-time-trigger:active {
+    opacity: 0.68;
+}
+
+/* 右侧「筛选」轻入口（保触控热区） */
+.student-detail-timeline-filter-trigger {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--tm-size-touch);
+    padding-inline: 8px 2px;
+    border-radius: var(--tm-radius-control-compact, 8px);
+    color: var(--tm-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    transition: opacity var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-filter-trigger.has-active {
+    color: var(--tm-brand-primary-strong);
+}
+
+.student-detail-timeline-filter-trigger:active {
+    opacity: 0.68;
+}
+
+/* 单排动态筛选轻胶囊（纯净实色 #FFCE26，无弱化小数字干扰） */
+.student-detail-timeline-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: -2px 0 0;
+}
+
+.student-detail-timeline-filter {
+    display: inline-flex;
+    flex: none;
+    min-height: 38px;
+    align-items: center;
+    padding: 0;
+    background: transparent;
+}
+
+.student-detail-timeline-filter-pill {
+    display: inline-flex;
+    height: var(--tm-gold-pill-height, 28px);
+    align-items: center;
+    gap: 4px;
+    padding-inline: 12px;
+    border-radius: var(--tm-gold-pill-radius, 999px);
+    background: var(--tm-gold-pill-card-inactive-bg, #F3F6FA);
+    color: var(--tm-gold-pill-card-inactive-text, #4D5661);
+    font-size: var(--tm-gold-pill-font-size, 12px);
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-filter[aria-pressed='true'] .student-detail-timeline-filter-pill {
+    background: var(--tm-student-detail-pill-active-bg, var(--tm-gold-pill-active-bg, #FFCE26));
+    color: var(--tm-gold-pill-active-text, #4A2B04);
+    font-weight: 600;
+    box-shadow: var(--tm-student-detail-pill-active-shadow, none);
+}
+
+.student-detail-timeline-filter:active .student-detail-timeline-filter-pill {
+    opacity: 0.84;
+}
+
+/* 已选深度筛选条件轻芯片 */
+.student-detail-timeline-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 6px;
+}
+
+.student-detail-timeline-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1px solid var(--tm-brand-primary-soft-strong, #FFF5C8);
+    border-radius: 6px;
+    background: var(--tm-brand-primary-soft, #FFFDF2);
+    color: var(--tm-brand-primary-strong, #9E5D00);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.student-detail-timeline-chip:active {
     opacity: 0.72;
 }
 
-.student-detail-timeline ul {
-    margin: 0;
+/* 晨光书卷连续时间轴骨架（吸顶实时月份 + 跨月分隔线 + 每条清晰展示日与星期） */
+.student-detail-timeline-months {
+    margin-top: 2px;
 }
 
-.student-detail-timeline li + li {
-    border-top: 1px solid var(--tm-border-subtle);
+.student-detail-timeline-month-group + .student-detail-timeline-month-group {
+    margin-top: 16px;
 }
 
-.student-detail-timeline-row {
+.student-detail-timeline-month-header {
     display: flex;
-    width: 100%;
-    align-items: flex-start;
-    gap: clamp(10px, 3vw, 14px);
-    padding: 12px 0;
-    border-radius: var(--tm-radius-control-compact, 8px);
-    text-align: left;
-    transition: background-color var(--tm-duration-fast) ease;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
 }
 
-.student-detail-timeline-row:active {
-    background: var(--tm-student-detail-press-neutral-bg, var(--tm-bg-surface-soft));
+.student-detail-timeline-month-label {
+    flex: none;
+    color: var(--tm-text-primary);
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.student-detail-timeline-month-count {
+    flex: none;
+    color: var(--tm-text-tertiary);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.student-detail-timeline-month-rule {
+    flex: 1;
+    height: 1px;
+    background: var(--tm-border-subtle, #EAEFF5);
+}
+
+.student-detail-timeline-spine {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.student-detail-timeline-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 10px;
+}
+
+.student-detail-timeline-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 2px;
 }
 
 .student-detail-timeline-date {
     display: grid;
-    flex: 0 0 40px;
-    align-content: start;
     justify-items: center;
     gap: 1px;
-    min-height: 38px;
-    margin-top: 2px;
-    padding-right: 8px;
-    border-right: 1px solid var(--tm-gold-detail-divider, var(--tm-border-subtle));
     color: var(--tm-text-tertiary);
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: 1.25;
 }
 
 .student-detail-timeline-date strong {
     color: var(--tm-text-primary);
     font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
-    font-size: 20px;
+    font-size: 17px;
     font-weight: 700;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
@@ -103,32 +394,111 @@
     letter-spacing: 0.01em;
 }
 
-.student-detail-timeline-copy {
+.student-detail-timeline-node {
+    position: relative;
+    z-index: 1;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px var(--tm-bg-surface);
+}
+
+.student-detail-timeline-node.is-positive {
+    background: var(--tm-chart-positive, #5BD65D);
+}
+
+.student-detail-timeline-node.is-negative {
+    background: var(--tm-chart-negative, #FF5C58);
+}
+
+/* 家庭记录节点：克制的柔和晴蓝空心环，无橙色抢戏感 */
+.student-detail-timeline-node.is-family {
+    border: 2px solid #68A8D8;
+    background: var(--tm-bg-surface);
+    box-shadow: 0 0 0 2px var(--tm-bg-surface);
+}
+
+.student-detail-timeline-node.is-milestone {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    background: var(--tm-brand-primary, #FFCE26);
+    color: var(--tm-gold-pill-active-text, #4A2B04);
+    box-shadow: 0 0 0 3px var(--tm-brand-primary-soft-strong, #FFF5C8);
+}
+
+.student-detail-timeline-line {
+    width: 1.5px;
+    flex: 1;
+    min-height: 16px;
+    margin-top: 4px;
+    background: var(--tm-border-subtle, #EAEFF5);
+}
+
+.student-detail-timeline-item:last-child .student-detail-timeline-line {
+    background: linear-gradient(180deg, var(--tm-border-subtle, #EAEFF5) 0%, transparent 100%);
+}
+
+.student-detail-timeline-body {
+    min-width: 0;
+    padding-bottom: 16px;
+}
+
+.student-detail-timeline-item:last-child .student-detail-timeline-body {
+    padding-bottom: 4px;
+}
+
+/* 右侧内容卡：校内与家庭共用纯净无框白面，里程碑采用淡晨光高光卡 */
+.student-detail-timeline-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    border-radius: 10px;
+}
+
+.student-detail-timeline-card.is-entry {
+    padding: 2px 4px 4px;
+    margin: -2px -4px 0;
+}
+
+.student-detail-timeline-card.is-milestone {
+    padding: 10px 11px;
+    border: 1px solid #FCE28B;
+    background: linear-gradient(135deg, #FFFDF3 0%, #FFF6D1 100%);
+}
+
+.student-detail-timeline-trigger {
     display: grid;
-    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
     gap: 6px;
-    padding-top: 1px;
+    padding: 0;
+    border-radius: var(--tm-radius-control-compact, 8px);
+    text-align: left;
+    transition: opacity var(--tm-duration-fast) ease;
 }
 
-.student-detail-timeline-text {
-    display: -webkit-box;
-    overflow: hidden;
-    color: var(--tm-text-primary);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.48;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+.student-detail-timeline-trigger:active {
+    opacity: 0.72;
 }
 
-.student-detail-timeline-meta {
+.student-detail-timeline-entry-head {
     display: flex;
     min-width: 0;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+}
+
+.student-detail-timeline-author-group {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 6px;
 }
 
 .student-detail-timeline-author {
@@ -138,7 +508,16 @@
     white-space: nowrap;
     color: var(--tm-text-secondary);
     font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.student-detail-timeline-time {
+    flex: none;
+    color: var(--tm-text-tertiary);
+    font-size: 11px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
 
 .student-detail-timeline-score {
@@ -146,12 +525,14 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    padding: 2px 7px;
+    padding: 3px 9px;
     border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.25;
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .student-detail-timeline-score.is-positive {
@@ -164,26 +545,246 @@
     color: var(--tm-chart-negative-text);
 }
 
-.student-detail-timeline-media {
-    width: 29%;
-    max-width: 112px;
-    aspect-ratio: 1.42;
+/* 家庭来源轻微标：淡晴空蓝底 + 沉稳蓝灰字（对比度 6.2:1），与校内分值胶囊右侧齐平 */
+.student-detail-timeline-family-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #EEF6FF;
+    color: #22608C;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.student-detail-timeline-milestone-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--tm-brand-primary, #FFCE26);
+    color: var(--tm-gold-pill-active-text, #4A2B04);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.student-detail-timeline-milestone-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--tm-brand-primary-strong, #9E5D00);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.student-detail-timeline-milestone-title {
+    margin: 6px 0 2px;
+    color: var(--tm-gold-pill-active-text, #4A2B04);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.student-detail-timeline-text {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--tm-text-primary);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.student-detail-timeline-card.is-milestone .student-detail-timeline-text {
+    color: #7A5416;
+    font-size: 12.5px;
+}
+
+/* 自适应多图画廊（1图横向明信片 / 2图双列 / 3+图三列叠 +N 角标） */
+.student-detail-timeline-gallery {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.student-detail-timeline-gallery.is-single {
+    grid-template-columns: minmax(0, 172px);
+}
+
+.student-detail-timeline-gallery.is-double {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 216px;
+}
+
+.student-detail-timeline-gallery.is-triple {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.student-detail-timeline-thumb {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: var(--tm-size-touch);
+    min-height: var(--tm-size-touch);
+    aspect-ratio: 1;
+    overflow: hidden;
+    padding: 0;
     border-radius: var(--tm-radius-control-compact, 8px);
-    background: var(--tm-bg-surface-soft);
+    background: var(--tm-bg-surface-soft, #F3F6FA);
+    transition: opacity var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-gallery.is-single .student-detail-timeline-thumb {
+    aspect-ratio: 16 / 10;
+}
+
+.student-detail-timeline-thumb:active {
+    opacity: 0.82;
+}
+
+.student-detail-timeline-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
 }
 
+.student-detail-timeline-more {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(15 23 42 / 46%);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    color: #FFFFFF;
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 全宽完整三级指标路径（前两级浅灰弱化，末级加粗加深，永不截断） */
+.student-detail-timeline-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    margin-top: 7px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tm-gold-pill-card-inactive-bg, #F3F6FA);
+    color: var(--tm-text-tertiary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    transition: opacity var(--tm-duration-fast) ease;
+}
+
+.student-detail-timeline-path:active {
+    opacity: 0.76;
+}
+
+.student-detail-timeline-path-sep {
+    opacity: 0.55;
+}
+
+.student-detail-timeline-path-leaf {
+    color: var(--tm-gold-pill-card-inactive-text, #4D5661);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.student-detail-timeline-foot {
+    margin-top: 6px;
+    color: var(--tm-text-tertiary);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+/* 底部滑动加载更多 / 全部展示完毕提示 */
+.student-detail-timeline-footer {
+    margin-top: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--tm-border-subtle);
+    text-align: center;
+}
+
+.student-detail-timeline-load-more {
+    display: inline-flex;
+    min-height: var(--tm-size-touch);
+    align-items: center;
+    justify-content: center;
+    padding-inline: 16px;
+    border-radius: 999px;
+    background: var(--tm-gold-pill-card-inactive-bg, #F3F6FA);
+    color: var(--tm-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.student-detail-timeline-load-more:active {
+    opacity: 0.76;
+}
+
+.student-detail-timeline-end {
+    color: var(--tm-text-tertiary);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.student-detail-timeline-empty-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 0 12px;
+}
+
 .student-detail-timeline-empty {
-    padding: 20px 0;
+    margin: 0;
     color: var(--tm-text-secondary);
     text-align: center;
     font-size: 13px;
     font-weight: 500;
 }
 
+.student-detail-timeline-reset-btn {
+    margin-top: 6px;
+    min-height: var(--tm-size-touch);
+    padding-inline: 14px;
+    color: var(--tm-brand-primary-strong);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+    .student-detail-timeline-filter[aria-pressed='true'] .student-detail-timeline-filter-pill {
+        outline: 1px solid currentColor;
+        outline-offset: -1px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .student-detail-timeline-all,
-    .student-detail-timeline-row {
+    .student-detail-timeline-pinned-back,
+    .student-detail-timeline-time-trigger,
+    .student-detail-timeline-time-caret,
+    .student-detail-timeline-filter-trigger,
+    .student-detail-timeline-filter-pill,
+    .student-detail-timeline-trigger,
+    .student-detail-timeline-thumb,
+    .student-detail-timeline-path {
         transition: none;
     }
 }

@@ -11,6 +11,7 @@ import { useDiscreteWheelPaging } from '../hooks/useDiscreteWheelPaging';
 interface StudentMedalDetailViewProps {
     studentName: string;
     medalTerms: StudentMedalTerm[];
+    initialTerm?: string;
     onBack: () => void;
     backLabel?: string;
 }
@@ -132,14 +133,14 @@ function StudentMedalAwardDetails({ definition, awards }: StudentMedalSummary) {
     );
 }
 
-export default function StudentMedalDetailView({ studentName, medalTerms, onBack, backLabel = '返回学生详情' }: StudentMedalDetailViewProps) {
+export default function StudentMedalDetailView({ studentName, medalTerms, initialTerm, onBack, backLabel = '返回学生详情' }: StudentMedalDetailViewProps) {
     const headerClipId = useId();
     const titleRef = useRef<HTMLHeadingElement>(null);
     const cardsRef = useRef<HTMLDivElement>(null);
     const currentPageButtonRef = useRef<HTMLButtonElement>(null);
     const swipe = useRef<{ id: number; x: number; y: number; index: number } | null>(null);
     const suppressSwipeClick = useRef(false);
-    const [selectedTerm, setSelectedTerm] = useState<string>();
+    const [selectedTerm, setSelectedTerm] = useState<string | undefined>(initialTerm);
     const [medalDetails, setMedalDetails] = useState<StudentMedalSummary | null>(null);
     const lastIndex = medalTerms.length - 1;
     const currentIndex = medalTerms.findIndex(({ term }) => term.isCurrent);

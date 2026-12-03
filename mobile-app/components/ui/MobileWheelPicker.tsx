@@ -12,6 +12,8 @@ export interface MobileWheelColumn {
   value: string;
   options: MobileWheelOption[];
   onChange: (value: string) => void;
+  /** 可选列宽权重（默认 1，多列文字长度差异较大时如「学年 / 学期」可按权重分配列宽）。 */
+  widthWeight?: number;
 }
 
 interface MobileWheelPickerProps {
@@ -94,16 +96,23 @@ const MobileWheelPicker: React.FC<MobileWheelPickerProps> = ({ columns, classNam
   };
 
   return (
-    <div className={`relative isolate flex items-stretch ${className}`} style={{ height: wheelHeight }}>
+    <div
+      className={`relative isolate flex items-stretch ${className}`}
+      style={{ height: wheelHeight, paddingInline: 'var(--tm-wheel-inset, 4px)' }}
+    >
       <div
         aria-hidden="true"
-        style={{ height: itemHeight }}
-        className="pointer-events-none absolute inset-x-1 top-1/2 z-0 -translate-y-1/2 rounded-[var(--tm-wheel-radius,var(--tm-radius-control))] bg-[var(--tm-bg-surface-soft)]"
+        style={{ height: itemHeight, left: 'var(--tm-wheel-inset, 4px)', right: 'var(--tm-wheel-inset, 4px)' }}
+        className="pointer-events-none absolute top-1/2 z-0 -translate-y-1/2 rounded-[var(--tm-wheel-radius,var(--tm-radius-control))] bg-[var(--tm-wheel-indicator-bg,var(--tm-bg-surface-soft))]"
       />
       {columns.map(column => {
         const selectedId = `${id}-${column.key}-option-${column.value}`;
         return (
-          <div key={column.key} className="relative min-w-0 flex-1">
+          <div
+            key={column.key}
+            className="relative min-w-0 flex-1"
+            style={column.widthWeight ? { flexGrow: column.widthWeight } : undefined}
+          >
             <div
               ref={node => { columnRefs.current[column.key] = node; }}
               role="listbox"
@@ -137,7 +146,7 @@ const MobileWheelPicker: React.FC<MobileWheelPickerProps> = ({ columns, classNam
                     aria-selected={selected}
                     onClick={() => selectOption(column, option.value)}
                     style={{ height: itemHeight }}
-                    className={`flex cursor-pointer snap-center items-center justify-center tabular-nums ${emphasis === 'subtle' ? `text-[length:var(--tm-font-size-body)] leading-5 ${selected ? 'font-medium' : 'font-normal'}` : `text-[length:var(--tm-font-size-body)] ${selected ? 'font-semibold' : 'font-medium'}`} ${selected ? 'text-[var(--tm-text-primary)]' : emphasis === 'subtle' ? 'text-[var(--tm-wheel-inactive-text)]' : 'text-[var(--tm-text-tertiary)]'}`}
+                    className={`flex cursor-pointer snap-center items-center justify-center whitespace-nowrap tabular-nums ${emphasis === 'subtle' ? (selected ? 'text-[16px] leading-6 font-semibold' : 'text-[14px] leading-5 font-normal') : `text-[length:var(--tm-font-size-body)] ${selected ? 'font-semibold' : 'font-medium'}`} ${selected ? 'text-[var(--tm-text-primary)]' : emphasis === 'subtle' ? 'text-[var(--tm-wheel-inactive-text)]' : 'text-[var(--tm-text-tertiary)]'}`}
                   >
                     {option.label}
                   </div>

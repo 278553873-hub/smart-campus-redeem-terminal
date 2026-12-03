@@ -9,5 +9,5 @@ export const studentDetailProfileLayout = {
 } as React.CSSProperties;
 
 export default function StudentDetailProfileGlass() {
-    return <StackedGlassCardBackground className="student-detail-profile-glass" />;
+    return <StackedGlassCardBackground className="student-detail-profile-glass" frosted />;
 }

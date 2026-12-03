@@ -1635,7 +1635,7 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
       || !/<div class="student-detail-profile-meta"><span>[^<]+<\/span><span><span class="sr-only">学号 <\/span>[^<]+<\/span>/.test(plainHtml)) {
     throw new Error('资料卡应显示头像性别、可操作的在校标签，以及分行的班级和学号');
   }
-  for (const text of ['获得奖章', '成长报告', '五育成长曲线', '按周', '按月', '全部评价']) {
+  for (const text of ['获得奖章', '成长报告', '五育成长曲线', '按周', '按月', '筛选']) {
     if (!plainHtml.includes(text)) throw new Error('学生详情缺少：' + text);
   }
   if (!/<h2\b[^>]*id="student-detail-timeline-title"[^>]*>动态<\/h2>/.test(plainHtml) || plainHtml.includes('里程碑')) {
