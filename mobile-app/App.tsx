@@ -622,6 +622,8 @@ const App: React.FC<MobileAppProps> = ({
     const [selectedSubject, setSelectedSubject] = useState<string>('');
     const [batchStudentIds, setBatchStudentIds] = useState<string[]>([]);
     const [isClassGroupingEditorOpen, setIsClassGroupingEditorOpen] = useState(false);
+    const [classDetailScrollFooter, setClassDetailScrollFooter] = useState<HTMLDivElement | null>(null);
+    const [classDetailHasOverflowBelow, setClassDetailHasOverflowBelow] = useState(false);
     const [teacherProfileEdits, setTeacherProfileEdits] = useState<Record<string, Record<string, TeacherProfile>>>({});
     useEffect(() => {
         const visible = isAuthenticated && !personalProfileSetup && ['home_log', 'class_list', 'me'].includes(currentView) && !(currentView === 'class_list' && isStudentTeamFullPageOpen);
@@ -2147,6 +2149,8 @@ const App: React.FC<MobileAppProps> = ({
                     recordPhotoDraft.setCameraOpen(true);
                 }}
                 onKeyboardClick={() => setShowKeyboard(true)}
+                surfaceRef={currentView === 'class_detail' ? setClassDetailScrollFooter : undefined}
+                showScrollShadow={currentView === 'class_detail' && classDetailHasOverflowBelow}
                 themeStyle={currentView === 'home_log'
                     ? (recordHomeYellowVariables as React.CSSProperties)
                     : currentView === 'class_detail'
@@ -2487,6 +2491,8 @@ const App: React.FC<MobileAppProps> = ({
                                     onGroupSelectionStateChange={setClassGroupSelectionState}
                                     onBack={goBack}
                                     onGroupingEditorChange={setIsClassGroupingEditorOpen}
+                                    scrollFooter={classDetailScrollFooter}
+                                    onScrollBelowChange={setClassDetailHasOverflowBelow}
                                     performanceByStudentId={Object.fromEntries(
                                         Object.entries(evaluationRecordsByStudentId).map(([studentId, records]) => [
                                             studentId,

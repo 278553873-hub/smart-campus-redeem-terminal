@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
-import { GET_MOCK_GROUP_PLANS_FOR_CLASS } from '../constants';
 import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
 import { ASSETS } from '../assets/images';
 import {
@@ -20,6 +19,7 @@ import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import MobileToast from '../components/ui/MobileToast';
 import GroupCardDisplaySettingsPanel from '../components/group/GroupCardDisplaySettings';
 import GroupPerformanceMeta from '../components/group/GroupPerformanceMeta';
+import MobileGroupSortControl from '../components/group/MobileGroupSortControl';
 import StudentCompactSelectGrid, { type StudentCompactSelectSection } from '../components/student/StudentCompactSelectGrid';
 import MobileStudentPickerSheet from '../components/student/MobileStudentPickerSheet';
 import StudentRosterCard, { StudentRosterAddCard } from '../components/student/StudentRosterCard';
@@ -42,6 +42,9 @@ import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import { classDetailYellowSheetVariables, classDetailYellowVariables } from '../styles/teacherMobileYellowTheme';
 import { readSchoolClassPetSettings } from '../../shared/classPetSettings';
 import { CLASS_PET_ROSTER_EVENT, readClassPetRoster, saveClassPetRoster, claimClassPetEggs, getClaimedPetGrowth } from '../../shared/classPetRoster';
+import { useGroupListSort } from '../../shared/groupListSort';
+import { getClassGroupingStorageKey, useClassGrouping } from '../../shared/classGroupingStore';
+import { useScrollEdges } from '../hooks/useScrollEdges';
 
 type ClassDetailActionTarget = 'student' | 'group';
 
@@ -61,6 +64,8 @@ interface ClassDetailViewProps {
     onViewRecords?: () => void;
     onBack?: () => void;
     onGroupingEditorChange?: (open: boolean) => void;
+    scrollFooter?: HTMLElement | null;
+    onScrollBelowChange?: (hasOverflowBelow: boolean) => void;
     performanceByStudentId?: Record<string, StudentPerformanceSummary>;
     groupPerformanceByGroupId?: Record<string, GroupPerformanceSummary>;
     levelNetScoreByStudentId?: Record<string, number>;
@@ -192,6 +197,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     onGroupSelectionStateChange,
     onBack,
     onGroupingEditorChange,
+    scrollFooter,
+    onScrollBelowChange,
     performanceByStudentId = {},
     groupPerformanceByGroupId = {},
     levelNetScoreByStudentId = {},
@@ -264,12 +271,14 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const groupCardDisplayState = getMobileGroupCardDisplayState(classInfo.groupCardDisplaySettings);
     const [activeView, setActiveView] = useState<'student' | 'group'>('student');
     const [searchQuery, setSearchQuery] = useState('');
-    const [groupPlans, setGroupPlans] = useState<GroupPlan[]>(() => GET_MOCK_GROUP_PLANS_FOR_CLASS(classInfo.id, students, currentTeacherName));
-    const [activeGroupPlanId, setActiveGroupPlanId] = useState('');
+    const {
+        plans: groupPlans, activePlanId: activeGroupPlanId, setActivePlanId: setActiveGroupPlanId,
+        setGroupPlans, updateGrouping,
+    } = useClassGrouping<GroupPlan>(getClassGroupingStorageKey('teacher-mobile', schoolId, classInfo.id));
     const [showGroupPlanSheet, setShowGroupPlanSheet] = useState(false);
     const [isGroupSelectionMode, setIsGroupSelectionMode] = useState(false);
     const [groupSelectionIds, setGroupSelectionIds] = useState<Set<string>>(new Set());
-    const [groupEditor, setGroupEditor] = useState<{ mode: 'create' | 'add-group'; planId: string; name: string; groups: StudentGroup[] } | null>(null);
+    const [groupEditor, setGroupEditor] = useState<{ mode: 'create' | 'create-first' | 'add-group'; planId: string; name: string; groups: StudentGroup[] } | null>(null);
     const [newGroupName, setNewGroupName] = useState('');
     const [showNewGroupNameSheet, setShowNewGroupNameSheet] = useState(false);
     const [newStudentGroupName, setNewStudentGroupName] = useState('');
@@ -304,9 +313,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const hasSearchQuery = searchQuery.trim().length > 0;
 
     useEffect(() => {
-        const nextPlans = GET_MOCK_GROUP_PLANS_FOR_CLASS(classInfo.id, activeStudents, currentTeacherName);
-        setGroupPlans(nextPlans);
-        setActiveGroupPlanId(nextPlans[0]?.id || '');
         setShowGroupPlanSheet(false);
         setIsGroupSelectionMode(false);
         setGroupSelectionIds(new Set());
@@ -335,7 +341,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setSearchQuery('');
         setMoreActionTarget(null);
         setCardDisplayTarget(null);
-    }, [activeStudentKey, classInfo.id, currentTeacherName]);
+    }, [activeStudentKey, schoolId, classInfo.id, currentTeacherName]);
 
     useEffect(() => {
         if (!groupingToastMessage) return undefined;
@@ -348,12 +354,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         const timer = window.setTimeout(() => setStudentSelectionMoveNotice(''), 1800);
         return () => window.clearTimeout(timer);
     }, [studentSelectionMoveNotice]);
-
-    useEffect(() => {
-        if (!activeGroupPlanId && groupPlans.length > 0) {
-            setActiveGroupPlanId(groupPlans[0].id);
-        }
-    }, [activeGroupPlanId, groupPlans]);
 
     const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget);
 
@@ -390,6 +390,15 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const getDisplayedGroupPerformance = (groupId: string) => (
         groupPerformanceByGroupId[groupId] ?? createDemoGroupPerformanceSummary(groupId)
     );
+    const { sort: groupSort, setSort: setGroupSort, displayedGroups } = useGroupListSort(
+        activeGroupPlan?.groups ?? [],
+        JSON.stringify([classInfo.id, activeGroupPlan?.id]),
+        activeView === 'group' && isGroupSelectionMode,
+        groupId => getDisplayedGroupPerformance(groupId).netScore,
+    );
+    const groupIndexById = useMemo(() => new Map(
+        activeGroupPlan?.groups.map((group, index) => [group.id, index]),
+    ), [activeGroupPlan]);
 
     const groupDetailTarget = activeGroupPlan?.groups.find(group => group.id === groupDetailTargetId) ?? null;
     const groupDetailMembers = groupDetailTarget?.memberIds.map(id => studentById.get(id)).filter(Boolean) as Student[] | undefined;
@@ -476,6 +485,31 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
     const activeStudentSelectionIds = selectedIds;
     const isStudentSelectionActive = isSelectionMode;
+    const listScrollRef = useRef<HTMLDivElement>(null);
+    const listContentRef = useRef<HTMLDivElement>(null);
+    const listScrollPositions = useRef({ student: 0, group: 0 });
+    const previousView = useRef(activeView);
+    const { hasOverflowAbove, hasOverflowBelow, syncScrollEdges } = useScrollEdges(listScrollRef, {
+        enabled: activeView === 'student'
+            ? visibleStudents.length > 0 || (canAddStudent && !isStudentSelectionActive && !hasSearchQuery)
+            : hasActiveStudentGroups,
+        contentRef: listContentRef,
+        bottomBoundary: scrollFooter,
+        layoutKey: activeView,
+    });
+
+    useLayoutEffect(() => {
+        const list = listScrollRef.current;
+        if (!list || previousView.current === activeView) return;
+        previousView.current = activeView;
+        list.scrollTop = listScrollPositions.current[activeView];
+        syncScrollEdges();
+    }, [activeView, syncScrollEdges]);
+
+    useLayoutEffect(() => {
+        onScrollBelowChange?.(hasOverflowBelow);
+        return () => onScrollBelowChange?.(false);
+    }, [hasOverflowBelow, onScrollBelowChange]);
     const isAllVisibleSelected = useMemo(() => {
         return visibleStudents.length > 0 && visibleStudents.every(student => activeStudentSelectionIds.has(student.id));
     }, [activeStudentSelectionIds, visibleStudents]);
@@ -547,6 +581,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
     const handleSwitchView = (view: 'student' | 'group') => {
         if (activeView === view) return;
+        listScrollPositions.current[activeView] = Math.max(0, listScrollRef.current?.scrollTop ?? 0);
         if (isSelectionMode) onToggleSelectionMode();
         setIsGroupSelectionMode(false);
         setGroupSelectionIds(new Set());
@@ -581,23 +616,17 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     }]);
 
     const handleStartFirstGrouping = () => {
-        let targetPlan = activeGroupPlan?.ownerName === currentTeacherName ? activeGroupPlan : null;
-        if (!targetPlan) {
-            const nextPlan: GroupPlan = {
-                id: `${classInfo.id}-custom-plan-${Date.now()}`,
-                name: getDefaultGroupPlanName(currentTeacherName),
-                subject: '自定义',
-                ownerName: currentTeacherName,
-                groups: [],
-            };
-            targetPlan = nextPlan;
-            setGroupPlans(current => [...current, nextPlan]);
+        if (isActiveGroupPlanOwnedByCurrentTeacher) {
+            setGroupEditor(null);
+        } else {
+            const planId = `${classInfo.id}-custom-plan-${Date.now()}`;
+            const groups = createDraftGroups(planId, '');
+            setDraftActiveGroupId(groups[0].id);
+            setGroupEditor({ mode: 'create-first', planId, name: getDefaultGroupPlanName(currentTeacherName), groups });
         }
-        setActiveGroupPlanId(targetPlan.id);
         setNewStudentGroupName('');
         setAddStudentGroupStep('name');
         setAddGroupShowOnlyUngrouped(true);
-        setGroupEditor(null);
         setDraftSearchQuery('');
         setStudentSelectionMoveNotice('');
         setShowGroupPlanSheet(false);
@@ -676,8 +705,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
     const handleConfirmStudentGroupName = () => {
         const groupName = newStudentGroupName.trim();
-        if (!activeGroupPlan || !isActiveGroupPlanOwnedByCurrentTeacher || !groupName) return;
-        if (groupEditor?.mode === 'add-group') {
+        if (!groupName) return;
+        if (groupEditor && groupEditor.mode !== 'create') {
             setGroupEditor({
                 ...groupEditor,
                 groups: groupEditor.groups.map((group, index) => index === 0 ? { ...group, name: groupName } : group),
@@ -685,6 +714,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             setAddStudentGroupStep('members');
             return;
         }
+        if (!activeGroupPlan || !isActiveGroupPlanOwnedByCurrentTeacher) return;
         const nextGroup: StudentGroup = {
             id: `${activeGroupPlan.id}-group-${Date.now()}`,
             name: groupName,
@@ -709,7 +739,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             setShowNewGroupNameSheet(true);
             return;
         }
-        if (groupEditor?.mode !== 'add-group') return;
+        if (!groupEditor) return;
         setStudentSelectionMoveNotice('');
         setNewStudentGroupName(draftActiveGroup?.name || '');
         setAddStudentGroupStep('name');
@@ -747,7 +777,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setAddStudentGroupStep('name');
         setAddGroupShowOnlyUngrouped(true);
         setStudentSelectionMoveNotice('');
-        if (groupEditor?.mode === 'add-group') {
+        if (groupEditor) {
             setGroupEditor(null);
             setDraftSearchQuery('');
         }
@@ -906,8 +936,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         const deletedPlanIndex = orderedGroupPlans.findIndex(plan => plan.id === deletedPlanId);
         const remainingPlans = orderedGroupPlans.filter(plan => plan.id !== deletedPlanId);
         const nextPlan = remainingPlans[Math.min(Math.max(deletedPlanIndex, 0), remainingPlans.length - 1)] ?? null;
-        setGroupPlans(current => current.filter(plan => plan.id !== deletedPlanId));
-        if (activeGroupPlanId === deletedPlanId) setActiveGroupPlanId(nextPlan?.id || '');
+        updateGrouping(current => ({
+            ...current,
+            plans: current.plans.filter(plan => plan.id !== deletedPlanId),
+            activePlanId: activeGroupPlan?.id === deletedPlanId ? nextPlan?.id ?? null : current.activePlanId,
+        }));
         setDeleteGroupPlanTarget(null);
         setIsGroupSelectionMode(false);
         setGroupSelectionIds(new Set());
@@ -921,19 +954,22 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             if (!nextGroup || nextGroup.memberIds.length === 0) return;
             const movedStudentCount = addGroupMovedStudentCount;
             const nextMemberIds = new Set(nextGroup.memberIds);
-            setGroupPlans(current => current.map(plan => plan.id === groupEditor.planId
-                ? {
-                    ...plan,
-                    groups: [
-                        ...plan.groups.map(group => ({
-                            ...group,
-                            memberIds: group.memberIds.filter(studentId => !nextMemberIds.has(studentId)),
-                        })),
-                        nextGroup,
-                    ],
-                }
-                : plan));
-            setActiveGroupPlanId(groupEditor.planId);
+            updateGrouping(current => ({
+                ...current,
+                plans: current.plans.map(plan => plan.id === groupEditor.planId
+                    ? {
+                        ...plan,
+                        groups: [
+                            ...plan.groups.map(group => ({
+                                ...group,
+                                memberIds: group.memberIds.filter(studentId => !nextMemberIds.has(studentId)),
+                            })),
+                            nextGroup,
+                        ],
+                    }
+                    : plan),
+                activePlanId: groupEditor.planId,
+            }));
             setShowNewStudentGroupNameSheet(false);
             setAddStudentGroupStep('name');
             setAddGroupShowOnlyUngrouped(true);
@@ -952,8 +988,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             ownerName: currentTeacherName,
             groups: groupEditor.groups,
         };
-        setGroupPlans(current => [...current, nextPlan]);
-        setActiveGroupPlanId(nextPlan.id);
+        updateGrouping(current => ({ ...current, plans: [...current.plans, nextPlan], activePlanId: nextPlan.id }));
         setShowNewStudentGroupNameSheet(false);
         setNewGroupName('');
         setNewStudentGroupName('');
@@ -1055,8 +1090,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     );
 
     const renderStudentGrid = () => (
-        <div data-record-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3">
-            <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
+        <div key="student" data-record-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3" ref={listScrollRef} onScroll={syncScrollEdges}>
+            <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3" ref={listContentRef}>
                 {visibleStudents.map((student, index) => {
                     const isSelected = activeStudentSelectionIds.has(student.id);
                     const performance = getDisplayedStudentPerformance(student);
@@ -1135,72 +1170,83 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     );
 
     const renderGroupList = () => (
-        <div data-record-scroll className="min-h-0 flex-1 overflow-y-auto bg-[var(--tm-page-plain-content-bg)] px-4 pb-40 pt-3">
+        <div key="group" data-record-scroll className="min-h-0 flex-1 overflow-y-auto bg-[var(--tm-page-plain-content-bg)] px-4 pb-40" ref={listScrollRef} onScroll={syncScrollEdges}>
             {activeGroupPlan && hasActiveStudentGroups ? (
-                <div className="space-y-3">
-                    {activeGroupPlan.groups.map((group, index) => {
-                        const isSelected = groupSelectionIds.has(group.id);
-                        const members = group.memberIds.map(id => studentById.get(id)).filter(Boolean) as Student[];
-                        const groupPerformance = getDisplayedGroupPerformance(group.id);
-                        const hasGroupMetrics = groupCardDisplayState.showNetScore
-                            || groupCardDisplayState.showPraise
-                            || groupCardDisplayState.showCriticism;
-                        return (
+                <>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共{activeGroupPlan.groups.length}个小组</span>
+                        <MobileGroupSortControl
+                            key={activeGroupPlan.id}
+                            value={groupSort}
+                            disabled={isGroupSelectionMode}
+                            onChange={setGroupSort}
+                        />
+                    </div>
+                    <div className="space-y-3" ref={listContentRef}>
+                        {displayedGroups.map(group => {
+                            const isSelected = groupSelectionIds.has(group.id);
+                            const members = group.memberIds.map(id => studentById.get(id)).filter(Boolean) as Student[];
+                            const groupPerformance = getDisplayedGroupPerformance(group.id);
+                            const hasGroupMetrics = groupCardDisplayState.showNetScore
+                                || groupCardDisplayState.showPraise
+                                || groupCardDisplayState.showCriticism;
+                            return (
+                                <button
+                                    type="button"
+                                    key={group.id}
+                                    onClick={() => isGroupSelectionMode
+                                        ? handleToggleGroupSelection(group.id)
+                                        : handleOpenStudentGroupDetail(group.id)}
+                                    aria-pressed={isGroupSelectionMode ? isSelected : undefined}
+                                    aria-label={isGroupSelectionMode
+                                        ? `${isSelected ? '取消选择' : '选择'}${group.name}`
+                                        : `查看${group.name}`}
+                                    className="relative flex min-h-[76px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-left [box-shadow:var(--tm-shadow-card)]"
+                                >
+                                    <GroupAvatar avatarKey={group.avatarKey} index={groupIndexById.get(group.id)} />
+                                    <span className={`min-w-0 flex-1 ${isGroupSelectionMode ? 'pr-7' : ''}`}>
+                                        <span className="block truncate text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{group.name}</span>
+                                        <span className="mt-1 block truncate text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">{getGroupMemberSummary(members)}</span>
+                                    </span>
+                                    {!isGroupSelectionMode && hasGroupMetrics && (
+                                        <GroupPerformanceMeta
+                                            summary={groupPerformance}
+                                            showNetScore={groupCardDisplayState.showNetScore}
+                                            showPraise={groupCardDisplayState.showPraise}
+                                            showCriticism={groupCardDisplayState.showCriticism}
+                                            className="pl-1"
+                                        />
+                                    )}
+                                    {isGroupSelectionMode && (
+                                        <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                                            {isSelected ? (
+                                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
+                                                    <CheckIcon className="h-3.5 w-3.5 [stroke-width:3]" />
+                                                </span>
+                                            ) : (
+                                                <CircleIcon className="h-5 w-5 text-[var(--tm-border-control)]" />
+                                            )}
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                        {isActiveGroupPlanOwnedByCurrentTeacher && !isGroupSelectionMode && (
                             <button
                                 type="button"
-                                key={group.id}
-                                onClick={() => isGroupSelectionMode
-                                    ? handleToggleGroupSelection(group.id)
-                                    : handleOpenStudentGroupDetail(group.id)}
-                                aria-pressed={isGroupSelectionMode ? isSelected : undefined}
-                                aria-label={isGroupSelectionMode
-                                    ? `${isSelected ? '取消选择' : '选择'}${group.name}`
-                                    : `查看${group.name}`}
-                                className="relative flex min-h-[76px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-left [box-shadow:var(--tm-shadow-card)]"
+                                onClick={handleStartAddStudentGroup}
+                                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-card)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)]"
                             >
-                                <GroupAvatar avatarKey={group.avatarKey} index={index} />
-                                <span className={`min-w-0 flex-1 ${isGroupSelectionMode ? 'pr-7' : ''}`}>
-                                    <span className="block truncate text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{group.name}</span>
-                                    <span className="mt-1 block truncate text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">{getGroupMemberSummary(members)}</span>
+                                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
+                                    <PlusIcon className="h-3.5 w-3.5 [stroke-width:2.5]" />
                                 </span>
-                                {!isGroupSelectionMode && hasGroupMetrics && (
-                                    <GroupPerformanceMeta
-                                        summary={groupPerformance}
-                                        showNetScore={groupCardDisplayState.showNetScore}
-                                        showPraise={groupCardDisplayState.showPraise}
-                                        showCriticism={groupCardDisplayState.showCriticism}
-                                        className="pl-1"
-                                    />
-                                )}
-                                {isGroupSelectionMode && (
-                                    <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                                        {isSelected ? (
-                                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
-                                                <CheckIcon className="h-3.5 w-3.5 [stroke-width:3]" />
-                                            </span>
-                                        ) : (
-                                            <CircleIcon className="h-5 w-5 text-[var(--tm-border-control)]" />
-                                        )}
-                                    </span>
-                                )}
+                                添加小组
                             </button>
-                        );
-                    })}
-                    {isActiveGroupPlanOwnedByCurrentTeacher && !isGroupSelectionMode && (
-                        <button
-                            type="button"
-                            onClick={handleStartAddStudentGroup}
-                            className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-card)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)]"
-                        >
-                            <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]">
-                                <PlusIcon className="h-3.5 w-3.5 [stroke-width:2.5]" />
-                            </span>
-                            添加小组
-                        </button>
-                    )}
-                </div>
+                        )}
+                    </div>
+                </>
             ) : (
-                <div className="flex min-h-[380px] flex-col items-center justify-center gap-4">
+                <div className="flex min-h-[380px] flex-col items-center justify-center gap-4 mt-3">
                     <MobileEmptyState imageSrc={ASSETS.DEFAULT_STATE.CHAIR} title="还没有分组" className="py-4" />
                     <button
                         type="button"
@@ -1228,7 +1274,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             data-color-theme="yellow"
             style={classDetailYellowVariables as React.CSSProperties}
         >
-            <div className="relative z-[45] -mt-px shrink-0 bg-[var(--tm-page-plain-header-bg)] pt-px">
+            <div
+                data-header-elevated={hasOverflowAbove}
+                className="tm-scroll-header-edge relative z-[45] -mt-px shrink-0 bg-[var(--tm-page-plain-header-bg)] pt-px"
+            >
                 <div className="class-detail-titlebar-switcher flex h-11 items-center justify-between bg-[var(--tm-page-plain-header-bg)] px-4">
                     {onBack ? (
                         <button onClick={onBack} aria-label="返回班级列表" className="flex h-10 w-10 -ml-2 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]">
@@ -1237,27 +1286,31 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     ) : (
                         <div className="w-10" aria-hidden="true" />
                     )}
-                    <div className="grid w-40 grid-cols-2 text-center text-[15px]" role="tablist" aria-label="班级成员视图">
+                    <div className="relative grid w-40 grid-cols-2 text-center text-[15px]" role="tablist" aria-label="班级成员视图">
                         <button
                             type="button"
                             role="tab"
                             aria-selected={activeView === 'student'}
                             onClick={() => handleSwitchView('student')}
-                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] ${activeView === 'student' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
+                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'student' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
                         >
                             学生
-                            {activeView === 'student' && <span className="absolute bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
                         </button>
                         <button
                             type="button"
                             role="tab"
                             aria-selected={activeView === 'group'}
                             onClick={() => handleSwitchView('group')}
-                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] ${activeView === 'group' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
+                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'group' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
                         >
                             分组
-                            {activeView === 'group' && <span className="absolute bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)]" />}
                         </button>
+                        <span
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute bottom-0.5 left-0 flex w-1/2 justify-center transition-transform [transition-duration:var(--tm-selection-segment-slide-duration)] [transition-timing-function:var(--tm-selection-segment-slide-easing)] motion-reduce:transition-none ${activeView === 'group' ? 'translate-x-full' : 'translate-x-0'}`}
+                        >
+                            <span className="h-[var(--tm-selection-underline-height)] w-[var(--tm-selection-underline-width)] rounded-full bg-[var(--tm-brand-primary)]" />
+                        </span>
                     </div>
                     <div className="w-10" aria-hidden="true" />
                 </div>

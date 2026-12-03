@@ -1,7 +1,7 @@
 import { createDemoGrowthCoinIssueRecords, createDemoGrowthCoinConsumeRecords } from '../shared/demoGrowthCoinFlow';
 import { getEffectiveGrowthCoinConfig } from '../shared/growthCoinRuleSchedule';
 import { getGrowthCoinMode, getScoreCoinRuleSummary } from '../shared/growthCoinRules';
-import { Student, ScoreItem, SubjectGrade, GrowthReportItem, DetailedReportSection, ClassInfo, CampusCoinDetail, GroupPlan, type CoinIssuanceConfig } from './types';
+import { Student, ScoreItem, SubjectGrade, GrowthReportItem, DetailedReportSection, ClassInfo, CampusCoinDetail, type CoinIssuanceConfig } from './types';
 import { getClassBudgetTotal, isCoinIssuanceEligible, normalizeMinimumEvaluationCount } from './domain/campusCoinIssuance';
 import { ASSETS } from './assets/images';
 import { getSystemStudentAvatar } from './assets/studentAvatarCatalog';
@@ -82,12 +82,6 @@ export const GET_MOCK_STUDENTS_FOR_CLASS = (classId: string): Student[] => {
   });
 };
 
-
-export const GET_MOCK_GROUP_PLANS_FOR_CLASS = (
-  _classId: string,
-  _students: Student[],
-  _currentTeacherName = '刘飞',
-): GroupPlan[] => [];
 
 export const MOCK_STUDENTS_CLASS_1: Student[] = GET_MOCK_STUDENTS_FOR_CLASS(MOCK_CLASSES[0]?.id || 'c_2025_1');
 

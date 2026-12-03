@@ -117,7 +117,7 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
             isSelected={isSelected}
             getSelectionDescription={getSelectionDescription}
             onToggle={onToggle}
-            className="pt-1"
+            className={auxiliary || selectAllAction ? 'pt-1' : 'pt-[var(--tm-gold-sheet-body-top,var(--tm-space-1))]'}
           />
         ) : (
           <MobileEmptyState imageSrc={emptyImageSrc} title={emptyTitle} className="min-h-[320px] py-4" />

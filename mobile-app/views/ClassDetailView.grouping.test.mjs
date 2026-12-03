@@ -14,7 +14,6 @@ const mobileStylesSource = read('../index.css');
 const groupPerformanceSource = read('../components/group/GroupPerformanceMeta.tsx');
 const groupPerformanceDomainSource = read('../domain/groupPerformance.ts');
 const typesSource = read('../types.ts');
-const constantsSource = read('../constants.ts');
 const groupAvatarCatalogSource = read('../assets/groupAvatarCatalog.ts');
 const teacherMobileTokensSource = read('../styles/teacherMobileTokens.ts');
 const appSource = read('../App.tsx');
@@ -30,11 +29,7 @@ requireText(typesSource, 'StudentGroup', '类型层应定义学生分组 Student
 requireText(typesSource, 'GroupPlan', '类型层应定义分组方案 GroupPlan。');
 requireText(typesSource, 'memberIds: string[];', '分组应保存学生 ID 列表，避免复制学生业务数据。');
 requireText(typesSource, 'avatarKey?: StudentGroupAvatarKey;', '小组应保存可替换的系统头像标识。');
-requireText(constantsSource, 'GET_MOCK_GROUP_PLANS_FOR_CLASS', 'Mock 数据应提供按班级生成分组方案的方法。');
-requireText(constantsSource, '): GroupPlan[] => [];', 'Mock 数据不应预置任何分组方案，应从首次分组开始体验。');
-if (constantsSource.includes("name: '常用分组'") || constantsSource.includes("name: '阅读分组'") || constantsSource.includes("name: '数学互助分组'")) {
-  failures.push('Mock 数据不应注入预置分组方案。');
-}
+requireText(viewSource, "useClassGrouping<GroupPlan>(getClassGroupingStorageKey('teacher-mobile', schoolId, classInfo.id))", '重新进入班级时应读取已保存的分组。');
 requireText(groupAvatarCatalogSource, 'studentGroupAvatarOptions', '小组头像应由独立资源目录统一管理。');
 requireText(groupAvatarCatalogSource, 'getAvailableStudentGroupAvatarKey', '新增小组应优先分配当前方案未使用的头像。');
 const groupAvatarImports = groupAvatarCatalogSource.match(/resources\/group-avatars\/[a-z-]+\.png/g) ?? [];
@@ -216,6 +211,8 @@ requireText(viewSource, 'handleStartFirstGrouping', '无分组时应提供统一
 const startFirstGroupingHandler = viewSource.match(/const handleStartFirstGrouping = \(\) => \{[\s\S]*?\n    \};/)?.[0] || '';
 requireText(viewSource, '`${normalizedTeacherName}的分组方案`', '首次分组默认方案名应按“创建人姓名+的分组方案”生成。');
 requireText(startFirstGroupingHandler, 'name: getDefaultGroupPlanName(currentTeacherName)', '首次分组应在内部按当前创建人姓名生成默认分组方案名称。');
+requireText(startFirstGroupingHandler, "mode: 'create-first'", '首次分组应在选择学生并完成后才写入班级方案。');
+if (/setGroupPlans|updateGrouping/.test(startFirstGroupingHandler)) failures.push('打开首次分组弹窗时不应保存空方案。');
 requireText(startFirstGroupingHandler, "setAddStudentGroupStep('name')", '点击开始分组后应先进入小组名称步骤。');
 requireText(startFirstGroupingHandler, 'setShowNewStudentGroupNameSheet(true)', '点击开始分组后应复用添加小组弹窗。');
 if (startFirstGroupingHandler.includes("setGroupEditor({ mode: 'create'")) {
@@ -416,7 +413,7 @@ requireText(teacherMobileGuidelines, '只统计评价对象明确为该小组 ID
 requireText(teacherMobileGuidelines, '不因学生移入、移出、调整或解散而回算历史', '教师手机端规范应明确成员变化不影响小组历史表现。');
 requireText(teacherMobileGuidelines, '小组在分组列表卡片按配置展示总分、表扬和待改进数据，不展示等级', '教师手机端规范应明确小组卡片按配置展示总分、表扬和待改进且不展示等级。');
 requireText(teacherMobileGuidelines, '卡片采用“左身份、右数据”结构', '教师手机端规范应明确小组卡片左身份右数据布局。');
-requireText(teacherMobileGuidelines, '未配置的班级三项默认全部关闭', '教师手机端规范应明确未配置班级默认关闭小组卡片三项展示开关。');
+requireText(teacherMobileGuidelines, '未配置的班级默认开启“显示总分”，关闭“显示表扬”和“显示待改进”', '教师手机端规范应明确未配置班级默认只显示小组总分。');
 requireText(viewSource, 'MobileBottomSheet', '分组浮层应复用教师端公共底部抽屉。');
 if (viewSource.includes('Math.random')) {
   failures.push('分组创建不得随机安排学生。');

@@ -5,12 +5,12 @@ import {
   type LegacyEvaluationCardDisplaySettings,
 } from './evaluationCardDisplay';
 
-export const DEFAULT_GROUP_CARD_DISPLAY_SETTINGS: GroupCardDisplaySettings = {
+export const DEFAULT_GROUP_CARD_DISPLAY_SETTINGS = {
   ...DEFAULT_EVALUATION_CARD_DISPLAY_SETTINGS,
   showLevel: true,
   levelForm: 'icon',
-  showNetScore: false,
-};
+  showNetScore: true,
+} satisfies GroupCardDisplaySettings;
 
 export interface MobileGroupCardDisplayState {
   showNetScore: boolean;
@@ -18,7 +18,7 @@ export interface MobileGroupCardDisplayState {
   showCriticism: boolean;
 }
 
-export const DEFAULT_MOBILE_GROUP_CARD_DISPLAY_STATE: MobileGroupCardDisplayState = {
+export const HIDDEN_GROUP_CARD_DISPLAY_STATE: MobileGroupCardDisplayState = {
   showNetScore: false,
   showPraise: false,
   showCriticism: false,
@@ -39,7 +39,10 @@ export const getGroupCardDisplaySettings = (
 export const getMobileGroupCardDisplayState = (
   settings?: Partial<GroupCardDisplaySettings> & LegacyEvaluationCardDisplaySettings,
 ): MobileGroupCardDisplayState => {
-  if (!settings) return { ...DEFAULT_MOBILE_GROUP_CARD_DISPLAY_STATE };
+  if (!settings) return {
+    ...HIDDEN_GROUP_CARD_DISPLAY_STATE,
+    showNetScore: DEFAULT_GROUP_CARD_DISPLAY_SETTINGS.showNetScore,
+  };
   const resolved = getGroupCardDisplaySettings(settings);
   return {
     showNetScore: Boolean(resolved.showNetScore),

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useScrollEdges } from '../../hooks/useScrollEdges';
 
 export type MobileSheetTitleSpacing = 'standard' | 'inset';
 
@@ -134,7 +135,7 @@ const renderBottomSheetSurface = (
       >
         <div
           data-header-elevated={showHeaderElevation ? 'true' : 'false'}
-          className={`relative z-20 shrink-0 bg-[var(--tm-bg-surface)] transition-shadow [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${showHeaderElevation ? '[box-shadow:var(--tm-sheet-header-scroll-shadow)]' : ''}`}
+          className="tm-scroll-header-edge relative z-20 shrink-0 bg-[var(--tm-bg-surface)]"
         >
           {showHandle && <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-[var(--tm-border-subtle)]" aria-hidden="true" />}
           {header ?? (
@@ -225,24 +226,11 @@ const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
   const [rendered, setRendered] = useState(open);
   const [visible, setVisible] = useState(false);
-  const [hasOverflowAbove, setHasOverflowAbove] = useState(false);
-  const [hasOverflowBelow, setHasOverflowBelow] = useState(false);
+  const { hasOverflowAbove, hasOverflowBelow, syncScrollEdges } = useScrollEdges(contentRef, {
+    enabled: open && rendered && Boolean(portalRoot) && contentLayout === 'scroll',
+    layoutKey: children,
+  });
   onCloseRef.current = onClose;
-
-  const syncScrollOverflow = () => {
-    const contentEl = contentRef.current;
-    if (!contentEl || contentLayout !== 'scroll') {
-      setHasOverflowAbove(false);
-      setHasOverflowBelow(false);
-      return;
-    }
-    const nextAbove = contentEl.scrollTop > 2;
-    const nextBelow = Boolean(footer)
-      && footerTone === 'glass'
-      && (contentEl.scrollHeight - contentEl.scrollTop - contentEl.clientHeight > 2);
-    setHasOverflowAbove(prev => (prev === nextAbove ? prev : nextAbove));
-    setHasOverflowBelow(prev => (prev === nextBelow ? prev : nextBelow));
-  };
 
   // 关闭触发瞬间父组件通常会立刻清空业务目标状态；退场动画期间锁定最后一次打开态的展示快照，
   // 避免内容/头部/底部突然消失，出现闪现空白或仅有标题的残缺弹层后再退出的问题。
@@ -376,27 +364,6 @@ const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     };
   }, [open, portalRoot]);
 
-  useEffect(() => {
-    if (!open || !rendered || !portalRoot || contentLayout !== 'scroll') {
-      setHasOverflowAbove(false);
-      setHasOverflowBelow(false);
-      return undefined;
-    }
-    const contentEl = contentRef.current;
-    if (!contentEl) return undefined;
-    const frameId = window.requestAnimationFrame(syncScrollOverflow);
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(syncScrollOverflow);
-      observer.observe(contentEl);
-      if (contentEl.firstElementChild) observer.observe(contentEl.firstElementChild);
-    }
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      observer?.disconnect();
-    };
-  }, [open, rendered, portalRoot, footer, footerTone, contentLayout, children]);
-
   if (!rendered || !portalRoot) return null;
 
   const isVisible = open && visible;
@@ -411,7 +378,7 @@ const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       isVisible,
       hasOverflowAbove,
       hasOverflowBelow,
-      onContentScroll: syncScrollOverflow,
+      onContentScroll: syncScrollEdges,
       onClose,
     }),
     portalRoot,

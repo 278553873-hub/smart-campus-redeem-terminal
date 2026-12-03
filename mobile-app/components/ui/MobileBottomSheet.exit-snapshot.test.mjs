@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { transformSync } from 'esbuild';
+import { buildSync } from 'esbuild';
 
 // 模拟 React Hooks 与浏览器帧/定时器，直接驱动真实 MobileBottomSheet 完整开关生命周期。
 function createSheetHarness() {
@@ -50,6 +50,13 @@ function createSheetHarness() {
       if (!(index in refs)) refs[index] = { current: initial };
       return refs[index];
     },
+    useCallback(fn, deps) {
+      const memo = react.useRef(null);
+      if (!memo.current || deps.some((value, index) => !Object.is(value, memo.current.deps[index]))) {
+        memo.current = { fn, deps };
+      }
+      return memo.current.fn;
+    },
     useLayoutEffect(fn, deps) {
       const index = effectCursor++;
       const prevDeps = effects[index];
@@ -72,10 +79,15 @@ function createSheetHarness() {
     createPortal: (node, container) => ({ type: 'PORTAL', props: { container, children: node } }),
   };
 
-  const code = transformSync(
-    fs.readFileSync(new URL('./MobileBottomSheet.tsx', import.meta.url), 'utf8'),
-    { loader: 'tsx', format: 'cjs' },
-  ).code;
+  const code = buildSync({
+    entryPoints: [fileURLToPath(new URL('./MobileBottomSheet.tsx', import.meta.url))],
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    tsconfigRaw: { compilerOptions: { jsx: 'react' } },
+    external: ['react', 'react-dom', 'lucide-react'],
+  }).outputFiles[0].text;
 
   const win = {
     matchMedia: () => ({ matches: reducedMotion }),
@@ -306,4 +318,22 @@ function createSheetHarness() {
   assert.doesNotMatch(h.collectText(), /已开启小组加扣分/);
 }
 
-console.log('MobileBottomSheet 退场内容快照与关闭动效校验通过。');
+{
+  const h = createSheetHarness();
+  const props = { open: true, title: '选择学生', footer: h.el('button', {}, '完成'), children: h.el('div', {}, '学生列表'), onClose() {} };
+  h.update(props);
+  const scroller = { scrollTop: 0, scrollHeight: 500, clientHeight: 300 };
+  h.find(node => typeof node.props?.onScroll === 'function').props.ref.current = scroller;
+  const assertEdges = (scrollTop, above, below) => {
+    scroller.scrollTop = scrollTop;
+    h.find(node => typeof node.props?.onScroll === 'function').props.onScroll();
+    h.update(props);
+    assert.equal(h.find(node => node.props?.['data-header-elevated'] !== undefined).props['data-header-elevated'], String(above));
+    assert.equal(h.find(node => node.props?.['data-footer-elevated'] !== undefined).props['data-footer-elevated'], String(below));
+  };
+  assertEdges(0, false, true);
+  assertEdges(100, true, true);
+  assertEdges(200, true, false);
+}
+
+console.log('MobileBottomSheet 退场快照、动效与滚动边界校验通过。');

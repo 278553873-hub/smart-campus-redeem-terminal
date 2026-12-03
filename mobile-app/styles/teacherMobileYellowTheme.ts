@@ -434,7 +434,7 @@ export const teacherMobileSunlitSheetLayoutVariables = {
     '--tm-gold-sheet-subtitle-size': '12px',
     '--tm-gold-sheet-subtitle-line-height': '16px',
     '--tm-gold-sheet-toolbar-block': '2px',
-    '--tm-gold-sheet-body-top': '6px',
+    '--tm-gold-sheet-body-top': '8px',
     '--tm-gold-sheet-item-radius': '10px',
     '--tm-gold-sheet-control-radius': 'var(--tm-radius-control-compact, 8px)',
     '--tm-gold-sheet-checkbox-radius': '4px',

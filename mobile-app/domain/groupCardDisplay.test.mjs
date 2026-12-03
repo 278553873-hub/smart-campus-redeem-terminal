@@ -13,17 +13,29 @@ const bundle = await build({
 });
 
 const {
+  HIDDEN_GROUP_CARD_DISPLAY_STATE,
   getGroupCardDisplaySettings,
   getMobileGroupCardDisplayState,
   updateMobileGroupCardDisplaySettings,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 
-// 1. 未配置班级默认全关
-assert.deepEqual(getMobileGroupCardDisplayState(undefined), {
+// 1. 教师手机端和课堂大屏未配置时仅显示总分
+const defaultDisplayState = getMobileGroupCardDisplayState();
+assert.deepEqual(defaultDisplayState, {
+  showNetScore: true,
+  showPraise: false,
+  showCriticism: false,
+}, '教师手机端和课堂大屏未配置时应仅显示总分');
+assert.deepEqual(HIDDEN_GROUP_CARD_DISPLAY_STATE, {
   showNetScore: false,
   showPraise: false,
   showCriticism: false,
-}, '未配置班级的小组卡片展示三项开关应默认关闭');
+}, '课堂大屏进入分组多选时应隐藏分值');
+assert.deepEqual(
+  getMobileGroupCardDisplayState({ showEvaluation: false }),
+  defaultDisplayState,
+  '旧设置缺少总分开关时应采用总分默认值',
+);
 
 // 2. 8 种组合独立切换与回读完全一致
 for (const showNetScore of [false, true]) {
@@ -34,7 +46,7 @@ for (const showNetScore of [false, true]) {
         showPraise,
         showCriticism,
       });
-      assert.equal(saved.showLevel, false, '教师手机端保存小组配置时应固定关闭等级');
+      assert.equal(saved.showLevel, false, '保存小组配置时应固定关闭等级');
       assert.deepEqual(
         getMobileGroupCardDisplayState(saved),
         { showNetScore, showPraise, showCriticism },
@@ -44,18 +56,19 @@ for (const showNetScore of [false, true]) {
   }
 }
 
-// 3. 连续交互：开启表扬 -> 关闭表扬 -> 单独开启待改进，不应误开表扬
-let config;
-config = updateMobileGroupCardDisplaySettings(config, { showPraise: true });
+// 3. 修改单个开关时，其他项目应保留其默认值或已保存设置
+let config = updateMobileGroupCardDisplaySettings(undefined, { showPraise: true });
+assert.deepEqual(getMobileGroupCardDisplayState(config), { showNetScore: true, showPraise: true, showCriticism: false });
+config = updateMobileGroupCardDisplaySettings(config, { showNetScore: false });
 assert.deepEqual(getMobileGroupCardDisplayState(config), { showNetScore: false, showPraise: true, showCriticism: false });
 config = updateMobileGroupCardDisplaySettings(config, { showPraise: false });
 assert.deepEqual(getMobileGroupCardDisplayState(config), { showNetScore: false, showPraise: false, showCriticism: false });
 config = updateMobileGroupCardDisplaySettings(config, { showCriticism: true });
 assert.deepEqual(getMobileGroupCardDisplayState(config), { showNetScore: false, showPraise: false, showCriticism: true });
 
-// 4. 兼容电脑端默认读取，不破坏已有配置结构
+// 4. 兼容旧版配置结构
 assert.equal(getGroupCardDisplaySettings().showLevel, true);
-assert.equal(getGroupCardDisplaySettings().showNetScore, false);
+assert.equal(getGroupCardDisplaySettings().showNetScore, true);
 
 // 5. 真实渲染检验小组设置弹窗与右侧数据区
 const renderBundle = await build({
@@ -97,7 +110,7 @@ assert.ok(allOpenHtml.includes('>18</span>') && allOpenHtml.includes('>分</span
 assert.ok(allOpenHtml.includes('bg-[var(--tm-student-praise-soft)]') && allOpenHtml.includes('>+21</span>'));
 assert.ok(allOpenHtml.includes('bg-[var(--tm-student-criticism-soft)]') && allOpenHtml.includes('>-3</span>'));
 
-const netOnlyHtml = render('GroupMeta', { summary: sampleSummary, showNetScore: true, showPraise: false, showCriticism: false });
+const netOnlyHtml = render('GroupMeta', { summary: sampleSummary, ...defaultDisplayState });
 assert.ok(netOnlyHtml.includes('aria-label="小组总分18分"') && netOnlyHtml.includes('text-[20px]') && netOnlyHtml.includes('>分</span>'));
 
 const negativeNetHtml = render('GroupMeta', {

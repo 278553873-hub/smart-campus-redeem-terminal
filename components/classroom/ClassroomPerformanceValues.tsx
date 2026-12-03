@@ -43,8 +43,7 @@ const ClassroomPerformanceValues: React.FC<ClassroomPerformanceValuesProps> = ({
   if (visibleValueLabels.length === 0) return null;
 
   return (
-    <div
-      aria-label={`${ariaLabelPrefix}${visibleValueLabels.join('，')}`}
+    <span
       className={`flex shrink-0 items-center justify-center font-sans font-bold tabular-nums ${orientation === 'vertical' ? 'flex-col' : ''} ${className}`}
       style={{
         height: orientation === 'vertical'
@@ -54,6 +53,7 @@ const ClassroomPerformanceValues: React.FC<ClassroomPerformanceValuesProps> = ({
         fontSize,
       }}
     >
+      <span className="sr-only">{`${ariaLabelPrefix}${visibleValueLabels.join('，')}`}</span>
       {showPraise && (
         <span
           aria-hidden="true"
@@ -72,7 +72,7 @@ const ClassroomPerformanceValues: React.FC<ClassroomPerformanceValuesProps> = ({
           <span className="block w-fit [text-box-trim:trim-both] [text-box-edge:cap_alphabetic]">{formatSignedScore(summary.criticismScore, '-')}</span>
         </span>
       )}
-    </div>
+    </span>
   );
 };
 

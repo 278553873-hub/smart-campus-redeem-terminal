@@ -24,6 +24,8 @@ interface TeacherRecordInputBarProps {
     onKeyboardClick: () => void;
     onVoiceKeyboardActivate?: () => void;
     themeStyle?: React.CSSProperties;
+    surfaceRef?: React.Ref<HTMLDivElement>;
+    showScrollShadow?: boolean;
 }
 
 /** 记录页只管理悬浮位置、防粘连底雾及评价对象提示；面板与助理使用同一个输入组件。 */
@@ -32,7 +34,7 @@ export default function TeacherRecordInputBar({
     isMultiSelectMode, selectedTargetCount, selectedTargetUnit, voicePressState, voice,
     attachments, onRemoveAttachment,
     onInputChange = () => {}, onSubmit = () => {}, onCloseKeyboard, onCameraClick,
-    onVoicePointerDown, onKeyboardClick, onVoiceKeyboardActivate, themeStyle,
+    onVoicePointerDown, onKeyboardClick, onVoiceKeyboardActivate, themeStyle, surfaceRef, showScrollShadow = false,
 }: TeacherRecordInputBarProps) {
     const voiceLabel = !hasSelectionTarget ? emptySelectionPrompt
         : isMultiSelectMode ? `按住说话 · ${selectedTargetCount}${selectedTargetUnit}` : '按住说话';
@@ -51,7 +53,11 @@ export default function TeacherRecordInputBar({
             style={themeStyle}
             className={`pointer-events-none absolute inset-x-0 z-[60] mx-auto w-full max-w-md px-3 ${showTabBar ? 'bottom-[82px]' : 'bottom-4'}`}
         >
-            <div className="pointer-events-auto">
+            <div
+                ref={surfaceRef}
+                data-footer-elevated={showScrollShadow}
+                className={`pointer-events-auto rounded-[var(--tm-composer-panel-radius)] transition-shadow [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${showScrollShadow ? '[box-shadow:var(--tm-sheet-footer-scroll-shadow)]' : ''}`}
+            >
                 <MobileInputComposer
                     shadow="floating"
                     attachmentLayout="panel"

@@ -2,6 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 滚动分界位于标题和工具栏表面之上，保留内侧分界线。 */
+.tm-scroll-header-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: box-shadow var(--tm-duration-fast);
+}
+
+.tm-scroll-header-edge[data-header-elevated='true']::after {
+  box-shadow: var(--tm-sheet-header-scroll-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-scroll-header-edge::after {
+    transition: none;
+  }
+}
+
 /* 统一数字排版类：iOS/macOS 优先系统原生 DIN Alternate，安卓走系统自带现代无衬线体（0 KB 零外置字体包），纵向榜单/表格默认等宽对齐 */
 .tm-numeral {
   font-family: var(--tm-font-family-numeral);

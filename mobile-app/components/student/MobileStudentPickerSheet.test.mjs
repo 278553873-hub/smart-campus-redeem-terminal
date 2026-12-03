@@ -15,6 +15,7 @@ assert.match(pickerSource, /fillTone="soft"/, '公共学生搜索框应使用规
 assert.doesNotMatch(pickerSource, /fillTone="surface"/, '公共学生搜索框不应与白色搜索区同色。');
 assert.match(pickerSource, /selectAllAction\?: \{/, '公共学生选择弹窗应统一承接全选操作。');
 assert.match(pickerSource, /student-compact-select-last-column/, '全选操作应与学生网格最后一列对齐。');
+assert.match(pickerSource, /className=\{auxiliary \|\| selectAllAction \? 'pt-1' : 'pt-\[var\(--tm-gold-sheet-body-top,var\(--tm-space-1\)\)\]'\}/, '无筛选或全选行时，学生网格应复用金色弹窗正文顶部内距。');
 assert.match(mobileStylesSource, /padding-inline: var\(--tm-space-2\);/, '紧凑学生网格应保留8像素内部安全留白。');
 assert.match(pickerSource, /'\u53d6\u6d88\u5168\u9009' : '\u5168\u9009'/, '全选操作应统一使用“全选 / 取消全选”文案。');
 assert.match(pickerSource, /footer: React\.ReactNode/, '公共学生选择弹窗应由业务传入底部动作。');

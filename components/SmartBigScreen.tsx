@@ -7,7 +7,7 @@ import PreviewSegmentTrack from './PreviewSegmentTrack';
 import { STUDENT_TOTAL_DISPLAY_OPTIONS } from '../mobile-app/domain/studentCardDisplay';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Button, Drawer, Input, Modal, Switch } from '@arco-design/web-react';
+import { Button, Drawer, Input, Modal, Select, Switch } from '@arco-design/web-react';
 import {
   Users,
   ChevronDown,
@@ -51,12 +51,16 @@ import {
   createDemoStudentLevelEvaluationRecords,
   createDemoStudentPerformanceSummary,
   getStudentLevelNetScore,
-  getStudentPerformanceLevel,
   revertStudentPerformanceEvent,
   type StudentPerformanceSummary,
 } from '../mobile-app/domain/studentPerformance';
 import { getStudentCardDisplaySettings } from '../mobile-app/domain/studentCardDisplay';
-import { getGroupCardDisplaySettings } from '../mobile-app/domain/groupCardDisplay';
+import {
+  HIDDEN_GROUP_CARD_DISPLAY_STATE,
+  getMobileGroupCardDisplayState,
+  updateMobileGroupCardDisplaySettings,
+  type MobileGroupCardDisplayState,
+} from '../mobile-app/domain/groupCardDisplay';
 import {
   createDemoGroupPerformanceSummary,
   type GroupPerformanceSummary,
@@ -66,12 +70,8 @@ import type {
   StudentCardDisplaySettings,
   StudentGroupAvatarKey,
 } from '../mobile-app/types';
-import {
-  ClassroomStudentAvatar,
-  ClassroomStudentLevelIcons,
-  ClassroomStudentLevelScore,
-} from './student-performance/ClassroomStudentPerformance';
-import ClassroomPerformanceValues from './classroom/ClassroomPerformanceValues';
+import { ClassroomStudentAvatar } from './student-performance/ClassroomStudentPerformance';
+import ClassroomPerformanceValues, { formatScore } from './classroom/ClassroomPerformanceValues';
 import ClassroomQuickActionDock from './classroom/ClassroomQuickActionDock';
 import ClassroomRosterBadge, { ClassroomFullStudentNumber } from './classroom/ClassroomRosterBadge';
 import ClassroomStudentCard from './classroom/ClassroomStudentCard';
@@ -83,6 +83,8 @@ import { createHonorClassBoard } from './student-honor-screen/studentHonorModel'
 import { getClassroomPetCardLayout } from './classroom/classroomPetCardLayout';
 import ClassroomStudentSelectCard from './classroom/ClassroomStudentSelectCard';
 import { resolveStudentsBySpokenNumbers } from './classroom/classroomVoiceTargets.mjs';
+import { GROUP_SORT_OPTIONS, useGroupListSort } from '../shared/groupListSort';
+import { getClassGroupingStorageKey, useClassGrouping } from '../shared/classGroupingStore';
 import {
   CLASSROOM_DISPLAY_MODE_OPTIONS,
   CLASSROOM_PAGE_CONTROLS,
@@ -148,7 +150,7 @@ interface GroupPlan {
   groups: GroupData[];
 }
 
-type GroupDrawerMode = 'view' | 'adjust' | 'settings' | 'create-members';
+type GroupDrawerMode = 'view' | 'adjust' | 'settings' | 'create-name' | 'create-members';
 
 interface GroupEditorDraft {
   mode: 'new-plan' | 'add-group';
@@ -337,12 +339,12 @@ const GroupCard: React.FC<{
   group: GroupData;
   memberNames?: string[];
   performance: GroupPerformanceSummary;
-  displaySettings: GroupCardDisplaySettings;
+  displaySettings: MobileGroupCardDisplayState;
   layout: ClassroomDisplayConfig['groupCard'];
   selected?: boolean;
   isSelectable?: boolean;
   isRolling?: boolean;
-  onClick?: () => void;
+  onClick: () => void;
   className?: string;
   compact?: boolean;
 }> = ({
@@ -361,66 +363,62 @@ const GroupCard: React.FC<{
   const visibleNameCount = 4;
   const visibleNames = memberNames.slice(0, visibleNameCount);
   const avatar = getStudentGroupAvatarOption(group.avatarKey);
-  const memberSummary = visibleNames.length > 0
-    ? memberNames.length > visibleNames.length
-      ? `${visibleNames.join('、')}等${group.memberCount}名学生`
-      : `${visibleNames.join('、')}，共${group.memberCount}名学生`
-    : '暂无学生';
-  const level = getStudentPerformanceLevel(performance.netScore);
-  const showLevel = displaySettings.showLevel;
+  const hasMoreMembers = memberNames.length > visibleNames.length;
+  const memberCountLabel = `${hasMoreMembers ? '等' : '共'}${group.memberCount}名学生`;
+  const { showNetScore, showPraise, showCriticism } = displaySettings;
 
   const baseClassName = compact
     ? 'h-auto w-full rounded-lg px-5 gap-3'
     : 'h-auto w-full rounded-lg px-5 gap-4';
 
   const checkClassName = compact ? 'top-3 right-3' : 'top-4 right-4';
+  const checkSize = Math.round(layout.countItemHeight * 1.2);
 
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={isSelectable ? selected : undefined}
       onClick={onClick}
-      className={`relative bg-white flex items-center border-2 shadow-[0_8px_20px_rgba(0,0,0,0.03)] transition-all ${baseClassName} ${selected ? 'border-blue-500 shadow-lg z-10' : 'border-white hover:border-blue-500 hover:shadow-xl'} ${isRolling ? 'animate-random-card-shuffle' : ''} ${onClick ? 'cursor-pointer active:scale-95' : ''} ${className}`}
+      className={`relative flex cursor-pointer items-center border-2 bg-white text-left shadow-[0_8px_20px_rgba(0,0,0,0.03)] transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${baseClassName} ${selected ? 'border-blue-500 shadow-lg z-10' : 'border-white hover:border-blue-500 hover:shadow-xl'} ${isRolling ? 'animate-random-card-shuffle' : ''} ${className}`}
       style={{ height: compact ? layout.compactHeight : layout.fullHeight, gap: layout.gap }}
     >
       {isSelectable && (
-        <div className={`absolute flex items-center justify-center rounded-md border transition-all ${checkClassName} ${selected ? 'bg-blue-500 border-blue-500 text-white' : 'border-slate-200 bg-white/80 text-slate-300'}`} style={{ width: Math.max(20, Math.round(layout.titleFontSize * 1.3)), height: Math.max(20, Math.round(layout.titleFontSize * 1.3)) }}>
-          <Check size={Math.max(12, Math.round(layout.titleFontSize * 0.7))} strokeWidth={4} />
-        </div>
+        <span aria-hidden="true" className={`absolute flex items-center justify-center rounded-md border transition-all ${checkClassName} ${selected ? 'bg-blue-500 border-blue-500 text-white' : 'border-slate-200 bg-white/80 text-slate-300'}`} style={{ width: checkSize, height: checkSize }}>
+          <Check size={Math.round(checkSize * 0.6)} strokeWidth={4} />
+        </span>
       )}
       <img src={avatar.src} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-sm" style={{ width: layout.avatarSize, height: layout.avatarSize }} decoding="async" />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 overflow-hidden pr-1">
-        <div className="flex min-w-0 items-center gap-1">
-          <h3 className="min-w-0 truncate font-bold leading-none text-slate-800" style={{ fontSize: layout.titleFontSize }}>
-            {group.name}
-          </h3>
-          {showLevel && displaySettings.levelForm === 'icon' && (
-            <ClassroomStudentLevelIcons level={level} iconSize={layout.titleFontSize} />
-          )}
-          {showLevel && displaySettings.levelForm === 'score' && (
-            <ClassroomStudentLevelScore
-              netScore={performance.netScore}
-              fontSize={Math.round(layout.titleFontSize * 0.8)}
-              height={Math.round(layout.titleFontSize * 1.4)}
-            />
-          )}
-        </div>
-        <span className="line-clamp-2 min-w-0 font-bold leading-5 text-slate-500" style={{ fontSize: layout.memberFontSize }} title={memberNames.join('、')}>
-            {memberSummary}
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 overflow-hidden pr-1">
+        <span className="min-w-0 truncate font-bold leading-tight text-slate-800" style={{ fontSize: layout.titleFontSize }}>
+          {group.name}
         </span>
-      </div>
-      {displaySettings.showEvaluation && (displaySettings.showPraise || displaySettings.showCriticism) && (
-        <ClassroomPerformanceValues
-          summary={performance}
-          ariaLabelPrefix="小组"
-          showPraise={displaySettings.showPraise}
-          showCriticism={displaySettings.showCriticism}
-          fontSize={layout.countFontSize}
-          itemHeight={layout.countItemHeight}
-          itemMinWidth={layout.countItemMinWidth}
-          gap={layout.countGap}
-          orientation="vertical"
-        />
+        <span className="line-clamp-2 min-w-0 font-semibold leading-snug text-slate-600" style={{ fontSize: layout.memberFontSize }} title={memberNames.join('、')}>
+          {visibleNames.length ? (
+            <>{visibleNames.join('、')}{!hasMoreMembers && '，'}<span className="whitespace-nowrap">{memberCountLabel}</span></>
+          ) : '暂无学生'}
+        </span>
+      </span>
+      {(showNetScore || showPraise || showCriticism) && (
+        <span className="flex shrink-0 flex-col items-end justify-center gap-1">
+          {showNetScore && (
+            <span className={`whitespace-nowrap font-bold tabular-nums ${performance.netScore < 0 ? 'text-rose-700' : 'text-slate-800'}`} style={{ fontSize: layout.titleFontSize }}>
+              <span className="sr-only">小组总分</span>{formatScore(performance.netScore)}<span className="ml-0.5 font-medium text-slate-500" style={{ fontSize: layout.countFontSize }}>分</span>
+            </span>
+          )}
+          <ClassroomPerformanceValues
+            summary={performance}
+            ariaLabelPrefix="小组"
+            showPraise={showPraise}
+            showCriticism={showCriticism}
+            fontSize={layout.countFontSize}
+            itemHeight={layout.countItemHeight}
+            itemMinWidth={layout.countItemMinWidth}
+            gap={layout.countGap}
+            orientation={showNetScore ? 'horizontal' : 'vertical'}
+          />
+        </span>
       )}
-    </div>
+    </button>
   );
 };
 
@@ -482,24 +480,29 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
   const [classroomDisplayMode, setClassroomDisplayMode] = useState<ClassroomDisplayMode>('auto');
   const [studentCardDisplaySettings, setStudentCardDisplaySettings] = useState<StudentCardDisplaySettings>(() => getStudentCardDisplaySettings({ showLevel: false }));
-  const [groupCardDisplaySettings, setGroupCardDisplaySettings] = useState<GroupCardDisplaySettings>(() => getGroupCardDisplaySettings());
-  const activeCardDisplaySettings = viewMode === 'group' ? groupCardDisplaySettings : studentCardDisplaySettings;
-  const activeCardContentMode = activeCardDisplaySettings.showPraise && activeCardDisplaySettings.showCriticism
+  const [groupCardSettingsByClass, setGroupCardSettingsByClass] = useState<Record<string, GroupCardDisplaySettings>>({});
+  const groupCardDisplaySettings = getMobileGroupCardDisplayState(groupCardSettingsByClass[classId]);
+  const updateGroupCardDisplaySettings = (patch: Partial<MobileGroupCardDisplayState>) => {
+    setGroupCardSettingsByClass(current => ({
+      ...current,
+      [classId]: updateMobileGroupCardDisplaySettings(current[classId], patch),
+    }));
+  };
+  const studentCardContentMode = studentCardDisplaySettings.showPraise && studentCardDisplaySettings.showCriticism
     ? 'all'
-    : activeCardDisplaySettings.showPraise
+    : studentCardDisplaySettings.showPraise
       ? 'praise'
       : 'criticism';
-  const updateActiveCardDisplaySettings = (updates: Partial<StudentCardDisplaySettings>) => {
-    if (viewMode === 'group') {
-      setGroupCardDisplaySettings(current => ({ ...current, ...updates }));
-      return;
-    }
+  const studentTotalDisplayOptions = STUDENT_TOTAL_DISPLAY_OPTIONS.filter(item => studentCardView !== 'pet' || item.value !== 'icon');
+  const studentTotalDisplayForm = studentCardView === 'pet' && studentCardDisplaySettings.levelForm === 'icon'
+    ? 'score'
+    : studentCardDisplaySettings.levelForm;
+  const updateStudentCardDisplaySettings = (updates: Partial<StudentCardDisplaySettings>) => {
     setStudentCardDisplaySettings(current => ({ ...current, ...updates }));
   };
   const [filterType, setFilterType] = useState<'none' | 'initial' | 'surname'>('none');
   const [filterValue, setFilterValue] = useState<string | null>(null);
   const [filterGender, setFilterGender] = useState<'all' | 'male' | 'female'>('all');
-  const [selectedGroupPlanId, setSelectedGroupPlanId] = useState<string | null>(null);
   const [isGroupPlanMenuOpen, setIsGroupPlanMenuOpen] = useState(false);
   const [groupPlanActionTargetId, setGroupPlanActionTargetId] = useState<string | null>(null);
   const [createPlanModalOpen, setCreatePlanModalOpen] = useState(false);
@@ -550,7 +553,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [rollingIndices, setRollingIndices] = useState<number[]>([]);
   const [evalRecords, setEvalRecords] = useState<EvalRecord[]>([]);
   const [performanceByStudentId, setPerformanceByStudentId] = useState<Record<string, StudentPerformanceSummary>>({});
-  const [performanceByGroupId, setPerformanceByGroupId] = useState<Record<string, GroupPerformanceSummary>>({});
   const [historyOpen, setHistoryOpen] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState('');
@@ -581,12 +583,17 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     : evalStudent;
   const showStudentPetEvaluation = Boolean(singleEvaluationStudent) && !isManagerMode && studentCardView === 'pet' && Boolean(singleEvaluationStudent && petRoster?.students[singleEvaluationStudent.id]);
   const studentNameById = useMemo(() => new Map(students.map(student => [student.id, student.name])), [students]);
-  const [groupPlans, setGroupPlans] = useState<GroupPlan[]>(() => GENERATE_MOCK_GROUP_PLANS(currentClass, students));
+  const demoGroupPlans = useMemo(() => GENERATE_MOCK_GROUP_PLANS(currentClass, students), [currentClass, students]);
+  const {
+    plans: groupPlans, activePlanId: selectedGroupPlanId, setActivePlanId: setSelectedGroupPlanId,
+    performanceByGroupId, setGroupPlans, setPerformanceByGroupId, updateGrouping,
+  } = useClassGrouping(getClassGroupingStorageKey('classroom', schoolId, classId), demoGroupPlans);
   const activeGroupPlan = useMemo(
     () => groupPlans.find(plan => plan.id === selectedGroupPlanId) || groupPlans[0] || null,
     [groupPlans, selectedGroupPlanId]
   );
   const groups = useMemo(() => activeGroupPlan?.groups || [], [activeGroupPlan]);
+  const isFirstGroupPlan = groupPlans.length === 0;
   const isActiveGroupPlanOwnedByCurrentTeacher = activeGroupPlan?.teacherName === CURRENT_TEACHER_NAME;
   const groupDrawerTarget = groups.find(group => group.id === groupDrawerTargetId) || null;
   const activeGroupMembershipByStudentId = useMemo(() => {
@@ -634,6 +641,12 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
   const getGroupPerformance = (groupId: string) => performanceByGroupId[groupId]
     ?? createDemoGroupPerformanceSummary(groupId);
+  const { sort: groupSort, setSort: setGroupSort, displayedGroups } = useGroupListSort(
+    groups,
+    JSON.stringify([schoolId, classId, activeGroupPlan?.id]),
+    viewMode === 'group' && isMultiSelect,
+    groupId => getGroupPerformance(groupId).netScore,
+  );
 
   const updateStudentPerformance = (
     studentIds: string[],
@@ -808,24 +821,10 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   }, []);
 
   useEffect(() => {
-    const nextPlans = GENERATE_MOCK_GROUP_PLANS(currentClass, students);
-    setGroupPlans(nextPlans);
-    setSelectedGroupPlanId(nextPlans[0]?.id ?? null);
-    setPerformanceByGroupId({});
     setGroupDrawerMode(null);
     setGroupDrawerTargetId(null);
     setGroupEditorDraft(null);
-  }, [currentClass, students]);
-
-  useEffect(() => {
-    if (groupPlans.length === 0) {
-      setSelectedGroupPlanId(null);
-      return;
-    }
-    if (!selectedGroupPlanId || !groupPlans.some(plan => plan.id === selectedGroupPlanId)) {
-      setSelectedGroupPlanId(groupPlans[0].id);
-    }
-  }, [groupPlans, selectedGroupPlanId]);
+  }, [schoolId, classId]);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -837,7 +836,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     setGroupDrawerMode(null);
     setGroupDrawerTargetId(null);
     setGroupEditorDraft(null);
-  }, [selectedGroupPlanId]);
+  }, [schoolId, classId, activeGroupPlan?.id]);
 
   const filteredStudents = useMemo(() => {
     let result = students;
@@ -885,6 +884,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   }, [activeGroupMembershipByStudentId, groupDrawerMode, groupEditorDraft?.mode, groups, showOnlyUngrouped, visibleGroupEditorStudents]);
 
   const groupMoveNotice = useMemo(() => {
+    if (groupEditorDraft?.mode === 'new-plan') return null;
     const movedStudents = students.filter(student => {
       if (!groupDraftMemberIds.has(student.id)) return false;
       const assignedGroup = activeGroupMembershipByStudentId.get(student.id);
@@ -907,8 +907,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     return {
       headline: `${movedStudents.length}名学生将从${sourceLabel}移入${targetName}`,
       detail: `已选：${nameSummary}`,
+      count: movedStudents.length,
     };
-  }, [activeGroupMembershipByStudentId, groupDraftMemberIds, groupDraftName, groupDrawerTarget, groupDrawerTargetId, students]);
+  }, [activeGroupMembershipByStudentId, groupDraftMemberIds, groupDraftName, groupDrawerTarget, groupDrawerTargetId, groupEditorDraft?.mode, students]);
 
   const randomPool = useMemo(
     () => viewMode === 'student' ? (filteredStudents.length > 0 ? filteredStudents : students) : groups,
@@ -917,11 +918,11 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
   const petCardLayout = getClassroomPetCardLayout(classroomDisplay.studentCard, studentCardDisplaySettings);
   const studentDeckWidth = studentCardView === 'pet' ? petCardLayout.width : classroomDisplay.studentCard.width;
-  const deckItemWidth = viewMode === 'student'
-    ? studentDeckWidth
-    : classroomDisplay.groupCard.width;
   const deckGap = viewMode === 'student' ? classroomDisplay.studentCard.gap : classroomDisplay.groupCard.gap;
-  const sharedDeckWidth = getDeckWidth(deckContainerWidth, deckItemWidth, deckGap);
+  const fixedStudentDeckWidth = getDeckWidth(deckContainerWidth, studentDeckWidth, deckGap);
+  const deckColumns = viewMode === 'group'
+    ? `repeat(auto-fill, minmax(min(100%, ${classroomDisplay.groupCard.width}px), 1fr))`
+    : `repeat(auto-fill, ${studentDeckWidth}px)`;
 
   const groupDrawerWidth = `min(${classroomDisplay.groupDrawerWidth}px, calc(100vw - 32px))`;
   const formModalWidth = `min(${classroomDisplay.formModalWidth}px, calc(100vw - 32px))`;
@@ -1070,11 +1071,18 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     setGroupMemberSearch('');
     setShowOnlyUngrouped(true);
     setGroupDrawerTargetId(null);
-    setGroupDrawerMode('create-members');
+    setGroupDrawerMode('create-name');
+  };
+
+  const openCreateGroupPlan = () => {
+    setNewPlanName('');
+    setNewPlanFirstGroupName('');
+    setCreatePlanModalOpen(true);
+    setIsGroupPlanMenuOpen(false);
   };
 
   const startCreatePlanMembers = () => {
-    const planName = newPlanName.trim();
+    const planName = isFirstGroupPlan ? `${CURRENT_TEACHER_NAME}的分组方案` : newPlanName.trim();
     const groupName = newPlanFirstGroupName.trim();
     if (!planName || !groupName) return;
     const planId = `${currentClass}-plan-${Date.now()}`;
@@ -1111,10 +1119,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       teacherName: CURRENT_TEACHER_NAME,
       avatarKey: groupEditorDraft.avatarKey,
     };
-    setPerformanceByGroupId(previous => ({
-      ...previous,
+    const nextPerformance = {
       [nextGroup.id]: { netScore: 0, praiseCount: 0, criticismCount: 0, praiseScore: 0, criticismScore: 0 },
-    }));
+    };
 
     if (groupEditorDraft.mode === 'new-plan') {
       const nextPlan: GroupPlan = {
@@ -1126,23 +1133,29 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         groupPrefix: groupName.replace(/\d+组?$/, '').trim() || '小组',
         groups: [nextGroup],
       };
-      setGroupPlans(previous => [nextPlan, ...previous]);
-      setSelectedGroupPlanId(nextPlan.id);
+      updateGrouping(current => ({
+        plans: [nextPlan, ...current.plans],
+        activePlanId: nextPlan.id,
+        performanceByGroupId: { ...current.performanceByGroupId, ...nextPerformance },
+      }));
     } else {
       const selectedIdsSet = new Set(memberIds);
-      setGroupPlans(previous => previous.map(plan => plan.id === groupEditorDraft.planId
-        ? {
-            ...plan,
-            groups: [
-              ...plan.groups.map(group => ({
-                ...group,
-                memberIds: group.memberIds.filter(id => !selectedIdsSet.has(id)),
-                memberCount: group.memberIds.filter(id => !selectedIdsSet.has(id)).length,
-              })),
-              nextGroup,
-            ],
-          }
-        : plan));
+      updateGrouping(current => ({
+        ...current,
+        plans: current.plans.map(plan => plan.id === groupEditorDraft.planId
+          ? {
+              ...plan,
+              groups: [
+                ...plan.groups.map(group => {
+                  const remainingMemberIds = group.memberIds.filter(id => !selectedIdsSet.has(id));
+                  return { ...group, memberIds: remainingMemberIds, memberCount: remainingMemberIds.length };
+                }),
+                nextGroup,
+              ],
+            }
+          : plan),
+        performanceByGroupId: { ...current.performanceByGroupId, ...nextPerformance },
+      }));
     }
     closeGroupDrawer();
     setToastMsg(`${groupName}已保存`);
@@ -1167,9 +1180,14 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     if (!deletePlanTargetId) return;
     const target = groupPlans.find(plan => plan.id === deletePlanTargetId);
     if (!target || target.teacherName !== CURRENT_TEACHER_NAME) return;
-    const remainingPlans = groupPlans.filter(plan => plan.id !== deletePlanTargetId);
-    setGroupPlans(remainingPlans);
-    if (selectedGroupPlanId === deletePlanTargetId) setSelectedGroupPlanId(remainingPlans[0]?.id ?? null);
+    updateGrouping(current => {
+      const plans = current.plans.filter(plan => plan.id !== deletePlanTargetId);
+      return {
+        ...current,
+        plans,
+        activePlanId: activeGroupPlan?.id === deletePlanTargetId ? plans[0]?.id ?? null : current.activePlanId,
+      };
+    });
     setDeletePlanTargetId(null);
     setGroupPlanActionTargetId(null);
   };
@@ -1229,7 +1247,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             ? [evalGroup.name]
             : [];
     const scoreChange = option.type === 'positive' ? 1 : -1;
-    const targetGroupIds = selectedGroups.map(group => group.id);
+    const targetGroupIds = !isMultiSelect && evalGroup ? [evalGroup.id] : selectedGroups.map(group => group.id);
 
     const newRecord = {
       id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `classroom-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1579,10 +1597,16 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
   const handleGroupCardClick = (group: GroupData) => {
     if (isMultiSelect) setSelectedIds(p => p.includes(group.id) ? p.filter(i => i !== group.id) : [...p, group.id]);
-    else {
-      setEvalGroup(group);
-      openGroupDetail(group);
-    }
+    else openGroupDetail(group);
+  };
+
+  const evaluateGroup = (group: GroupData) => {
+    closeGroupDrawer();
+    setEvalStudent(null);
+    setEvalGroup(group);
+    setEvaluationModalOpen(true);
+    setEvalTab('positive');
+    setIsManagerMode(false);
   };
 
   const handleSidebarClose = () => {
@@ -1706,13 +1730,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const shell = classroomDisplay.shell;
   // 主页面筛选与底部操作始终采用“小”档，内容和弹窗继续跟随展示档位。
   const pageControls = CLASSROOM_PAGE_CONTROLS;
-  const deckShellStyle = sharedDeckWidth > 0 ? { width: `${sharedDeckWidth}px`, maxWidth: '100%' } : { width: '100%', maxWidth: '100%' };
-  const groupCardFlexItemStyle: React.CSSProperties | undefined = viewMode === 'group'
-    ? {
-        width: `min(100%, ${classroomDisplay.groupCard.width}px)`,
-        maxWidth: '100%',
-      }
-    : undefined;
+  const deckWidth = viewMode === 'student' && fixedStudentDeckWidth > 0 ? fixedStudentDeckWidth : '100%';
   const sidebarTiming = { transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' } as const;
 
   const classSwitcher = (
@@ -1790,7 +1808,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
           <Search size={pageControls.toolbar.iconSize} /><span className="font-black tracking-tight">快速定位学生</span>
         </button>
       )}
-      {viewMode === 'group' && (
+      {viewMode === 'group' && !isFirstGroupPlan && (
         <div className="relative">
           {isGroupPlanMenuOpen && <div className="fixed inset-0 z-[60]" onClick={() => setIsGroupPlanMenuOpen(false)} />}
           <button
@@ -1878,12 +1896,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
               <Button className="classroom-control"
                 type="text"
                 long
-                onClick={() => {
-                  setNewPlanName('');
-                  setNewPlanFirstGroupName('');
-                  setCreatePlanModalOpen(true);
-                  setIsGroupPlanMenuOpen(false);
-                }}
+                onClick={openCreateGroupPlan}
               >
                 <span className="inline-flex items-center gap-2" style={{ fontSize: pageControls.toolbar.groupPlanActionFontSize }}><Plus size={pageControls.toolbar.groupPlanCreateIconSize} />新建另一套分组</span>
               </Button>
@@ -1965,7 +1978,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
       <div className="flex-1 flex overflow-hidden relative">
         <section className="flex-1 overflow-y-auto px-10 custom-scrollbar flex flex-col items-center scroll-stable" style={{ paddingTop: pageControls.layout.contentTopPadding, paddingBottom: pageControls.layout.contentBottomPadding }}>
-          <div className="max-w-[1920px] w-full flex flex-col items-center">
+          <div className="w-full flex flex-col items-center">
             <div ref={deckContainerRef} className="w-full relative">
               {embedded && (
                 <div className="grid grid-cols-[minmax(220px,260px)_1fr_minmax(220px,320px)] items-center gap-6" style={{ marginBottom: pageControls.layout.filterBottomGap }}>
@@ -1980,12 +1993,13 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                   </div>
                 </div>
               )}
-              <div className="mx-auto flex max-w-full flex-col" style={deckShellStyle}>
+              <div className="mx-auto flex max-w-full flex-col" style={{ width: deckWidth }}>
                 <div
                   className={`${viewMode === 'group' ? 'grid justify-start' : 'grid justify-center'} gap-3 relative`}
                   style={{
                     paddingBottom: pageControls.layout.gridBottomPadding,
-                    gridTemplateColumns: `repeat(auto-fill, ${deckItemWidth}px)`,
+                    paddingInlineEnd: viewMode === 'group' && groups.length > 0 ? classroomDisplay.quickActions.dockSize + deckGap : undefined,
+                    gridTemplateColumns: deckColumns,
                     gap: `${deckGap}px`,
                   } as React.CSSProperties}
                 >
@@ -2023,13 +2037,29 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     );
                   }) : groups.length > 0 ? (
                     <>
-                      {groups.map(group => (
-                        <div key={group.id} className="min-w-0" style={groupCardFlexItemStyle}>
+                      <div className="col-span-full flex justify-end">
+                        <Select
+                          aria-label="小组排序"
+                          value={groupSort}
+                          options={GROUP_SORT_OPTIONS}
+                          onChange={setGroupSort}
+                          disabled={isMultiSelect}
+                          showSearch={false}
+                          size="mini"
+                          autoWidth
+                          bordered={false}
+                          renderFormat={option => <span className={isMultiSelect ? undefined : 'text-slate-600'}>{option?.children}</span>}
+                          triggerProps={{ autoAlignPopupWidth: false, position: 'br' }}
+                          className="classroom-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                        />
+                      </div>
+                      {displayedGroups.map(group => (
+                        <div key={group.id} className="min-w-0">
                           <GroupCard
                             group={group}
                             memberNames={getGroupMemberNames(group)}
                             performance={getGroupPerformance(group.id)}
-                            displaySettings={groupCardDisplaySettings}
+                            displaySettings={isMultiSelect ? HIDDEN_GROUP_CARD_DISPLAY_STATE : groupCardDisplaySettings}
                             layout={classroomDisplay.groupCard}
                             selected={selectedIds.includes(group.id)}
                             isSelectable={isMultiSelect}
@@ -2042,8 +2072,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                           <button
                             type="button"
                             onClick={startAddGroup}
-                            className="classroom-control flex h-auto items-center justify-center gap-2 border-2 border-dashed border-slate-300 bg-white/70 font-bold text-blue-600 transition hover:border-blue-400 hover:bg-blue-50"
-                            style={{ ...groupCardFlexItemStyle, height: classroomDisplay.groupCard.fullHeight, fontSize: classroomDisplay.groupCard.titleFontSize - 3 }}
+                            className="classroom-control flex h-auto w-full items-center justify-center gap-2 border-2 border-dashed border-slate-300 bg-white/70 font-bold text-blue-600 transition hover:border-blue-400 hover:bg-blue-50"
+                            style={{ height: classroomDisplay.groupCard.fullHeight, fontSize: classroomDisplay.groupCard.titleFontSize - 3 }}
                           >
                             <UserPlus size={classroomDisplay.groupCard.titleFontSize + 1} />添加小组
                           </button>
@@ -2057,8 +2087,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                           <Users size={classroomDisplay.modal.iconSize + 4} strokeWidth={2.2} />
                         </div>
                         <h3 className="mt-5 font-bold text-slate-700" style={{ fontSize: classroomDisplay.modal.titleFontSize }}>还没有分组</h3>
-                        {isActiveGroupPlanOwnedByCurrentTeacher && (
-                          <Button type="primary" className="classroom-control mt-5" icon={<Plus size={classroomDisplay.modal.buttonFontSize + 1} />} onClick={startAddGroup} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>开始分组</Button>
+                        {(isFirstGroupPlan || isActiveGroupPlanOwnedByCurrentTeacher) && (
+                          <Button type="primary" className="classroom-control mt-5" icon={<Plus size={classroomDisplay.modal.buttonFontSize + 1} />} onClick={isFirstGroupPlan ? openCreateGroupPlan : startAddGroup} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>开始分组</Button>
                         )}
                       </div>
                     </div>
@@ -2223,30 +2253,40 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                   </PreviewSegmentTrack>
                 </div>
               )}
-              <div className="space-y-5">
+              {viewMode === 'group' ? (
+                <div className="divide-y divide-slate-200/70 rounded-lg border border-slate-100 bg-slate-50/60 px-4" role="group" aria-label="小组卡片展示设置">
+                  {([
+                    ['showNetScore', '显示总分'],
+                    ['showPraise', '显示表扬'],
+                    ['showCriticism', '显示待改进'],
+                  ] as const).map(([key, label]) => (
+                    <div key={key} className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
+                      <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>{label}</span>
+                      <Switch aria-label={label} checked={groupCardDisplaySettings[key]} onChange={checked => updateGroupCardDisplaySettings({ [key]: checked })} />
+                    </div>
+                  ))}
+                </div>
+              ) : <div className="space-y-5">
                 <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
                   <div className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
-                    <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>{viewMode === 'student' ? '显示总分' : '显示等级'}</span>
+                    <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>显示总分</span>
                     <Switch
-                      checked={activeCardDisplaySettings.showLevel}
-                      onChange={showLevel => updateActiveCardDisplaySettings({ showLevel })}
-                      aria-label={viewMode === 'group' ? '显示小组等级' : '显示学生总分'}
+                      checked={studentCardDisplaySettings.showLevel}
+                      onChange={showLevel => updateStudentCardDisplaySettings({ showLevel })}
+                      aria-label="显示学生总分"
                     />
                   </div>
-                  {activeCardDisplaySettings.showLevel && (
+                  {studentCardDisplaySettings.showLevel && (
                     <div className="border-t border-slate-200/70 pb-4 pt-3">
-                      <div className="mb-2 font-bold text-slate-500" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>{viewMode === 'student' ? '显示方式' : '等级形式'}</div>
-                      <PreviewSegmentTrack count={viewMode === 'student' && studentCardView !== 'pet' ? 3 : 2} index={viewMode === 'student' && studentCardView === 'pet' ? (activeCardDisplaySettings.levelForm === 'scoreWithBase' ? 1 : 0) : activeCardDisplaySettings.levelForm === 'icon' ? 0 : activeCardDisplaySettings.levelForm === 'score' ? 1 : 2} className={`classroom-segment-track grid ${viewMode === 'student' && studentCardView !== 'pet' ? 'grid-cols-3' : 'grid-cols-2'} bg-slate-200/70 p-1`} role="group" aria-label={viewMode === 'student' ? '显示方式' : '等级展示形式'}>
-                        {(viewMode === 'student' ? STUDENT_TOTAL_DISPLAY_OPTIONS.filter(item => studentCardView !== 'pet' || item.value !== 'icon') : [
-                          { value: 'icon' as const, label: '图标' },
-                          { value: 'score' as const, label: '分值' },
-                        ]).map(item => (
+                      <div className="mb-2 font-bold text-slate-500" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>显示方式</div>
+                      <PreviewSegmentTrack count={studentTotalDisplayOptions.length} index={studentTotalDisplayOptions.findIndex(item => item.value === studentTotalDisplayForm)} className={`classroom-segment-track grid ${studentCardView === 'pet' ? 'grid-cols-2' : 'grid-cols-3'} bg-slate-200/70 p-1`} role="group" aria-label="显示方式">
+                        {studentTotalDisplayOptions.map(item => (
                           <button
                             key={item.value}
                             type="button"
-                            aria-pressed={(activeCardDisplaySettings.levelForm === item.value || (viewMode === 'student' && studentCardView === 'pet' && activeCardDisplaySettings.levelForm === 'icon' && item.value === 'score'))}
-                            onClick={() => updateActiveCardDisplaySettings({ levelForm: item.value })}
-                            className={`classroom-segment-option whitespace-nowrap px-3 font-bold transition-colors ${(activeCardDisplaySettings.levelForm === item.value || (viewMode === 'student' && studentCardView === 'pet' && activeCardDisplaySettings.levelForm === 'icon' && item.value === 'score')) ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                            aria-pressed={studentTotalDisplayForm === item.value}
+                            onClick={() => updateStudentCardDisplaySettings({ levelForm: item.value })}
+                            className={`classroom-segment-option whitespace-nowrap px-3 font-bold transition-colors ${studentTotalDisplayForm === item.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
                             style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.moreActions.bodyFontSize }}
                           >
                             {item.label}
@@ -2256,19 +2296,19 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     </div>
                   )}
                 </div>
-                {(viewMode === 'group' || studentCardView === 'student-info') && <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
+                {studentCardView === 'student-info' && <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
                   <div className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
                     <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>显示表扬/待改进</span>
                     <Switch
-                      checked={activeCardDisplaySettings.showEvaluation}
-                      onChange={showEvaluation => updateActiveCardDisplaySettings({ showEvaluation })}
-                      aria-label={viewMode === 'group' ? '显示小组表扬/待改进' : '显示学生表扬/待改进'}
+                      checked={studentCardDisplaySettings.showEvaluation}
+                      onChange={showEvaluation => updateStudentCardDisplaySettings({ showEvaluation })}
+                      aria-label="显示学生表扬/待改进"
                     />
                   </div>
-                  {activeCardDisplaySettings.showEvaluation && (
+                  {studentCardDisplaySettings.showEvaluation && (
                     <div className="border-t border-slate-200/70 pb-4 pt-3">
                       <div className="mb-2 font-bold text-slate-500" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>显示内容</div>
-                      <PreviewSegmentTrack count={3} index={activeCardContentMode === 'all' ? 0 : activeCardContentMode === 'praise' ? 1 : 2} className="classroom-segment-track grid grid-cols-3 bg-slate-200/70 p-1" role="group" aria-label="表扬/待改进显示内容">
+                      <PreviewSegmentTrack count={3} index={studentCardContentMode === 'all' ? 0 : studentCardContentMode === 'praise' ? 1 : 2} className="classroom-segment-track grid grid-cols-3 bg-slate-200/70 p-1" role="group" aria-label="表扬/待改进显示内容">
                         {[
                           { value: 'all' as const, label: '全部' },
                           { value: 'praise' as const, label: '表扬' },
@@ -2277,12 +2317,12 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                           <button
                             key={item.value}
                             type="button"
-                            aria-pressed={activeCardContentMode === item.value}
-                            onClick={() => updateActiveCardDisplaySettings({
+                            aria-pressed={studentCardContentMode === item.value}
+                            onClick={() => updateStudentCardDisplaySettings({
                               showPraise: item.value === 'all' || item.value === 'praise',
                               showCriticism: item.value === 'all' || item.value === 'criticism',
                             })}
-                            className={`classroom-segment-option px-3 font-bold transition-colors ${activeCardContentMode === item.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                            className={`classroom-segment-option px-3 font-bold transition-colors ${studentCardContentMode === item.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
                             style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.moreActions.bodyFontSize }}
                           >
                             {item.label}
@@ -2292,7 +2332,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     </div>
                   )}
                 </div>}
-              </div>
+              </div>}
             </section>
           </div>
         </GroupDrawerBody>
@@ -2303,25 +2343,27 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         {petClaimError && <p role="alert" className="mt-3 text-rose-700">{petClaimError}</p>}
       </Modal>
       <Modal
-        title={<span style={{ fontSize: classroomDisplay.modal.titleFontSize }}>新建另一套分组</span>}
+        title={<span style={{ fontSize: classroomDisplay.modal.titleFontSize }}>{isFirstGroupPlan ? '开始分组' : '新建另一套分组'}</span>}
         visible={createPlanModalOpen}
         onCancel={() => setCreatePlanModalOpen(false)}
         onOk={startCreatePlanMembers}
         okText="选择学生"
         cancelText="取消"
-        okButtonProps={{ className: 'classroom-control', disabled: !newPlanName.trim() || !newPlanFirstGroupName.trim(), style: { height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize } }}
+        okButtonProps={{ className: 'classroom-control', disabled: (!isFirstGroupPlan && !newPlanName.trim()) || !newPlanFirstGroupName.trim(), style: { height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize } }}
         cancelButtonProps={{ className: 'classroom-control', style: { height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize } }}
         style={{ width: formModalWidth }}
         unmountOnExit
       >
         <div className="space-y-5 py-2">
+          {!isFirstGroupPlan && (
+            <label className="block">
+              <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>分组方案名称</span>
+              <Input value={newPlanName} onChange={setNewPlanName} maxLength={20} placeholder="例如：数学分组" className="classroom-display-input" style={classroomDisplayInputStyle} />
+            </label>
+          )}
           <label className="block">
-            <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>分组方案名称</span>
-                    <Input value={newPlanName} onChange={setNewPlanName} maxLength={20} placeholder="例如：数学分组" className="classroom-display-input" style={classroomDisplayInputStyle} />
-          </label>
-          <label className="block">
-            <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>第一个小组名称</span>
-                    <Input value={newPlanFirstGroupName} onChange={setNewPlanFirstGroupName} maxLength={20} placeholder="例如：数学1组" className="classroom-display-input" style={classroomDisplayInputStyle} />
+            <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>{isFirstGroupPlan ? '小组名称' : '第一个小组名称'}</span>
+            <Input value={newPlanFirstGroupName} onChange={setNewPlanFirstGroupName} maxLength={20} placeholder={isFirstGroupPlan ? '例如：语文1组' : '例如：数学1组'} className="classroom-display-input" style={classroomDisplayInputStyle} />
           </label>
         </div>
       </Modal>
@@ -2362,6 +2404,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       <Modal
         title={<span style={{ fontSize: classroomDisplay.modal.titleFontSize }}>{`解散“${groups.find(group => group.id === dissolveGroupTargetId)?.name || ''}”？`}</span>}
         visible={Boolean(dissolveGroupTargetId)}
+        wrapStyle={{ zIndex: 10020 }}
+        maskStyle={{ zIndex: 10020 }}
         onCancel={() => setDissolveGroupTargetId(null)}
         onOk={confirmDissolveGroup}
         okText="确认解散"
@@ -2379,22 +2423,23 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         zIndex={10010}
         bodyStyle={{ padding: 0 }}
         visible={Boolean(groupDrawerMode)}
-        title={<span style={{ fontSize: classroomDisplay.moreActions.titleFontSize }}>{groupDrawerMode === 'adjust'
+        title={groupDrawerMode === 'view' && groupDrawerTarget ? (
+          <span className="flex min-w-0 items-center gap-3" style={{ fontSize: classroomDisplay.moreActions.titleFontSize }}>
+            <img src={getStudentGroupAvatarOption(groupDrawerTarget.avatarKey).src} alt="" className="shrink-0 rounded-md object-cover" style={{ width: classroomDisplay.modal.iconSize, height: classroomDisplay.modal.iconSize }} />
+            <span className="truncate">{groupDrawerTarget.name}</span>
+          </span>
+        ) : <span style={{ fontSize: classroomDisplay.moreActions.titleFontSize }}>{groupDrawerMode === 'adjust'
           ? '调整学生'
           : groupDrawerMode === 'settings'
             ? '小组设置'
-            : groupDrawerMode === 'create-members'
-              ? (groupEditorDraft?.mode === 'new-plan' ? '选择第一个小组的学生' : '添加小组')
-              : '小组详情'}</span>}
+            : groupDrawerMode === 'create-name'
+              ? (groups.length === 0 ? '开始分组' : '添加小组')
+              : '选择学生'}</span>}
         onCancel={closeGroupDrawer}
         unmountOnExit
         footer={groupDrawerMode === 'view' ? (
-          <div className="flex w-full items-center justify-between">
-            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => setSelectedGroupMemberIds(current => current.length === groupDrawerTarget?.memberIds.length ? [] : [...(groupDrawerTarget?.memberIds || [])])}>
-              {selectedGroupMemberIds.length === groupDrawerTarget?.memberIds.length ? '取消全选' : '全选成员'}
-            </Button>
+          <div className="flex w-full flex-wrap items-center justify-end gap-3">
             <Button className="classroom-control"
-              type="primary"
               disabled={selectedGroupMemberIds.length === 0}
               style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}
               onClick={() => {
@@ -2409,21 +2454,32 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                 setIsManagerMode(false);
               }}
             >评价所选成员（{selectedGroupMemberIds.length}）</Button>
+            <Button className="classroom-control" type="primary" disabled={!groupDrawerTarget?.memberIds.length} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => groupDrawerTarget && evaluateGroup(groupDrawerTarget)}>评价本组</Button>
           </div>
         ) : groupDrawerMode === 'adjust' ? (
           <div className="flex w-full justify-end gap-3">
             <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => setGroupDrawerMode('view')}>取消</Button>
-            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" onClick={saveAdjustedGroupMembers}>保存（{groupDraftMemberIds.size}人）</Button>
+            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" onClick={saveAdjustedGroupMembers}>保存（{groupDraftMemberIds.size}人{groupMoveNotice && `，含移动${groupMoveNotice.count}人`}）</Button>
           </div>
         ) : groupDrawerMode === 'settings' ? (
-          <div className="flex w-full justify-end gap-3">
+          <div className="flex w-full flex-wrap items-center justify-end gap-3">
+            {groupDrawerTarget && isActiveGroupPlanOwnedByCurrentTeacher && (
+              <Button className="classroom-control mr-auto" type="text" status="danger" onClick={() => setDissolveGroupTargetId(groupDrawerTarget.id)} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>解散小组</Button>
+            )}
             <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => setGroupDrawerMode('view')}>取消</Button>
             <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" disabled={!groupDraftName.trim()} onClick={saveGroupSettings}>保存</Button>
           </div>
-        ) : (
+        ) : groupDrawerMode === 'create-name' ? (
           <div className="flex w-full justify-end gap-3">
             <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={closeGroupDrawer}>取消</Button>
-            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" disabled={!groupDraftName.trim() || groupDraftMemberIds.size === 0} onClick={finishGroupEditor}>完成（{groupDraftMemberIds.size}人）</Button>
+            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" disabled={!groupDraftName.trim()} onClick={() => setGroupDrawerMode('create-members')}>选择学生</Button>
+          </div>
+        ) : (
+          <div className="flex w-full justify-end gap-3">
+            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={groupEditorDraft?.mode === 'add-group' ? () => setGroupDrawerMode('create-name') : closeGroupDrawer}>
+              {groupEditorDraft?.mode === 'add-group' ? '上一步' : '取消'}
+            </Button>
+            <Button className="classroom-control" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} type="primary" disabled={!groupDraftName.trim() || groupDraftMemberIds.size === 0} onClick={finishGroupEditor}>完成（{groupDraftMemberIds.size}人{groupMoveNotice && `，含移动${groupMoveNotice.count}人`}）</Button>
           </div>
         )}
       >
@@ -2436,33 +2492,23 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </div>
           )}
           <div className="space-y-5">
-            <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
-              <img src={getStudentGroupAvatarOption(groupDrawerTarget.avatarKey).src} alt="" className="rounded-xl object-cover" style={{ width: classroomDisplay.groupCard.avatarSize, height: classroomDisplay.groupCard.avatarSize }} />
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate font-bold text-slate-800" style={{ fontSize: classroomDisplay.modal.titleFontSize }}>{groupDrawerTarget.name}</h3>
-                <p className="mt-1 font-medium text-slate-400" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>{groupDrawerTarget.memberIds.length}名学生</p>
-              </div>
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>组内学生（{groupDrawerTarget.memberIds.length}人）</h4>
+              <div className="flex flex-wrap items-center gap-1">
+                {groupDrawerTarget.memberIds.length > 0 && (
+                  <Button className="classroom-control" type="text" style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => setSelectedGroupMemberIds(current => current.length === groupDrawerTarget.memberIds.length ? [] : [...groupDrawerTarget.memberIds])}>
+                    {selectedGroupMemberIds.length === groupDrawerTarget.memberIds.length ? '取消全选' : '全选成员'}
+                  </Button>
+                )}
                 {isActiveGroupPlanOwnedByCurrentTeacher && (
                   <>
-                    <Button className="classroom-control" type="text" onClick={startEditGroupSettings} style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.modal.buttonFontSize }}>
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Pencil size={classroomDisplay.modal.iconSize - 6} />编辑</span>
-                    </Button>
-                    <Button className="classroom-control" type="text" status="danger" onClick={() => setDissolveGroupTargetId(groupDrawerTarget.id)} style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.modal.buttonFontSize }}>
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Trash2 size={classroomDisplay.modal.iconSize - 6} />解散</span>
-                    </Button>
+                    <Button className="classroom-control" type="text" onClick={startAdjustGroupMembers} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>调整成员</Button>
+                    <Button className="classroom-control" type="text" onClick={startEditGroupSettings} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}>编辑小组</Button>
                   </>
                 )}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <h4 className="font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>组内学生</h4>
-              {isActiveGroupPlanOwnedByCurrentTeacher && (
-                <Button className="classroom-control" type="text" onClick={startAdjustGroupMembers} style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.modal.buttonFontSize }}>
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><UserPlus size={classroomDisplay.modal.iconSize - 6} />调整学生</span>
-                </Button>
-              )}
-            </div>
+            {groupDrawerTarget.memberIds.length === 0 && <p className="py-8 text-center text-slate-500" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>暂无学生</p>}
             <div
               className="grid justify-start gap-4"
               style={{
@@ -2493,6 +2539,15 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
           </GroupDrawerBody>
         )}
 
+        {groupDrawerMode === 'create-name' && (
+          <GroupDrawerBody layout={classroomDisplay}>
+            <label className="block">
+              <span className="mb-3 block font-bold text-slate-700" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>小组名称</span>
+              <Input value={groupDraftName} onChange={setGroupDraftName} maxLength={20} placeholder="例如：语文1组" className="classroom-display-input" style={classroomDisplayInputStyle} />
+            </label>
+          </GroupDrawerBody>
+        )}
+
         {(groupDrawerMode === 'adjust' || groupDrawerMode === 'create-members') && (
           <GroupDrawerBody layout={classroomDisplay}>
           {groupMoveNotice && (
@@ -2511,17 +2566,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </div>
           )}
           <div>
-            {groupDrawerMode === 'create-members' && (
-              <section className="border-b border-slate-100 pb-5">
-                <h3 className="mb-3 font-bold text-slate-700" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>小组名称</h3>
-                <Input value={groupDraftName} onChange={setGroupDraftName} maxLength={20} placeholder="例如：语文1组" className="classroom-display-input" style={classroomDisplayInputStyle} />
-              </section>
-            )}
-            <section className={groupDrawerMode === 'create-members' ? 'pt-5' : ''}>
-                <div className="mb-3 flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.modal.buttonHeight - 8 }}>
-                <h3 className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>选择学生</h3>
-                <span className="font-medium tabular-nums text-blue-600" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>已选 {groupDraftMemberIds.size} 人</span>
-              </div>
+            <section>
               <Input.Search value={groupMemberSearch} onChange={setGroupMemberSearch} allowClear placeholder="搜索姓名、学号" className="classroom-display-input w-full" style={classroomDisplayInputStyle} />
               {groupEditorDraft?.mode !== 'new-plan' && (
                 <div className="mt-3 flex items-center justify-between border-b border-slate-100 pb-3 font-medium text-slate-600" style={{ minHeight: classroomDisplay.modal.buttonHeight - 4, fontSize: classroomDisplay.modal.bodyFontSize }}>
@@ -2585,6 +2630,10 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </div>
           )}
           <div className="space-y-6">
+            <label className="block">
+              <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>小组名称</span>
+              <Input value={groupDraftName} onChange={setGroupDraftName} maxLength={20} className="classroom-display-input" style={classroomDisplayInputStyle} />
+            </label>
             <section>
               <h3 className="mb-3 font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>小组头像</h3>
               <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${classroomDisplay.modal.avatarOptionMinWidth}px, 1fr))` }}>
@@ -2606,10 +2655,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                 })}
               </div>
             </section>
-            <label className="block">
-              <span className="mb-2 block font-bold text-slate-600" style={{ fontSize: classroomDisplay.modal.labelFontSize }}>小组名称</span>
-              <Input value={groupDraftName} onChange={setGroupDraftName} maxLength={20} className="classroom-display-input" style={classroomDisplayInputStyle} />
-            </label>
           </div>
           </GroupDrawerBody>
         )}
