@@ -5,12 +5,13 @@ import { ScreenHeaderArtwork } from '../screen-navigation/ScreenHeaderArtwork';
 import { useScreenCanvasLayout } from '../screen-navigation/useScreenCanvasLayout';
 import { useSchoolBasicInfo } from '../useSchoolBasicInfo';
 import { HonorRankBoard } from './HonorRankBoard';
-import { createHonorStagePages, getHonorGradeGrid, type HonorSnapshot } from './studentHonorModel';
+import { createHonorStagePages, getHonorGradeGrid, type HonorScoreMode, type HonorSnapshot } from './studentHonorModel';
 
 const STUDENT_HONOR_TITLE = '学生成长荣誉榜';
+const HONOR_SCORE_LABELS = { total: '总分', net: '净得分' };
 
-export function StudentHonorContent({ snapshot }: { snapshot: HonorSnapshot }) {
-  const pages = useMemo(() => createHonorStagePages(snapshot), [snapshot]);
+export function StudentHonorContent({ snapshot, scoreMode = 'total' }: { snapshot: HonorSnapshot; scoreMode?: HonorScoreMode }) {
+  const pages = useMemo(() => createHonorStagePages(snapshot, scoreMode), [snapshot, scoreMode]);
   const [pageIndex, setPageIndex] = useState(0);
   const activeIndex = pageIndex % Math.max(pages.length, 1);
   const page = pages[activeIndex];
@@ -34,7 +35,7 @@ export function StudentHonorContent({ snapshot }: { snapshot: HonorSnapshot }) {
   const { columns, rows, dense } = getHonorGradeGrid(boards.length);
   return <div className="honor-board">
     {boards.length ? <main className="honor-grade-grid" data-swipe={canSwitch || undefined}
-      aria-label={page?.stage === 'secondary' ? '初高中学生总分榜' : '各年级学生总分榜'}
+      aria-label={`${page?.stage === 'secondary' ? '初高中' : '各年级'}学生${HONOR_SCORE_LABELS[scoreMode]}榜`}
       data-grade-count={boards.length} data-density={dense ? 'dense' : 'comfortable'}
       style={{ '--honor-grade-columns': columns, '--honor-grade-rows': rows } as CSSProperties}
       onTouchStart={event => {
@@ -49,7 +50,8 @@ export function StudentHonorContent({ snapshot }: { snapshot: HonorSnapshot }) {
         const touch = event.changedTouches[0];
         const dx = touch.clientX - start.x;
         if (Math.abs(dx) < 45 || Math.abs(dx) <= Math.abs(touch.clientY - start.y) * 1.5) return;
-        stepPage(dx < 0 ? 1 : -1);
+        const direction = dx < 0 ? 1 : -1;
+        setPageIndex(index => (index + direction + pages.length) % pages.length);
       }}>
       {boards.map(board => <HonorRankBoard key={board.id} board={board} />)}
     </main> : <main className="honor-empty">暂无年级学生数据</main>}
@@ -66,7 +68,11 @@ const honorDate = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', 
 const honorClock = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const honorWeekday = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' });
 
-function HonorHeader({ schoolName }: { schoolName: string }) {
+function HonorHeader({ schoolName, scoreMode, onScoreModeChange }: {
+  schoolName: string;
+  scoreMode: HonorScoreMode;
+  onScoreModeChange: (mode: HonorScoreMode) => void;
+}) {
   const school = useSchoolBasicInfo('school-star', schoolName);
   const title = `${school.displayName}${STUDENT_HONOR_TITLE}`;
   const [fullscreen, setFullscreen] = useState(false);
@@ -106,6 +112,13 @@ function HonorHeader({ schoolName }: { schoolName: string }) {
     <ScreenHeaderArtwork />
     <div className="honor-school">
       {school.logoUrl && failedLogo !== school.logoUrl && <img src={school.logoUrl} alt="" onError={() => setFailedLogo(school.logoUrl)} />}
+      <div className="honor-score-mode" role="radiogroup" aria-label="计分方式">
+        {(['total', 'net'] as const).map(mode => <label key={mode}>
+          <input type="radio" name="honor-score-mode" value={mode} checked={scoreMode === mode}
+            onChange={() => onScoreModeChange(mode)} />
+          <span>{HONOR_SCORE_LABELS[mode]}</span>
+        </label>)}
+      </div>
     </div>
     <div className="honor-title"><h1 title={title}><span className="honor-school-name">{school.displayName}</span><span className="honor-title-name">{STUDENT_HONOR_TITLE}</span></h1></div>
     <div className="honor-header-right">
@@ -119,6 +132,7 @@ function HonorHeader({ schoolName }: { schoolName: string }) {
 export default function StudentHonorScreen() {
   const { viewportRef, scale, canvasWidth, canvasHeight } = useScreenCanvasLayout();
   const [snapshot, setSnapshot] = useState<HonorSnapshot | null>(null);
+  const [scoreMode, setScoreMode] = useState<HonorScoreMode>('total');
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -129,8 +143,8 @@ export default function StudentHonorScreen() {
   }, [revision]);
   return <div ref={viewportRef} className="honor-viewport">
     <div className="honor-screen" style={{ width: canvasWidth, height: canvasHeight, zoom: scale || 1, visibility: scale > 0 ? 'visible' : 'hidden', '--honor-touch-target': `${Math.max(64, 56 / (scale || 1))}px` } as CSSProperties}>
-      <HonorHeader schoolName={snapshot?.schoolName ?? '星河实验学校'} />
-      {snapshot ? <StudentHonorContent snapshot={snapshot} />
+      <HonorHeader schoolName={snapshot?.schoolName ?? '星河实验学校'} scoreMode={scoreMode} onScoreModeChange={setScoreMode} />
+      {snapshot ? <StudentHonorContent snapshot={snapshot} scoreMode={scoreMode} />
         : <main className="honor-loading" role="status">{error ? <><p>荣誉榜暂时未能加载</p><button type="button" onClick={() => setRevision(value => value + 1)}><RefreshCw size={22} />重新加载</button></> : <p>正在准备荣誉榜…</p>}</main>}
     </div>
   </div>;

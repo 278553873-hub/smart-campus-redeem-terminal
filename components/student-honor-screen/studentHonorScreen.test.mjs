@@ -62,6 +62,29 @@ try {
       const checked = createHonorGradeBoards(selectGrowthSnapshot(fixture));
       assert.deepEqual(checked[0].rows.map(row => [row.score,row.rank,row.tied]), [[306,1,true],[306,1,true],[81,3,false]], '保留真实分数与并列，不转换百分制，不将其他年级混入');
       assert.equal(checked[1].rows[0].score,999);
+
+      const scoreSnapshot = {
+        ...selectGrowthSnapshot(fixture),
+        studentScores: [
+          [people[0], 2, 0],
+          [{ ...people[1], id: 'b' }, 0, 7],
+          [{ ...people[2], id: 'c' }, -3, 10],
+          [people[3], -11, 10],
+          [student('己', 'g1'), -10, 10],
+          [student('庚', 'g1'), 0.01, 0],
+          [people[4], 0.1 + 0.2 - 0.3, 0],
+        ].map(([student, total, baseScore]) => ({ student, total, baseScore, dimensions: {} })),
+      };
+      const scoreRows = mode => createHonorStagePages(scoreSnapshot, mode)[0].boards.map(board => board.rows.map(row => [row.student.id, row.score, row.rank]));
+      assert.deepEqual(scoreRows('total'), [[['b',7,1],['c',7,1],['甲',2,3],['庚',0.01,4]], []], '总分按基础分加净得分筛选和排名');
+      assert.deepEqual(scoreRows('net'), [[['甲',2,1],['庚',0.01,2]], []], '净得分按正分重新排名');
+      for (const [mode, label, visible] of [['total','总分',4],['net','净得分',2]]) {
+        const rendered = renderToStaticMarkup(<StudentHonorContent snapshot={scoreSnapshot} scoreMode={mode} />);
+        assert.ok(rendered.includes('各年级学生'+label+'榜'));
+        assert.equal((rendered.match(/class="honor-student-name"/g) || []).length, visible);
+        assert.ok(rendered.includes('>0.01<') && rendered.includes('这个年级还没有上榜同学'));
+        assert.ok(!rendered.includes('>丁<') && !rendered.includes('>己<') && !rendered.includes('>戊<'));
+      }
       const tieHtml = renderToStaticMarkup(<HonorRankBoard board={checked[0]} />);
       assert.equal((tieHtml.match(/src="[^"]*avatar-frame-1\.png"/g)||[]).length,2,'并列第一使用相同的第一名头像框');
       assert.equal((tieHtml.match(/class="honor-student-class"/g)||[]).length,3,'前三名的班级直接展示，不依赖鼠标提示');
@@ -119,9 +142,28 @@ try {
       }
       const teacherSnapshot = await loadStudentHonor();
       const teacherStudents = new Map(MOCK_CLASSES.flatMap(item => GET_MOCK_STUDENTS_FOR_CLASS(item.id)).map(student => [student.id, student]));
-      const stagePages = createHonorStagePages(teacherSnapshot);
+      const stagePages = createHonorStagePages(teacherSnapshot, 'net');
+      const totalPages = createHonorStagePages(teacherSnapshot);
       assert.deepEqual(stagePages.map(page => [page.stage, page.boards.length]), [['primary', 6], ['secondary', 6]]);
-      assert.ok(stagePages.every(page => page.boards.every(board => board.rows.length === 10)));
+      assert.ok(totalPages.every(page => page.boards.every(board => board.rows.length === 10)));
+      const schoolBaseScore = 6 * 60;
+      assert.ok(teacherSnapshot.studentScores.every(entry => entry.baseScore === schoolBaseScore));
+      const rawScores = new Map(teacherSnapshot.studentScores.map(entry => [entry.student.id, entry.total]));
+      for (const page of totalPages) {
+        for (const row of page.boards.flatMap(board => board.rows)) {
+          assert.equal(row.score, rawScores.get(row.student.id) + schoolBaseScore);
+        }
+      }
+      const sixthGradeTotal = totalPages[0].boards.find(board => board.id === '六年级');
+      const sixthGradeNet = stagePages[0].boards.find(board => board.id === '六年级');
+      assert.deepEqual(sixthGradeTotal.rows.slice(7).map(row => row.score), [360, 356, 351]);
+      assert.deepEqual(sixthGradeNet.rows, sixthGradeTotal.rows
+        .filter(row => row.score > schoolBaseScore)
+        .map(row => ({ ...row, score: row.score - schoolBaseScore })));
+      const totalDemoHtml = renderToStaticMarkup(<HonorRankBoard board={sixthGradeTotal} />);
+      const netDemoHtml = renderToStaticMarkup(<HonorRankBoard board={sixthGradeNet} />);
+      assert.equal((totalDemoHtml.match(/class="honor-student-score"/g) || []).length, 10);
+      assert.equal((netDemoHtml.match(/class="honor-student-score"/g) || []).length, 7);
       for (const page of stagePages) {
         assert.ok(page.boards.some(board => new Set(board.rows.slice(0, 3).map(row => row.score)).size === 3));
         assert.ok(page.boards.every(board => new Set(board.rows.map(row => row.score)).size > 1));
@@ -156,12 +198,13 @@ try {
         assert.deepEqual(podiumLifts(podium), [19, 9.5, 0], '头像与学生信息随名次一同错落');
       }
       for (const board of teacherBoards) {
-        assert.equal(board.rows.length, 10);
+        assert.equal(board.rows.length, board.id === '六年级' ? 7 : 10);
         for (const row of board.rows) {
           const source = teacherStudents.get(row.student.id);
           assert.equal(source.status, 'active');
           assert.equal(row.student.displayName, source.name);
           assert.equal(getHonorStudentAvatar(row.student), source.avatar);
+          if (board.id === '六年级') continue;
           const base = getStudentLevelNetScore(
             createDemoStudentLevelEvaluationRecords(source, CURRENT_PRINCIPAL_TERM), 'term', CURRENT_PRINCIPAL_TERM,
           );
@@ -171,8 +214,11 @@ try {
       }
       const rootHtml = renderToStaticMarkup(<StudentHonorScreen />);
       assert.ok(rootHtml.includes('honor-school-name') && rootHtml.includes('honor-title-name">学生成长荣誉榜</span>') && rootHtml.includes('正在准备荣誉榜'),'独立入口可以正常渲染');
+      assert.ok(rootHtml.includes('role="radiogroup" aria-label="计分方式"'));
+      assert.match(rootHtml, /<input(?=[^>]*value="total")(?=[^>]*checked="")[^>]*><span>总分<\/span>/);
+      assert.match(rootHtml, /<input(?=[^>]*value="net")(?![^>]*checked="")[^>]*><span>净得分<\/span>/);
       assert.ok(!rootHtml.includes('榜单类型') && !html.includes('班级榜年级'));
-      console.log('学生成长荣誉榜检查通过：年级榜、班级前十名、分数更新、并列与空榜。');
+      console.log('学生成长荣誉榜检查通过：总分与净得分、正分筛选、并列、空榜和班级前十名。');
     ` },
     outfile: output, bundle: true, platform: 'node', format: 'esm', packages: 'external',
     loader: { '.css': 'empty', '.jpg': 'dataurl', '.jpeg': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' },

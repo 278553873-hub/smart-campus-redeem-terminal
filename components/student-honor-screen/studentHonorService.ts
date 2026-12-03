@@ -6,6 +6,8 @@ import { getMockClassSeed, getMockStudentNameAt } from '../../mobile-app/data/st
 import { getSystemStudentAvatar } from '../../mobile-app/assets/studentAvatarCatalog';
 import type { HonorSnapshot, HonorStage } from './studentHonorModel';
 
+const HONOR_DEMO_BASE_SCORE = 6 * 60; // 6 个一级指标，每项基础分 60 分。
+
 /** 教师端演示分只使用班内序号，同一序号会在各班重复。此处仅补齐大屏演示的班际差异。 */
 function getHonorDemoScore(student: Parameters<typeof createDemoStudentLevelEvaluationRecords>[0], classId: string) {
   const term = CURRENT_PRINCIPAL_TERM;
@@ -33,7 +35,7 @@ export async function loadStudentHonor(): Promise<HonorSnapshot> {
             gradeId, gradeName: grade.name, classId: classInfo.id,
             className: classInfo.classNumber ? `${classInfo.classNumber}班` : classInfo.name,
           },
-          total, dimensions: {},
+          total, baseScore: HONOR_DEMO_BASE_SCORE, dimensions: {},
         };
       });
   });
@@ -53,7 +55,8 @@ export async function loadStudentHonor(): Promise<HonorSnapshot> {
           const avatar = getSystemStudentAvatar(gender, getMockClassSeed(classId) * 31 + serial * 17);
           studentScores.push({
             student: { id, displayName, avatar, gradeId, gradeName, classId, className: `${classNumber}班` },
-            total: getHonorDemoScore({ id, studentNo: String(serial + 1) }, classId), dimensions: {},
+            total: getHonorDemoScore({ id, studentNo: String(serial + 1) }, classId),
+            baseScore: HONOR_DEMO_BASE_SCORE, dimensions: {},
           });
         }
       }
@@ -72,6 +75,13 @@ export async function loadStudentHonor(): Promise<HonorSnapshot> {
     const base = leaders[0].total + 1;
     leaders.forEach((item, index) => { item.total = base + offsets[index]; });
   }
+
+  // 六年级模拟正净分不足十人的情况，让零分和负分学生可在总分榜补足前十。
+  const sixthGradeNetScores = [32, 25, 19, 15, 10, 6, 2, 0, -4, -9];
+  studentScores
+    .filter(item => item.student.gradeId === '六年级')
+    .sort((a, b) => b.total - a.total || a.student.id.localeCompare(b.student.id))
+    .forEach((item, index) => { item.total = sixthGradeNetScores[index] ?? (-10 - index % 18); });
 
   return {
     stages,

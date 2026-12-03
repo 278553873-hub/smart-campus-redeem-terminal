@@ -2,22 +2,37 @@ import type { GrowthSnapshot } from '../student-growth-screen/studentGrowthModel
 import { selectGrowthRanking, type GrowthRankingRow } from '../student-growth-screen/studentGrowthRankingModel';
 
 export type HonorStage = 'primary' | 'middle' | 'high';
-export type HonorSnapshot = Pick<GrowthSnapshot, 'schoolName' | 'grades'> & Parameters<typeof selectGrowthRanking>[0] & { stages?: Record<string, HonorStage> };
+export type HonorScoreMode = 'total' | 'net';
+type HonorRankingInput = Parameters<typeof selectGrowthRanking>[0];
+// 共享排名输入的 total 存放原始学期净得分，基础分独立提供。
+type HonorStudentScore = HonorRankingInput['studentScores'][number] & { baseScore?: number };
+export type HonorSnapshot = Pick<GrowthSnapshot, 'schoolName' | 'grades'> & Pick<HonorRankingInput, 'dimensions'> & {
+  studentScores: HonorStudentScore[];
+  stages?: Record<string, HonorStage>;
+};
 
 export const HONOR_RANK_SIZE = 10;
 export interface HonorGradeBoard { id: string; name: string; rows: GrowthRankingRow[] }
 const HONOR_BOARDS_PER_PAGE = 6;
 
-/** 每个年级从完整名册按总分重新排名，不筛选已截取的全校榜单。 */
-export function createHonorGradeBoards(snapshot: HonorSnapshot): HonorGradeBoard[] {
+/** 从完整名册按当前分数筛选正分、排名并截取每个年级的前十名。 */
+export function createHonorGradeBoards(snapshot: HonorSnapshot, scoreMode: HonorScoreMode = 'total'): HonorGradeBoard[] {
+  const rankingInput = {
+    dimensions: snapshot.dimensions,
+    studentScores: snapshot.studentScores.map(item => {
+      const score = item.total + (scoreMode === 'total' ? (item.baseScore ?? 0) : 0);
+      // 评价分数支持两位小数，用同一精度判断零分和并列。
+      return { ...item, total: Math.round(score * 100) / 100 };
+    }),
+  };
   return snapshot.grades.map(grade => ({
     id: grade.id, name: grade.name,
-    rows: selectGrowthRanking(snapshot, 'total', grade.id, HONOR_RANK_SIZE),
+    rows: selectGrowthRanking(rankingInput, 'total', grade.id, HONOR_RANK_SIZE),
   }));
 }
 
 export const formatHonorRank = (rank: number) => String(rank).padStart(2, '0');
-export const formatHonorScore = (score: number) => score.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+export const formatHonorScore = (score: number) => score.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 /** 部分服务只返回“1班”，与年级名拼成“3年级1班”；已带年级时保持原样。 */
 export function getHonorStudentClassName(student: Pick<GrowthSnapshot['studentScores'][number]['student'], 'gradeName' | 'className'>) {
@@ -53,8 +68,8 @@ function splitHonorBoards(group: HonorGradeBoard[], stage: 'primary' | 'secondar
   }));
 }
 
-export function createHonorStagePages(snapshot: HonorSnapshot) {
-  const boards = createHonorGradeBoards(snapshot);
+export function createHonorStagePages(snapshot: HonorSnapshot, scoreMode: HonorScoreMode = 'total') {
+  const boards = createHonorGradeBoards(snapshot, scoreMode);
   const primaryBoards = boards.filter(board => (snapshot.stages?.[board.id] ?? 'primary') === 'primary');
   const secondaryBoards = boards.filter(board => snapshot.stages?.[board.id] === 'middle' || snapshot.stages?.[board.id] === 'high');
   return [...splitHonorBoards(primaryBoards, 'primary'), ...splitHonorBoards(secondaryBoards, 'secondary')];
