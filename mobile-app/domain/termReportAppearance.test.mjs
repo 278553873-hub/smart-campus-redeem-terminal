@@ -81,8 +81,12 @@ assert.equal(onlyPair.defaultCover.imageScale, 80, '迁移保留选中图片的�
 const onlyGirl = domain.simplifyReportAppearance({ ...paired, defaultCover: { ...paired.defaultCover, imageId: undefined, genderImages: { female: paired.defaultCover.genderImages.female } } });
 assert.equal(onlyGirl.defaultCover.imageId, 'girl');
 const empty = domain.simplifyReportAppearance({ ...createReportAppearance('学校'), enabled: true });
-assert.equal(empty.defaultCover.artwork, 'none');
-assert.equal(validateReportAppearance(empty), null, '允许仅背景和校徽的封面');
+assert.equal(empty.defaultCover.artwork, 'students', '未上传封面图时应回退平台默认学段插画');
+assert.equal(validateReportAppearance(empty), null, '未上传封面图但仅配置背景与校徽应合法');
+const legacyNone = domain.simplifyReportAppearance({ ...createReportAppearance('学校'), enabled: true, defaultCover: { ...createReportAppearance('学校').defaultCover, artwork: 'none' } });
+assert.equal(legacyNone.defaultCover.artwork, 'students', '旧版留空配置同样回退默认学段插画');
+const missingCustom = domain.simplifyReportAppearance({ ...createReportAppearance('学校'), enabled: true, defaultCover: { ...createReportAppearance('学校').defaultCover, artwork: 'custom', imageId: 'lost-id' } });
+assert.equal(missingCustom.defaultCover.artwork, 'students', '自定义图片丢失时回退默认学段插画');
 assert.deepEqual(domain.constrainCoverPlacement(200, -50, 80), { imageScale: 200, imageOffsetX: -50, imageOffsetY: 80 });
 assert.deepEqual(domain.constrainCoverPlacement(90, 5, -4), { imageScale: 90, imageOffsetX: 5, imageOffsetY: -4 });
 assert.ok(validateReportAppearance({ ...empty, defaultCover: { ...empty.defaultCover, imageOffsetX: 251 } }));

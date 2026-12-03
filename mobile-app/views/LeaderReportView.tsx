@@ -5,19 +5,23 @@ import type { EChartsCoreOption, EChartsType } from 'echarts/core';
 import {
     CalendarRange,
     ChevronRight,
-    ClipboardList,
-    Info,
     PencilLine,
-    UserCheck,
-    Users,
-    X,
 } from 'lucide-react';
 
 import {
     teacherBrandCssVariables,
-    teacherBrandSemantic,
-    teacherReportChartSemantic,
 } from '../styles/teacherMobileTokens';
+import {
+    leaderReportSkySheetVariables,
+    leaderReportSkyVariables,
+    leaderReportSunlitChartPalette,
+} from '../styles/teacherMobileYellowTheme';
+import {
+    buildEventDistributionDisplay,
+    resolveScoreBarAxis,
+    resolveScoreBarVisual,
+    SCORE_BAR_VISIBLE_ITEM_COUNT,
+} from '../domain/leaderReportCharts';
 import {
     getLeaderReportSnapshot,
     leaderReportPeriods,
@@ -37,10 +41,15 @@ import {
 import ReportDateRangeTabs from '../components/report/ReportDateRangeTabs';
 import TeacherUsageRankingSheet from '../components/report/TeacherUsageRankingSheet';
 import IndividualEvaluationRateHelp from '../components/report/IndividualEvaluationRateHelp';
+import CompactSegmentedControl from '../components/ui/CompactSegmentedControl';
+import MobileBottomSheet from '../components/ui/MobileBottomSheet';
+import MobilePressHelp from '../components/ui/MobilePressHelp';
 import MobileRankingBadge from '../components/ui/MobileRankingBadge';
 import MobilePageHeader from '../components/ui/MobilePageHeader';
+import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import TextSelectionControl from '../components/ui/TextSelectionControl';
 import { getTeacherClassDisplayName, getTeacherSchoolGradeOptions, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
+import './LeaderReportView.css';
 
 type RankingType = 'active' | 'low';
 type ReportTab = 'teacher' | 'event';
@@ -57,8 +66,17 @@ interface LeaderReportViewProps {
 
 type PercentageLevel = 'low' | 'medium' | 'high';
 
-const reportCardClassName = 'rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-[var(--tm-report-card-padding)] [box-shadow:var(--tm-shadow-card)]';
-const reportSectionActionClassName = '-my-2 flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-1.5 whitespace-nowrap text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]';
+const reportCardClassName = 'leader-report-card';
+const REPORT_CHART_FONT_FAMILY = '"PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif';
+const reportSectionActionClassName = '-my-2 -mr-1 flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-0.5 rounded-[var(--tm-radius-control-compact)] px-1 whitespace-nowrap text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-focus-ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]';
+const leaderReportRootStyle = {
+    ...teacherBrandCssVariables,
+    ...leaderReportSkyVariables,
+} as React.CSSProperties;
+const leaderReportSheetStyle = {
+    ...teacherBrandCssVariables,
+    ...leaderReportSkySheetVariables,
+} as React.CSSProperties;
 
 const ReportSectionAction = ({
     label,
@@ -93,7 +111,8 @@ const getPercentageLevel = (percent: number): PercentageLevel => (
     percent >= 80 ? 'high' : percent >= 60 ? 'medium' : 'low'
 );
 const getCoveragePercentageTone = (percent: number) => coveragePercentageToneMap[getPercentageLevel(percent)];
-const getCoverageChartColor = (percent: number) => teacherReportChartSemantic.percentage[getPercentageLevel(percent)].fill;
+const getCoverageChartColor = (percent: number) => leaderReportSunlitChartPalette.percentage[getPercentageLevel(percent)].fill;
+const getCoverageChartTextColor = (percent: number) => leaderReportSunlitChartPalette.percentage[getPercentageLevel(percent)].text;
 
 const reportTypeTabs: { value: ReportTab; label: string }[] = [
     { value: 'teacher', label: '教师使用情况' },
@@ -106,7 +125,7 @@ const leaderReportDateTabs: { value: LeaderReportPeriod; label: string }[] = [
 ];
 
 const getActivePeriodLabel = (period: LeaderReportPeriod, range: LeaderReportDateRange | null) => {
-    if (period === 'custom') return range ? `自定义 ${range.startDate} 至 ${range.endDate}` : '自定义';
+    if (period === 'custom') return range ? `${range.startDate} 至 ${range.endDate}` : '自定义';
     return leaderReportPeriods.find(item => item.key === period)?.label ?? '';
 };
 
@@ -187,7 +206,7 @@ const MetricUnit = ({
     percent,
     fraction,
     value,
-    icon: Icon,
+    unit,
     tone,
     animationKey,
 }: {
@@ -195,25 +214,34 @@ const MetricUnit = ({
     percent?: number;
     fraction?: string;
     value?: string;
-    icon: React.ElementType;
-    tone: 'brand' | 'secondary' | 'reward';
+    unit?: string;
+    tone: 'brand' | 'secondary' | 'reward' | 'data';
     animationKey?: string;
 }) => {
     const theme = {
         brand: {
-            icon: 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]',
-            bar: 'bg-[var(--tm-brand-primary)]',
-            track: 'bg-[var(--tm-brand-primary-soft)]',
+            tile: 'leader-report-overview-tile leader-report-overview-tile--gold',
+            dot: 'bg-[var(--tm-leader-overview-gold-dot)]',
+            bar: 'leader-report-metric-bar--gold',
+            track: 'bg-[var(--tm-leader-overview-gold-track)]',
         },
         secondary: {
-            icon: 'bg-[var(--tm-brand-secondary-soft)] text-[var(--tm-brand-secondary-strong)]',
-            bar: 'bg-[var(--tm-brand-secondary)]',
-            track: 'bg-[var(--tm-brand-secondary-soft)]',
+            tile: 'leader-report-overview-tile leader-report-overview-tile--sky',
+            dot: 'bg-[var(--tm-leader-overview-sky-dot)]',
+            bar: 'leader-report-metric-bar--sky',
+            track: 'bg-[var(--tm-leader-overview-sky-track)]',
         },
         reward: {
-            icon: 'bg-[var(--tm-brand-reward-soft)] text-[var(--tm-brand-reward-strong)]',
-            bar: 'bg-[var(--tm-brand-reward)]',
-            track: 'bg-[var(--tm-brand-reward-soft)]',
+            tile: '',
+            dot: 'bg-[var(--tm-leader-overview-gold-dot)]',
+            bar: 'leader-report-metric-bar--gold',
+            track: 'bg-[var(--tm-leader-overview-gold-track)]',
+        },
+        data: {
+            tile: '',
+            dot: 'bg-[var(--tm-leader-overview-sky-dot)]',
+            bar: 'leader-report-metric-bar--sky',
+            track: 'bg-[var(--tm-leader-overview-sky-track)]',
         },
     }[tone];
     const showProgress = percent !== undefined;
@@ -221,47 +249,60 @@ const MetricUnit = ({
     const displayedPercent = useAnimatedPercent(safePercent, 650, animationKey);
     const numberReplayKey = showProgress ? animationKey : `${animationKey ?? label}-value`;
 
-    return (
-        <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2">
-                <div className="truncate text-xs font-medium text-[var(--tm-text-secondary)]">{label}</div>
-                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${theme.icon}`}>
-                    <Icon className="h-4 w-4" />
-                </div>
-            </div>
-            <div className="mt-3">
-                <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
-                    <div className="tm-numeral text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">
-                        {showProgress ? `${displayedPercent}%` : <AnimatedNumber value={Number(value ?? 0)} replayKey={numberReplayKey} />}
-                    </div>
-                    {fraction && (
-                        <div className="pb-0.5 text-right text-xs font-semibold text-[var(--tm-text-secondary)]">
-                            <AnimatedFraction fraction={fraction} replayKey={`${animationKey ?? label}-fraction`} />
-                        </div>
+    if (!showProgress) {
+        return (
+            <div className="flex min-w-0 items-baseline justify-between gap-2 px-1">
+                <span className="truncate text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
+                    {label}
+                </span>
+                <span className="inline-flex shrink-0 items-baseline gap-0.5">
+                    <strong className="tm-numeral text-[20px] font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">
+                        <AnimatedNumber value={Number(value ?? 0)} replayKey={numberReplayKey} />
+                    </strong>
+                    {unit && (
+                        <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">{unit}</span>
                     )}
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <div className={theme.tile}>
+            <div className="flex items-center gap-1.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">
+                <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${theme.dot}`} />
+                <span className="whitespace-nowrap">{label}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-1 gap-y-0.5">
+                <div className="flex shrink-0 items-baseline gap-0.5">
+                    <strong className="tm-numeral text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">
+                        {displayedPercent}
+                    </strong>
+                    <span className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">%</span>
                 </div>
-                {showProgress && (
-                    <div className={`mt-3 h-1.5 overflow-hidden rounded-full ${theme.track}`} aria-label={`${label}进度${displayedPercent}%`}>
-                        <div className={`h-full rounded-full ${theme.bar}`} style={{ width: `${displayedPercent}%` }} />
-                    </div>
+                {fraction && (
+                    <span className="shrink-0 text-right text-[length:var(--tm-font-size-badge)] font-medium leading-none tabular-nums text-[var(--tm-text-tertiary)]">
+                        <AnimatedFraction fraction={fraction} replayKey={`${animationKey ?? label}-fraction`} />
+                    </span>
                 )}
+            </div>
+            <div className={`mt-2 h-1.5 overflow-hidden rounded-full ${theme.track}`} aria-label={`${label}进度${displayedPercent}%`}>
+                <div className={`h-full rounded-full ${theme.bar}`} style={{ width: `${displayedPercent}%` }} />
             </div>
         </div>
     );
 };
 
 const OverviewCard = ({ snapshot, animationKey }: { snapshot: LeaderReportSnapshot | null; animationKey: string }) => (
-    <section className={reportCardClassName}>
-        <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">数据总览</h2>
-        <div className="mt-[var(--tm-report-card-content-gap)] grid grid-cols-1 gap-[var(--tm-space-6)]">
-            <div className="grid grid-cols-2 gap-[var(--tm-space-6)]">
-                <MetricUnit label="使用教师" percent={snapshot?.summary.teacherPercent ?? 0} fraction={`${snapshot?.summary.activeTeachers ?? 0} / ${snapshot?.summary.totalTeachers ?? 0}`} icon={UserCheck} tone="brand" animationKey={`${animationKey}-teacher`} />
-                <MetricUnit label="覆盖学生" percent={snapshot?.summary.studentPercent ?? 0} fraction={`${snapshot?.summary.totalCoveredStudents ?? 0} / ${snapshot?.summary.totalStudents ?? 0}`} icon={Users} tone="secondary" animationKey={`${animationKey}-student`} />
-            </div>
-            <div className="grid grid-cols-2 gap-[var(--tm-space-6)]">
-                <MetricUnit label="评价次数" value={`${snapshot?.summary.totalRecords ?? 0}`} icon={ClipboardList} tone="reward" animationKey={`${animationKey}-records`} />
-                <MetricUnit label="评价条数" value={`${snapshot?.summary.totalEvaluationCount ?? 0}`} icon={ClipboardList} tone="secondary" animationKey={`${animationKey}-evaluation-count`} />
-            </div>
+    <section className={reportCardClassName} aria-label="数据总览">
+        <div className="grid grid-cols-2 gap-2.5">
+            <MetricUnit label="使用教师" percent={snapshot?.summary.teacherPercent ?? 0} fraction={`${snapshot?.summary.activeTeachers ?? 0} / ${snapshot?.summary.totalTeachers ?? 0}`} tone="brand" animationKey={`${animationKey}-teacher`} />
+            <MetricUnit label="覆盖学生" percent={snapshot?.summary.studentPercent ?? 0} fraction={`${snapshot?.summary.totalCoveredStudents ?? 0} / ${snapshot?.summary.totalStudents ?? 0}`} tone="secondary" animationKey={`${animationKey}-student`} />
+        </div>
+        <div className="leader-report-overview-footer gap-3">
+            <MetricUnit label="评价次数" value={`${snapshot?.summary.totalRecords ?? 0}`} unit="次" tone="reward" animationKey={`${animationKey}-records`} />
+            <span aria-hidden="true" className="leader-report-overview-divider" />
+            <MetricUnit label="评价条数" value={`${snapshot?.summary.totalEvaluationCount ?? 0}`} unit="条" tone="data" animationKey={`${animationKey}-evaluation-count`} />
         </div>
     </section>
 );
@@ -275,10 +316,10 @@ interface TeacherRowProps {
 const teacherUsageHeaderColumns = ['老师', '个评率', '评价次数', '评价条数'] as const;
 
 const TeacherUsageRankingHeader = () => (
-    <div className="mb-2 grid grid-cols-[minmax(0,1fr)_56px_52px_56px] items-center gap-2 px-3 text-[11px] font-semibold text-[var(--tm-text-secondary)]">
+    <div className="leader-report-table-head grid-cols-[minmax(0,1fr)_64px_52px_54px] gap-2">
         {teacherUsageHeaderColumns.map((label, index) => (
             <span key={label} className={index === 0 ? undefined : 'text-right'}>
-                {label === '个评率' ? <IndividualEvaluationRateHelp /> : label}
+                {label === '个评率' ? <IndividualEvaluationRateHelp themeVariables={leaderReportSheetStyle} /> : label}
             </span>
         ))}
     </div>
@@ -288,21 +329,32 @@ const TeacherRankBadge = ({ rank }: { rank?: number }) => {
     return rank ? <MobileRankingBadge rank={rank} size="compact" showOtherRanks={false} /> : null;
 };
 
+const getRankRowSurfaceClass = (rank?: number) => {
+    if (rank === 1) return 'leader-report-rank-row--gold';
+    if (rank === 2 || rank === 3) return 'leader-report-rank-row--podium';
+    return '';
+};
+
 const TeacherRow: React.FC<TeacherRowProps> = ({
     teacher,
     rank,
     showAward,
-}) => (
-    <div className="grid min-h-[48px] grid-cols-[minmax(0,1fr)_56px_52px_56px] items-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-xs">
-        <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[15px] font-medium text-[var(--tm-text-primary)]">{teacher.name}</span>
-            {showAward && <TeacherRankBadge rank={rank} />}
+}) => {
+    const podiumRank = showAward ? rank : undefined;
+    const isTopThree = Boolean(podiumRank && podiumRank <= 3);
+    const isFirst = podiumRank === 1;
+    return (
+        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(podiumRank)} grid grid-cols-[minmax(0,1fr)_64px_52px_54px] items-center gap-2`}>
+            <div className="flex min-w-0 items-center gap-1.5">
+                <span className={`truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)] ${isTopThree ? 'font-semibold' : 'font-medium'}`}>{teacher.name}</span>
+                {showAward && <TeacherRankBadge rank={rank} />}
+            </div>
+            <div className="tm-numeral text-right text-[14px] font-bold text-[var(--tm-text-secondary)]">{teacher.individualEvaluationRate ?? 0}%</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-primary)]'}`}>{teacher.records}</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-secondary)]'}`}>{teacher.evaluationCount}</div>
         </div>
-        <div className="text-right font-semibold text-[var(--tm-text-secondary)]">{teacher.individualEvaluationRate ?? 0}%</div>
-        <div className="text-right font-semibold text-[var(--tm-text-secondary)]">{teacher.records}</div>
-        <div className="text-right font-semibold text-[var(--tm-text-secondary)]">{teacher.evaluationCount}</div>
-    </div>
-);
+    );
+};
 
 const scoreSortTabs: { key: ScoreRankingSort; label: string }[] = [
     { key: 'plus', label: '表扬' },
@@ -328,14 +380,6 @@ const eventDistributionMetricLabelMap: Record<EventDistributionMetric, string> =
     total: '合计事件',
 };
 
-const indicatorGroupTabs: { key: IndicatorGroupFilter; label: string }[] = [
-    { key: 'virtue', label: '明礼' },
-    { key: 'wisdom', label: '求知' },
-    { key: 'fitness', label: '健体' },
-    { key: 'aesthetic', label: '尚美' },
-    { key: 'labor', label: '劳行' },
-];
-
 const indicatorLevelTabs: { key: IndicatorUsageLevel; label: string }[] = [
     { key: 'second', label: '二级指标' },
     { key: 'third', label: '三级指标' },
@@ -350,12 +394,6 @@ const fiveEducationScoreValueKeyMap: Record<ScoreRankingSort, FiveEducationChart
     plus: 'plusScore',
     minus: 'minusScore',
     net: 'netScore',
-};
-
-const fiveEducationScoreYAxisNameMap: Record<ScoreRankingSort, string> = {
-    plus: '表扬',
-    minus: '待改进',
-    net: '总分',
 };
 
 const formatPlusScore = (value: number) => `+${value}`;
@@ -506,8 +544,8 @@ const getIndicatorUsageItems = (
 
 const IndicatorUsageRow = ({ item }: { item: IndicatorUsageListItem }) => (
     <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2">
-        <div className="min-w-0 truncate text-[15px] font-semibold text-[var(--tm-text-primary)]">{item.path}</div>
-        <div className={`tm-numeral w-14 shrink-0 text-right text-xl font-black ${item.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{item.count}</div>
+        <div className="min-w-0 truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{item.path}</div>
+        <div className={`tm-numeral w-14 shrink-0 text-right text-[length:var(--tm-font-size-card-title)] font-bold ${item.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{item.count}</div>
     </div>
 );
 
@@ -525,34 +563,42 @@ const SegmentedTabs = <T extends string>({
     value,
     onChange,
     tabs,
+    ariaLabel = '切换维度',
+    fullWidth = false,
 }: {
     value: T;
     onChange: (value: T) => void;
     tabs: { key: T; label: string }[];
+    ariaLabel?: string;
+    fullWidth?: boolean;
 }) => (
-    <div className="flex rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-muted)] p-1">
-        {tabs.map(tab => (
-            <button
-                key={tab.key}
-                type="button"
-                onClick={() => onChange(tab.key)}
-                className={`min-h-[34px] rounded-[var(--tm-form-segment-active-radius)] px-3 text-sm font-semibold transition-all ${value === tab.key ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
-            >
-                {tab.label}
-            </button>
-        ))}
-    </div>
+    <CompactSegmentedControl
+        className="leader-report-seg-pill"
+        value={value}
+        items={tabs.map(tab => ({ value: tab.key, label: tab.label }))}
+        onChange={onChange}
+        ariaLabel={ariaLabel}
+        fullWidth={fullWidth}
+        sizing={fullWidth ? 'equal' : 'content'}
+        density="small"
+        shape="pill"
+        motion="sliding"
+    />
 );
 
 const ScoreSortTabs = ({
     value,
     onChange,
     tabs = scoreSortTabs,
+    ariaLabel = '赋分排序方式',
+    fullWidth = false,
 }: {
     value: ScoreRankingSort;
     onChange: (value: ScoreRankingSort) => void;
     tabs?: { key: ScoreRankingSort; label: string }[];
-}) => <SegmentedTabs value={value} onChange={onChange} tabs={tabs} />;
+    ariaLabel?: string;
+    fullWidth?: boolean;
+}) => <SegmentedTabs value={value} onChange={onChange} tabs={tabs} ariaLabel={ariaLabel} fullWidth={fullWidth} />;
 
 const EventDistributionTabs = ({
     value,
@@ -560,19 +606,22 @@ const EventDistributionTabs = ({
 }: {
     value: EventDistributionMetric;
     onChange: (value: EventDistributionMetric) => void;
-}) => <SegmentedTabs value={value} onChange={onChange} tabs={eventDistributionTabs} />;
+}) => <SegmentedTabs value={value} onChange={onChange} tabs={eventDistributionTabs} ariaLabel="五育事件分布维度" />;
 
-const TeacherScoreRow: React.FC<{ item: LeaderReportTeacherScoreSummary; rank?: number }> = ({ item, rank }) => (
-    <div className="grid min-h-[44px] grid-cols-[minmax(0,1.1fr)_56px_56px_64px] items-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-xs">
-        <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-[15px] font-medium text-[var(--tm-text-primary)]">{item.teacherName}</span>
-            <TeacherRankBadge rank={rank} />
+const TeacherScoreRow: React.FC<{ item: LeaderReportTeacherScoreSummary; rank?: number }> = ({ item, rank }) => {
+    const isTopThree = Boolean(rank && rank <= 3);
+    return (
+        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(rank)} grid grid-cols-[minmax(0,1.1fr)_54px_54px_60px] items-center gap-2`}>
+            <div className="flex min-w-0 items-center gap-1.5">
+                <span className={`truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)] ${isTopThree ? 'font-semibold' : 'font-medium'}`}>{item.teacherName}</span>
+                <TeacherRankBadge rank={rank} />
+            </div>
+            <div className="tm-numeral text-right text-[14px] font-bold text-[var(--tm-chart-positive-text)]">{formatPlusScore(item.plusScore)}</div>
+            <div className="tm-numeral text-right text-[14px] font-bold text-[var(--tm-chart-negative-text)]">{formatMinusScore(item.minusScore)}</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${netScoreTone(item.netScore)}`}>{formatNetScore(item.netScore)}</div>
         </div>
-        <div className="text-right font-semibold text-[var(--tm-chart-positive-text)]">{formatPlusScore(item.plusScore)}</div>
-        <div className="text-right font-semibold text-[var(--tm-chart-negative-text)]">{formatMinusScore(item.minusScore)}</div>
-        <div className={`text-right font-bold ${netScoreTone(item.netScore)}`}>{formatNetScore(item.netScore)}</div>
-    </div>
-);
+    );
+};
 
 const TeacherScoreRankingCard = ({
     items,
@@ -589,20 +638,20 @@ const TeacherScoreRankingCard = ({
 
     return (
         <section className={reportCardClassName}>
-            <div className="mb-[var(--tm-report-card-content-gap)] flex items-center justify-between gap-3">
-                <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">教师赋分排行榜</h2>
+            <div className="mb-1 flex items-center justify-between gap-3">
+                <h2 className="leader-report-section-title">教师赋分排行榜</h2>
                 <ReportSectionAction label="查看全部" onClick={onViewAll} />
             </div>
-            <div className="mb-3 flex items-center justify-between gap-3">
-                <ScoreSortTabs value={sort} onChange={onSortChange} />
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+                <ScoreSortTabs value={sort} onChange={onSortChange} ariaLabel="教师赋分排行榜排序" />
             </div>
-            <div className="mb-2 grid grid-cols-[minmax(0,1.1fr)_56px_56px_64px] gap-2 px-3 text-[11px] font-semibold text-[var(--tm-text-secondary)]">
+            <div className="leader-report-table-head grid-cols-[minmax(0,1.1fr)_54px_54px_60px] gap-2">
                 <span>老师</span>
                 <span className="text-right">表扬</span>
                 <span className="text-right">待改进</span>
                 <span className="text-right">总分</span>
             </div>
-            <div className="space-y-2.5">
+            <div className="leader-report-rank-list">
                 {visibleItems.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={sort === 'minus' ? undefined : index + 1} />)}
             </div>
         </section>
@@ -687,13 +736,8 @@ const getEvaluationRecordsAxis = (values: number[]) => {
     };
 };
 
-const fiveEducationColors: Record<LeaderReportFiveEducationStat['key'], string> = {
-    virtue: teacherReportChartSemantic.education.virtue,
-    wisdom: teacherReportChartSemantic.education.wisdom,
-    fitness: teacherReportChartSemantic.education.fitness,
-    aesthetic: teacherReportChartSemantic.education.aesthetic,
-    labor: teacherReportChartSemantic.education.labor,
-};
+const SCORE_BAR_ITEM_WIDTH = 52;
+const SCORE_BAR_AXIS_WIDTH = 42;
 
 const toZeroBarDatum = (datum: unknown) => {
     if (typeof datum === 'number') return 0;
@@ -768,14 +812,12 @@ const observeReportChartSize = (chart: EChartsType, element: HTMLElement) => {
 
 const FiveEducationBarChart = ({
     title,
-    yAxisName,
     valueKey,
     data,
     toolbar,
     animationKey,
 }: {
     title: string;
-    yAxisName: string;
     valueKey: FiveEducationChartValueKey;
     data: LeaderReportFiveEducationStat[];
     toolbar?: React.ReactNode;
@@ -831,27 +873,19 @@ const FiveEducationBarChart = ({
         };
         const values = data.map(getChartValue);
         const allowsNegativeValue = valueKey === 'score' || valueKey === 'netScore' || valueKey === 'minusScore';
-        const minValue = Math.min(0, ...values);
-        const maxValue = Math.max(0, ...values);
-        const axisStep = 10;
-        const paddedMinValue = minValue < 0 ? minValue - axisStep : minValue;
-        const axisMin = allowsNegativeValue
-            ? Math.floor(paddedMinValue / axisStep) * axisStep
-            : 0;
-        const axisMax = allowsNegativeValue
-            ? (maxValue === 0 && minValue < 0 ? 0 : Math.max(axisStep, Math.ceil(maxValue / axisStep) * axisStep))
-            : undefined;
+        const scoreAxis = resolveScoreBarAxis(values, allowsNegativeValue);
         const formatDisplayValue = (value: number | undefined) => {
             if (typeof value !== 'number') return '';
             return `${value}`;
         };
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
             animationEasingUpdate: 'cubicOut',
-            grid: { left: 34, right: 10, top: 36, bottom: 36, containLabel: false },
+            grid: { left: 32, right: 8, top: 28, bottom: 28, containLabel: false },
             tooltip: { show: false },
             xAxis: {
                 type: 'category',
@@ -859,48 +893,55 @@ const FiveEducationBarChart = ({
                 data: data.map(item => item.name),
                 axisLine: { show: false, onZero: false },
                 axisTick: { show: false },
-                axisLabel: { color: teacherBrandSemantic.textSecondary, fontSize: 11, fontWeight: 700, interval: 0, margin: 10, hideOverlap: false },
+                axisLabel: {
+                    color: leaderReportSunlitChartPalette.axisText,
+                    fontSize: 11,
+                    fontWeight: 500,
+                    interval: 0,
+                    margin: 10,
+                    hideOverlap: false,
+                    formatter: (label: string) => (label.length > 4 ? `${label.slice(0, 4)}…` : label),
+                },
             },
             yAxis: {
                 type: 'value',
-                name: yAxisName,
-                min: axisMin,
-                max: axisMax,
-                nameTextStyle: { color: teacherBrandSemantic.textSecondary, fontSize: 11, fontWeight: 700, align: 'left' },
-                axisLabel: { color: teacherBrandSemantic.textSecondary, fontSize: 10 },
+                min: scoreAxis.min,
+                max: scoreAxis.max,
+                interval: scoreAxis.interval,
+                axisLabel: { color: leaderReportSunlitChartPalette.axisText, fontSize: 10, fontWeight: 500, margin: 6 },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: teacherReportChartSemantic.grid, type: 'solid' } },
+                splitLine: { lineStyle: { color: leaderReportSunlitChartPalette.gridLine, type: 'dashed' } },
             },
             series: [
                 {
                     type: 'bar',
                     data: data.map(item => {
-                        const color = fiveEducationColors[item.key];
                         const value = getChartValue(item);
+                        const visual = resolveScoreBarVisual(valueKey, value);
                         return {
                             value,
                             label: {
                                 show: true,
                                 position: value < 0 ? 'bottom' : 'top',
                                 formatter: (params: { value?: number }) => formatDisplayValue(params.value),
-                                color: value < 0 ? teacherReportChartSemantic.negativeText : teacherBrandSemantic.textPrimary,
-                                fontSize: 12,
-                                fontWeight: 800,
+                                color: visual.labelColor,
+                                fontSize: 11,
+                                fontWeight: 700,
                                 valueAnimation: true,
                                 precision: 0,
-                                distance: 6,
+                                distance: 5,
                             },
                             itemStyle: {
                                 color: new echartsCore.graphic.LinearGradient(0, 0, 0, 1, [
-                                    { offset: 0, color },
-                                    { offset: 1, color: `${color}d9` },
+                                    { offset: 0, color: visual.startColor },
+                                    { offset: 1, color: visual.endColor },
                                 ]),
-                                borderRadius: value >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
+                                borderRadius: value >= 0 ? [9, 9, 3, 3] : [3, 3, 9, 9],
                             },
                         };
                     }),
-                    barWidth: 26,
+                    barWidth: 18,
                     silent: true,
                     emphasis: { disabled: true },
                 },
@@ -908,20 +949,33 @@ const FiveEducationBarChart = ({
         };
 
         setBarChartOptionWithReplay(chart, option, animationKey, lastAnimationKeyRef);
-    }, [animationKey, chartReady, data, valueKey, yAxisName]);
+    }, [animationKey, chartReady, data, valueKey]);
+
+    const scrollable = data.length > SCORE_BAR_VISIBLE_ITEM_COUNT;
 
     return (
         <div className={reportCardClassName}>
-            <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">{title}</h2>
-            {toolbar && (
-                <div className="mt-3 flex items-center">
-                    {toolbar}
+            <div className="flex items-center justify-between gap-2">
+                <h2 className="leader-report-section-title">{title}</h2>
+                {toolbar && <div className="shrink-0">{toolbar}</div>}
+            </div>
+            <div className="mt-1 rounded-[var(--tm-radius-card-compact)] px-1 pb-1 pt-1">
+                <div
+                    role={scrollable ? 'region' : undefined}
+                    aria-label={scrollable ? `${title}，可左右滑动查看全部指标` : undefined}
+                    tabIndex={scrollable ? 0 : undefined}
+                    className={scrollable ? 'overflow-x-auto overscroll-x-contain no-scrollbar' : undefined}
+                >
+                    <div
+                        ref={chartRef}
+                        className="h-52 min-w-full"
+                        style={{
+                            width: scrollable ? `${SCORE_BAR_AXIS_WIDTH + data.length * SCORE_BAR_ITEM_WIDTH}px` : '100%',
+                        }}
+                    />
                 </div>
-            )}
-            <div className="mt-3 rounded-[var(--tm-radius-card-compact)] px-2 pb-2 pt-3">
-                <div ref={chartRef} className="h-56 w-full" />
                 {!chartReady && (
-                    <div className="-mt-56 flex h-56 items-center justify-center text-xs text-[var(--tm-text-secondary)]">图表加载中...</div>
+                    <div className="-mt-52 flex h-52 items-center justify-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">图表加载中...</div>
                 )}
             </div>
         </div>
@@ -941,39 +995,120 @@ const FiveEducationDonutChart = ({
     toolbar?: React.ReactNode;
     animationKey: string;
 }) => {
+    const cardRef = useRef<HTMLDivElement | null>(null);
     const chartRef = useRef<HTMLDivElement | null>(null);
     const chartInstanceRef = useRef<EChartsType | null>(null);
     const chartCoreRef = useRef<typeof import('echarts/core') | null>(null);
     const [chartReady, setChartReady] = useState(false);
-    const [selectedDonutKey, setSelectedDonutKey] = useState<LeaderReportFiveEducationStat['key'] | null>(null);
+    const [selectedDonutKey, setSelectedDonutKey] = useState<string | null>(null);
+    const selectedDonutKeyRef = useRef<string | null>(null);
     const metricLabel = eventDistributionMetricLabelMap[metric];
-    const chartItems = useMemo(() => (
+    const distribution = useMemo(() => buildEventDistributionDisplay(
         data.map(item => {
             const value = metric === 'positive'
                 ? item.positiveEventCount
                 : metric === 'negative'
                     ? item.negativeEventCount
                     : item.eventCount;
-            return { ...item, value };
-        })
+            return { key: item.key, name: item.name, value };
+        }),
     ), [data, metric]);
-    const totalEvents = useMemo(() => chartItems.reduce((sum, item) => sum + item.value, 0), [chartItems]);
+    const chartItems = useMemo(() => distribution.donutSlices, [distribution]);
+    const legendItems = useMemo(() => distribution.legendItems, [distribution]);
+    const hasGrayGroup = distribution.hasGrayGroup;
+    const sliceBorderWidth = hasGrayGroup ? 2 : 3;
+    const sliceBorderRadius = hasGrayGroup ? 6 : 8;
+    const sliceMinAngle = hasGrayGroup ? 6 : 8;
+    const totalEvents = distribution.total;
     const displayedTotalEvents = useAnimatedNumber(totalEvents, 650, animationKey);
-    const showDonutTip = useCallback((key: LeaderReportFiveEducationStat['key']) => {
+    const buildDonutSeriesData = useCallback((activeKey: string | null) => {
+        if (totalEvents <= 0) {
+            return [{
+                name: '暂无数据',
+                value: 1,
+                itemStyle: {
+                    color: leaderReportSunlitChartPalette.emptyDonut,
+                    borderColor: leaderReportSunlitChartPalette.donutBorder,
+                    borderWidth: sliceBorderWidth,
+                },
+            }];
+        }
+        return chartItems.map(item => ({
+            name: item.name,
+            value: item.value,
+            itemStyle: {
+                color: activeKey === item.key ? item.activeColor : item.color,
+                borderColor: leaderReportSunlitChartPalette.donutBorder,
+                borderWidth: sliceBorderWidth,
+                borderRadius: sliceBorderRadius,
+            },
+        }));
+    }, [chartItems, sliceBorderRadius, sliceBorderWidth, totalEvents]);
+    const syncGraySliceHighlight = useCallback((activeKey: string | null) => {
+        if (!hasGrayGroup) return;
         const chart = chartInstanceRef.current;
         if (!chart) return;
-        const dataIndex = chartItems.findIndex(item => item.key === key);
-        if (dataIndex < 0) return;
-        chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex });
-    }, [chartItems]);
+        chart.setOption({ animation: false, series: [{ data: buildDonutSeriesData(activeKey) }] }, false);
+    }, [buildDonutSeriesData, hasGrayGroup]);
+    const hideDonutTip = useCallback(() => {
+        const hadSelection = selectedDonutKeyRef.current !== null;
+        selectedDonutKeyRef.current = null;
+        if (hadSelection) {
+            syncGraySliceHighlight(null);
+        }
+        chartInstanceRef.current?.dispatchAction({ type: 'hideTip' });
+        setSelectedDonutKey(null);
+    }, [syncGraySliceHighlight]);
+    const showDonutTip = useCallback((key: string, sliceIndex?: number) => {
+        const chart = chartInstanceRef.current;
+        if (!chart) return;
+        const resolvedIndex = typeof sliceIndex === 'number'
+            ? sliceIndex
+            : chartItems.findIndex(item => item.key === key);
+        if (resolvedIndex < 0) return;
+        selectedDonutKeyRef.current = key;
+        syncGraySliceHighlight(key);
+        chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: resolvedIndex });
+    }, [chartItems, syncGraySliceHighlight]);
 
     useEffect(() => {
-        setSelectedDonutKey(current => (
-            chartItems.some(item => item.key === current)
-                ? current
-                : null
-        ));
-    }, [chartItems]);
+        setSelectedDonutKey(current => {
+            const exists = legendItems.some(item => item.key === current)
+                || chartItems.some(item => item.key === current);
+            if (!exists) {
+                selectedDonutKeyRef.current = null;
+                return null;
+            }
+            return current;
+        });
+    }, [chartItems, legendItems]);
+
+    useEffect(() => {
+        selectedDonutKeyRef.current = null;
+        chartInstanceRef.current?.dispatchAction({ type: 'hideTip' });
+        setSelectedDonutKey(null);
+    }, [animationKey, metric]);
+
+    useEffect(() => {
+        if (!selectedDonutKey) return;
+        const handlePointerDown = (event: PointerEvent) => {
+            const target = event.target as Node | null;
+            const isInsideInteractive = Boolean(
+                target && (
+                    chartRef.current?.contains(target)
+                    || (target instanceof Element && target.closest('.leader-report-donut-legend'))
+                ),
+            );
+            if (isInsideInteractive) return;
+            hideDonutTip();
+        };
+        window.addEventListener('pointerdown', handlePointerDown, true);
+        window.addEventListener('scroll', hideDonutTip, true);
+        return () => {
+            window.removeEventListener('pointerdown', handlePointerDown, true);
+            window.removeEventListener('scroll', hideDonutTip, true);
+        };
+    }, [hideDonutTip, selectedDonutKey]);
 
     useEffect(() => {
         if (!chartRef.current) return;
@@ -1014,6 +1149,8 @@ const FiveEducationDonutChart = ({
         const hasData = totalEvents > 0;
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
+            animation: true,
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
@@ -1022,113 +1159,118 @@ const FiveEducationDonutChart = ({
                 show: true,
                 trigger: 'item',
                 triggerOn: 'click',
-                alwaysShowContent: selectedDonutKey !== null,
+                alwaysShowContent: false,
                 confine: true,
-                backgroundColor: teacherReportChartSemantic.tooltip,
+                backgroundColor: leaderReportSunlitChartPalette.tooltipBg,
                 borderWidth: 0,
                 borderRadius: 12,
                 padding: [8, 10],
-                textStyle: { color: teacherBrandSemantic.surface, fontSize: 12 },
+                textStyle: { color: leaderReportSunlitChartPalette.tooltipText, fontSize: 12 },
                 formatter: (params: unknown) => {
                     const itemIndex = (params as { dataIndex?: number })?.dataIndex;
                     if (typeof itemIndex !== 'number') return '';
-                    const item = chartItems[itemIndex];
-                    if (!item || !hasData) return '';
-                    const percent = totalEvents > 0 ? Math.round((item.value / totalEvents) * 100) : 0;
-                    return `${item.name}<br/>${metricLabel}：${item.value}次<br/>占比：${percent}%`;
+                    const slice = chartItems[itemIndex];
+                    if (!slice || !hasData) return '';
+                    const percent = totalEvents > 0 ? Math.round((slice.value / totalEvents) * 100) : 0;
+                    return `${slice.name}<br/>${metricLabel}：${slice.value}次<br/>占比：${percent}%`;
                 },
             },
             series: [
                 {
                     type: 'pie',
                     radius: ['58%', '78%'],
-                    center: ['50%', '48%'],
+                    center: ['50%', '50%'],
                     avoidLabelOverlap: true,
-                    minAngle: hasData ? 8 : 360,
+                    minAngle: hasData ? sliceMinAngle : 360,
                     label: { show: false },
                     labelLine: { show: false },
-                    data: hasData
-                        ? chartItems.map(item => ({
-                            name: item.name,
-                            value: item.value,
-                            itemStyle: {
-                                color: fiveEducationColors[item.key],
-                                borderColor: teacherBrandSemantic.surfaceSoft,
-                                borderWidth: 3,
-                                borderRadius: 8,
-                            },
-                        }))
-                        : [{
-                            name: '暂无数据',
-                            value: 1,
-                            itemStyle: { color: teacherBrandSemantic.border, borderColor: teacherBrandSemantic.surfaceSoft, borderWidth: 3 },
-                        }],
+                    data: buildDonutSeriesData(selectedDonutKeyRef.current),
                     emphasis: { disabled: true },
                 },
             ],
         };
 
         chart.setOption(option, false);
-        if (selectedDonutKey) {
-            requestAnimationFrame(() => showDonutTip(selectedDonutKey));
-        } else {
+        if (!selectedDonutKeyRef.current) {
             chart.dispatchAction({ type: 'hideTip' });
         }
 
         const handleClick = (params: { dataIndex?: number; name?: string }) => {
-            const clicked = typeof params.dataIndex === 'number'
-                ? chartItems[params.dataIndex]
-                : chartItems.find(item => item.name === params.name);
+            const clickedIndex = typeof params.dataIndex === 'number'
+                ? params.dataIndex
+                : chartItems.findIndex(item => item.name === params.name);
+            const clicked = clickedIndex >= 0 ? chartItems[clickedIndex] : undefined;
             if (!clicked) return;
+            if (selectedDonutKeyRef.current === clicked.key) {
+                hideDonutTip();
+                return;
+            }
+            selectedDonutKeyRef.current = clicked.key;
             setSelectedDonutKey(clicked.key);
-            showDonutTip(clicked.key);
+            showDonutTip(clicked.key, clickedIndex);
+        };
+
+        const zr = chart.getZr();
+        const handleBlankClick = (event: { target?: unknown }) => {
+            if (!event.target) {
+                hideDonutTip();
+            }
         };
 
         chart.off('click');
         chart.on('click', handleClick);
+        zr.off('click', handleBlankClick);
+        zr.on('click', handleBlankClick);
 
         return () => {
             chart.off('click', handleClick);
+            zr.off('click', handleBlankClick);
         };
-    }, [animationKey, chartItems, chartReady, metricLabel, selectedDonutKey, showDonutTip, totalEvents]);
+    }, [animationKey, chartItems, chartReady, buildDonutSeriesData, hideDonutTip, metricLabel, showDonutTip, sliceMinAngle, totalEvents]);
 
     return (
-        <div className={reportCardClassName}>
-            <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">{title}</h2>
-            {toolbar && (
-                <div className="mt-3 flex items-center">
-                    {toolbar}
-                </div>
-            )}
-            <div className="mt-3 rounded-[var(--tm-radius-card-compact)] px-3 pb-3 pt-3">
+        <div ref={cardRef} className={reportCardClassName}>
+            <div className="flex items-center justify-between gap-2">
+                <h2 className="leader-report-section-title">{title}</h2>
+                {toolbar && <div className="shrink-0">{toolbar}</div>}
+            </div>
+            <div className="mt-1 rounded-[var(--tm-radius-card-compact)] px-1 pb-1 pt-1">
                 <div className="relative h-56 w-full">
                     <div ref={chartRef} className="h-56 w-full" />
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                        <div className="text-[11px] font-semibold text-[var(--tm-text-secondary)]">{metricLabel}</div>
-                        <div className="tm-numeral mt-1 text-3xl font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">{displayedTotalEvents}</div>
-                        <div className="mt-1 text-[11px] font-medium text-[var(--tm-text-secondary)]">次</div>
+                        <div className="text-[length:var(--tm-font-size-badge)] font-semibold leading-tight text-[var(--tm-text-secondary)]">{metricLabel}</div>
+                        <div className="tm-numeral mt-1 text-[28px] font-bold leading-none tracking-normal text-[var(--tm-text-primary)]">{displayedTotalEvents}</div>
+                        <div className="mt-1 text-[length:var(--tm-font-size-badge)] font-medium leading-tight text-[var(--tm-text-secondary)]">次</div>
                     </div>
                     {!chartReady && (
-                        <div className="absolute inset-0 flex items-center justify-center text-xs text-[var(--tm-text-secondary)]">图表加载中...</div>
+                        <div className="absolute inset-0 flex items-center justify-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">图表加载中...</div>
                     )}
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                    {chartItems.map(item => (
+                    {legendItems.map(item => (
                         <button
                             key={item.key}
                             type="button"
                             onClick={() => {
+                                if (selectedDonutKey === item.key) {
+                                    hideDonutTip();
+                                    return;
+                                }
+                                selectedDonutKeyRef.current = item.key;
                                 setSelectedDonutKey(item.key);
-                                showDonutTip(item.key);
+                                showDonutTip(item.key, item.sliceIndex);
                             }}
                             aria-label={`查看${item.name}事件占比`}
-                            className={`flex min-w-0 items-center justify-between gap-2 rounded-[var(--tm-radius-card-compact)] px-3 py-2 text-left text-xs transition-colors active:bg-[var(--tm-bg-surface-muted)] ${selectedDonutKey === item.key ? 'bg-[var(--tm-bg-surface-soft)] ring-1 ring-[var(--tm-border-subtle)]' : 'bg-transparent'}`}
+                            className={`leader-report-donut-legend flex min-h-[42px] min-w-0 items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] px-3 py-2 text-left text-[length:var(--tm-font-size-compact)] active:bg-[var(--tm-bg-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${selectedDonutKey === item.key ? 'is-selected' : 'bg-[var(--tm-bg-surface-soft)]'}`}
                         >
                             <div className="flex min-w-0 items-center gap-2">
-                                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: fiveEducationColors[item.key] }} />
+                                <span
+                                    className="h-2.5 w-2.5 shrink-0 rounded-full transition-colors"
+                                    style={{ backgroundColor: selectedDonutKey === item.key ? item.activeColor : item.color }}
+                                />
                                 <span className="truncate font-medium text-[var(--tm-text-secondary)]">{item.name}</span>
                             </div>
-                            <span className="shrink-0 font-bold text-[var(--tm-text-primary)]">
+                            <span className="tm-numeral shrink-0 text-[14px] font-bold text-[var(--tm-text-primary)]">
                                 <AnimatedNumber value={item.value} replayKey={`${animationKey}-${item.key}`} />
                             </span>
                         </button>
@@ -1168,8 +1310,8 @@ const IndicatorUsageSummaryCard = ({
     return (
         <section className={reportCardClassName}>
             <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">指标使用情况</h2>
-                <ReportSectionAction label="查看完整名单" onClick={onViewAll} />
+                <h2 className="leader-report-section-title">指标使用情况</h2>
+                <ReportSectionAction label="查看明细" onClick={onViewAll} />
             </div>
             <div className="mt-[var(--tm-report-card-content-gap)] space-y-3 rounded-[var(--tm-radius-card-compact)]">
                 {coverageItems.map(item => (
@@ -1194,21 +1336,21 @@ const IndicatorCoverageChartRow = ({
     const tone = getCoveragePercentageTone(item.coverageRate);
 
     return (
-        <div className={`rounded-[var(--tm-radius-card-compact)] p-3 ${tone.shell}`}>
+        <div className={`rounded-[var(--tm-radius-card-compact)] p-3.5 ${tone.shell}`}>
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <div className={`text-[13px] font-semibold ${tone.text}`}>{item.label}</div>
-                    <div className={`mt-1 text-[11px] font-medium opacity-70 ${tone.text}`}>未覆盖 {item.uncovered}</div>
+                    <div className={`text-[length:var(--tm-font-size-compact)] font-semibold ${tone.text}`}>{item.label}</div>
+                    <div className={`mt-1 text-[length:var(--tm-font-size-meta)] font-medium ${tone.text}`}>未覆盖 {item.uncovered}</div>
                 </div>
                 <div className={`shrink-0 tabular-nums ${tone.text}`}>
-                    <span className="text-2xl font-bold leading-none tm-numeral">{item.coverageRate}</span>
-                    <span className="ml-0.5 text-sm font-semibold">%</span>
+                    <span className="tm-numeral text-2xl font-bold leading-none">{item.coverageRate}</span>
+                    <span className="ml-0.5 text-[length:var(--tm-font-size-body)] font-semibold">%</span>
                 </div>
             </div>
-            <div className="mt-3 h-3 overflow-hidden rounded-full bg-[var(--tm-chart-grid)]" aria-label={`${item.label}${item.coverageRate}%`}>
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--tm-chart-grid)]" aria-label={`${item.label}${item.coverageRate}%`}>
                 <div className={`h-full rounded-full ${tone.bar} transition-all duration-700 ease-out`} style={{ width: `${item.coverageRate}%` }} />
             </div>
-            <div className="mt-2 flex justify-between text-[10px] font-semibold text-[var(--tm-text-secondary)]">
+            <div className="mt-2 flex justify-between text-[length:var(--tm-font-size-badge)] font-medium tabular-nums text-[var(--tm-text-secondary)]">
                 <span>0%</span>
                 <span>50%</span>
                 <span>100%</span>
@@ -1220,6 +1362,7 @@ const IndicatorCoverageChartRow = ({
 const IndicatorUsageSheet = ({
     groups,
     period,
+    periodLabel,
     level,
     groupFilter,
     onLevelChange,
@@ -1228,41 +1371,66 @@ const IndicatorUsageSheet = ({
 }: {
     groups: LeaderReportIndicatorGroupUsage[];
     period: LeaderReportPeriod;
+    periodLabel: string;
     level: IndicatorUsageLevel;
     groupFilter: IndicatorGroupFilter;
     onLevelChange: (value: IndicatorUsageLevel) => void;
     onGroupFilterChange: (value: IndicatorGroupFilter) => void;
     onClose: () => void;
 }) => {
-    const visibleGroups = groups.filter(group => group.id === groupFilter);
+    const activeGroupId = groups.some(group => group.id === groupFilter)
+        ? groupFilter
+        : (groups[0]?.id ?? '');
+    const visibleGroups = groups.filter(group => group.id === activeGroupId);
 
     return (
-        <div className="absolute inset-0 z-[120] flex items-end bg-[var(--tm-mask)] backdrop-blur-sm" onClick={onClose}>
-            <div className="flex max-h-[88%] w-full flex-col rounded-t-[32px] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                <div className="flex shrink-0 items-center justify-between border-b border-[var(--tm-border-subtle)] px-5 py-4">
-                    <h3 className="text-lg font-semibold text-[var(--tm-text-primary)]">指标使用情况</h3>
-                    <button className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-muted)]" onClick={onClose}>
-                        <X className="h-5 w-5" />
-                    </button>
+        <MobileBottomSheet
+            open
+            title="指标使用情况"
+            onClose={onClose}
+            size="tall"
+            showHandle={false}
+            contentInset="none"
+            contentLayout="fill"
+            flushContentBottom
+            sheetClassName="tm-gold-sheet leader-report-sheet"
+            themeVariables={leaderReportSheetStyle}
+            header={
+                <MobileSunlitSheetHeader
+                    title="指标使用情况"
+                    subtitle={`统计时间：${periodLabel}`}
+                    onClose={onClose}
+                />
+            }
+        >
+            <div className="flex min-h-0 flex-1 flex-col">
+                <div className="tm-gold-sheet-toolbar shrink-0">
+                    <SegmentedTabs
+                        value={level}
+                        onChange={onLevelChange}
+                        tabs={indicatorLevelTabs}
+                        ariaLabel="指标层级"
+                    />
                 </div>
-                <div className="shrink-0 border-b border-[var(--tm-border-subtle)] px-5 py-3">
-                    <SegmentedTabs value={level} onChange={onLevelChange} tabs={indicatorLevelTabs} />
-                    <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
-                        {indicatorGroupTabs.map(tab => (
+                <div className="leader-report-sheet-filters shrink-0 no-scrollbar" role="tablist" aria-label="五育分类筛选">
+                    {groups.map(group => {
+                        const selected = activeGroupId === group.id;
+                        return (
                             <button
-                                key={tab.key}
+                                key={group.id}
                                 type="button"
-                                onClick={() => onGroupFilterChange(tab.key)}
-                                className={`min-h-[34px] shrink-0 rounded-full px-3 text-xs font-semibold transition-all ${groupFilter === tab.key ? 'bg-[var(--tm-brand-primary)] text-white shadow-sm' : 'border border-[var(--tm-border-subtle)] bg-white text-[var(--tm-text-secondary)]'}`}
+                                role="tab"
+                                aria-selected={selected}
+                                onClick={() => onGroupFilterChange(group.id)}
+                                className={`leader-report-pill ${selected ? 'is-selected' : ''}`}
                             >
-                                {tab.label}
+                                <span>{group.name}</span>
                             </button>
-                        ))}
-                    </div>
+                        );
+                    })}
                 </div>
-                <div className="flex-1 space-y-3 overflow-y-auto bg-[var(--tm-bg-surface-soft)] p-4 pb-8">
+                <div className="tm-bottom-action-safe-area no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-[var(--tm-bg-surface-soft)] px-5 pt-3">
                     {visibleGroups.map(group => {
-                        const color = fiveEducationColors[group.id];
                         const secondItems = group.children
                             .map(second => ({
                                 ...second,
@@ -1273,9 +1441,9 @@ const IndicatorUsageSheet = ({
                         return level === 'second' ? (
                             <section key={group.id} className="space-y-2">
                                 {secondItems.map(second => (
-                                    <div key={second.id} className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3 py-2.5">
-                                        <div className="min-w-0 truncate text-[15px] font-semibold text-[var(--tm-text-primary)]">{second.name}</div>
-                                        <div className={`tm-numeral w-14 shrink-0 text-right text-xl font-black ${second.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{second.count}</div>
+                                    <div key={second.id} className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3.5 py-2.5">
+                                        <div className="min-w-0 truncate text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{second.name}</div>
+                                        <div className={`tm-numeral w-14 shrink-0 text-right text-[length:var(--tm-font-size-card-title)] font-bold ${second.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{second.count}</div>
                                     </div>
                                 ))}
                             </section>
@@ -1288,14 +1456,14 @@ const IndicatorUsageSheet = ({
                                     return (
                                         <section key={second.id} className="space-y-2">
                                             <div className="flex items-center gap-2 px-1">
-                                                <span className="h-5 w-1 rounded-full" style={{ backgroundColor: color }} />
-                                                <div className="text-[13px] font-bold text-[var(--tm-text-secondary)]">{second.name}</div>
+                                                <span className="h-4 w-1 rounded-full" style={{ background: 'var(--tm-domain-accent-bar)' }} />
+                                                <div className="text-[length:var(--tm-font-size-form-group-label)] font-semibold text-[var(--tm-text-primary)]">{second.name}</div>
                                             </div>
                                             <div className="space-y-1.5">
                                                 {thirdItems.map(third => (
-                                                    <div key={third.id} className="flex min-h-[38px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3 py-2">
-                                                        <div className="min-w-0 truncate text-sm font-semibold text-[var(--tm-text-primary)]">{third.name}</div>
-                                                        <div className={`tm-numeral w-14 shrink-0 text-right text-lg font-black ${third.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{third.count}</div>
+                                                    <div key={third.id} className="flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-3.5 py-2">
+                                                        <div className="min-w-0 truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{third.name}</div>
+                                                        <div className={`tm-numeral w-14 shrink-0 text-right text-[length:var(--tm-font-size-card-title)] font-bold ${third.count > 0 ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-disabled)]'}`}>{third.count}</div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -1307,13 +1475,13 @@ const IndicatorUsageSheet = ({
                     })}
                 </div>
             </div>
-        </div>
+        </MobileBottomSheet>
     );
 };
 
-const GRADE_CHART_VISIBLE_ITEM_COUNT = 5;
-const GRADE_CHART_ITEM_WIDTH = 60;
-const GRADE_CHART_AXIS_WIDTH = 48;
+const GRADE_CHART_VISIBLE_ITEM_COUNT = 6;
+const GRADE_CHART_ITEM_WIDTH = 46;
+const GRADE_CHART_AXIS_WIDTH = 34;
 
 const GradeChartViewport = ({
     chartRef,
@@ -1329,7 +1497,7 @@ const GradeChartViewport = ({
     const scrollable = gradeCount > GRADE_CHART_VISIBLE_ITEM_COUNT;
 
     return (
-        <div className="rounded-[var(--tm-radius-card-compact)] pb-2 pt-3">
+        <div className="rounded-[var(--tm-radius-card-compact)] pb-1 pt-1">
             <div
                 role="region"
                 aria-label={scrollable ? `${label}，可左右滑动查看全部年级` : label}
@@ -1338,14 +1506,14 @@ const GradeChartViewport = ({
             >
                 <div
                     ref={chartRef}
-                    className="h-56 min-w-full"
+                    className="h-52 min-w-full"
                     style={{
                         width: scrollable ? `${GRADE_CHART_AXIS_WIDTH + gradeCount * GRADE_CHART_ITEM_WIDTH}px` : '100%',
                     }}
                 />
             </div>
             {!chartReady && (
-                <div className="pointer-events-none -mt-56 flex h-56 items-center justify-center text-xs text-[var(--tm-text-secondary)]">图表加载中...</div>
+                <div className="pointer-events-none -mt-52 flex h-52 items-center justify-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">图表加载中...</div>
             )}
         </div>
     );
@@ -1408,23 +1576,24 @@ const GradeCoverageChart = ({
 
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
             animationEasingUpdate: 'cubicOut',
-            grid: { left: 28, right: 8, top: 34, bottom: 56, containLabel: false },
+            grid: { left: 30, right: 4, top: 28, bottom: 28, containLabel: false },
             tooltip: {
                 show: tooltipEnabled,
                 trigger: 'axis',
                 triggerOn: 'click',
                 alwaysShowContent: false,
-                axisPointer: { type: 'shadow', shadowStyle: { color: teacherBrandSemantic.chartHover } },
+                axisPointer: { type: 'shadow', shadowStyle: { color: leaderReportSunlitChartPalette.hoverShadow } },
                 confine: true,
-                backgroundColor: teacherReportChartSemantic.tooltip,
+                backgroundColor: leaderReportSunlitChartPalette.tooltipBg,
                 borderWidth: 0,
                 borderRadius: 12,
                 padding: [8, 10],
-                textStyle: { color: teacherBrandSemantic.surface, fontSize: 12 },
+                textStyle: { color: leaderReportSunlitChartPalette.tooltipText, fontSize: 12 },
                 formatter: (params: unknown) => {
                     const first = Array.isArray(params) ? params[0] as { dataIndex?: number; value?: number } : params as { dataIndex?: number; value?: number };
                     if (typeof first?.dataIndex !== 'number') return '';
@@ -1439,11 +1608,11 @@ const GradeCoverageChart = ({
                 axisLine: { show: false },
                 axisTick: { show: false },
                 axisLabel: {
-                    color: teacherBrandSemantic.textSecondary,
+                    color: leaderReportSunlitChartPalette.axisText,
                     fontSize: 11,
-                    fontWeight: 700,
+                    fontWeight: 500,
                     interval: 0,
-                    margin: 12,
+                    margin: 10,
                     formatter: (value: string) => value,
                 },
             },
@@ -1453,13 +1622,14 @@ const GradeCoverageChart = ({
                 max: 100,
                 interval: 25,
                 axisLabel: {
-                    color: teacherBrandSemantic.textDisabled,
+                    color: leaderReportSunlitChartPalette.axisText,
                     fontSize: 10,
+                    fontWeight: 500,
                     formatter: '{value}%',
                 },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: teacherReportChartSemantic.grid, type: 'dashed' } },
+                splitLine: { lineStyle: { color: leaderReportSunlitChartPalette.gridLine, type: 'dashed' } },
             },
             series: [
                 {
@@ -1467,6 +1637,7 @@ const GradeCoverageChart = ({
                     data: grades.map(grade => {
                         const percent = rate(grade.covered, grade.total);
                         const baseColor = getCoverageChartColor(percent);
+                        const textColor = getCoverageChartTextColor(percent);
                         return {
                             value: percent,
                             itemStyle: {
@@ -1474,24 +1645,24 @@ const GradeCoverageChart = ({
                                     { offset: 0, color: baseColor },
                                     { offset: 1, color: `${baseColor}cc` },
                                 ]),
-                                borderRadius: [10, 10, 4, 4],
+                                borderRadius: [8, 8, 3, 3],
                                 opacity: 0.96,
                             },
                             label: {
                                 show: true,
                                 position: 'top',
                                 formatter: '{c}%',
-                                color: baseColor,
-                                fontSize: 12,
-                                fontWeight: 800,
+                                color: textColor,
+                                fontSize: 11,
+                                fontWeight: 700,
                                 valueAnimation: true,
                                 precision: 0,
-                                distance: 6,
+                                distance: 5,
                             },
                         };
                     }),
-                    barWidth: 22,
-                    barGap: '40%',
+                    barWidth: 16,
+                    barGap: '32%',
                     emphasis: { disabled: true },
                 },
             ],
@@ -1610,23 +1781,24 @@ const GradeEvaluationRecordsChart = ({
 
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
             animationEasingUpdate: 'cubicOut',
-            grid: { left: 34, right: 8, top: 34, bottom: 56, containLabel: false },
+            grid: { left: 30, right: 4, top: 28, bottom: 28, containLabel: false },
             tooltip: {
                 show: tooltipEnabled,
                 trigger: 'axis',
                 triggerOn: 'click',
                 alwaysShowContent: false,
-                axisPointer: { type: 'shadow', shadowStyle: { color: teacherBrandSemantic.chartHover } },
+                axisPointer: { type: 'shadow', shadowStyle: { color: leaderReportSunlitChartPalette.hoverShadow } },
                 confine: true,
-                backgroundColor: teacherReportChartSemantic.tooltip,
+                backgroundColor: leaderReportSunlitChartPalette.tooltipBg,
                 borderWidth: 0,
                 borderRadius: 12,
                 padding: [8, 10],
-                textStyle: { color: teacherBrandSemantic.surface, fontSize: 12 },
+                textStyle: { color: leaderReportSunlitChartPalette.tooltipText, fontSize: 12 },
                 formatter: (params: unknown) => {
                     const first = Array.isArray(params) ? params[0] as { dataIndex?: number } : params as { dataIndex?: number };
                     if (typeof first?.dataIndex !== 'number') return '';
@@ -1641,11 +1813,11 @@ const GradeEvaluationRecordsChart = ({
                 axisLine: { show: false },
                 axisTick: { show: false },
                 axisLabel: {
-                    color: teacherBrandSemantic.textSecondary,
+                    color: leaderReportSunlitChartPalette.axisText,
                     fontSize: 11,
-                    fontWeight: 700,
+                    fontWeight: 500,
                     interval: 0,
-                    margin: 12,
+                    margin: 10,
                 },
             },
             yAxis: {
@@ -1654,13 +1826,14 @@ const GradeEvaluationRecordsChart = ({
                 max: evaluationAxis.max,
                 interval: evaluationAxis.interval,
                 axisLabel: {
-                    color: teacherBrandSemantic.textDisabled,
+                    color: leaderReportSunlitChartPalette.axisText,
                     fontSize: 10,
+                    fontWeight: 500,
                     formatter: '{value}',
                 },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: teacherReportChartSemantic.grid, type: 'dashed' } },
+                splitLine: { lineStyle: { color: leaderReportSunlitChartPalette.gridLine, type: 'dashed' } },
             },
             series: [
                 {
@@ -1668,24 +1841,27 @@ const GradeEvaluationRecordsChart = ({
                     data: grades.map(grade => ({
                         value: grade.evaluationRecords,
                         itemStyle: {
-                            color: teacherReportChartSemantic.dataDefault,
-                            borderRadius: [10, 10, 4, 4],
+                            color: new echartsCore.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: leaderReportSunlitChartPalette.dataDefaultStart },
+                                { offset: 1, color: leaderReportSunlitChartPalette.dataDefaultEnd },
+                            ]),
+                            borderRadius: [8, 8, 3, 3],
                             opacity: 0.96,
                         },
                         label: {
                             show: true,
                             position: 'top',
                             formatter: '{c}条',
-                            color: teacherReportChartSemantic.dataDefaultText,
-                            fontSize: 12,
-                            fontWeight: 800,
+                            color: leaderReportSunlitChartPalette.dataDefaultText,
+                            fontSize: 11,
+                            fontWeight: 700,
                             valueAnimation: true,
                             precision: 0,
-                            distance: 6,
+                            distance: 5,
                         },
                     })),
-                    barWidth: 22,
-                    barGap: '40%',
+                    barWidth: 16,
+                    barGap: '32%',
                     emphasis: { disabled: true },
                 },
             ],
@@ -1788,22 +1964,23 @@ const ClassCoverageChart = ({ classes, animationKey }: { classes: LeaderReportCl
 
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
             animationEasingUpdate: 'cubicOut',
-            grid: { left: 24, right: 10, top: 30, bottom: 34, containLabel: false },
+            grid: { left: 34, right: 10, top: 28, bottom: 28, containLabel: false },
             tooltip: {
                 trigger: 'axis',
                 triggerOn: 'click',
                 alwaysShowContent: false,
-                axisPointer: { type: 'shadow', shadowStyle: { color: teacherBrandSemantic.chartHover } },
+                axisPointer: { type: 'shadow', shadowStyle: { color: leaderReportSunlitChartPalette.hoverShadow } },
                 confine: true,
-                backgroundColor: teacherReportChartSemantic.tooltip,
+                backgroundColor: leaderReportSunlitChartPalette.tooltipBg,
                 borderWidth: 0,
                 borderRadius: 12,
                 padding: [8, 10],
-                textStyle: { color: teacherBrandSemantic.surface, fontSize: 12 },
+                textStyle: { color: leaderReportSunlitChartPalette.tooltipText, fontSize: 12 },
                 formatter: (params: unknown) => {
                     const first = Array.isArray(params) ? params[0] as { dataIndex?: number; value?: number } : params as { dataIndex?: number; value?: number };
                     if (typeof first?.dataIndex !== 'number') return '';
@@ -1817,17 +1994,17 @@ const ClassCoverageChart = ({ classes, animationKey }: { classes: LeaderReportCl
                 data: sortedClasses.map(item => getClassShortName(item.name)),
                 axisLine: { show: false },
                 axisTick: { show: false },
-                axisLabel: { color: teacherBrandSemantic.textSecondary, fontSize: 11, fontWeight: 700, interval: 0, margin: 10 },
+                axisLabel: { color: leaderReportSunlitChartPalette.axisText, fontSize: 11, fontWeight: 500, interval: 0, margin: 10 },
             },
             yAxis: {
                 type: 'value',
                 min: 0,
                 max: 100,
                 interval: 25,
-                axisLabel: { color: teacherBrandSemantic.textDisabled, fontSize: 10, formatter: '{value}%' },
+                axisLabel: { color: leaderReportSunlitChartPalette.axisText, fontSize: 10, fontWeight: 500, formatter: '{value}%' },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: teacherReportChartSemantic.grid, type: 'dashed' } },
+                splitLine: { lineStyle: { color: leaderReportSunlitChartPalette.gridLine, type: 'dashed' } },
             },
             series: [
                 {
@@ -1835,6 +2012,7 @@ const ClassCoverageChart = ({ classes, animationKey }: { classes: LeaderReportCl
                     data: sortedClasses.map(item => {
                         const percent = Math.round(rate(item.covered, item.total) * displayedProgress);
                         const baseColor = getCoverageChartColor(rate(item.covered, item.total));
+                        const textColor = getCoverageChartTextColor(rate(item.covered, item.total));
                         return {
                             value: percent,
                             itemStyle: {
@@ -1842,15 +2020,15 @@ const ClassCoverageChart = ({ classes, animationKey }: { classes: LeaderReportCl
                                     { offset: 0, color: baseColor },
                                     { offset: 1, color: `${baseColor}cc` },
                                 ]),
-                                borderRadius: [8, 8, 3, 3],
+                                borderRadius: [9, 9, 3, 3],
                             },
                             label: {
                                 show: true,
                                 position: 'top',
                                 formatter: '{c}%',
-                                color: baseColor,
-                                fontSize: 12,
-                                fontWeight: 800,
+                                color: textColor,
+                                fontSize: 11,
+                                fontWeight: 700,
                                 valueAnimation: true,
                                 precision: 0,
                                 distance: 5,
@@ -1884,7 +2062,7 @@ const ClassCoverageChart = ({ classes, animationKey }: { classes: LeaderReportCl
         <div className={`rounded-[var(--tm-radius-card-compact)] px-2 pb-2 pt-3 ${shouldScroll ? 'overflow-x-auto no-scrollbar' : 'overflow-hidden'}`}>
             <div ref={chartRef} className="h-56" style={{ width: shouldScroll ? `${chartWidth}px` : '100%' }} />
             {!chartReady && (
-                <div className="flex h-56 items-center justify-center text-xs text-[var(--tm-text-secondary)]">图表加载中...</div>
+                <div className="flex h-56 items-center justify-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">图表加载中...</div>
             )}
         </div>
     );
@@ -1945,22 +2123,23 @@ const ClassEvaluationRecordsChart = ({ classes, animationKey }: { classes: Leade
 
         const option: EChartsCoreOption = {
             backgroundColor: 'transparent',
+            textStyle: { fontFamily: REPORT_CHART_FONT_FAMILY },
             animationDuration: 650,
             animationEasing: 'cubicOut',
             animationDurationUpdate: 650,
             animationEasingUpdate: 'cubicOut',
-            grid: { left: 34, right: 10, top: 30, bottom: 34, containLabel: false },
+            grid: { left: 34, right: 10, top: 28, bottom: 28, containLabel: false },
             tooltip: {
                 trigger: 'axis',
                 triggerOn: 'click',
                 alwaysShowContent: false,
-                axisPointer: { type: 'shadow', shadowStyle: { color: teacherBrandSemantic.chartHover } },
+                axisPointer: { type: 'shadow', shadowStyle: { color: leaderReportSunlitChartPalette.hoverShadow } },
                 confine: true,
-                backgroundColor: teacherReportChartSemantic.tooltip,
+                backgroundColor: leaderReportSunlitChartPalette.tooltipBg,
                 borderWidth: 0,
                 borderRadius: 12,
                 padding: [8, 10],
-                textStyle: { color: teacherBrandSemantic.surface, fontSize: 12 },
+                textStyle: { color: leaderReportSunlitChartPalette.tooltipText, fontSize: 12 },
                 formatter: (params: unknown) => {
                     const first = Array.isArray(params) ? params[0] as { dataIndex?: number } : params as { dataIndex?: number };
                     if (typeof first?.dataIndex !== 'number') return '';
@@ -1974,17 +2153,17 @@ const ClassEvaluationRecordsChart = ({ classes, animationKey }: { classes: Leade
                 data: sortedClasses.map(item => getClassShortName(item.name)),
                 axisLine: { show: false },
                 axisTick: { show: false },
-                axisLabel: { color: teacherBrandSemantic.textSecondary, fontSize: 11, fontWeight: 700, interval: 0, margin: 10 },
+                axisLabel: { color: leaderReportSunlitChartPalette.axisText, fontSize: 11, fontWeight: 500, interval: 0, margin: 10 },
             },
             yAxis: {
                 type: 'value',
                 min: 0,
                 max: evaluationAxis.max,
                 interval: evaluationAxis.interval,
-                axisLabel: { color: teacherBrandSemantic.textDisabled, fontSize: 10, formatter: '{value}' },
+                axisLabel: { color: leaderReportSunlitChartPalette.axisText, fontSize: 10, fontWeight: 500, formatter: '{value}' },
                 axisLine: { show: false },
                 axisTick: { show: false },
-                splitLine: { lineStyle: { color: teacherReportChartSemantic.grid, type: 'dashed' } },
+                splitLine: { lineStyle: { color: leaderReportSunlitChartPalette.gridLine, type: 'dashed' } },
             },
             series: [
                 {
@@ -1992,16 +2171,19 @@ const ClassEvaluationRecordsChart = ({ classes, animationKey }: { classes: Leade
                     data: sortedClasses.map(item => ({
                         value: item.evaluationRecords * displayedProgress,
                         itemStyle: {
-                            color: teacherReportChartSemantic.dataDefault,
-                            borderRadius: [8, 8, 3, 3],
+                            color: new echartsCore.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: leaderReportSunlitChartPalette.dataDefaultStart },
+                                { offset: 1, color: leaderReportSunlitChartPalette.dataDefaultEnd },
+                            ]),
+                            borderRadius: [9, 9, 3, 3],
                         },
                         label: {
                             show: true,
                             position: 'top',
                             formatter: (params: { value?: number }) => `${Math.round(Number(params.value ?? 0))}条`,
-                            color: teacherReportChartSemantic.dataDefaultText,
-                            fontSize: 12,
-                            fontWeight: 800,
+                            color: leaderReportSunlitChartPalette.dataDefaultText,
+                            fontSize: 11,
+                            fontWeight: 700,
                             valueAnimation: true,
                             precision: 0,
                             distance: 5,
@@ -2034,7 +2216,7 @@ const ClassEvaluationRecordsChart = ({ classes, animationKey }: { classes: Leade
         <div className={`rounded-[var(--tm-radius-card-compact)] px-2 pb-2 pt-3 ${shouldScroll ? 'overflow-x-auto no-scrollbar' : 'overflow-hidden'}`}>
             <div ref={chartRef} className="h-56" style={{ width: shouldScroll ? `${chartWidth}px` : '100%' }} />
             {!chartReady && (
-                <div className="flex h-56 items-center justify-center text-xs text-[var(--tm-text-secondary)]">图表加载中...</div>
+                <div className="flex h-56 items-center justify-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">图表加载中...</div>
             )}
         </div>
     );
@@ -2052,12 +2234,11 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
     const [showFullScoreRanking, setShowFullScoreRanking] = useState(false);
     const [showIndicatorUsageSheet, setShowIndicatorUsageSheet] = useState(false);
     const [indicatorUsageLevel, setIndicatorUsageLevel] = useState<IndicatorUsageLevel>('third');
-    const [indicatorGroupFilter, setIndicatorGroupFilter] = useState<IndicatorGroupFilter>('virtue');
+    const [indicatorGroupFilter, setIndicatorGroupFilter] = useState<IndicatorGroupFilter>('');
     const [selectedGradeId, setSelectedGradeId] = useState<string | null>(null);
     const [showClassCoverageSheet, setShowClassCoverageSheet] = useState(false);
     const [selectedEvaluationGradeId, setSelectedEvaluationGradeId] = useState<string | null>(null);
     const [showClassEvaluationRecordsSheet, setShowClassEvaluationRecordsSheet] = useState(false);
-    const [showEvaluationRecordsHelp, setShowEvaluationRecordsHelp] = useState(false);
     const [showCustomDateSheet, setShowCustomDateSheet] = useState(false);
     const [draftDateRange, setDraftDateRange] = useState<LeaderReportDateRange>(() => getPresetDateRange('week'));
     const [confirmedDateRange, setConfirmedDateRange] = useState<LeaderReportDateRange | null>(null);
@@ -2088,6 +2269,11 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                     getDisplayGradeCoverages(data.gradeCoverages, currentSpace).some(grade => grade.id === current)
                         ? current
                         : getDefaultCoverageGradeId(getDisplayGradeCoverages(data.gradeCoverages, currentSpace))
+                ));
+                setIndicatorGroupFilter(current => (
+                    data.indicatorUsage.some(group => group.id === current)
+                        ? current
+                        : (data.indicatorUsage[0]?.id ?? '')
                 ));
             })
             .finally(() => {
@@ -2149,40 +2335,42 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
         setShowCustomDateSheet(false);
     };
     const handleReportScroll = useCallback((event: React.UIEvent<HTMLDivElement>) => {
-        const nextPinned = event.currentTarget.scrollTop > 12;
+        const nextPinned = event.currentTarget.scrollTop > 4;
         setIsFilterPinned(current => (current === nextPinned ? current : nextPinned));
     }, []);
 
     return (
         <div
-            className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--tm-page-plain-content-bg)] text-[var(--tm-text-primary)]"
-            style={teacherBrandCssVariables as React.CSSProperties}
+            className="leader-report-screen relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--tm-page-plain-content-bg)] text-[var(--tm-text-primary)]"
+            data-color-theme="yellow"
+            data-accent-theme="sky"
+            style={leaderReportRootStyle}
         >
-            <MobilePageHeader title="学生评价报表" onBack={onBack} />
-            <TextSelectionControl value={activeReportTab} items={reportTypeTabs} onChange={setActiveReportTab} ariaLabel="学生评价报表类型" variant="page" />
+            <div className="leader-report-header-shell">
+                <MobilePageHeader title="学生评价报表" onBack={onBack} tone="transparent" />
+                <TextSelectionControl value={activeReportTab} items={reportTypeTabs} onChange={setActiveReportTab} ariaLabel="学生评价报表类型" variant="page" className="leader-report-tabs" />
+            </div>
 
-            <div className="relative min-h-0 flex-1 overflow-y-auto pb-8 no-scrollbar" onScroll={handleReportScroll}>
-                <div className={`sticky -top-px z-30 -mt-px border-b bg-[var(--tm-page-plain-content-bg)] px-[var(--tm-report-page-inline)] pt-px transition-[border-color,box-shadow] [transition-duration:var(--tm-duration-panel)] ease-out motion-reduce:duration-0 ${isFilterPinned
-                    ? 'border-[var(--tm-border-subtle)] [box-shadow:var(--tm-shadow-control)]'
-                    : 'border-transparent'}`}>
-                    <ReportDateRangeTabs
-                        value={activePeriod}
-                        items={leaderReportDateTabs}
-                        onChange={handleReportPeriodChange}
-                        ariaLabel="学生评价报表时间范围"
-                        className="-mx-[var(--tm-report-page-inline)]"
-                    />
-                    {activePeriod === 'custom' && confirmedDateRange && (
+            <div className={`leader-report-date-sticky relative z-30 shrink-0 motion-reduce:duration-0 ${isFilterPinned ? 'is-pinned' : ''}`}>
+                <ReportDateRangeTabs
+                    value={activePeriod}
+                    items={leaderReportDateTabs}
+                    onChange={handleReportPeriodChange}
+                    ariaLabel="学生评价报表时间范围"
+                    className="leader-report-date-tabs"
+                />
+                {activePeriod === 'custom' && confirmedDateRange && (
+                    <div className="leader-report-custom-range-wrap">
                         <div
                             aria-label={`当前自定义日期范围：${confirmedDateRange.startDate}至${confirmedDateRange.endDate}`}
-                            className="-mx-[var(--tm-report-page-inline)] flex h-[var(--tm-report-custom-range-height)] items-center justify-between gap-0.5 bg-[var(--tm-bg-surface-soft)] px-[var(--tm-report-page-inline)]"
+                            className="leader-report-custom-range"
                         >
-                            <div className="flex min-w-0 items-center gap-1">
-                                <CalendarRange aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-secondary)]" />
+                            <div className="flex min-w-0 items-center gap-1.5">
+                                <CalendarRange aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--tm-brand-primary-strong)]" />
                                 <span className="shrink-0 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
                                     自定义时间：
                                 </span>
-                                <strong className="truncate text-[length:var(--tm-font-size-compact)] font-semibold tabular-nums text-[var(--tm-text-primary)]">
+                                <strong className="truncate text-[length:var(--tm-font-size-meta)] font-semibold tabular-nums text-[var(--tm-text-primary)]">
                                     {confirmedDateRange.startDate} 至 {confirmedDateRange.endDate}
                                 </strong>
                             </div>
@@ -2190,26 +2378,29 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                                 type="button"
                                 onClick={openCustomDateSheet}
                                 aria-label="修改自定义日期范围"
-                                className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] [box-shadow:var(--tm-shadow-control)] transition-[color,scale] [transition-duration:var(--tm-duration-standard)] after:absolute after:-inset-1.5 active:scale-[0.96] active:text-[var(--tm-text-primary)] motion-reduce:transform-none"
+                                className="leader-report-custom-edit-btn"
                             >
-                                <PencilLine aria-hidden="true" className="h-4 w-4" />
+                                <PencilLine aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>修改</span>
                             </button>
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
+            </div>
 
+            <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-8 no-scrollbar leader-report-scroll" onScroll={handleReportScroll}>
                 <div className="space-y-[var(--tm-space-3)] px-[var(--tm-report-page-inline)] pt-[var(--tm-space-3)]">
                     {isLoading && (
-                        <div className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-center text-xs text-[var(--tm-text-secondary)] [box-shadow:var(--tm-shadow-card)]">数据加载中...</div>
+                        <div className="leader-report-card px-4 py-3 text-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">数据加载中...</div>
                     )}
                     {activeReportTab === 'teacher' ? (
                     <>
                 <OverviewCard snapshot={snapshot} animationKey={`${reportAnimationKey}-overview`} />
 
                 <section className={reportCardClassName}>
-                    <div className="mb-[var(--tm-report-card-content-gap)] flex items-center justify-between gap-3">
-                        <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">年级覆盖率</h2>
-                        <ReportSectionAction label="查看班级明细" onClick={() => openClassCoverageSheet()} />
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                        <h2 className="leader-report-section-title">年级覆盖率</h2>
+                        <ReportSectionAction label="查看明细" onClick={() => openClassCoverageSheet()} />
                     </div>
                     <GradeCoverageChart
                         grades={displayGradeCoverages}
@@ -2221,30 +2412,19 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 </section>
 
                 <section className={reportCardClassName}>
-                    <div className="mb-[var(--tm-report-card-content-gap)] flex items-center justify-between gap-3">
-                        <div className="relative flex min-w-0 items-center gap-1.5">
-                            <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">年级评价数</h2>
-                            <button
-                                type="button"
-                                aria-label="查看年级评价数统计口径"
-                                title="按住查看统计口径"
-                                onMouseDown={() => setShowEvaluationRecordsHelp(true)}
-                                onMouseUp={() => setShowEvaluationRecordsHelp(false)}
-                                onMouseLeave={() => setShowEvaluationRecordsHelp(false)}
-                                onTouchStart={() => setShowEvaluationRecordsHelp(true)}
-                                onTouchEnd={() => setShowEvaluationRecordsHelp(false)}
-                                onTouchCancel={() => setShowEvaluationRecordsHelp(false)}
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors active:bg-[var(--tm-bg-surface-muted)] active:text-[var(--tm-brand-primary)]"
-                            >
-                                <Info className="h-4 w-4" />
-                            </button>
-                            {showEvaluationRecordsHelp && (
-                                <div className="pointer-events-none absolute left-0 top-9 z-20 w-56 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-text-primary)] px-3 py-2 text-xs font-medium leading-relaxed text-white shadow-xl">
-                                    按学生明细记录统计，即如果老师记录“2023级1班全体同学积极参加运动会”，且2023级1班有30名学生。那么评价数是30。
-                                </div>
-                            )}
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center">
+                            <h2 className="leader-report-section-title">年级评价数</h2>
+                            <MobilePressHelp
+                                variant="icon"
+                                label="年级评价数统计口径"
+                                title="年级评价数统计口径"
+                                ariaLabel="查看年级评价数统计口径"
+                                description="按学生明细记录统计，即如果老师记录“2023级1班全体同学积极参加运动会”，且2023级1班有30名学生。那么评价数是30。"
+                                themeVariables={leaderReportSheetStyle}
+                            />
                         </div>
-                        <ReportSectionAction label="查看班级明细" onClick={() => openClassEvaluationRecordsSheet()} />
+                        <ReportSectionAction label="查看明细" onClick={() => openClassEvaluationRecordsSheet()} />
                     </div>
                     <GradeEvaluationRecordsChart
                         grades={displayGradeCoverages}
@@ -2257,30 +2437,28 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
 
 
                 <section className={reportCardClassName}>
-                    <div className="mb-[var(--tm-report-card-content-gap)] flex items-center justify-between gap-3">
-                        <h2 className="text-[17px] font-semibold text-[var(--tm-text-primary)]">教师使用排行榜</h2>
+                    <div className="mb-1 flex items-center justify-between gap-3">
+                        <h2 className="leader-report-section-title">教师使用排行榜</h2>
                         <ReportSectionAction label="查看全部" onClick={() => setFullRankingType(rankingTab)} />
                     </div>
-                    <div className="mb-3">
-                        <div className="inline-flex rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-muted)] p-1">
-                            <button
-                                type="button"
-                                onClick={() => setRankingTab('active')}
-                                className={`min-h-[36px] rounded-[var(--tm-form-segment-active-radius)] px-4 text-sm font-semibold transition-all ${rankingTab === 'active' ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
-                            >
-                                积极使用
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setRankingTab('low')}
-                                className={`min-h-[36px] rounded-[var(--tm-form-segment-active-radius)] px-4 text-sm font-semibold transition-all ${rankingTab === 'low' ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-secondary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
-                            >
-                                使用较少
-                            </button>
-                        </div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <CompactSegmentedControl
+                            className="leader-report-seg-pill"
+                            value={rankingTab}
+                            items={[
+                                { value: 'active', label: '积极使用' },
+                                { value: 'low', label: '使用较少' },
+                            ]}
+                            onChange={setRankingTab}
+                            ariaLabel="教师使用排行榜排序"
+                            sizing="content"
+                            density="small"
+                            shape="pill"
+                            motion="sliding"
+                        />
                     </div>
                     <TeacherUsageRankingHeader />
-                    <div className="space-y-2.5">
+                    <div className="leader-report-rank-list">
                         {visibleRanking.slice(0, 10).map((teacher, index) => (
                             <TeacherRow
                                 key={teacher.id}
@@ -2308,7 +2486,6 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                     <section className="space-y-[var(--tm-space-3)]">
                         <FiveEducationBarChart
                             title="五育得分对比图"
-                            yAxisName={fiveEducationScoreYAxisNameMap[fiveEducationScoreMetric]}
                             valueKey={fiveEducationScoreValueKeyMap[fiveEducationScoreMetric]}
                             data={snapshot?.fiveEducationStats ?? []}
                             animationKey={`${reportAnimationKey}-five-education-${fiveEducationScoreMetric}`}
@@ -2317,6 +2494,7 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                                     value={fiveEducationScoreMetric}
                                     onChange={setFiveEducationScoreMetric}
                                     tabs={fiveEducationScoreTabs}
+                                    ariaLabel="五育得分对比维度"
                                 />
                             }
                         />
@@ -2342,7 +2520,10 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 </div>
             </div>
 
-            <MobileDatePickerSheet shape="subtle"
+            <MobileDatePickerSheet
+                shape="subtle"
+                sheetClassName="tm-gold-sheet leader-report-sheet"
+                themeVariables={leaderReportSheetStyle}
                 open={showCustomDateSheet}
                 mode="range"
                 value={{ start: draftDateRange.startDate, end: draftDateRange.endDate }}
@@ -2353,127 +2534,153 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 onClose={() => setShowCustomDateSheet(false)}
             />
 
-            {showClassCoverageSheet && selectedGrade && snapshot && (
-                <div className="absolute inset-0 z-[115] flex items-end bg-[var(--tm-mask)] backdrop-blur-sm" onClick={() => setShowClassCoverageSheet(false)}>
-                    <div className="max-h-[76%] w-full rounded-t-[32px] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-[var(--tm-border-subtle)] px-5 py-4">
-                            <div>
-                                <h3 className="text-lg font-semibold text-[var(--tm-text-primary)]">班级覆盖率明细</h3>
-                                
-                            </div>
-                            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-muted)]" onClick={() => setShowClassCoverageSheet(false)}>
-                                <X className="h-5 w-5" />
-                            </button>
+            <MobileBottomSheet
+                open={Boolean(showClassCoverageSheet && selectedGrade && snapshot)}
+                title="覆盖率明细"
+                onClose={() => setShowClassCoverageSheet(false)}
+                showHandle={false}
+                contentInset="none"
+                flushContentBottom
+                sheetClassName="tm-gold-sheet leader-report-sheet"
+                themeVariables={leaderReportSheetStyle}
+                header={
+                    <MobileSunlitSheetHeader
+                        title="覆盖率明细"
+                        subtitle={`统计时间：${getActivePeriodLabel(activePeriod, confirmedDateRange)}`}
+                        onClose={() => setShowClassCoverageSheet(false)}
+                    />
+                }
+            >
+                {selectedGrade && snapshot && (
+                    <>
+                        <div className="leader-report-sheet-filters sticky top-0 z-10 no-scrollbar" role="tablist" aria-label="选择年级">
+                            {displayGradeCoverages.map(grade => {
+                                const selected = selectedGradeId === grade.id;
+                                return (
+                                    <button
+                                        key={grade.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={selected}
+                                        onClick={() => setSelectedGradeId(grade.id)}
+                                        className={`leader-report-pill ${selected ? 'is-selected' : ''}`}
+                                    >
+                                        <span>{grade.name}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
-                        <div className="border-b border-[var(--tm-border-subtle)] px-5 py-3">
-                            <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                                {displayGradeCoverages.map(grade => {
-                                    const selected = selectedGradeId === grade.id;
-                                    return (
-                                        <button
-                                            key={grade.id}
-                                            type="button"
-                                            onClick={() => setSelectedGradeId(grade.id)}
-                                            className={`min-h-[36px] shrink-0 rounded-full px-3 text-sm font-semibold transition-all ${selected ? 'bg-[var(--tm-brand-primary)] text-white shadow-sm' : 'bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]'}`}
-                                        >
-                                            {grade.name}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        <div className="max-h-[46vh] overflow-y-auto p-4 pb-8">
-                            <div className="mb-2 flex items-center justify-between px-1">
-                                <div className="text-base font-semibold text-[var(--tm-text-primary)]">{selectedGrade.name}班级覆盖率</div>
+                        <div className="tm-bottom-action-safe-area px-5 pt-3">
+                            <div className="mb-1 flex items-center justify-between">
+                                <div className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{selectedGrade.name}班级覆盖率</div>
                                 <div className="text-right">
-                                    <span className={`text-xl font-black leading-none ${getCoveragePercentageTone(rate(selectedGrade.covered, selectedGrade.total)).text}`}>
+                                    <span className={`tm-numeral text-xl font-bold leading-none ${getCoveragePercentageTone(rate(selectedGrade.covered, selectedGrade.total)).text}`}>
                                         <AnimatedNumber value={rate(selectedGrade.covered, selectedGrade.total)} replayKey={`${selectedGrade.id}-${selectedGrade.covered}/${selectedGrade.total}-summary`} />%
                                     </span>
                                 </div>
                             </div>
                             <ClassCoverageChart classes={selectedGrade.classes} animationKey={`${selectedGrade.id}-${selectedGrade.covered}/${selectedGrade.total}`} />
                         </div>
-                    </div>
-                </div>
-            )}
+                    </>
+                )}
+            </MobileBottomSheet>
 
-            {showClassEvaluationRecordsSheet && selectedEvaluationGrade && snapshot && (
-                <div className="absolute inset-0 z-[116] flex items-end bg-[var(--tm-mask)] backdrop-blur-sm" onClick={() => setShowClassEvaluationRecordsSheet(false)}>
-                    <div className="max-h-[76%] w-full rounded-t-[32px] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-[var(--tm-border-subtle)] px-5 py-4">
-                            <div>
-                                <h3 className="text-lg font-semibold text-[var(--tm-text-primary)]">班级评价数明细</h3>
-                            </div>
-                            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-muted)]" onClick={() => setShowClassEvaluationRecordsSheet(false)}>
-                                <X className="h-5 w-5" />
-                            </button>
+            <MobileBottomSheet
+                open={Boolean(showClassEvaluationRecordsSheet && selectedEvaluationGrade && snapshot)}
+                title="评价数明细"
+                onClose={() => setShowClassEvaluationRecordsSheet(false)}
+                showHandle={false}
+                contentInset="none"
+                flushContentBottom
+                sheetClassName="tm-gold-sheet leader-report-sheet"
+                themeVariables={leaderReportSheetStyle}
+                header={
+                    <MobileSunlitSheetHeader
+                        title="评价数明细"
+                        subtitle={`统计时间：${getActivePeriodLabel(activePeriod, confirmedDateRange)}`}
+                        onClose={() => setShowClassEvaluationRecordsSheet(false)}
+                    />
+                }
+            >
+                {selectedEvaluationGrade && snapshot && (
+                    <>
+                        <div className="leader-report-sheet-filters sticky top-0 z-10 no-scrollbar" role="tablist" aria-label="选择年级">
+                            {displayGradeCoverages.map(grade => {
+                                const selected = selectedEvaluationGradeId === grade.id;
+                                return (
+                                    <button
+                                        key={grade.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={selected}
+                                        onClick={() => setSelectedEvaluationGradeId(grade.id)}
+                                        className={`leader-report-pill ${selected ? 'is-selected' : ''}`}
+                                    >
+                                        <span>{grade.name}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
-                        <div className="border-b border-[var(--tm-border-subtle)] px-5 py-3">
-                            <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                                {displayGradeCoverages.map(grade => {
-                                    const selected = selectedEvaluationGradeId === grade.id;
-                                    return (
-                                        <button
-                                            key={grade.id}
-                                            type="button"
-                                            onClick={() => setSelectedEvaluationGradeId(grade.id)}
-                                            className={`min-h-[36px] shrink-0 rounded-full px-3 text-sm font-semibold transition-all ${selected ? 'bg-[var(--tm-brand-primary)] text-white shadow-sm' : 'bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]'}`}
-                                        >
-                                            {grade.name}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        <div className="max-h-[46vh] overflow-y-auto p-4 pb-8">
-                            <div className="mb-2 flex items-center justify-between px-1">
-                                <div className="text-base font-semibold text-[var(--tm-text-primary)]">{selectedEvaluationGrade.name}班级评价数</div>
-                                <div className="text-right">
-                                    <span className="text-xl font-black leading-none text-[var(--tm-brand-primary-pressed)]">
-                                        <AnimatedNumber value={selectedEvaluationGrade.evaluationRecords} replayKey={`${selectedEvaluationGrade.id}-${selectedEvaluationGrade.evaluationRecords}-summary`} />条
+                        <div className="tm-bottom-action-safe-area px-5 pt-3">
+                            <div className="mb-1 flex items-center justify-between">
+                                <div className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{selectedEvaluationGrade.name}班级评价数</div>
+                                <div className="text-right text-[var(--tm-chart-data-default-text)]">
+                                    <span className="tm-numeral text-xl font-bold leading-none">
+                                        <AnimatedNumber value={selectedEvaluationGrade.evaluationRecords} replayKey={`${selectedEvaluationGrade.id}-${selectedEvaluationGrade.evaluationRecords}-summary`} />
                                     </span>
+                                    <span className="ml-0.5 text-[length:var(--tm-font-size-meta)] font-semibold">条</span>
                                 </div>
                             </div>
                             <ClassEvaluationRecordsChart classes={selectedEvaluationGrade.classes} animationKey={`${selectedEvaluationGrade.id}-${selectedEvaluationGrade.evaluationRecords}`} />
                         </div>
-                    </div>
-                </div>
-            )}
+                    </>
+                )}
+            </MobileBottomSheet>
 
-            {showFullScoreRanking && (
-                <div className="absolute inset-0 z-[118] flex items-end bg-[var(--tm-mask)] backdrop-blur-sm" onClick={() => setShowFullScoreRanking(false)}>
-                    <div className="max-h-[82%] w-full rounded-t-[32px] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-[var(--tm-border-subtle)] px-5 py-4">
-                            <div>
-                                <h3 className="text-lg font-semibold text-[var(--tm-text-primary)]">教师赋分完整榜单</h3>
-                                <p className="mt-0.5 text-xs text-[var(--tm-text-secondary)]">可按表扬、待改进、总分排序</p>
-                            </div>
-                            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-muted)]" onClick={() => setShowFullScoreRanking(false)}>
-                                <X className="h-5 w-5" />
-                            </button>
+            <MobileBottomSheet
+                open={showFullScoreRanking}
+                title="教师赋分排行榜"
+                onClose={() => setShowFullScoreRanking(false)}
+                size="tall"
+                showHandle={false}
+                contentInset="none"
+                contentLayout="fill"
+                flushContentBottom
+                sheetClassName="tm-gold-sheet leader-report-sheet"
+                themeVariables={leaderReportSheetStyle}
+                header={
+                    <MobileSunlitSheetHeader
+                        title="教师赋分排行榜"
+                        subtitle={`统计时间：${getActivePeriodLabel(activePeriod, confirmedDateRange)}`}
+                        onClose={() => setShowFullScoreRanking(false)}
+                    />
+                }
+            >
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="tm-gold-sheet-toolbar shrink-0">
+                        <ScoreSortTabs value={fullScoreRankingSort} onChange={setFullScoreRankingSort} ariaLabel="教师赋分排行榜排序" />
+                    </div>
+                    <div className="shrink-0 bg-[var(--tm-bg-surface)] px-5 pt-1">
+                        <div className="leader-report-table-head mb-0 grid-cols-[minmax(0,1.1fr)_54px_54px_60px] gap-2">
+                            <span>老师</span>
+                            <span className="text-right">表扬</span>
+                            <span className="text-right">待改进</span>
+                            <span className="text-right">总分</span>
                         </div>
-                        <div className="border-b border-[var(--tm-border-subtle)] px-5 py-3">
-                            <div className="mb-3">
-                                <ScoreSortTabs value={fullScoreRankingSort} onChange={setFullScoreRankingSort} />
-                            </div>
-                            <div className="grid grid-cols-[minmax(0,1.1fr)_56px_56px_64px] gap-2 px-3 text-[11px] font-semibold text-[var(--tm-text-secondary)]">
-                                <span>老师</span>
-                                <span className="text-right">表扬</span>
-                                <span className="text-right">待改进</span>
-                                <span className="text-right">总分</span>
-                            </div>
-                        </div>
-                        <div className="max-h-[58vh] space-y-2.5 overflow-y-auto p-4 pb-8">
+                    </div>
+                    <div className="tm-bottom-action-safe-area no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-2">
+                        <div className="leader-report-rank-list">
                             {fullScoreRanking.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={fullScoreRankingSort === 'minus' ? undefined : index + 1} />)}
                         </div>
                     </div>
                 </div>
-            )}
+            </MobileBottomSheet>
 
             {showIndicatorUsageSheet && snapshot && (
                 <IndicatorUsageSheet
                     groups={snapshot.indicatorUsage}
                     period={activePeriod}
+                    periodLabel={getActivePeriodLabel(activePeriod, confirmedDateRange)}
                     level={indicatorUsageLevel}
                     groupFilter={indicatorGroupFilter}
                     onLevelChange={setIndicatorUsageLevel}
@@ -2484,6 +2691,9 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
 
             {fullRankingType && (
                 <TeacherUsageRankingSheet
+                    sunlit
+                    sheetClassName="tm-gold-sheet leader-report-sheet"
+                    themeVariables={leaderReportSheetStyle}
                     rankingType={fullRankingType}
                     teachers={fullRanking}
                     periodLabel={getActivePeriodLabel(activePeriod, confirmedDateRange)}

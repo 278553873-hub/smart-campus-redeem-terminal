@@ -62,7 +62,6 @@ export default function VendingExchangeDetailSheet({ record, onClose, correction
               ['商品', record.productName],
               ['价格', <CoinAmount amount={record.unitPrice} />],
               ['货柜', cabinetLabel || '—'],
-              ['兑换单号', record.orderNo || '—'],
             ]} />
             <VendingExchangeOperationHistory record={record} />
           </section>

@@ -51,13 +51,13 @@ const ReportDateRangeTabs = <TValue extends string,>({
             event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
           }}
           className={`relative flex h-full min-w-0 items-center justify-center whitespace-nowrap px-[var(--tm-space-1)] text-[length:var(--tm-font-size-body)] transition-colors [transition-duration:var(--tm-duration-standard)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)] ${selected
-            ? 'font-semibold text-[var(--tm-brand-primary)]'
+            ? 'font-semibold text-[var(--tm-selection-text-active)]'
             : 'font-medium text-[var(--tm-text-secondary)] active:text-[var(--tm-text-primary)]'}`}
         >
           <span>{item.label}</span>
           <span
             aria-hidden="true"
-            className={`absolute bottom-0 left-1/2 h-[var(--tm-report-date-indicator-height)] w-[var(--tm-report-date-indicator-width)] -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)] transition-opacity [transition-duration:var(--tm-duration-standard)] motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0'}`}
+            className={`absolute bottom-0 left-1/2 h-[var(--tm-report-date-indicator-height)] w-[var(--tm-report-date-indicator-width)] -translate-x-1/2 rounded-full bg-[var(--tm-domain-accent,var(--tm-brand-primary))] transition-opacity [transition-duration:var(--tm-duration-standard)] motion-reduce:transition-none ${selected ? 'opacity-100' : 'opacity-0'}`}
           />
         </button>
       );

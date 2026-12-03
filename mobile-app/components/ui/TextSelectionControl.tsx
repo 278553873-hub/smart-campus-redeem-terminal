@@ -101,7 +101,7 @@ const TextSelectionControl = <TValue extends string,>({
               : `font-medium ${inactiveTone === 'primary' ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-selection-text-inactive)]'}`}`}
           >
             {item.label}
-            {hasUnderline && <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 left-1/2 h-[var(--tm-selection-underline-height)] w-[var(--tm-selection-underline-width)] -translate-x-1/2 rounded-full bg-[var(--tm-brand-primary)] ${selected ? 'opacity-100' : 'opacity-0'}`} />}
+            {hasUnderline && <span aria-hidden="true" className={`pointer-events-none absolute bottom-0 left-1/2 h-[var(--tm-selection-underline-height)] w-[var(--tm-selection-underline-width)] -translate-x-1/2 rounded-full bg-[var(--tm-domain-accent,var(--tm-brand-primary))] ${selected ? 'opacity-100' : 'opacity-0'}`} />}
           </button>
         );
       })}

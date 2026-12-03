@@ -132,6 +132,169 @@ const sunlitNeutral = teacherMobileSunlitGoldPalette.neutral;
 const sunlitPositive = teacherMobileSunlitGoldPalette.positive;
 const sunlitNegative = teacherMobileSunlitGoldPalette.negative;
 
+/**
+ * 晨光晴金体系配套业务辅色色板（同晴空冷灰底盘、按业务域区分视觉心智、与正负反馈零语义冲突）：
+ * - sky（晴空澄蓝）：学评报表、全校统计与理性分析台（600 实底配白字 5.01:1，700 白底文字 6.73:1）；
+ * - teal（青岚玉翠）：协同管理、AI 班主任助理、社团与团队（偏冷蓝青 170° 区隔表扬绿，600 配白字 4.85:1）；
+ * - apricot（晨曦暖杏）：家校互动、家长反馈与温和提醒（暖杏调区隔待改进珊瑚红，600 配白字 4.71:1）。
+ */
+export const teacherMobileSunlitAccentPalettes = {
+    sky: {
+        50: '#F2F8FF',
+        100: '#E1F0FF',
+        200: '#C2E1FF',
+        300: '#8DC8FF',
+        400: '#43A8F5',
+        500: '#2486E8',
+        600: '#176ED1',
+        700: '#145AB0',
+        800: '#11468A',
+        900: '#0D2F5E',
+        mistStart: '#DCEEFF',
+        mistMid: '#F1F8FF',
+        mistGlow: 'rgb(36 134 232 / 14%)',
+        indicatorGlow: '0 2px 8px rgb(23 110 209 / 34%)',
+        hoverShadow: 'rgba(36, 134, 232, 0.10)',
+        tooltipBorder: 'rgba(194, 225, 255, 0.22)',
+    },
+    teal: {
+        50: '#EFFBF8',
+        100: '#D7F4EC',
+        200: '#AEE8DA',
+        300: '#72D6C0',
+        400: '#2EC2A4',
+        500: '#189E85',
+        600: '#12806C',
+        700: '#0F6858',
+        800: '#0D5246',
+        900: '#0B3B33',
+        mistStart: '#D9F4EC',
+        mistMid: '#EFFBF8',
+        mistGlow: 'rgb(24 158 133 / 14%)',
+        indicatorGlow: '0 2px 8px rgb(18 128 108 / 32%)',
+        hoverShadow: 'rgba(24, 158, 133, 0.10)',
+        tooltipBorder: 'rgba(174, 232, 218, 0.22)',
+    },
+    apricot: {
+        50: '#FFF7F0',
+        100: '#FFEBD9',
+        200: '#FFD5B0',
+        300: '#FFB77A',
+        400: '#FF9240',
+        500: '#EB7216',
+        600: '#BF5306',
+        700: '#A64600',
+        800: '#803600',
+        900: '#542300',
+        mistStart: '#FFE9D6',
+        mistMid: '#FFF6EE',
+        mistGlow: 'rgb(235 114 22 / 14%)',
+        indicatorGlow: '0 2px 8px rgb(191 83 6 / 32%)',
+        hoverShadow: 'rgba(235, 114, 22, 0.10)',
+        tooltipBorder: 'rgba(255, 213, 176, 0.22)',
+    },
+} as const;
+
+export type TeacherMobileSunlitAccentKey = keyof typeof teacherMobileSunlitAccentPalettes;
+
+/**
+ * 晨光晴金体系「8 色无红清透分类板 + 冷灰分段」（用于环形占比图等无正负语义的分类对比）：
+ * - 严禁包含珊瑚红/表扬绿（杜绝与班评「待改进红 #FF5C58 / 表扬绿 #5BD65D」语义撞车）；
+ * - 至少保障 8 育 / 8 个一级指标各自拥有高区分度独立清透色（CIELAB 感知色距全对 ≥ 30，与珊瑚红/表扬绿均 ≥ 60）；
+ * - 当学校按学科配置 > 8 个（如 9～16 个学科）一级指标时，按次数取前 8 项分配 8 色，第 9 项起在环上保持独立冷灰分段（#C3CCD6），点击任意段或下方明细时对应灰段加深高亮（#6E8EAE）并展示该具体指标数据，绝不合并为「合计」。
+ */
+export const teacherMobileSunlitCategoryPalette = {
+    series: [
+        '#3B9EF5', // 1 晴空澄蓝
+        '#FFCE26', // 2 晨光晴金（呼应品牌主色）
+        '#2EC2A4', // 3 青岚玉翠
+        '#8B7CF6', // 4 晴雾淡紫（低噪清透，无暗沉）
+        '#FF9240', // 5 晨曦暖杏
+        '#5B7CFA', // 6 天青石蓝
+        '#0FAFD6', // 7 清泉湖青（感知色距 32+，距红 107 / 距绿 87）
+        '#E074C8', // 8 丁香兰紫（感知色距 39+，距红 61 / 距绿 133）
+    ],
+    other: sunlitNeutral[300], // #C3CCD6 晴空冷灰（第 9 项起独立灰段与下方灰点）
+    otherActive: '#6E8EAE', // 晴空石板蓝灰（点击选中某段冷灰指标时的环上联动高亮色）
+} as const;
+
+export const teacherMobileSunlitChartCategoryVariables = {
+    '--tm-chart-category-1': teacherMobileSunlitCategoryPalette.series[0],
+    '--tm-chart-category-2': teacherMobileSunlitCategoryPalette.series[1],
+    '--tm-chart-category-3': teacherMobileSunlitCategoryPalette.series[2],
+    '--tm-chart-category-4': teacherMobileSunlitCategoryPalette.series[3],
+    '--tm-chart-category-5': teacherMobileSunlitCategoryPalette.series[4],
+    '--tm-chart-category-6': teacherMobileSunlitCategoryPalette.series[5],
+    '--tm-chart-category-7': teacherMobileSunlitCategoryPalette.series[6],
+    '--tm-chart-category-8': teacherMobileSunlitCategoryPalette.series[7],
+    '--tm-chart-category-other': teacherMobileSunlitCategoryPalette.other,
+    '--tm-chart-category-other-active': teacherMobileSunlitCategoryPalette.otherActive,
+} as const;
+
+/**
+ * 页面主行动按钮的色彩分工策略（对应三层用色规范）：
+ * - 'accent'：纯查看/专题分析看板（如学评报表），封闭弹层内的确认主按钮跟随当前业务辅色，避免冷色日历下突兀跳出亮黄按钮；
+ * - 'brand'：高频录入/表单管理型业务子页（如社团、家校配置），识别层与筛选层跟业务辅色，但提交/保存主按钮与勾选框坚守品牌晨光晴金（#FFCE26 配 #4A2B04）肌肉记忆。
+ */
+export type SunlitPrimaryActionTone = 'accent' | 'brand';
+
+export interface SunlitDomainAccentOptions {
+    primaryActionTone?: SunlitPrimaryActionTone;
+}
+
+const sunlitSky = teacherMobileSunlitAccentPalettes.sky;
+const sunlitTeal = teacherMobileSunlitAccentPalettes.teal;
+const sunlitApricot = teacherMobileSunlitAccentPalettes.apricot;
+
+/**
+ * 局部点缀辅色令牌（供 80% 品牌晨光金主色页内部做局部模块识别，如快捷入口、分组图标、轻徽标）：
+ * 仅用于局部点缀，绝不改动所在页面的页签主色、竖标主色与底部主按钮色。
+ */
+export const teacherMobileSunlitAccentSpotVariables = {
+    '--tm-accent-sky-soft': sunlitSky[50],
+    '--tm-accent-sky-soft-strong': sunlitSky[100],
+    '--tm-accent-sky': sunlitSky[600],
+    '--tm-accent-sky-graphic': sunlitSky[500],
+    '--tm-accent-sky-strong': sunlitSky[700],
+    '--tm-accent-sky-foreground': '#FFFFFF',
+    '--tm-accent-teal-soft': sunlitTeal[50],
+    '--tm-accent-teal-soft-strong': sunlitTeal[100],
+    '--tm-accent-teal': sunlitTeal[600],
+    '--tm-accent-teal-graphic': sunlitTeal[500],
+    '--tm-accent-teal-strong': sunlitTeal[700],
+    '--tm-accent-teal-foreground': '#FFFFFF',
+    '--tm-accent-apricot-soft': sunlitApricot[50],
+    '--tm-accent-apricot-soft-strong': sunlitApricot[100],
+    '--tm-accent-apricot': sunlitApricot[600],
+    '--tm-accent-apricot-graphic': sunlitApricot[500],
+    '--tm-accent-apricot-strong': sunlitApricot[700],
+    '--tm-accent-apricot-foreground': '#FFFFFF',
+} as const;
+
+/** 晨光晴金主色页默认模块识别层与跨页荣誉层令牌（保障主色页与辅色页消费完全一致的 --tm-domain-* 契约）。 */
+export const sunlitGoldDomainDefaults = {
+    '--tm-domain-accent': sunlitGold[400],
+    '--tm-domain-accent-hover': sunlitGold[400],
+    '--tm-domain-accent-pressed': sunlitGold[500],
+    '--tm-domain-accent-soft': sunlitGold[50],
+    '--tm-domain-accent-soft-strong': sunlitGold[100],
+    '--tm-domain-accent-strong': sunlitGold[700],
+    '--tm-domain-accent-foreground': sunlitGold[900],
+    '--tm-domain-accent-bar': 'linear-gradient(180deg, #FF9F0A 0%, #FFCE26 100%)',
+    '--tm-domain-mist-start': '#FFF4C7',
+    '--tm-domain-mist-mid': '#FFFAEA',
+    '--tm-domain-mist-end': '#FFFFFF',
+    '--tm-domain-mist-glow': 'rgb(255 206 38 / 24%)',
+    '--tm-domain-mist-secondary-glow': 'rgb(67 176 246 / 7%)',
+    '--tm-domain-indicator-glow': '0 2px 8px rgb(255 206 38 / 55%)',
+    '--tm-domain-honor-start': '#FFF7D6',
+    '--tm-domain-honor-end': '#FFFDF5',
+    '--tm-domain-honor-text': sunlitGold[700],
+    '--tm-domain-action-bg': sunlitGold[400],
+    '--tm-domain-action-pressed-bg': sunlitGold[500],
+    '--tm-domain-action-text': sunlitGold[900],
+} as const;
+
 /** 晨光晴金配套的正负语义三层令牌（浅底 / 图形 / 鲜亮数字 + 高对比兜底）。 */
 export const teacherMobileSunlitFeedbackVariables = {
     '--tm-chart-positive-soft': sunlitPositive.soft,
@@ -254,51 +417,54 @@ const classReportV2SunlitSurfaceVariables = {
 } as const;
 
 /**
- * 亮黄新体系底部弹层（28px 顶部大圆角）布局、光学间距与 K12 克制圆角令牌：
- * - 统一 20px 视觉纵轴，标题顶部与左侧各留 20px 避让 28px 圆角弧；
- * - 关闭按钮右侧留 10px（叠加 44px 热区内建 12px 留白 = 22px 视觉右边距）并上提 -6px 与标题视觉居中；
- * - 面向小学/初中/高中教师高频管理，弹窗内周期选项、勾选行与操作按钮统一收紧至 8px（--tm-radius-control-compact），
- *   小勾选框 4px 与 8px 外框光学同心，按日选中圆与快捷胶囊保留 999px。
+ * 亮黄新体系底部弹层（22px 苹果精炼顶圆角）布局、光学间距与 K12 克制圆角令牌：
+ * - 统一 16px 视觉纵轴与全站页面对齐，标题采用 16px / 600 半粗（对应 Apple HIG Headline 工具层级）；
+ * - 关闭按钮右侧留 8px（叠加 44px 热区内建 28px 轻灰圆的 8px 留白 = 16px 精确右纵轴），上提 -11px 与 22px 标题垂直居中；
+ * - 弹窗内周期格子、日期行、勾选行与操作按钮采用“可见尺寸精炼 + 隐形热区 ≥ 44px”苹果原则，统一收敛消除虚胖。
  */
 export const teacherMobileSunlitSheetLayoutVariables = {
-    '--tm-gold-sheet-inline': '20px',
-    '--tm-gold-sheet-header-top': '20px',
-    '--tm-gold-sheet-header-bottom': '6px',
-    '--tm-gold-sheet-header-close-end': '10px',
-    '--tm-gold-sheet-close-optical-offset': '-6px',
-    '--tm-gold-sheet-title-size': '18px',
-    '--tm-gold-sheet-title-line-height': '24px',
-    '--tm-gold-sheet-subtitle-gap': '4px',
+    '--tm-gold-sheet-inline': '16px',
+    '--tm-gold-sheet-header-top': '16px',
+    '--tm-gold-sheet-header-bottom': '4px',
+    '--tm-gold-sheet-header-close-end': '8px',
+    '--tm-gold-sheet-close-optical-offset': '-11px',
+    '--tm-gold-sheet-title-size': '16px',
+    '--tm-gold-sheet-title-line-height': '22px',
+    '--tm-gold-sheet-subtitle-gap': '2px',
     '--tm-gold-sheet-subtitle-size': '12px',
     '--tm-gold-sheet-subtitle-line-height': '16px',
     '--tm-gold-sheet-toolbar-block': '2px',
-    '--tm-gold-sheet-body-top': '8px',
+    '--tm-gold-sheet-body-top': '6px',
     '--tm-gold-sheet-item-radius': '10px',
     '--tm-gold-sheet-control-radius': 'var(--tm-radius-control-compact, 8px)',
     '--tm-gold-sheet-checkbox-radius': '4px',
     '--tm-gold-sheet-item-inline': '12px',
-    '--tm-gold-sheet-item-height': '46px',
-    '--tm-gold-rank-row-height': '44px',
+    '--tm-gold-sheet-item-height': '44px',
+    '--tm-gold-rank-row-height': '42px',
     '--tm-gold-sheet-group-gap': '6px',
     '--tm-gold-sheet-section-gap': '4px',
+    '--tm-sheet-header-scroll-shadow': '0 8px 20px -14px rgb(38 45 52 / 14%), inset 0 -1px 0 rgb(38 45 52 / 5%)',
+    '--tm-sheet-footer-scroll-shadow': '0 -10px 24px -14px rgb(38 45 52 / 14%), inset 0 1px 0 rgb(38 45 52 / 5%)',
     '--tm-gold-sheet-press-scale': '0.96',
-    '--tm-gold-picker-nav-height': '44px',
-    '--tm-gold-picker-nav-btn-size': '38px',
+    '--tm-gold-picker-nav-height': '40px',
+    '--tm-gold-picker-nav-btn-size': '32px',
     '--tm-gold-picker-weekday-size': '12px',
-    '--tm-gold-picker-day-cell-height': '42px',
-    '--tm-gold-picker-day-pill-size': '36px',
+    '--tm-gold-picker-day-cell-height': '38px',
+    '--tm-gold-picker-day-pill-size': '34px',
     '--tm-gold-picker-day-radius': '999px',
     '--tm-gold-picker-shortcut-radius': '999px',
-    '--tm-gold-picker-week-cell-height': '48px',
-    '--tm-gold-picker-month-cell-height': '46px',
-    '--tm-gold-picker-term-cell-height': '48px',
-    '--tm-gold-picker-grid-gap': '10px',
+    '--tm-gold-picker-week-cell-height': '42px',
+    '--tm-gold-picker-month-cell-height': '40px',
+    '--tm-gold-picker-term-cell-height': '42px',
+    '--tm-gold-picker-grid-gap': '8px',
     '--tm-gold-picker-cell-radius': 'var(--tm-gold-sheet-control-radius)',
 } as const;
 
 /** 班评 2.0 页面根级「晨光晴金」主题与晴空冷灰令牌集合（双锚点分工：400 面色配 900 深字，700 琥珀承担白底文字）。 */
 export const classReportV2YellowVariables = {
     ...teacherMobileYellowBrandVariables,
+    ...teacherMobileSunlitAccentSpotVariables,
+    ...sunlitGoldDomainDefaults,
     '--tm-brand-primary': sunlitGold[400],
     '--tm-brand-primary-hover': sunlitGold[400],
     '--tm-brand-primary-pressed': sunlitGold[500],
@@ -317,11 +483,12 @@ export const classReportV2YellowVariables = {
 
 /** 晨光晴金主题弹窗（通过 Portal 挂载）的品牌、晴空冷灰、光学间距与焦点语义变量，避免透出经典红或出现局部写死边距。 */
 export const teacherMobileYellowSheetVariables = {
+    ...sunlitGoldDomainDefaults,
+    ...teacherMobileSunlitAccentSpotVariables,
     ...teacherMobileYellowNeutralVariables,
     ...teacherMobileSunlitFeedbackVariables,
     ...classReportV2SunlitSurfaceVariables,
     ...teacherMobileSunlitSheetLayoutVariables,
-    '--tm-domain-accent': sunlitGold[400],
     '--tm-brand-primary': sunlitGold[400],
     '--tm-brand-primary-strong': sunlitGold[700],
     '--tm-brand-primary-hover': sunlitGold[400],
@@ -329,8 +496,6 @@ export const teacherMobileYellowSheetVariables = {
     '--tm-brand-primary-soft': sunlitGold[50],
     '--tm-brand-primary-soft-strong': sunlitGold[100],
     '--tm-brand-primary-foreground': sunlitGold[900],
-    '--tm-accent-sky-soft': '#F2F8FF',
-    '--tm-accent-sky-strong': '#145AB0',
     '--tm-input-bg': '#FFFFFF',
     '--tm-input-border': sunlitNeutral[100],
     '--tm-input-focus-border': sunlitGold[500],
@@ -372,6 +537,8 @@ export const teacherMobileYellowSheetVariables = {
  */
 export const studentDetailYellowVariables = {
     ...teacherMobileYellowBrandVariables,
+    ...teacherMobileSunlitAccentSpotVariables,
+    ...sunlitGoldDomainDefaults,
     '--tm-brand-primary': sunlitGold[400],
     '--tm-brand-primary-hover': sunlitGold[400],
     '--tm-brand-primary-pressed': sunlitGold[500],
@@ -466,11 +633,12 @@ export const studentDetailYellowVariables = {
  */
 export const classDetailYellowVariables = {
     ...teacherMobileYellowBrandVariables,
+    ...teacherMobileSunlitAccentSpotVariables,
+    ...sunlitGoldDomainDefaults,
     ...teacherMobileYellowNeutralVariables,
     ...teacherMobileSunlitFeedbackVariables,
     ...classReportV2SunlitSurfaceVariables,
     ...teacherMobileSunlitSheetLayoutVariables,
-    '--tm-domain-accent': sunlitGold[400],
     '--tm-brand-primary': sunlitGold[400],
     '--tm-brand-primary-hover': sunlitGold[400],
     '--tm-brand-primary-pressed': sunlitGold[500],
@@ -525,3 +693,310 @@ export const classDetailYellowVariables = {
 
 /** 班级详情（学生列表页 & 分组页）唤起的所有 Portal 底部弹层专用令牌集合，保持与页面一致的双锚点与晴空冷灰体系。 */
 export const classDetailYellowSheetVariables = classDetailYellowVariables;
+
+/**
+ * 学生个人详情子页面通用「晨光晴金（Sunlit Morning Gold）」令牌底座：
+ * - 供成长报告、档案、问卷、奖章、成长币等子页面统一复用，纯白顶栏 + 晴空冷灰内容底 + 晨光晴金双锚点；
+ * - 同步携带局部点缀色（--tm-accent-sky / teal / apricot-*）与学生详情卡片竖标/轻阴影变量，
+ *   确保与上游学生详情首页及下游学生初成像页视觉同源、零经典红回退。
+ */
+export const studentDetailSubpageVariables = {
+    ...classDetailYellowVariables,
+    '--tm-brand-reward': sunlitGold[500],
+    '--tm-brand-reward-strong': sunlitGold[700],
+    '--tm-brand-reward-soft': sunlitGold[50],
+    '--tm-brand-reward-soft-strong': sunlitGold[100],
+    '--tm-shadow-card-ambient': '0 1px 3px rgb(38 45 52 / 4%), 0 8px 20px -14px rgb(38 45 52 / 9%)',
+    '--tm-student-detail-accent-bar': 'linear-gradient(180deg, #FF9F0A 0%, #FFCE26 100%)',
+    '--tm-student-detail-card-border': 'rgb(255 255 255 / 96%)',
+    '--tm-student-detail-press-bg': sunlitGold[50],
+    '--tm-student-detail-press-neutral-bg': sunlitNeutral[75],
+    '--tm-student-detail-report-term-art-shadow': 'drop-shadow(0 3px 6px rgb(204 133 0 / 12%))',
+    '--tm-student-detail-report-imaging-art-shadow': 'drop-shadow(0 3px 6px rgb(37 135 232 / 12%))',
+    '--tm-student-detail-report-monthly-art-shadow': 'drop-shadow(0 3px 6px rgb(18 128 108 / 12%))',
+} as const;
+
+/** 学生个人详情子页面唤起的所有 Portal 底部弹层专用令牌集合，保持与主页面一致的晨光晴金与晴空冷灰体系。 */
+export const studentDetailSubpageSheetVariables = teacherMobileYellowSheetVariables;
+
+/**
+ * 晨光晴金体系业务辅色令牌生成器（三层色彩分工的唯一可执行契约）：
+ * - 第 1 层（模块识别层 --tm-domain-*）：顶部轻雾、一级页签底线、板块标题前 3.5px 渐变竖标一律跟随业务辅色；
+ * - 第 2 层（阅读与筛选层）：时间微胶囊、细胶囊分段选中字、弹窗筛选胶囊、跳转链接、口径提示标题一律跟随业务辅色；
+ * - 第 3 层（品牌荣誉与主行动层）：
+ *   · 跨页荣誉（--tm-domain-honor-* / --tm-brand-reward* / 榜首领奖台）永远锁定晨光晴金，不随辅色漂移；
+ *   · primaryActionTone = 'accent'（默认，用于纯查看/专题分析看板）：封闭弹层确认主按钮跟随辅色（如学评晴空蓝）；
+ *   · primaryActionTone = 'brand'（用于高频录入/表单管理子页）：提交/保存主按钮与勾选框坚守品牌晨光晴金（#FFCE26 配 #4A2B04）。
+ */
+export const createSunlitDomainAccentVariables = (
+    accentKey: TeacherMobileSunlitAccentKey,
+    options: SunlitDomainAccentOptions = {},
+) => {
+    const accent = teacherMobileSunlitAccentPalettes[accentKey];
+    const primaryActionTone = options.primaryActionTone ?? 'accent';
+    const isBrandAction = primaryActionTone === 'brand';
+    const primaryActionBg = isBrandAction ? sunlitGold[400] : accent[600];
+    const primaryActionPressedBg = isBrandAction ? sunlitGold[500] : accent[700];
+    const primaryActionForeground = isBrandAction ? sunlitGold[900] : '#FFFFFF';
+
+    return {
+        ...teacherMobileYellowBrandVariables,
+        ...teacherMobileSunlitAccentSpotVariables,
+        ...teacherMobileSunlitChartCategoryVariables,
+        ...teacherMobileYellowNeutralVariables,
+        ...teacherMobileSunlitFeedbackVariables,
+        ...classReportV2SunlitSurfaceVariables,
+        ...teacherMobileSunlitSheetLayoutVariables,
+        '--tm-domain-accent': accent[600],
+        '--tm-domain-accent-hover': accent[600],
+        '--tm-domain-accent-pressed': accent[700],
+        '--tm-domain-accent-soft': accent[50],
+        '--tm-domain-accent-soft-strong': accent[100],
+        '--tm-domain-accent-strong': accent[700],
+        '--tm-domain-accent-foreground': '#FFFFFF',
+        '--tm-domain-accent-bar': `linear-gradient(180deg, ${accent[400]} 0%, ${accent[600]} 100%)`,
+        '--tm-domain-mist-start': accent.mistStart,
+        '--tm-domain-mist-mid': accent.mistMid,
+        '--tm-domain-mist-end': '#FFFFFF',
+        '--tm-domain-mist-glow': accent.mistGlow,
+        '--tm-domain-mist-secondary-glow': 'rgb(255 206 38 / 11%)',
+        '--tm-domain-indicator-glow': accent.indicatorGlow,
+        '--tm-domain-honor-start': '#FFF7D6',
+        '--tm-domain-honor-end': '#FFFDF5',
+        '--tm-domain-honor-text': sunlitGold[700],
+        '--tm-domain-action-bg': primaryActionBg,
+        '--tm-domain-action-pressed-bg': primaryActionPressedBg,
+        '--tm-domain-action-text': primaryActionForeground,
+        '--tm-brand-primary': primaryActionBg,
+        '--tm-brand-primary-hover': primaryActionBg,
+        '--tm-brand-primary-pressed': primaryActionPressedBg,
+        '--tm-brand-primary-soft': accent[50],
+        '--tm-brand-primary-soft-strong': accent[100],
+        '--tm-brand-primary-strong': accent[700],
+        '--tm-brand-primary-foreground': primaryActionForeground,
+        '--tm-brand-secondary': '#FF9B3D',
+        '--tm-brand-secondary-strong': '#9E5D00',
+        '--tm-brand-secondary-soft': '#FFF8EB',
+        '--tm-brand-reward': sunlitGold[500],
+        '--tm-brand-reward-strong': sunlitGold[700],
+        '--tm-brand-reward-soft': sunlitGold[100],
+        '--tm-action-icon-brand': accent[700],
+        '--tm-focus-ring': accent[800],
+        '--tm-page-plain-header-bg': '#FFFFFF',
+        '--tm-page-plain-content-bg': sunlitNeutral[50],
+        '--tm-bg-surface': '#FFFFFF',
+        '--tm-bg-surface-soft': sunlitNeutral[50],
+        '--tm-bg-surface-muted': sunlitNeutral[75],
+        '--tm-border-subtle': sunlitNeutral[100],
+        '--tm-border-control': sunlitNeutral[300],
+        '--tm-selection-segment-track-bg': sunlitNeutral[75],
+        '--tm-selection-segment-active-bg': '#FFFFFF',
+        '--tm-selection-segment-active-text': accent[700],
+        '--tm-selection-segment-inactive-text': sunlitNeutral[600],
+        '--tm-selection-text-active': accent[700],
+        '--tm-gold-period-active-text': accent[700],
+        '--tm-gold-period-contrast-text': accent[700],
+        '--tm-gold-period-focus-ring': accent[800],
+        '--tm-gold-card-accent-bar': `linear-gradient(180deg, ${accent[400]} 0%, ${accent[600]} 100%)`,
+        '--tm-gold-pill-active-bg': accent[600],
+        '--tm-gold-pill-active-border': accent[700],
+        '--tm-gold-pill-active-text': '#FFFFFF',
+        '--tm-gold-pill-pressed-bg': accent[700],
+        '--tm-gold-sheet-header-start': accent[50],
+        '--tm-gold-sheet-header-end': '#FFFFFF',
+        '--tm-gold-sheet-option-active-bg': accent[50],
+        '--tm-gold-sheet-option-active-border': accent[500],
+        '--tm-gold-sheet-checkbox-bg': primaryActionBg,
+        '--tm-gold-sheet-checkbox-check': primaryActionForeground,
+        '--tm-gold-picker-today-text': accent[700],
+        '--tm-gold-picker-shortcut-bg': accent[100],
+        '--tm-gold-picker-shortcut-pressed-bg': accent[200],
+        '--tm-gold-picker-shortcut-text': accent[700],
+        '--tm-gold-picker-selected-bg': accent[600],
+        '--tm-gold-picker-selected-pressed-bg': accent[700],
+        '--tm-gold-picker-selected-text': '#FFFFFF',
+        '--tm-wheel-indicator-bg': sunlitNeutral[75],
+        '--tm-shadow-card': '0 1px 3px rgb(38 45 52 / 4%), 0 10px 24px -16px rgb(38 45 52 / 11%)',
+        '--tm-shadow-card-raised': '0 14px 30px -18px rgb(38 45 52 / 15%)',
+        '--tm-shadow-control': '0 2px 8px -4px rgb(38 45 52 / 14%), 0 1px 2px rgb(38 45 52 / 5%)',
+        '--tm-shadow-sheet': '0 -18px 48px -32px rgb(38 45 52 / 18%)',
+        '--tm-help-tooltip-bg': 'rgba(38, 45, 52, 0.94)',
+        '--tm-help-tooltip-border': accent.tooltipBorder,
+        '--tm-help-tooltip-title': accent[200],
+        '--tm-help-tooltip-text': 'rgba(255, 255, 255, 0.94)',
+        '--tm-help-tooltip-trigger-color': sunlitNeutral[550],
+        '--tm-help-tooltip-trigger-active-color': accent[700],
+        '--tm-help-tooltip-trigger-active-bg': sunlitNeutral[75],
+    } as const;
+};
+
+/** 预置业务辅色域令牌集，便于后续新页面一行按场景选用。 */
+export const sunlitSkyAnalyticsVariables = createSunlitDomainAccentVariables('sky', { primaryActionTone: 'accent' });
+export const sunlitTealWorkspaceVariables = createSunlitDomainAccentVariables('teal', { primaryActionTone: 'brand' });
+export const sunlitApricotHomeSchoolVariables = createSunlitDomainAccentVariables('apricot', { primaryActionTone: 'brand' });
+
+/**
+ * 学生评价报表（学评报表）「晴空澄蓝 · 轻奢分析台（Sky Mist Analytics）」令牌集合：
+ * - 基于业务辅色一「晴空澄蓝（sky，primaryActionTone: 'accent'）」构建，与班级评价报表的浓郁晨光暖金形成「班评暖金 vs 学评晴空蓝」冷暖识别；
+ * - 顶部采用极浅晴空蓝雾抬头（右上晴空微光 + 左上一缕晨光暖微光衔接品牌家族），排行榜第 1 名保留晨光金荣誉底色；
+ * - 严格满足 WCAG AA 对比度：晴空实底 #176ED1 配纯白 #FFFFFF（5.01:1），白底文字/链接 #145AB0（6.73:1）。
+ */
+export const leaderReportSkyVariables = {
+    ...sunlitSkyAnalyticsVariables,
+    '--tm-chart-grid': '#EEF2F6',
+    '--tm-chart-data-default': sunlitSky[400],
+    '--tm-chart-data-default-text': sunlitSky[700],
+    '--tm-chart-data-default-soft': sunlitSky[50],
+    '--tm-chart-percentage-high': sunlitPositive.fill,
+    '--tm-chart-percentage-high-text': sunlitPositive.text,
+    '--tm-chart-percentage-high-soft': sunlitPositive.soft,
+    '--tm-chart-percentage-medium': sunlitApricot[400],
+    '--tm-chart-percentage-medium-text': '#B84F04',
+    '--tm-chart-percentage-medium-soft': sunlitApricot[50],
+    '--tm-chart-percentage-low': sunlitNegative.fill,
+    '--tm-chart-percentage-low-text': sunlitNegative.text,
+    '--tm-chart-percentage-low-soft': sunlitNegative.soft,
+    '--tm-leader-mist-start': sunlitSky.mistStart,
+    '--tm-leader-mist-mid': sunlitSky.mistMid,
+    '--tm-leader-mist-end': '#FFFFFF',
+    '--tm-leader-mist-glow': sunlitSky.mistGlow,
+    '--tm-leader-mist-secondary-glow': 'rgb(255 206 38 / 11%)',
+    '--tm-leader-tab-indicator-glow': sunlitSky.indicatorGlow,
+    '--tm-leader-sticky-bg': '#FFFFFF',
+    '--tm-leader-custom-bar-bg': sunlitNeutral[75],
+    '--tm-leader-card-border': 'rgb(255 255 255 / 96%)',
+    '--tm-leader-overview-gold-dot': sunlitGold[400],
+    '--tm-leader-overview-gold-track': sunlitGold[100],
+    '--tm-leader-overview-gold-tile-start': '#FFFDF2',
+    '--tm-leader-overview-gold-tile-end': '#FFFAF0',
+    '--tm-leader-overview-gold-bar-start': '#FFAE00',
+    '--tm-leader-overview-gold-bar-end': sunlitGold[400],
+    '--tm-leader-overview-sky-dot': sunlitSky[500],
+    '--tm-leader-overview-sky-track': sunlitSky[100],
+    '--tm-leader-overview-sky-tile-start': sunlitSky[50],
+    '--tm-leader-overview-sky-tile-end': '#F9FCFF',
+    '--tm-leader-overview-sky-bar-start': sunlitSky[600],
+    '--tm-leader-overview-sky-bar-end': sunlitSky[400],
+} as const;
+
+/** 兼容既有导入名：学评报表已升级为晨光体系下的晴空澄蓝分析辅色主题。 */
+export const leaderReportYellowVariables = leaderReportSkyVariables;
+
+/** 学评报表唤起的所有 Portal 底部弹层专用令牌集合，确保弹窗与主页面保持一致的晴空澄蓝辅色与晴空冷灰体系。 */
+export const leaderReportSkySheetVariables = leaderReportSkyVariables;
+export const leaderReportYellowSheetVariables = leaderReportSkySheetVariables;
+
+/** 学评报表 ECharts 图表配套晴空澄蓝分析色值源（集中维护，避免业务组件写死色值或残留经典红撞色）。 */
+export const leaderReportSunlitChartPalette = {
+    textPrimary: sunlitNeutral[900],
+    axisText: sunlitNeutral[600],
+    axisMutedText: sunlitNeutral[550],
+    gridLine: '#EEF2F6',
+    hoverShadow: sunlitSky.hoverShadow,
+    tooltipBg: 'rgba(38, 45, 52, 0.94)',
+    tooltipText: '#FFFFFF',
+    donutBorder: '#FFFFFF',
+    emptyDonut: sunlitNeutral[100],
+    positive: {
+        fill: sunlitPositive.fill,
+        fillLight: sunlitPositive.fillLight,
+        text: sunlitPositive.text,
+    },
+    negative: {
+        fill: sunlitNegative.fill,
+        fillLight: sunlitNegative.fillLight,
+        text: sunlitNegative.text,
+    },
+    positiveText: sunlitPositive.text,
+    negativeText: sunlitNegative.text,
+    dataDefault: sunlitSky[400],
+    dataDefaultStart: '#58B8FA',
+    dataDefaultEnd: sunlitSky[500],
+    dataDefaultText: sunlitSky[700],
+    neutralBar: sunlitNeutral[300],
+    categories: teacherMobileSunlitCategoryPalette.series,
+    categoryOther: teacherMobileSunlitCategoryPalette.other,
+    categoryOtherActive: teacherMobileSunlitCategoryPalette.otherActive,
+    percentage: {
+        low: { fill: sunlitNegative.fill, text: sunlitNegative.text },
+        medium: { fill: sunlitApricot[400], text: '#B84F04' },
+        high: { fill: sunlitPositive.fill, text: sunlitPositive.text },
+    },
+} as const;
+
+/**
+ * 记录首页（学生记录 / 德育管理）屏幕级氛围背景令牌：
+ * - 延续晴空冷灰底盘（#F7F9FB → #F3F6FA）与顶部柔润晨光暖金微雾，避免旧版红橙暗雾污染白卡层级；
+ * - 切页签时由公共 TeacherMobileScreenBackground 平滑交换左右微光位置。
+ */
+export const recordHomeScreenBackgroundVariables = {
+    '--tm-bg-page': sunlitNeutral[50],
+    '--tm-bg-page-mid': sunlitNeutral[50],
+    '--tm-bg-page-low': sunlitNeutral[75],
+    '--tm-glow-primary': 'rgba(255, 206, 38, 0.24)',
+    '--tm-glow-secondary': 'rgba(255, 169, 64, 0.16)',
+    '--tm-glow-primary-subtle': 'rgba(255, 206, 38, 0.09)',
+    '--tm-glow-secondary-subtle': 'rgba(67, 168, 245, 0.06)',
+} as const;
+
+/**
+ * 记录首页「晨光晴金（Sunlit Morning Gold）」完整令牌集合：
+ * - 覆盖模式切换、识别卡片、原文底块、语音播放胶囊、换人微控件、正负/未匹配拆分事件卡及三级指标级联选择器；
+ * - 所有前景文字与数字均满足 WCAG AA（≥ 4.5:1）可读性，正负数值采用高对比深色，竖条保留清亮图形色。
+ */
+export const recordHomeYellowVariables = {
+    ...classDetailYellowVariables,
+    ...recordHomeScreenBackgroundVariables,
+    '--tm-text-primary': sunlitNeutral[900],
+    '--tm-text-secondary': sunlitNeutral[600],
+    '--tm-text-tertiary': sunlitNeutral[550],
+    '--tm-text-disabled': sunlitNeutral[550],
+    '--tm-record-student-primary': sunlitGold[400],
+    '--tm-record-student-text': sunlitGold[700],
+    '--tm-record-student-soft': sunlitGold[100],
+    '--tm-record-student-soft-strong': sunlitGold[200],
+    '--tm-record-student-selected-bg': sunlitGold[100],
+    '--tm-record-class-primary': sunlitApricot[400],
+    '--tm-record-class-text': sunlitApricot[700],
+    '--tm-record-class-soft': sunlitGold[100],
+    '--tm-record-class-selected-bg': sunlitGold[100],
+    '--tm-record-positive-bg': sunlitPositive.soft,
+    '--tm-record-positive-border': sunlitPositive.fill,
+    '--tm-record-positive-text': sunlitPositive.textContrast,
+    '--tm-record-positive-chip-bg': '#E3F7E8',
+    '--tm-record-positive-chip-text': '#11753A',
+    '--tm-record-negative-bg': sunlitNegative.soft,
+    '--tm-record-negative-border': sunlitNegative.fill,
+    '--tm-record-negative-text': sunlitNegative.textContrast,
+    '--tm-record-negative-chip-bg': '#FFE6E3',
+    '--tm-record-negative-chip-text': '#C42525',
+    '--tm-score-negative': sunlitNegative.textContrast,
+    '--tm-status-negative': sunlitNegative.textContrast,
+    '--tm-status-negative-strong': sunlitNegative.textContrast,
+    '--tm-status-negative-soft': sunlitNegative.soft,
+    '--tm-action-icon-danger': sunlitNegative.textContrast,
+    '--tm-record-unmatched-bg': sunlitApricot[50],
+    '--tm-record-unmatched-border': sunlitApricot[400],
+    '--tm-record-unmatched-text': sunlitApricot[700],
+    '--tm-record-unmatched-chip-bg': sunlitApricot[100],
+    '--tm-record-unmatched-chip-text': '#9A4000',
+    '--tm-record-raw-bg': sunlitNeutral[50],
+    '--tm-record-audio-bg': sunlitNeutral[75],
+    '--tm-record-audio-active-bg': sunlitGold[100],
+    '--tm-record-audio-text': sunlitNeutral[700],
+    '--tm-record-audio-active-text': sunlitGold[700],
+    '--tm-record-swap-bg': sunlitNeutral[100],
+    '--tm-record-swap-text': sunlitNeutral[700],
+    '--tm-record-tag-bg': sunlitGold[50],
+    '--tm-record-tag-text': sunlitGold[700],
+    '--tm-record-indicator-sep': sunlitNeutral[400],
+    '--tm-evaluation-indicator-editor-border': sunlitNeutral[100],
+    '--tm-evaluation-indicator-editor-header-bg': sunlitNeutral[75],
+    '--tm-evaluation-indicator-editor-selected-bg': sunlitGold[100],
+    '--tm-evaluation-indicator-editor-selected-text': sunlitGold[700],
+    '--tm-evaluation-indicator-editor-focus-ring': sunlitGold[800],
+    '--tm-evaluation-indicator-editor-active-bg': sunlitGold[50],
+} as const;
+
+/** 记录首页唤起的所有 Portal 底部弹层专用令牌集合，杜绝回退经典红。 */
+export const recordHomeYellowSheetVariables = recordHomeYellowVariables;

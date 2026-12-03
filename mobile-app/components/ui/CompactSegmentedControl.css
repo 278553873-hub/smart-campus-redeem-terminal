@@ -1,13 +1,17 @@
 .mobile-segmented-control--pill {
     --tm-selection-segment-compact-track-height: var(--tm-selection-segment-pill-track-height);
     --tm-selection-segment-compact-active-height: calc(var(--tm-selection-segment-compact-track-height) - 2 * var(--tm-selection-segment-compact-inset));
+    --tm-selection-segment-small-track-height: var(--tm-selection-segment-pill-track-height);
+    --tm-selection-segment-small-active-height: calc(var(--tm-selection-segment-pill-track-height) - 2 * var(--tm-selection-segment-compact-inset));
     --tm-selection-segment-compact-track-radius: 999px;
     --tm-selection-segment-compact-active-radius: 999px;
+    --tm-selection-segment-active-radius: 999px;
     --tm-selection-segment-compact-font-size: var(--tm-font-size-meta);
     --tm-selection-segment-active-shadow: none;
 }
 
-.mobile-segmented-control--pill > [data-sliding-indicator-track] {
+/* 等宽模式由轨道提供左右内缩；内容自适应模式（sizing="content"）的按钮坐标已含容器内边距，禁止重复叠加内缩 */
+.mobile-segmented-control--pill:not([data-sizing="content"]) > [data-sliding-indicator-track] {
     inset-inline: var(--tm-selection-segment-compact-inset);
 }
 

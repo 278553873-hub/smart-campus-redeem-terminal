@@ -9,6 +9,8 @@ const evaluationDomainSource = read('../domain/evaluationCardDisplay.ts');
 const appSource = read('../App.tsx');
 const listSource = read('./ClassListView.tsx');
 const detailSource = read('./ClassDetailView.tsx');
+const groupSettingsSource = read('../components/group/GroupCardDisplaySettings.tsx');
+const groupPerformanceMetaSource = read('../components/group/GroupPerformanceMeta.tsx');
 const rosterCardSource = read('../components/student/StudentRosterCard.tsx');
 const evaluationSettingsSource = read('../components/student-performance/CardEvaluationDisplaySettings.tsx');
 const levelSettingsSource = read('../components/student-performance/CardLevelDisplaySettings.tsx');
@@ -67,10 +69,21 @@ assert.doesNotMatch(switchSource, /focus-visible:ring/, '手机端设置开关�
 assert.match(segmentedControlSource, /insetTrack \? 'px-\[var\(--tm-selection-segment-compact-inset\)\] py-0'/, '紧凑分段控件的滑块应使用统一的四周内距。');
 assert.match(tokenSource, /--tm-selection-segment-compact-active-radius'[\s\S]*--tm-selection-segment-compact-inset/, '紧凑分段控件的滑块圆角应根据轨道圆角和内距派生。');
 assert.match(detailSource, /getStudentCardDisplaySettings\(classInfo\.studentCardDisplaySettings \?\? \{\s*showLevel: false,\s*showFullStudentNo: false,\s*showEvaluation: false,\s*\}\)/, '学生页应读取班级配置，未配置时三个开关默认关闭。');
-assert.match(detailSource, /getGroupCardDisplaySettings\(classInfo\.groupCardDisplaySettings\)/, '分组页应读取当前班级的小组卡片显示设置。');
+assert.match(detailSource, /getMobileGroupCardDisplayState\(classInfo\.groupCardDisplaySettings\)/, '分组页应通过专用领域函数读取小组卡片三开关状态，未配置班级默认全关。');
+assert.doesNotMatch(detailSource, /<CardLevelDisplaySettings[\s\S]*target="group"/, '小组卡片展示弹窗不应再展示等级开关。');
+assert.doesNotMatch(detailSource, /StudentPerformanceLevelIcons|StudentPerformanceLevelScore/, '教师手机端小组卡片不应再展示等级图标或等级分值。');
+assert.match(detailSource, /cardDisplayTarget === 'group' \? \(\s*<GroupCardDisplaySettingsPanel[\s\S]*updateMobileGroupCardDisplaySettings/, '小组卡片展示弹窗应使用扁平三开关设置组件并回写配置。');
+assert.match(groupSettingsSource, /label="显示总分"[\s\S]*label="显示表扬"[\s\S]*label="显示待改进"/, '小组卡片展示弹窗应平铺显示总分、显示表扬、显示待改进三个独立开关。');
+assert.doesNotMatch(groupSettingsSource, /CompactSegmentedControl/, '小组卡片展示设置不应再增加二级分段折叠。');
+assert.match(groupPerformanceMetaSource, /items-end[\s\S]*tm-numeral/, '小组卡片右侧数据区应使用等宽数字并严格右对齐。');
+assert.match(groupPerformanceMetaSource, />分<\/span>/, '小组卡片总分后应展示小号“分”字以消除人数歧义。');
+assert.match(groupPerformanceMetaSource, /bg-\[var\(--tm-student-praise-soft\)\][\s\S]*bg-\[var\(--tm-student-criticism-soft\)\]/, '小组卡片表扬和待改进应使用极浅柔底微色片提升辨色醒目度。');
+assert.match(groupPerformanceMetaSource, /bg-\[var\(--tm-bg-surface-muted\)\]/, '小组卡片表扬或待改进为0分时应切为极浅冷灰底弱化噪点。');
+assert.match(groupPerformanceMetaSource, /总分\$\{formatScore\(normalizedNetScore\)\}分/, '小组卡片总分应提供完整的读屏单位播报。');
 assert.equal((detailSource.match(/displaySettings=\{studentCardDisplaySettings\}/g) ?? []).length, 3, '学生页、小组详情和新增学生卡片都应使用同一显示设置。');
-assert.equal((detailSource.match(/showPraise=\{groupCardDisplaySettings\.showEvaluation && groupCardDisplaySettings\.showPraise\}/g) ?? []).length, 1, '小组加分显示设置应受总开关控制。');
-assert.equal((detailSource.match(/showCriticism=\{groupCardDisplaySettings\.showEvaluation && groupCardDisplaySettings\.showCriticism\}/g) ?? []).length, 1, '小组扣分显示设置应受总开关控制。');
+assert.equal((detailSource.match(/showNetScore=\{groupCardDisplayState\.showNetScore\}/g) ?? []).length, 1, '小组卡片净得分应受独立开关控制。');
+assert.equal((detailSource.match(/showPraise=\{groupCardDisplayState\.showPraise\}/g) ?? []).length, 1, '小组卡片表扬分值应受独立开关控制。');
+assert.equal((detailSource.match(/showCriticism=\{groupCardDisplayState\.showCriticism\}/g) ?? []).length, 1, '小组卡片待改进分值应受独立开关控制。');
 assert.doesNotMatch(detailSource, /valueMode/, '小组加分和扣分固定按分值展示，不再传递次数或分值模式。');
 assert.match(rosterCardSource, /displaySettings\.showLevel \? `总分（/, '隐藏等级后读屏文案不应继续播报等级。');
 assert.match(rosterCardSource, /displaySettings\.showEvaluation && displaySettings\.showPraise[\s\S]*累计表扬/, '表扬读屏文案应受总开关控制并固定播报累计表扬。');
@@ -115,5 +128,13 @@ assert.match(teamDetailSource, /label="显示完整学号"/, '团队成员页学
 assert.match(detailSource, /style=\{classDetailYellowVariables as React\.CSSProperties\}/, '班级学生列表与分组页应注入晨光晴金新令牌集合。');
 assert.match(detailSource, /sheetClassName: 'tm-gold-sheet'[\s\S]*themeVariables: classDetailYellowSheetVariables/, '班级学生列表与分组页唤起的全部弹层应注入晨光晴金弹层令牌，避免回退经典红。');
 assert.match(appSource, /currentView === 'class_detail' \? classDetailYellowVariables/, '教师手机端主容器在班级详情页应同步注入晨光晴金新令牌，覆盖顶栏与悬浮录入条。');
+
+assert.match(detailSource, /renderGroupDetailComposer\(\{/, '小组详情查看态底部应支持复用通用录入控件直接评价本组。');
+assert.match(appSource, /renderGroupDetailComposer=\{\(\{ groupName, memberIds, onCloseDetail \}\) => \([\s\S]*<MobileInputComposer[\s\S]*voiceLabel=\{`按住说话 · \$\{groupName\}`\}/, '应用层应向小组详情注入通用录入控件并锁定当前小组。');
+assert.match(detailSource, /footerTone=\{groupDetailMode === 'view' \? 'floating' : 'glass'\}/, '小组详情查看态底栏应采用无底色通透悬浮样式，与学生列表悬浮录入条视觉一致。');
+assert.match(detailSource, /<EditIcon className="h-4 w-4 \[stroke-width:1\.9\]" \/>/, '小组详情顶栏编辑图标应使用16像素尺寸，与20像素关闭图标光学协调。');
+assert.match(detailSource, /\{groupDetailMembers\?\.length \|\| 0\}名学生[\s\S]*调整成员[\s\S]*添加学生/, '小组详情应在成员区直接展示人数与主文字色调整成员入口，并在空组态引导添加学生。');
+assert.match(detailSource, /<section className="bg-\[var\(--tm-bg-surface\)\] px-4 py-4">[\s\S]*小组名称[\s\S]*<\/section>[\s\S]*<section className="bg-\[var\(--tm-bg-surface\)\] px-4 py-4">[\s\S]*小组头像/, '小组设置应将小组名称置顶、小组头像置于下方。');
+assert.match(detailSource, /保存[\s\S]*解散小组/, '解散小组应下沉到小组设置保存按钮下方，不再常驻首屏。');
 
 console.log('学生与小组卡片显示设置校验通过。');

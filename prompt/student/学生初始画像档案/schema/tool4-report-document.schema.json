@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-growth.local/schemas/tool4-report-document.v2.schema.json",
+  "title": "川大附小西区分校一年级学生初始画像（工具四）完整报告文档 Schema v2.0",
+  "description": "定义后端落库、前端渲染、教师二次编辑与 A4 PDF 直接导出共用的完整文档结构。保留不可变的 AI 原稿快照（aiOriginalContent）用于审计留档，以及当前编辑稿（currentContent）与审阅发布流转。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "templateId",
+    "promptVersion",
+    "reportId",
+    "meta",
+    "aiOriginalContent",
+    "currentContent",
+    "reviewState"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "tool4.report.v2"
+    },
+    "templateId": {
+      "const": "cd-fuxiao-west-g1-initial-portrait-tool4"
+    },
+    "promptVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "reportId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "meta": {
+      "type": "object",
+      "description": "系统管理的元信息（均由学籍与配置中心装配，除 imagingDate 外不对老师开放手改）。",
+      "additionalProperties": false,
+      "required": [
+        "schoolId",
+        "schoolName",
+        "studentId",
+        "studentName",
+        "gender",
+        "grade",
+        "className",
+        "academicTerm",
+        "imagingDate",
+        "sourcesLabel",
+        "coverTitle",
+        "motto"
+      ],
+      "properties": {
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "studentNo": { "type": "string", "maxLength": 40 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "grade": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "academicTerm": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "imagingDate": {
+          "type": "string",
+          "description": "ISO 日期 YYYY-MM-DD（如 2026-10-30），展示层格式化为“2026年10月30日”。",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "sourcesLabel": {
+          "type": "string",
+          "description": "资料来源展示文本，如“家长问卷 × 学生访谈 × 教师观察”。",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "coverTitle": {
+          "type": "string",
+          "description": "报告主标题，默认“学生初成像”。",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "motto": {
+          "type": "string",
+          "description": "封面右上角轻语，默认“倾听那些正在发生且千姿百态的成长叙事……”。",
+          "maxLength": 80
+        }
+      }
+    },
+    "aiOriginalContent": {
+      "$ref": "./tool4-ai-output.schema.json",
+      "description": "AI 首次质检通过后的不可变原稿快照，仅用于后端审计留档与修改差异追踪（前端编辑弹窗不展示“恢复 AI 原稿”按钮）。"
+    },
+    "currentContent": {
+      "$ref": "./tool4-ai-output.schema.json",
+      "description": "当前生效内容。老师二次编辑保存时仅更新此对象，不覆盖 aiOriginalContent；二次编辑接口保存时允许老师自由调整初步判断前缀、光芒图文本与三方声音多行内容，仅做长度上限与基础合法性校验。"
+    },
+    "reviewState": {
+      "type": "object",
+      "description": "审阅与发布状态机。",
+      "additionalProperties": false,
+      "required": ["status", "editedSections", "generatedAt", "updatedAt"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["ai_draft", "teacher_reviewed", "published"],
+          "description": "ai_draft：AI刚生成待核对；teacher_reviewed：班主任已审阅或修改草稿；published：已正式发布给家长可见。"
+        },
+        "editedSections": {
+          "type": "array",
+          "description": "相对 AI 原稿发生过改动的板块标识列表。",
+          "items": {
+            "type": "string",
+            "enum": [
+              "coverDate",
+              "observations",
+              "voices",
+              "fiveEducations",
+              "threeCapabilities",
+              "lightDirection",
+              "watchList",
+              "message"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "generatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "publishedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://campus-growth.local/schemas/tool4-ai-output.v2.schema.json",
+  "title": "川大附小西区分校一年级学生初始画像（工具四）AI 输出标准 Schema v2.0",
+  "description": "定义大语言模型（LLM）单次生成必须返回的纯内容层 JSON 结构。系统元信息（姓名、学号、班级、学校、成像日期、五育/三力固定栏目标题）由后端装配，不包含在本层中；其余四项初步判断前缀由 AI 按规范随正文输出。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "observations",
+    "voices",
+    "fiveEducations",
+    "threeCapabilities",
+    "lightDirection",
+    "watchList",
+    "message",
+    "qualityMeta"
+  ],
+  "properties": {
+    "observations": {
+      "type": "array",
+      "description": "一、基础信息汇总：固定按 temperament、interest、social、difficulty、expectation 顺序输出 5 项。",
+      "minItems": 5,
+      "maxItems": 5,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/temperamentObservation"
+        },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/narrativeObservation" },
+            { "properties": { "dimensionKey": { "const": "interest" } } }
+          ]
+        },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/narrativeObservation" },
+            { "properties": { "dimensionKey": { "const": "social" } } }
+          ]
+        },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/narrativeObservation" },
+            { "properties": { "dimensionKey": { "const": "difficulty" } } }
+          ]
+        },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/narrativeObservation" },
+            { "properties": { "dimensionKey": { "const": "expectation" } } }
+          ]
+        }
+      ],
+      "items": false
+    },
+    "voices": {
+      "type": "object",
+      "description": "二、成像卡三方原话与表现摘录。",
+      "additionalProperties": false,
+      "required": ["parent", "child", "teacher"],
+      "properties": {
+        "parent": {
+          "type": "array",
+          "description": "家长说：摘录 1—2 句家长问卷代表性原话（问卷缺失时为空数组）。",
+          "minItems": 0,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "child": {
+          "type": "array",
+          "description": "孩子说：摘录 1—2 句学生访谈代表性原话（问卷缺失时为空数组）。",
+          "minItems": 0,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "teacher": {
+          "type": "array",
+          "description": "老师看到了：1—2 条具体场景与行为表现（问卷缺失时为空数组）。",
+          "minItems": 0,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["context", "quote"],
+            "properties": {
+              "context": {
+                "type": "string",
+                "description": "行为发生的场景短语，如“收拾自己的物品时”。",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "quote": {
+                "type": "string",
+                "description": "对应的具体行为表现或原话。",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      }
+    },
+    "fiveEducations": {
+      "type": "object",
+      "description": "二、成像卡 - 五育初印象（后端/前端固定按德、智、体、美、劳顺序及统一副标题渲染）。",
+      "additionalProperties": false,
+      "required": ["moral", "intellectual", "physical", "aesthetic", "labor"],
+      "properties": {
+        "moral": {
+          "type": "string",
+          "description": "德（文明习惯与交往方式）",
+          "maxLength": 300
+        },
+        "intellectual": {
+          "type": "string",
+          "description": "智（好奇心与认知兴趣）",
+          "maxLength": 300
+        },
+        "physical": {
+          "type": "string",
+          "description": "体（作息与运动爱好）",
+          "maxLength": 300
+        },
+        "aesthetic": {
+          "type": "string",
+          "description": "美（审美表达与创造力）",
+          "maxLength": 300
+        },
+        "labor": {
+          "type": "string",
+          "description": "劳（自理与动手）",
+          "maxLength": 300
+        }
+      }
+    },
+    "threeCapabilities": {
+      "type": "object",
+      "description": "二、成像卡 - 三力小萌芽（阅读端固定显示：内驱力、判断力、创造力）。",
+      "additionalProperties": false,
+      "required": ["motivation", "judgment", "creativity"],
+      "properties": {
+        "motivation": {
+          "type": "string",
+          "description": "内驱力具体行为表现",
+          "maxLength": 300
+        },
+        "judgment": {
+          "type": "string",
+          "description": "判断力具体行为表现",
+          "maxLength": 300
+        },
+        "creativity": {
+          "type": "string",
+          "description": "创造力具体行为表现",
+          "maxLength": 300
+        }
+      }
+    },
+    "lightDirection": {
+      "type": "object",
+      "description": "三、光芒图初始方向（基于学校六项成长本领）。",
+      "additionalProperties": false,
+      "required": ["childWant", "childStrong", "parentPriority", "teacherTendency", "synthesis"],
+      "properties": {
+        "childWant": {
+          "description": "孩子自己最想要的超能力（未记录时为 null）。",
+          "oneOf": [
+            { "$ref": "#/$defs/lightDimensionChoice" },
+            { "type": "null" }
+          ]
+        },
+        "childStrong": {
+          "description": "孩子觉得自己最厉害的超能力（未记录时为 null）。",
+          "oneOf": [
+            { "$ref": "#/$defs/lightDimensionChoice" },
+            { "type": "null" }
+          ]
+        },
+        "parentPriority": {
+          "type": "array",
+          "description": "家长最希望优先发展的方向，完整保留家长原选的所有维度并按原顺序排列。",
+          "minItems": 0,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/lightDimensionChoice"
+          }
+        },
+        "teacherTendency": {
+          "description": "教师观察到的兴趣显性倾向（无明确依据或缺失时为 null）。",
+          "oneOf": [
+            { "$ref": "#/$defs/lightDimensionChoice" },
+            { "type": "null" }
+          ]
+        },
+        "synthesis": {
+          "type": "string",
+          "description": "交汇建议（核心光芒可能方向）。",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    },
+    "watchList": {
+      "type": "array",
+      "description": "四、待观察区（AI 首次生成 1—3 条，老师编辑态支持自由增删）。",
+      "minItems": 0,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "text"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "description": "四、成像寄语（给老师自己的一句话提醒）三处填空内容。",
+      "additionalProperties": false,
+      "required": ["traits", "mostNeedToBeUnderstood", "companionStartPoint"],
+      "properties": {
+        "traits": {
+          "type": "array",
+          "description": "印象最深刻的三个特质（①②③），固定 3 项。",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          }
+        },
+        "mostNeedToBeUnderstood": {
+          "type": "string",
+          "description": "他/她来到我们面前时，最需要被理解的是。",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "companionStartPoint": {
+          "type": "string",
+          "description": "仅存“我对接下来的陪伴，想先从____开始留意。”中的填空短语，不含前后固定句干。",
+          "minLength": 1,
+          "maxLength": 150
+        }
+      }
+    },
+    "qualityMeta": {
+      "type": "object",
+      "description": "内部质检与运营审核辅助信息（仅后台质检与管理端可见，严禁在手机端报告页、家长端或导出 PDF 中展示）。",
+      "additionalProperties": false,
+      "required": ["status", "missingFields", "conflicts", "reviewNotes"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["ready", "needs_review", "blocked"]
+        },
+        "missingFields": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["topic", "detail"],
+            "properties": {
+              "topic": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              }
+            }
+          }
+        },
+        "reviewNotes": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "lightDimension": {
+      "type": "string",
+      "enum": ["求真", "从善", "尚美", "学活", "乐健", "悦群"]
+    },
+    "lightDimensionChoice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimension", "note"],
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/lightDimension"
+        },
+        "note": {
+          "type": "string",
+          "description": "括号内的补充说明短语，没有补充时为空字符串。",
+          "maxLength": 100
+        }
+      }
+    },
+    "temperamentObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimensionKey", "parent", "child", "teacher", "temperamentJudgment", "judgmentBody"],
+      "properties": {
+        "dimensionKey": {
+          "const": "temperament"
+        },
+        "parent": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "child": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "temperamentJudgment": {
+          "type": "string",
+          "enum": ["三方吻合", "家长与教师观察有差异", "尚不清晰"]
+        },
+        "judgmentBody": {
+          "type": "null"
+        }
+      }
+    },
+    "narrativeObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimensionKey", "parent", "child", "teacher", "temperamentJudgment", "judgmentBody"],
+      "properties": {
+        "dimensionKey": {
+          "type": "string",
+          "enum": ["interest", "social", "difficulty", "expectation"]
+        },
+        "parent": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "child": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "teacher": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "temperamentJudgment": {
+          "type": "null"
+        },
+        "judgmentBody": {
+          "type": "string",
+          "description": "完整初步判断文本。AI 生成时必须按维度分别以“兴趣方向：”“交往模式：”“应对模式：”“关切点：”开头；开放二次编辑时允许老师自由修改整句。",
+          "maxLength": 300
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,19 @@ export const DEFAULT_GROUP_CARD_DISPLAY_SETTINGS: GroupCardDisplaySettings = {
   ...DEFAULT_EVALUATION_CARD_DISPLAY_SETTINGS,
   showLevel: true,
   levelForm: 'icon',
+  showNetScore: false,
+};
+
+export interface MobileGroupCardDisplayState {
+  showNetScore: boolean;
+  showPraise: boolean;
+  showCriticism: boolean;
+}
+
+export const DEFAULT_MOBILE_GROUP_CARD_DISPLAY_STATE: MobileGroupCardDisplayState = {
+  showNetScore: false,
+  showPraise: false,
+  showCriticism: false,
 };
 
 export const getGroupCardDisplaySettings = (
@@ -19,5 +32,37 @@ export const getGroupCardDisplaySettings = (
     ...evaluationSettings,
     showLevel: settings?.showLevel ?? DEFAULT_GROUP_CARD_DISPLAY_SETTINGS.showLevel,
     levelForm: settings?.levelForm ?? DEFAULT_GROUP_CARD_DISPLAY_SETTINGS.levelForm,
+    showNetScore: settings?.showNetScore ?? DEFAULT_GROUP_CARD_DISPLAY_SETTINGS.showNetScore,
+  };
+};
+
+export const getMobileGroupCardDisplayState = (
+  settings?: Partial<GroupCardDisplaySettings> & LegacyEvaluationCardDisplaySettings,
+): MobileGroupCardDisplayState => {
+  if (!settings) return { ...DEFAULT_MOBILE_GROUP_CARD_DISPLAY_STATE };
+  const resolved = getGroupCardDisplaySettings(settings);
+  return {
+    showNetScore: Boolean(resolved.showNetScore),
+    showPraise: resolved.showEvaluation && resolved.showPraise,
+    showCriticism: resolved.showEvaluation && resolved.showCriticism,
+  };
+};
+
+export const updateMobileGroupCardDisplaySettings = (
+  current: (Partial<GroupCardDisplaySettings> & LegacyEvaluationCardDisplaySettings) | undefined,
+  patch: Partial<MobileGroupCardDisplayState>,
+): GroupCardDisplaySettings => {
+  const currentState = getMobileGroupCardDisplayState(current);
+  const nextShowNetScore = patch.showNetScore ?? currentState.showNetScore;
+  const nextShowPraise = patch.showPraise ?? currentState.showPraise;
+  const nextShowCriticism = patch.showCriticism ?? currentState.showCriticism;
+
+  return {
+    showLevel: false,
+    levelForm: current?.levelForm ?? DEFAULT_GROUP_CARD_DISPLAY_SETTINGS.levelForm,
+    showNetScore: nextShowNetScore,
+    showEvaluation: nextShowPraise || nextShowCriticism,
+    showPraise: nextShowPraise,
+    showCriticism: nextShowCriticism,
   };
 };

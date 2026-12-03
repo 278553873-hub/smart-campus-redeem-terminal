@@ -2,7 +2,11 @@ import type { CSSProperties } from 'react';
 import { questionnaireThemePalette } from '../../shared/questionnaireThemeTokens';
 import { evaluationScoreSemantic } from '../../shared/evaluationScoreTokens';
 import { overlaySemantic } from '../../shared/overlayTokens';
-import { teacherMobileSunlitGoldPalette } from './teacherMobileYellowTheme';
+import {
+  teacherMobileSunlitAccentSpotVariables,
+  teacherMobileSunlitChartCategoryVariables,
+  teacherMobileSunlitGoldPalette,
+} from './teacherMobileYellowTheme';
 
 export const teacherBrandPalette = {
   red: {
@@ -541,6 +545,25 @@ export const teacherBrandCssVariables = {
   '--tm-brand-reward': teacherBrandSemantic.reward,
   '--tm-brand-reward-strong': teacherBrandSemantic.rewardStrong,
   '--tm-brand-reward-soft': teacherBrandSemantic.rewardSoft,
+  // 业务模块识别层与跨页荣誉层默认兜底（未切业务辅色时自动沿用品牌主色与荣誉金，杜绝空变量）。
+  '--tm-domain-accent': teacherBrandSemantic.primary,
+  '--tm-domain-accent-hover': teacherBrandSemantic.primaryHover,
+  '--tm-domain-accent-pressed': teacherBrandSemantic.primaryPressed,
+  '--tm-domain-accent-soft': teacherBrandSemantic.primarySoft,
+  '--tm-domain-accent-soft-strong': teacherBrandSemantic.primarySoftStrong,
+  '--tm-domain-accent-strong': teacherBrandSemantic.primaryStrong,
+  '--tm-domain-accent-foreground': teacherBrandSemantic.surface,
+  '--tm-domain-accent-bar': teacherBrandSemantic.primary,
+  '--tm-domain-honor-start': teacherBrandSemantic.rewardSoft,
+  '--tm-domain-honor-end': teacherBrandSemantic.surface,
+  '--tm-domain-honor-text': teacherBrandSemantic.rewardStrong,
+  '--tm-domain-action-bg': teacherBrandSemantic.primary,
+  '--tm-domain-action-pressed-bg': teacherBrandSemantic.primaryPressed,
+  '--tm-domain-action-text': teacherBrandSemantic.surface,
+  // 局部点缀辅色域（晴空澄蓝 / 青岚玉翠 / 晨曦暖杏，仅用于页面内部局部模块识别与图标点缀）。
+  ...teacherMobileSunlitAccentSpotVariables,
+  // 占比图无红清透 5 色分类板 + 超 5 项冷灰「其他」兜底令牌。
+  ...teacherMobileSunlitChartCategoryVariables,
   '--tm-platform-wechat': teacherPlatformSemantic.wechat,
   '--tm-platform-bluetooth': teacherPlatformSemantic.bluetooth,
   '--tm-platform-wechat-pressed': teacherPlatformSemantic.wechatPressed,
@@ -738,6 +761,21 @@ export const teacherBrandCssVariables = {
   '--tm-filter-divider': `${teacherBrandSemantic.border}66`,
   '--tm-filter-dropdown-bg': 'var(--tm-page-plain-content-bg)',
   '--tm-filter-dropdown-max-height': 'min(440px, 65dvh)',
+  // 轻量口径说明浮层（问号/信息提示气泡）：统一触发态、磨砂深底、暖光标题、指针箭角与排版层级。
+  '--tm-help-tooltip-bg': 'rgba(38, 45, 52, 0.94)',
+  '--tm-help-tooltip-border': 'rgba(255, 255, 255, 0.12)',
+  '--tm-help-tooltip-title': '#FFE885',
+  '--tm-help-tooltip-text': 'rgba(255, 255, 255, 0.94)',
+  '--tm-help-tooltip-radius': '10px',
+  '--tm-help-tooltip-padding-y': '10px',
+  '--tm-help-tooltip-padding-x': '12px',
+  '--tm-help-tooltip-max-width': '256px',
+  '--tm-help-tooltip-font-size': '12px',
+  '--tm-help-tooltip-line-height': '1.6',
+  '--tm-help-tooltip-shadow': '0 10px 28px -10px rgba(23, 33, 58, 0.34), 0 2px 6px rgba(23, 33, 58, 0.12)',
+  '--tm-help-tooltip-trigger-color': 'var(--tm-text-tertiary)',
+  '--tm-help-tooltip-trigger-active-color': 'var(--tm-brand-primary-strong)',
+  '--tm-help-tooltip-trigger-active-bg': 'var(--tm-bg-surface-muted)',
   // 紧凑行编辑器：通过独立白色条目和浅边界承载高密度横向输入，避免形成深色表格网格。
   '--tm-compact-editor-row-bg': teacherBrandSemantic.surface,
   '--tm-compact-editor-control-bg': teacherBrandSemantic.surface,
@@ -859,18 +897,28 @@ export const teacherBrandCssVariables = {
   '--tm-shadow-icon': '0 10px 22px -16px rgba(224, 39, 39, 0.24)',
   '--tm-shadow-avatar': '0 18px 28px -18px rgba(224, 39, 39, 0.24)',
   '--tm-shadow-floating': '0 -10px 24px -12px rgba(64, 60, 58, 0.18), 0 10px 28px -12px rgba(64, 60, 58, 0.18)',
-  // 三处高频录入共用班主任助理玻璃表面，不随角色重写。
-  '--tm-composer-height': '52px',
-  '--tm-composer-panel-radius': 'var(--tm-radius-card)',
-  '--tm-composer-control-radius': 'var(--tm-radius-inner)',
-  '--tm-composer-glass-bg': teacherAssistantRoleSemantic.headteacher.glassSurface,
-  '--tm-composer-glass-highlight': teacherAssistantRoleSemantic.headteacher.glassSurfaceStrong,
-  '--tm-composer-glass-shadow': teacherAssistantRoleSemantic.headteacher.glassShadow,
-  // 阴影由组件参数选择；助理轻量承托，悬浮录入条与滚动白卡分层。
-  '--tm-composer-shadow-subtle': '0 1px 2px -1px var(--tm-composer-glass-shadow), 0 18px 42px -28px var(--tm-composer-glass-shadow), inset 0 1px 0 var(--tm-composer-glass-highlight)',
-  '--tm-composer-shadow-floating': '0 4px 16px rgba(64, 60, 58, 0.13), inset 0 1px 0 var(--tm-composer-glass-highlight)',
-  '--tm-composer-glass-blur': '24px',
-  '--tm-composer-glass-saturation': '145%',
+  // 三处高频录入、两个助理页与家长端统一采用 Apple Liquid Glass（苹果液态玻璃）纯无色光学体系。
+  '--tm-composer-height': '54px',
+  '--tm-composer-panel-radius': '27px',
+  '--tm-composer-expanded-radius': '24px',
+  '--tm-composer-control-radius': '20px',
+  '--tm-composer-glass-bg': 'rgba(255, 255, 255, 0.74)',
+  '--tm-composer-glass-bg-expanded': 'rgba(255, 255, 255, 0.82)',
+  '--tm-composer-glass-highlight': 'rgba(255, 255, 255, 0.96)',
+  '--tm-composer-glass-shadow': 'rgba(0, 0, 0, 0.06)',
+  // 纯白分层光学高光环（顶部主镜面高光 → 中段柔透 → 底部二次反射次高光，零暗灰线条）
+  '--tm-composer-glass-rim': 'linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.26) 46%, rgba(255, 255, 255, 0.14) 64%, rgba(255, 255, 255, 0.64) 100%)',
+  // 极轻外轮廓 + 纯中性双层枕形软影 + 分层纯白内光（避免多层暗边叠加显得边框厚重）
+  '--tm-composer-shadow-subtle': '0 0 0 0.5px rgba(0, 0, 0, 0.024), 0 2px 7px rgba(0, 0, 0, 0.028), 0 8px 22px -6px rgba(0, 0, 0, 0.052), inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 10px rgba(255, 255, 255, 0.34)',
+  '--tm-composer-shadow-floating': '0 0 0 0.5px rgba(0, 0, 0, 0.028), 0 2px 10px rgba(0, 0, 0, 0.036), 0 10px 28px -6px rgba(0, 0, 0, 0.068), inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 0 12px rgba(255, 255, 255, 0.40)',
+  '--tm-composer-glass-blur': '18px',
+  '--tm-composer-glass-saturation': '185%',
+  '--tm-composer-glass-brightness': '1.03',
+  '--tm-composer-send-bg': teacherMobileSunlitGoldPalette.gold[400],
+  '--tm-composer-send-fg': teacherMobileSunlitGoldPalette.gold[900],
+  '--tm-composer-caret': teacherMobileSunlitGoldPalette.gold[700],
+  '--tm-composer-thumb-size': '74px',
+  '--tm-composer-thumb-radius': '12px',
   '--tm-shadow-floating-raised': '0 14px 32px -12px var(--tm-shadow-brand-color), 0 8px 20px -10px var(--tm-shadow-neutral-color)',
   '--tm-floating-image-button-shadow': '0 3px 10px rgba(64, 60, 58, 0.20), 0 14px 26px -8px rgba(28, 128, 118, 0.28)',
   '--tm-shadow-navigation': '0 -10px 24px -14px rgba(64, 60, 58, 0.16)',
@@ -965,7 +1013,7 @@ export const teacherBrandCssVariables = {
   '--tm-skeleton-block-stagger': '60ms',
   '--tm-skeleton-reveal-duration': '300ms',
   '--tm-skeleton-reveal-offset': '8px',
-  '--tm-radius-sheet': '28px',
+  '--tm-radius-sheet': '22px',
   // 布局语义：独立卡片/分组12px，紧凑条目8px；不用于覆盖网格列距、表格行高或触控尺寸。
   '--tm-layout-card-gap': 'var(--tm-space-3)',
   '--tm-layout-first-card-gap': 'var(--tm-space-3)',
@@ -981,21 +1029,24 @@ export const teacherBrandCssVariables = {
   '--tm-form-segment-compact-active-radius': 'calc(var(--tm-form-control-radius) - var(--tm-selection-segment-compact-inset))',
   '--tm-form-segment-active-radius': 'calc(var(--tm-form-control-radius) - var(--tm-space-1))',
   '--tm-sheet-footer-divider-width': '0px',
-  '--tm-sheet-header-height': '56px',
+  // 公共底部弹窗滚动感知浮影：仅当顶栏上方或底栏下方存在可滚动重叠内容时动态出现，未滚动或已到底时无痕。
+  '--tm-sheet-header-scroll-shadow': '0 8px 20px -14px rgba(64, 60, 58, 0.14), inset 0 -1px 0 rgba(64, 60, 58, 0.05)',
+  '--tm-sheet-footer-scroll-shadow': '0 -10px 24px -14px rgba(64, 60, 58, 0.14), inset 0 1px 0 rgba(64, 60, 58, 0.05)',
+  '--tm-sheet-header-height': '50px',
   '--tm-sheet-max-width': '28rem',
   '--tm-sheet-inline': 'var(--tm-space-4)',
   '--tm-sheet-content-gap': 'var(--tm-space-2)',
   // 固定操作区独立承载上方留白；分区选择弹窗不再叠加正文底部内边距。
-  '--tm-sheet-footer-gap': 'var(--tm-space-3)',
-  '--tm-sheet-section-footer-gap': 'var(--tm-space-6)',
+  '--tm-sheet-footer-gap': '10px',
+  '--tm-sheet-section-footer-gap': 'var(--tm-space-4)',
   // 日期快捷项可见高度；外层仍保留 44px 触控区。
-  '--tm-date-shortcut-height': '34px',
+  '--tm-date-shortcut-height': '28px',
   '--tm-date-control-radius': 'var(--tm-radius-control-compact)',
-  '--tm-date-row-height': '48px',
+  '--tm-date-row-height': '40px',
   // 滚轮非当前候选弱化；当前值使用主文字色。
   '--tm-wheel-inactive-text': 'color-mix(in srgb, var(--tm-text-primary) 55%, var(--tm-bg-surface))',
-  // 公共弹窗底部操作统一尺寸：完成、取消、确认及清空等。
-  '--tm-sheet-action-height': '48px',
+  // 公共弹窗底部操作统一尺寸（遵循 Apple HIG 44pt 触控底线并去除笨重块感）：完成、取消、确认及清空等。
+  '--tm-sheet-action-height': '44px',
   '--tm-sheet-action-radius': 'var(--tm-radius-control-compact)',
   '--tm-sheet-action-font-size': '15px',
   '--tm-size-touch': '44px',
@@ -1265,7 +1316,7 @@ export const phoneRadius = {
   md: 'rounded-[12px]',
   lg: 'rounded-[16px]',
   xl: 'rounded-[20px]',
-  sheet: 'rounded-[28px]',
+  sheet: 'rounded-[22px]',
   full: 'rounded-full',
 } as const;
 

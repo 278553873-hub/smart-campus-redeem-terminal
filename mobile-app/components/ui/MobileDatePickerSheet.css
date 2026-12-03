@@ -1,4 +1,4 @@
-/* 页脚已有左右留白，经典旧弹层保留 80% 居中按钮组；晨光晴金新体系严格对齐 20px 内容纵轴全宽。 */
+/* 页脚已有左右留白，经典旧弹层保留 80% 居中按钮组；晨光晴金 / 晴空新体系对齐 16px 内容纵轴全宽。 */
 .tm-date-range-actions {
   width: calc((100% + 2 * var(--tm-sheet-inline)) * 0.8);
   max-width: 100%;
@@ -6,8 +6,8 @@
 }
 
 .tm-gold-sheet {
-  --tm-sheet-inline: var(--tm-gold-sheet-inline, 20px);
-  --tm-wheel-inset: calc(var(--tm-gold-sheet-inline, 20px) - var(--tm-space-1, 4px));
+  --tm-sheet-inline: var(--tm-gold-sheet-inline, 16px);
+  --tm-wheel-inset: calc(var(--tm-gold-sheet-inline, 16px) - var(--tm-space-1, 4px));
 }
 
 .tm-gold-sheet .tm-date-range-actions {

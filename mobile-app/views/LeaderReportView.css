@@ -1,0 +1,394 @@
+/* 学生评价报表（学评报表）「晴空澄蓝 · 轻奢分析台（Sky Mist Analytics）」样式原语 */
+.leader-report-screen,
+.leader-report-sheet {
+  --lr-gradient-space: ;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  .leader-report-screen,
+  .leader-report-sheet {
+    --lr-gradient-space: in oklab;
+  }
+}
+
+.leader-report-screen {
+  --leader-report-safe-top: max(var(--mini-program-status-bar-height, 0px), env(safe-area-inset-top, 0px));
+  isolation: isolate;
+  background: var(--tm-page-plain-content-bg);
+}
+
+/* 顶部固定区：状态栏 + 标题栏呈现清透晴空微雾（左上一缕极淡晨光暖微光衔接品牌家族），至一级页签底缘自然融化为纯白 */
+.leader-report-header-shell {
+  position: relative;
+  z-index: 40;
+  flex-shrink: 0;
+  padding-top: var(--leader-report-safe-top);
+  background:
+    radial-gradient(
+      ellipse 72% 72% at 86% 0%,
+      var(--tm-domain-mist-glow, var(--tm-leader-mist-glow)) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 50% 52% at 8% 36%,
+      var(--tm-domain-mist-secondary-glow, var(--tm-leader-mist-secondary-glow)) 0%,
+      transparent 74%
+    ),
+    linear-gradient(
+      180deg var(--lr-gradient-space),
+      var(--tm-domain-mist-start, var(--tm-leader-mist-start)) 0%,
+      var(--tm-domain-mist-mid, var(--tm-leader-mist-mid)) 56%,
+      var(--tm-domain-mist-end, #FFFFFF) 100%
+    );
+}
+
+/* 保留公共页签容器类名满足规范检测，视觉上透明承接晨光抬头底色 */
+.leader-report-screen .leader-report-tabs {
+  background: transparent;
+}
+
+.leader-report-screen .leader-report-tabs [aria-selected="true"] > span[aria-hidden="true"] {
+  box-shadow: var(--tm-domain-indicator-glow, var(--tm-leader-tab-indicator-glow));
+}
+
+/* 吸顶时间筛选区：与一级页签底缘无缝纯白衔接，滚动吸顶后仅浮现极细分隔线与轻柔底部投影，杜绝黄白三明治硬切 */
+.leader-report-date-sticky {
+  background: var(--tm-leader-sticky-bg);
+  border-bottom: 1px solid rgb(38 45 52 / 5%);
+  transition:
+    border-color var(--tm-duration-panel) ease-out,
+    box-shadow var(--tm-duration-panel) ease-out;
+}
+
+.leader-report-date-sticky.is-pinned {
+  border-bottom-color: var(--tm-border-subtle);
+  box-shadow: 0 6px 16px -10px rgb(38 45 52 / 14%);
+}
+
+.leader-report-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 二级时间范围栏：以柔晴空微胶囊区分选中态，与一级页签晴空底线清晰分层 */
+.leader-report-screen .leader-report-date-tabs {
+  height: 40px;
+  background: transparent;
+  padding-inline: 12px;
+}
+
+.leader-report-screen .leader-report-date-tabs > button {
+  font-size: var(--tm-font-size-compact);
+}
+
+.leader-report-screen .leader-report-date-tabs > button > span:first-child {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding-inline: 10px;
+  line-height: 1;
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    color var(--tm-duration-fast) ease;
+}
+
+.leader-report-screen .leader-report-date-tabs > button[aria-pressed="true"] > span:first-child,
+.leader-report-screen .leader-report-date-tabs > button[aria-selected="true"] > span:first-child {
+  background: var(--tm-domain-accent-soft-strong, var(--tm-brand-primary-soft-strong));
+  color: var(--tm-domain-accent-strong, var(--tm-brand-primary-strong));
+  font-weight: 600;
+}
+
+.leader-report-screen .leader-report-date-tabs > button > span[aria-hidden="true"] {
+  display: none;
+}
+
+/* 自定义日期摘要条：内嵌于同一纯白吸顶区内，清爽晴空灰轻胶囊，无土气黄底和凸起白圆阴影 */
+.leader-report-custom-range-wrap {
+  padding: 2px var(--tm-report-page-inline) 8px;
+}
+
+.leader-report-custom-range {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: var(--tm-radius-control-compact);
+  background: var(--tm-leader-custom-bar-bg);
+  padding: 0 6px 0 12px;
+}
+
+.leader-report-custom-edit-btn {
+  display: inline-flex;
+  min-height: var(--tm-size-touch);
+  margin-block: -5px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  padding-inline: 8px;
+  color: var(--tm-brand-primary-strong);
+  font-size: var(--tm-font-size-meta);
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--tm-duration-fast) ease;
+}
+
+.leader-report-custom-edit-btn:active {
+  opacity: 0.7;
+}
+
+.leader-report-custom-edit-btn:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -3px;
+}
+
+/* 正文清透晨光白卡（零怪描边，对齐班评报表玻璃白卡质感） */
+.leader-report-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--tm-leader-card-border);
+  border-radius: var(--tm-radius-card-compact);
+  background: var(--tm-bg-surface);
+  padding: 14px 16px;
+  box-shadow: var(--tm-shadow-card);
+}
+
+/* 与班评报表及学生详情同构的左侧业务辅色竖标标题（学评报表走晴空澄蓝渐变，15px 加粗） */
+.leader-report-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tm-space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--tm-text-primary);
+  font-family: var(--tm-font-family-body);
+  font-size: var(--tm-font-size-card-title);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+.leader-report-section-title::before {
+  width: 3.5px;
+  height: 14px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--tm-domain-accent-bar, var(--tm-gold-card-accent-bar, var(--tm-brand-primary)));
+  content: "";
+}
+
+/* 数据总览上排无边框柔渐变微片（对齐班评 ClassEvaluationOverviewCard，彻底消除怪异描边与脏乱底色） */
+.leader-report-overview-tile {
+  min-width: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.leader-report-overview-tile--gold {
+  background: linear-gradient(
+    180deg var(--lr-gradient-space),
+    var(--tm-leader-overview-gold-tile-start) 0%,
+    var(--tm-leader-overview-gold-tile-end) 100%
+  );
+}
+
+.leader-report-overview-tile--sky {
+  background: linear-gradient(
+    180deg var(--lr-gradient-space),
+    var(--tm-leader-overview-sky-tile-start) 0%,
+    var(--tm-leader-overview-sky-tile-end) 100%
+  );
+}
+
+.leader-report-metric-bar--gold {
+  background: linear-gradient(
+    90deg var(--lr-gradient-space),
+    var(--tm-leader-overview-gold-bar-start) 0%,
+    var(--tm-leader-overview-gold-bar-end) 100%
+  );
+}
+
+.leader-report-metric-bar--sky {
+  background: linear-gradient(
+    90deg var(--lr-gradient-space),
+    var(--tm-leader-overview-sky-bar-start) 0%,
+    var(--tm-leader-overview-sky-bar-end) 100%
+  );
+}
+
+/* 数据总览下排紧凑双列计数摘要（复用学生详情轻量短竖线分隔语法，省空间又利落） */
+.leader-report-overview-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--tm-gold-detail-divider);
+}
+
+.leader-report-overview-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--tm-gold-detail-divider);
+}
+
+/* 主页与弹窗统一的轻量细胶囊分段器（100% 对齐班评报表 .class-report-v2-rank-mode-toggle 与学生详情按周/按月） */
+.leader-report-seg-pill {
+  --tm-selection-segment-track-bg: var(--tm-gold-period-track);
+  --tm-selection-segment-active-bg: var(--tm-bg-surface);
+  --tm-selection-segment-active-text: var(--tm-gold-period-contrast-text);
+  --tm-selection-segment-inactive-text: var(--tm-text-secondary);
+  --tm-focus-ring: var(--tm-gold-period-focus-ring);
+  flex-shrink: 0;
+}
+
+/* 排行榜轻量表头（30px 紧致高度 + 极细底线 + 12px/500 规范辅助字号，适配 iOS/安卓微信小程序清晰可读） */
+.leader-report-table-head {
+  display: grid;
+  height: 30px;
+  align-items: center;
+  border-bottom: 1px solid var(--tm-gold-detail-divider);
+  margin-bottom: 6px;
+  padding-inline: 10px;
+  font-size: var(--tm-font-size-meta);
+  font-weight: 500;
+  color: var(--tm-text-tertiary);
+}
+
+/* 排行榜三层行底色（100% 对齐班评报表：第1名晨光金、第2/3名清透晴空灰、第4名起透明零砖块感） */
+.leader-report-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.leader-report-rank-row {
+  height: var(--tm-gold-rank-row-height, 44px);
+  border-radius: 10px;
+  padding-inline: 10px;
+  background: transparent;
+}
+
+.leader-report-rank-row--gold {
+  background: linear-gradient(
+    90deg var(--lr-gradient-space),
+    var(--tm-domain-honor-start, var(--tm-gold-rank-first-start)) 0%,
+    var(--tm-domain-honor-end, var(--tm-gold-rank-first-end)) 100%
+  );
+}
+
+.leader-report-rank-row--podium {
+  background: linear-gradient(
+    90deg var(--lr-gradient-space),
+    var(--tm-gold-rank-podium-start) 0%,
+    var(--tm-gold-rank-podium-end) 100%
+  );
+}
+
+/* 弹窗内顶部筛选胶囊行（100% 复刻班评评价明细弹窗 .class-report-v2-detail-filter-row 与 .class-report-v2-detail-chip） */
+.leader-report-sheet-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  background: var(--tm-bg-surface);
+  padding: 2px var(--tm-gold-sheet-inline) 6px;
+}
+
+.leader-report-pill {
+  display: inline-flex;
+  min-height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.leader-report-pill > span {
+  display: inline-flex;
+  height: var(--tm-gold-pill-height, 28px);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-gold-pill-radius, 999px);
+  border: 1px solid transparent;
+  background: var(--tm-gold-pill-card-inactive-bg);
+  padding: 0 var(--tm-gold-pill-inline-padding, 12px);
+  color: var(--tm-gold-pill-card-inactive-text);
+  font-size: var(--tm-gold-pill-font-size, var(--tm-font-size-meta));
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    border-color var(--tm-duration-fast) ease,
+    color var(--tm-duration-fast) ease;
+}
+
+.leader-report-pill:active > span {
+  background: var(--tm-gold-pill-card-inactive-pressed-bg);
+}
+
+.leader-report-pill.is-selected > span {
+  background: var(--tm-gold-pill-active-bg);
+  color: var(--tm-gold-pill-active-text);
+  font-weight: 600;
+}
+
+.leader-report-pill.is-selected:active > span {
+  background: var(--tm-gold-pill-pressed-bg);
+}
+
+.leader-report-pill:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -3px;
+  border-radius: var(--tm-gold-pill-radius, 999px);
+}
+
+/* 五育图例交互按钮选中态 */
+.leader-report-donut-legend {
+  border: 1px solid transparent;
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    border-color var(--tm-duration-fast) ease;
+}
+
+.leader-report-donut-legend.is-selected {
+  background: var(--tm-brand-primary-soft);
+  border-color: var(--tm-gold-sheet-option-active-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leader-report-date-sticky,
+  .leader-report-screen .leader-report-date-tabs > button > span:first-child,
+  .leader-report-custom-edit-btn,
+  .leader-report-pill > span,
+  .leader-report-donut-legend {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .leader-report-section-title::before {
+    background: Highlight;
+  }
+
+  .leader-report-screen .leader-report-date-tabs > button[aria-pressed="true"] > span:first-child,
+  .leader-report-screen .leader-report-date-tabs > button[aria-selected="true"] > span:first-child,
+  .leader-report-pill.is-selected > span {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .leader-report-rank-row--gold,
+  .leader-report-donut-legend.is-selected {
+    border: 1px solid Highlight;
+  }
+}

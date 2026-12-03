@@ -179,8 +179,8 @@ export const MOCK_SUBJECTS: SubjectGrade[] = [
 ];
 
 export const MOCK_GROWTH_REPORTS: GrowthReportItem[] = [
-  { id: '1', title: '2026年10月-成长报告', date: '2026-10' },
-  { id: '2', title: '2026年9月-成长报告', date: '2026-09' },
+  { id: '1', title: '2026年10月-成长报告', date: '2026-10', generatedAt: '2026-11-01' },
+  { id: '2', title: '2026年9月-成长报告', date: '2026-09', generatedAt: '2026-10-01' },
 ];
 
 export const MOCK_PE_REPORT_DETAILS: DetailedReportSection[] = [

@@ -102,6 +102,7 @@ export default function VendingExchangeRecordsPanel({
     try {
       const operation = await actions.confirm(confirmation.record, confirmation.preview);
       setConfirmation(null);
+      setDetailId(null);
       const amount = `${formatCoinAmount(operation.amount)} ${coinTerms.name}`;
       setStatusToast(operation.amount === 0 ? '兑换结果已更新'
         : operation.type === 'refund' ? `已退回 ${amount}` : `已补扣 ${amount}`);

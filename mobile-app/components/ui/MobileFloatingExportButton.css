@@ -1,0 +1,56 @@
+/* 全局教师手机端悬浮「导出」按钮样式 —— 消费最新晨光晴金 --tm-gold-fab-* 令牌，单一真相源 */
+.tm-floating-export-btn {
+  position: absolute;
+  right: var(--tm-report-page-inline, 16px);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: inline-flex;
+  height: var(--tm-size-touch);
+  min-height: var(--tm-size-touch);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--tm-gold-fab-border);
+  background: var(--tm-gold-fab-bg);
+  padding: 0 16px;
+  color: var(--tm-gold-fab-text);
+  font-size: var(--tm-font-size-compact);
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: var(--tm-gold-fab-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast) ease, opacity var(--tm-duration-fast) ease;
+}
+
+.tm-floating-export-btn > svg {
+  color: var(--tm-gold-fab-icon);
+}
+
+.tm-floating-export-btn:active:not(:disabled) {
+  background: var(--tm-gold-fab-pressed-bg);
+}
+
+.tm-floating-export-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.tm-floating-export-btn:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring, var(--tm-focus-ring));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-floating-export-btn {
+    transition: none;
+  }
+}
+
+@media print {
+  .tm-floating-export-btn {
+    display: none !important;
+  }
+}

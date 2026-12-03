@@ -1,11 +1,14 @@
 import StudentDetailOverview from '../components/student-detail/StudentDetailOverview';
 import StudentDetailGrowthChart from '../components/student-detail/StudentDetailGrowthChart';
 import StudentDetailTimeline from '../components/student-detail/StudentDetailTimeline';
+import StudentGrowthReportSection from '../components/student-detail/StudentGrowthReportSection';
+import StudentTermPickerSheet, { formatCompactStudentTermLabel } from '../components/student-detail/StudentTermPickerSheet';
 import type { MedalSummary, StudentMedalTerm } from '../domain/medal';
 import { getStudentDetailScores, getStudentIndicatorScores } from '../domain/studentDetailGrowth';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms';
 import { teacherIndicatorCatalogs } from '../data/teacherIndicatorCatalog';
 import {
+    studentDetailSubpageVariables,
     studentDetailYellowVariables,
     teacherMobileYellowSheetVariables,
 } from '../styles/teacherMobileYellowTheme';
@@ -16,16 +19,12 @@ import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Student, ScoreItem, GrowthReportItem, CampusCoinDetail, ClassInfo } from '../types';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
-import {
-    ChevronDownIcon, ChevronRightIcon,
-    GrowthIcon
-} from '../components/Icons';
-import { BadgeCheck, Check, ChevronDown, ChevronLeft, ClipboardList, FileText, Pencil, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronLeft, Pencil, X } from 'lucide-react';
 import { MOCK_BEHAVIOR_RECORDS } from '../constants';
 import type { StudentCollectionHistoryItem } from '../../shared/questionnaireStore';
 import StudentCollectionHistoryTab from './student-collection/StudentCollectionHistoryTab';
 import StudentTermSelector from '../components/student-detail/StudentTermSelector';
-import { STUDENT_INITIAL_IMAGING_REPORT, isInitialImagingReportInPeriod } from '../data/studentInitialImagingReport';
+import { isInitialImagingReportInPeriod } from '../data/studentInitialImagingReport';
 import { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
 import {
     EvaluationOriginalRecordSection,
@@ -55,6 +54,7 @@ interface DashboardViewProps {
     archiveCount?: number;
     onViewTermReport?: () => void; // New optional prop
     onViewInitialImagingReport?: () => void;
+    onViewGrowthReport?: (report: GrowthReportItem) => void;
     onBack: () => void;
     onEditBasicInfo: () => void;
     onUpdateStudentStatus: (student: Student, status: Student['status']) => void;
@@ -125,22 +125,23 @@ const TERM_SCORE_OFFSETS: Record<string, Record<string, number>> = {
 
 type StudentDetailSection = 'overview' | 'report' | 'collection';
 
-const StudentDetailHeader = ({ title, onBack, titleRef }: {
+const StudentDetailHeader = ({ title, onBack, titleRef, bordered = false }: {
     title: string;
     onBack: () => void;
     titleRef: React.Ref<HTMLHeadingElement>;
+    bordered?: boolean;
 }) => (
-    <header className="student-detail-header shrink-0 bg-[var(--tm-page-plain-header-bg)] pt-[var(--mini-program-status-bar-height,0px)]">
+    <header className={`student-detail-header shrink-0 bg-[var(--tm-page-plain-header-bg)] pt-[var(--mini-program-status-bar-height,0px)] ${bordered ? 'border-b border-[var(--tm-border-subtle)]' : ''}`}>
         <div className="relative flex h-[var(--tm-size-touch)] items-center pl-[var(--tm-space-4)] [padding-right:max(var(--tm-space-4),var(--mini-program-capsule-right-inset,0px))]">
             <button
                 type="button"
                 onClick={onBack}
                 aria-label="返回"
-                className="-ml-[var(--tm-space-2)] flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors active:bg-[var(--tm-bg-surface-soft)]"
+                className="-ml-[var(--tm-space-2)] flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] items-center justify-center rounded-full text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-bg-surface-soft)] motion-reduce:transition-none"
             >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
             </button>
-            <h1 className="pointer-events-none absolute inset-x-[calc(var(--tm-size-touch)+var(--tm-space-4))] truncate text-center text-[length:var(--tm-font-size-section-title)] font-semibold text-[var(--tm-text-primary)]" ref={titleRef} tabIndex={-1}>
+            <h1 className="pointer-events-none absolute inset-x-[calc(var(--tm-size-touch)+var(--tm-space-4))] truncate text-center text-[length:var(--tm-font-size-section-title)] font-bold text-[var(--tm-text-primary)]" ref={titleRef} tabIndex={-1}>
                 {title}
             </h1>
         </div>
@@ -160,6 +161,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     archiveCount = 0,
     onViewTermReport,
     onViewInitialImagingReport,
+    onViewGrowthReport,
     onBack,
     onEditBasicInfo,
     onUpdateStudentStatus,
@@ -200,7 +202,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     };
 
     // UI States
-    const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [activeEvaluationRecordId, setActiveEvaluationRecordId] = useState<string | null>(null);
     const [showEvaluationRecordEditor, setShowEvaluationRecordEditor] = useState(false);
     const [showMoreActionsSheet, setShowMoreActionsSheet] = useState(false);
@@ -211,13 +212,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [timelineStickyHost, setTimelineStickyHost] = useState<HTMLDivElement | null>(null);
     const mainScrollRef = useRef<HTMLElement>(null);
     const evaluationEditSubmitRef = useRef<(() => void) | null>(null);
-
-    const toggleSection = (id: string) => {
-        const newSet = new Set(expandedSections);
-        if (newSet.has(id)) newSet.delete(id);
-        else newSet.add(id);
-        setExpandedSections(newSet);
-    };
 
     useEffect(() => {
         const scrollTop = mainScrollRef.current?.scrollTop ?? 0;
@@ -256,7 +250,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const compactTermLabel = selectedTermOption.label.replace(/\s+/g, '').replace('学年', '');
     const overviewTermEyebrowLabel = selectedTermOption.isCurrent
         ? `${compactTermLabel}（本学期）`
-        : compactTermLabel;
+        : formatCompactStudentTermLabel(selectedTermOption);
     const openEvaluationRecord = (record: StudentEvaluationRecord) => {
         setShowEvaluationRecordEditor(false);
         setActiveEvaluationRecordId(record.id);
@@ -305,80 +299,20 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         ? getTeacherClassDisplayName(classInfo, currentSpace)
         : formatCompactClassName(student.class);
 
-    const renderReportTab = () => (
-        <div className="space-y-[var(--tm-layout-card-gap)] pb-24 animate-in fade-in duration-300">
-            <StudentTermSelector value={selectedTerm} options={STUDENT_TERM_OPTIONS} onChange={setSelectedTerm} ariaLabel="选择成长报告学期" />
-
-            <section className="overflow-hidden rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-card)]">
-                {onViewInitialImagingReport && isInitialImagingReportInPeriod(selectedTermOption.startDate, selectedTermOption.endDate) && <button
-                    type="button"
-                    onClick={onViewInitialImagingReport}
-                    className="flex min-h-[60px] w-full items-center justify-between gap-3 border-b border-[var(--tm-border-subtle)] px-4 py-3 text-left text-sm font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-bg-surface-soft)]"
-                >
-                    <span className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><ClipboardList size={18} aria-hidden="true" /></span>
-                        <span>{STUDENT_INITIAL_IMAGING_REPORT.title}</span>
-                    </span>
-                    <ChevronRightIcon className="h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" />
-                </button>}
-                {openTermReport && <button
-                    type="button"
-                    aria-expanded={expandedSections.has('term_report')}
-                    onClick={() => toggleSection('term_report')}
-                    className="flex min-h-[60px] w-full items-center justify-between px-4 text-sm font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-bg-surface-soft)]"
-                >
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-reward-soft)] text-[var(--tm-brand-reward-strong)]">
-                            <FileText className="h-4 w-4" aria-hidden="true" />
-                        </div>
-                        <span>期末综合素质报告</span>
-                    </div>
-                    {expandedSections.has('term_report') ? <ChevronDownIcon className="h-4 w-4 text-[var(--tm-text-tertiary)]" /> : <ChevronRightIcon className="h-4 w-4 text-[var(--tm-text-tertiary)]" />}
-                </button>}
-                {openTermReport && expandedSections.has('term_report') && (
-                    <div className="flex items-center justify-between border-t border-[var(--tm-border-subtle)] px-4 py-3 pl-[4.25rem]">
-                        <span className="text-xs text-[var(--tm-text-secondary)]">{selectedTermOption.label}</span>
-                        <button onClick={openTermReport} className="min-h-11 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-3 text-xs font-semibold text-[var(--tm-brand-primary-strong)] active:scale-95">查看</button>
-                    </div>
-                )}
-                {selectedReports.length > 0 ? selectedReports.map((report) => (
-                    <div key={report.id} className="border-t border-[var(--tm-border-subtle)]">
-                    <button
-                        type="button"
-                        aria-expanded={expandedSections.has(`growth_${report.id}`)}
-                        onClick={() => toggleSection(`growth_${report.id}`)}
-                        className="flex min-h-[60px] w-full items-center justify-between px-4 text-sm font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-bg-surface-soft)]"
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-status-positive-soft)] text-[var(--tm-status-positive)]">
-                                <GrowthIcon />
-                            </div>
-                            <span>{report.title}</span>
-                        </div>
-                        {expandedSections.has(`growth_${report.id}`) ? <ChevronDownIcon className="h-4 w-4 text-[var(--tm-text-tertiary)]" /> : <ChevronRightIcon className="h-4 w-4 text-[var(--tm-text-tertiary)]" />}
-                    </button>
-                    {expandedSections.has(`growth_${report.id}`) && (
-                        <div className="border-t border-[var(--tm-border-subtle)] px-4 pb-4 pt-3 pl-[4.25rem] text-xs leading-relaxed text-[var(--tm-text-secondary)]">
-                            <p className="line-clamp-2">本月在德育方面表现优异，积极参与班级事务，乐于助人...</p>
-                        </div>
-                    )}
-                </div>
-                )) : (
-                    <div className="border-t border-[var(--tm-border-subtle)] px-4 py-8 text-center text-[13px] font-medium text-[var(--tm-text-tertiary)]">该学期暂无月度成长报告</div>
-                )}
-            </section>
-        </div>
-    );
-
     const sectionTitles = { report: '成长报告', collection: '问卷采集记录' };
     const isOverview = section === 'overview';
+    const isReportSection = section === 'report';
+    const usesSunlitTheme = isOverview || isReportSection;
+    const pageThemeVariables = isOverview
+        ? studentDetailYellowVariables
+        : (isReportSection ? studentDetailSubpageVariables : undefined);
 
     return (
         <div
-            className={`student-detail-page relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent font-sans ${isOverview ? 'tm-gold-header-screen tm-gold-header--silk' : ''}`}
+            className={`student-detail-page relative flex h-full min-h-0 flex-col overflow-hidden font-sans ${isOverview ? 'tm-gold-header-screen tm-gold-header--silk bg-transparent' : (isReportSection ? 'bg-[var(--tm-page-plain-content-bg)]' : 'bg-transparent')}`}
             data-overview={isOverview || undefined}
-            data-color-theme={isOverview ? 'yellow' : undefined}
-            style={isOverview ? studentDetailYellowVariables as React.CSSProperties : undefined}
+            data-color-theme={usesSunlitTheme ? 'yellow' : undefined}
+            style={pageThemeVariables as React.CSSProperties | undefined}
         >
             {isOverview && (
                 <div
@@ -399,7 +333,12 @@ const DashboardView: React.FC<DashboardViewProps> = ({
             )}
 
             {!isOverview && (
-                <StudentDetailHeader title={sectionTitles[section]} titleRef={titleRef} onBack={() => openSection('overview')} />
+                <StudentDetailHeader
+                    title={sectionTitles[section]}
+                    titleRef={titleRef}
+                    bordered={isReportSection}
+                    onBack={() => openSection('overview')}
+                />
             )}
 
             <main
@@ -474,8 +413,19 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                         />
                     </div>
                 ) : (
-                    <div className="px-4 pb-5 pt-4">
-                        {section === 'report' && renderReportTab()}
+                    <div className={isReportSection ? 'px-[var(--tm-space-4)] pb-5 pt-[var(--tm-layout-first-card-gap)]' : 'px-4 pb-5 pt-4'}>
+                        {section === 'report' && (
+                            <StudentGrowthReportSection
+                                selectedTerm={selectedTerm}
+                                selectedTermOption={selectedTermOption}
+                                termOptions={STUDENT_TERM_OPTIONS}
+                                onSelectedTermChange={setSelectedTerm}
+                                growthReports={growthReports}
+                                onViewTermReport={openTermReport}
+                                onViewInitialImagingReport={onViewInitialImagingReport}
+                                onViewGrowthReport={onViewGrowthReport}
+                            />
+                        )}
                         {section === 'collection' && (
                             <StudentCollectionHistoryTab
                                 items={collectionHistory}
@@ -614,68 +564,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
             </MobileBottomSheet>
 
-            <MobileBottomSheet
+            <StudentTermPickerSheet
                 open={showTermSheet}
-                title="选择学期"
-                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
-                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
-                showHandle={!isOverview}
-                contentInset={isOverview ? 'none' : 'standard'}
-                header={isOverview ? (
-                    <MobileSunlitSheetHeader
-                        title="选择学期"
-                        onClose={() => setShowTermSheet(false)}
-                    />
-                ) : undefined}
+                value={selectedTerm}
+                options={STUDENT_TERM_OPTIONS}
+                onSelect={setSelectedTerm}
                 onClose={() => setShowTermSheet(false)}
-            >
-                <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
-                    <div className="space-y-2" role="radiogroup" aria-label="选择学生成长学期">
-                        {STUDENT_TERM_OPTIONS.map(option => {
-                            const active = option.value === selectedTermOption.value;
-                            const label = `${option.label.replace(/\s+/g, '')}${option.isCurrent ? '（本学期）' : ''}`;
-                            return (
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={active}
-                                    onClick={() => {
-                                        setSelectedTerm(option.value);
-                                        setShowTermSheet(false);
-                                    }}
-                                    className="flex min-h-[var(--tm-gold-sheet-item-height,46px)] w-full items-center justify-between gap-3 rounded-[var(--tm-gold-sheet-control-radius,8px)] border px-[var(--tm-gold-sheet-item-inline,12px)] text-left text-[14px] font-semibold transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                    style={{
-                                        backgroundColor: active
-                                            ? 'var(--tm-gold-sheet-option-active-bg, #FFFDF2)'
-                                            : 'var(--tm-gold-sheet-option-bg, #F7F9FB)',
-                                        borderColor: active
-                                            ? 'var(--tm-gold-sheet-option-active-border, #F2B807)'
-                                            : 'transparent',
-                                        color: active
-                                            ? 'var(--tm-brand-primary-foreground, #4A2B04)'
-                                            : 'var(--tm-text-primary, #262D34)',
-                                    }}
-                                >
-                                    <span className="min-w-0 flex-1 truncate">{label}</span>
-                                    {active && (
-                                        <span
-                                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
-                                            style={{
-                                                backgroundColor: 'var(--tm-gold-sheet-checkbox-bg, #FFCE26)',
-                                                color: 'var(--tm-gold-sheet-checkbox-check, #4A2B04)',
-                                            }}
-                                            aria-hidden="true"
-                                        >
-                                            <Check className="h-3 w-3" strokeWidth={2.8} />
-                                        </span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-            </MobileBottomSheet>
+            />
 
             <MobileConfirmSheet
                 open={showLeaveConfirm}

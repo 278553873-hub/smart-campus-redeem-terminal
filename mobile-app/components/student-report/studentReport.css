@@ -1,0 +1,631 @@
+/* 通用学生成长报告 H5（移动端网页）两层抽象样式：分类（ReportCategory）→ 内容卡片（Card）
+ * 全面消费最新「晨光晴金（Sunlit Morning Gold）」设计令牌体系 */
+
+.tm-sr-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--tm-page-plain-content-bg);
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px max(36px, env(safe-area-inset-bottom, 0px));
+}
+
+.tm-sr-scroll--with-fab {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+.tm-sr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* =========================
+ * 第一层：分类（ReportCategory，直接落于页面浅灰底上，不套白框）
+ * ========================= */
+.tm-sr-category {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-sr-category__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.tm-sr-category__title-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.tm-sr-category__accent {
+  flex-shrink: 0;
+  width: 3.5px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--tm-gold-card-accent-bar, var(--tm-brand-primary));
+}
+
+.tm-sr-category__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-category__desc {
+  margin: -2px 2px 2px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-category__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tm-layout-card-gap);
+}
+
+/* 通用二级卡片壳（白底 12px 圆角轻阴影，供分类下各类卡片复用） */
+.tm-sr-card {
+  border-radius: var(--tm-radius-card-compact);
+  background: var(--tm-bg-surface);
+  border: 1px solid var(--tm-gold-card-border, var(--tm-border-subtle));
+  box-shadow: var(--tm-shadow-card);
+  padding: 16px;
+}
+
+.tm-sr-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.tm-sr-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-inline-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 统一板块/卡片编辑按钮：低调、44px 触控热区、按压走晨光晴金浅底与蜂蜜琥珀文字、打印隐藏 */
+.tm-sr-edit-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-height: var(--tm-size-touch);
+  align-items: center;
+  gap: 4px;
+  margin: -10px -8px -10px 0;
+  padding: 0 10px;
+  border-radius: var(--tm-radius-control-compact);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+  background: transparent;
+  transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.tm-sr-edit-btn:active {
+  background: var(--tm-brand-primary-soft);
+  color: var(--tm-brand-primary-strong);
+}
+
+.tm-sr-edit-btn:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -2px;
+}
+
+/* =========================
+ * 卡片类型 1：封面卡（开篇独立，不归属分类）
+ * ========================= */
+.tm-sr-cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--tm-radius-card-compact);
+  background: var(--tm-bg-surface);
+  border: 1px solid var(--tm-gold-card-border, var(--tm-border-subtle));
+  box-shadow: var(--tm-shadow-card);
+  padding: 18px 18px 22px;
+}
+
+.tm-sr-cover__wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 86% 90%, var(--tm-accent-sky-soft) 0%, transparent 56%),
+    radial-gradient(circle at 14% 8%, var(--tm-domain-honor-start) 0%, transparent 48%);
+}
+
+.tm-sr-cover[data-gender='female'] .tm-sr-cover__wash {
+  background:
+    radial-gradient(circle at 86% 90%, var(--tm-accent-apricot-soft) 0%, transparent 56%),
+    radial-gradient(circle at 14% 8%, var(--tm-domain-honor-start) 0%, transparent 48%);
+}
+
+.tm-sr-cover__inner {
+  position: relative;
+  z-index: 1;
+}
+
+.tm-sr-cover__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.tm-sr-cover__motto {
+  margin: 0;
+  flex: 1;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--tm-text-tertiary);
+}
+
+.tm-sr-cover__heading {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.tm-sr-cover__school {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-cover__title {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-cover__subtitle {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--tm-text-tertiary);
+}
+
+.tm-sr-cover__art-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 14px auto 16px;
+}
+
+.tm-sr-cover__art {
+  width: min(74%, 216px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  user-select: none;
+}
+
+.tm-sr-cover__identity {
+  text-align: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--tm-border-subtle);
+}
+
+.tm-sr-cover__name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-cover__class {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-cover__date {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--tm-text-tertiary);
+}
+
+/* =========================
+ * 卡片类型 2：多维对照卡组（分类下每维度一张轻盈白卡）
+ * ========================= */
+.tm-sr-matrix__list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-sr-matrix__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tm-sr-matrix__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-tertiary);
+}
+
+.tm-sr-matrix__value {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-matrix__conclusion {
+  margin-top: 12px;
+  border-radius: var(--tm-radius-control-compact);
+  background: var(--tm-gold-sheet-meta-bg, var(--tm-bg-surface-soft));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tm-sr-matrix__conclusion-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-matrix__conclusion-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-matrix__checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.tm-sr-matrix__check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--tm-text-tertiary);
+}
+
+.tm-sr-matrix__check-item[data-checked='true'] {
+  font-weight: 700;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-matrix__check-box {
+  display: inline-flex;
+  height: 15px;
+  width: 15px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-gold-sheet-checkbox-radius, 4px);
+  border: 1.5px solid var(--tm-gold-sheet-checkbox-border, var(--tm-border-control));
+  background: var(--tm-bg-surface);
+  color: var(--tm-gold-sheet-checkbox-check, var(--tm-brand-primary-foreground));
+}
+
+.tm-sr-matrix__check-item[data-checked='true'] .tm-sr-matrix__check-box {
+  border-color: var(--tm-gold-sheet-checkbox-bg, var(--tm-brand-primary));
+  background: var(--tm-gold-sheet-checkbox-bg, var(--tm-brand-primary));
+}
+
+/* =========================
+ * 卡片类型 3：引语卡组（直接作为独立柔和色调卡片，绝不外包白框套娃）
+ * ========================= */
+.tm-sr-quote-card {
+  border-radius: var(--tm-radius-card-compact);
+  padding: 14px 16px;
+  background: var(--tm-bg-surface);
+  border: 1px solid var(--tm-border-subtle);
+  box-shadow: var(--tm-shadow-card);
+}
+
+.tm-sr-quote-card[data-tone='sky'] {
+  background: var(--tm-accent-sky-soft);
+  border-color: var(--tm-accent-sky-soft-strong);
+}
+
+.tm-sr-quote-card[data-tone='gold'] {
+  background: var(--tm-brand-primary-soft);
+  border-color: var(--tm-brand-primary-soft-strong);
+}
+
+.tm-sr-quote-card[data-tone='apricot'] {
+  background: var(--tm-accent-apricot-soft);
+  border-color: var(--tm-accent-apricot-soft-strong);
+}
+
+.tm-sr-quote-card[data-tone='teal'],
+.tm-sr-quote-card[data-tone='mint'] {
+  background: var(--tm-accent-teal-soft);
+  border-color: var(--tm-accent-teal-soft-strong);
+}
+
+.tm-sr-quote-card__title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-quote-card__title--inline {
+  margin-bottom: 0;
+}
+
+.tm-sr-quote-card__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-sr-quote-card__context {
+  display: block;
+  font-size: 12px;
+  color: var(--tm-text-secondary);
+  margin-bottom: 2px;
+}
+
+.tm-sr-quote-card__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--tm-text-primary);
+}
+
+/* =========================
+ * 卡片类型 4：维度条目卡（紧耦合固定维度列表，白卡内极细分隔线）
+ * ========================= */
+.tm-sr-dim-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.tm-sr-dim-row {
+  padding: 13px 0;
+  border-top: 1px solid var(--tm-border-subtle);
+}
+
+.tm-sr-dim-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tm-sr-dim-row:last-child {
+  padding-bottom: 0;
+}
+
+.tm-sr-dim-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.tm-sr-dim-row__head {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tm-sr-dim-row__label {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-dim-row__sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-dim-row__body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--tm-text-primary);
+}
+
+/* =========================
+ * 卡片类型 5：方向与建议卡组（上方白卡列方向 + 下方独立青岚浅翠建议卡，零套娃）
+ * ========================= */
+.tm-sr-insight-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tm-sr-insight-item__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-insight-item__value {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-callout-card {
+  border-radius: var(--tm-radius-card-compact);
+  background: var(--tm-accent-teal-soft);
+  border: 1px solid var(--tm-accent-teal-soft-strong);
+  box-shadow: var(--tm-shadow-card);
+  padding: 15px 16px;
+}
+
+.tm-sr-callout-card__head {
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.tm-sr-callout-card__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tm-accent-teal-strong);
+}
+
+.tm-sr-callout-card__body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-callout-card__footnote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--tm-text-secondary);
+}
+
+/* =========================
+ * 卡片类型 6a：编号要点卡组（每条观察要点一张独立轻盈卡片）
+ * ========================= */
+.tm-sr-numbered-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tm-sr-numbered-card__index {
+  flex-shrink: 0;
+  min-width: 24px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--tm-brand-primary-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-sr-numbered-card__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.tm-sr-numbered-card__head {
+  margin-bottom: 4px;
+  align-items: center;
+}
+
+.tm-sr-numbered-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-numbered-card__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-add-card-btn {
+  display: flex;
+  min-height: 46px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--tm-radius-card-compact);
+  border: 1px dashed var(--tm-border-control);
+  background: var(--tm-bg-surface);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tm-text-secondary);
+  transition: border-color var(--tm-duration-fast) ease, background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.tm-sr-add-card-btn:active {
+  border-color: var(--tm-gold-sheet-option-active-border);
+  background: var(--tm-brand-primary-soft);
+  color: var(--tm-brand-primary-strong);
+}
+
+/* =========================
+ * 卡片类型 6b：寄语信笺卡（独立柔和暖金微光卡片，绝不套双层框）
+ * ========================= */
+.tm-sr-letter-card {
+  border-radius: var(--tm-radius-card-compact);
+  background: linear-gradient(180deg, var(--tm-domain-honor-start) 0%, var(--tm-bg-surface) 38%);
+  border: 1px solid var(--tm-brand-primary-soft-strong);
+  box-shadow: var(--tm-shadow-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tm-sr-letter__prompt {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--tm-text-secondary);
+}
+
+.tm-sr-letter__line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--tm-text-primary);
+}
+
+.tm-sr-letter__blank {
+  display: inline;
+  border-bottom: 1px solid var(--tm-brand-primary-strong);
+  padding: 0 2px 1px;
+}
+
+@media print {
+  .tm-sr-edit-btn,
+  .tm-sr-add-card-btn {
+    display: none !important;
+  }
+}

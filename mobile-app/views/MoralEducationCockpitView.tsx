@@ -6,7 +6,8 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import MobileFloatingExportButton from "../components/ui/MobileFloatingExportButton";
 import MobileSunlitDatePickerSheet from "../components/ui/MobileSunlitDatePickerSheet";
 import { localToday } from "../components/ui/mobileDatePickerModel";
 import MobileBottomSheet from "../components/ui/MobileBottomSheet";
@@ -93,6 +94,18 @@ const touchClass =
   "flex min-h-11 min-w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]";
 const CYCLE_BADGE_PATH =
   "M 8 0.5 H 42 A 7.5 7.5 0 0 1 42 15.5 H 29.2 C 27.5 15.5 26.4 17.6 25.5 18.2 C 25.2 18.4 24.8 18.4 24.5 18.2 C 23.6 17.6 22.5 15.5 20.8 15.5 H 8 A 7.5 7.5 0 0 1 8 0.5 Z";
+
+const getElementVerticalScale = (element: HTMLElement, rect: DOMRect) => {
+  if (element.offsetHeight <= 0) return 1;
+  const ratio = rect.height / element.offsetHeight;
+  return Number.isFinite(ratio) && ratio > 0.01 ? ratio : 1;
+};
+
+const getUnscaledVisualTop = (
+  element: HTMLElement,
+  rootRect: DOMRect,
+  scale: number,
+) => (element.getBoundingClientRect().top - rootRect.top) / scale;
 
 const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   onBack,
@@ -477,7 +490,10 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     }
   };
 
-  // 切换表扬/待改进、周期、日期、年级或一级指标后，在浏览器绘制前按视觉锚点同步锁定板块位置，杜绝跳动
+  // 切换周期、日期、年级、表扬/待改进、一级指标或排序后，在浏览器绘制前按真实（未缩放）坐标同步锁定吸顶与视觉锚点，杜绝解除吸顶与跳动。
+  // 注：真实安卓/iOS 微信小程序落地时，底层同步保留“明细面板常驻整屏保底高度”；
+  // 若启用 Skyline 引擎，建议用 <scroll-view type="nested">（汇总三卡入 nested-scroll-header，明细入 nested-scroll-body）原生隔离高度变化；
+  // 若走传统 WebView 引擎，则应在吸顶态冻结上方汇总区占位高度（或按固定行高预计算 ΔH 单次 setData 关闭动画同步 scrollTop），避免双线程异步测高闪跳。
   useLayoutEffect(() => {
     const anchor = detailsAnchorRef.current;
     if (!anchor) return;
@@ -488,23 +504,28 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     if (!root || !shell || !panel) return;
     const currentTop = root.scrollTop;
     const rootRect = root.getBoundingClientRect();
+    const scale = getElementVerticalScale(root, rootRect);
     const shellOffsetTop =
-      shell.getBoundingClientRect().top - rootRect.top + currentTop;
+      getUnscaledVisualTop(shell, rootRect, scale) + currentTop;
     const panelOffsetTop =
-      panel.getBoundingClientRect().top - rootRect.top + currentTop;
+      getUnscaledVisualTop(panel, rootRect, scale) + currentTop;
     const targetTop =
       anchor.mode === "pinned"
-        ? shellOffsetTop
-        : Math.max(0, shellOffsetTop - anchor.visualTop);
+        ? Math.ceil(shellOffsetTop)
+        : Math.max(0, Math.round(shellOffsetTop - anchor.visualTop));
     const requiredMinHeight = Math.max(
       320,
-      Math.ceil(targetTop + root.clientHeight - panelOffsetTop),
+      Math.ceil(targetTop + root.clientHeight - panelOffsetTop) + 2,
     );
-    panel.style.minHeight = `${requiredMinHeight}px`;
+    // 现代环境由纯 CSS calc(100cqh - 42px) 直接撑满；此处仅作不支持容器单位时的兜底补齐
+    if (panel.offsetHeight < requiredMinHeight) {
+      panel.style.minHeight = `${requiredMinHeight}px`;
+    }
     root.scrollTop = targetTop;
+    const afterRootRect = root.getBoundingClientRect();
+    const afterScale = getElementVerticalScale(root, afterRootRect);
     const pinned =
-      shell.getBoundingClientRect().top <=
-      root.getBoundingClientRect().top + 2;
+      getUnscaledVisualTop(shell, afterRootRect, afterScale) <= 1;
     setDetailsPinned((current) => (current === pinned ? current : pinned));
   }, [direction, periodType, period.id, gradeId, scrollLockToken]);
 
@@ -513,15 +534,18 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     const shell = detailsShellRef.current;
     if (!root || !shell) return;
     const rootRect = root.getBoundingClientRect();
-    const shellRect = shell.getBoundingClientRect();
-    const visualTop = shellRect.top - rootRect.top;
+    const scale = getElementVerticalScale(root, rootRect);
+    const visualTop = getUnscaledVisualTop(shell, rootRect, scale);
     // 仅当表扬/待改进板块已进入视口或处于吸顶状态时锚定其屏幕位置
-    if (visualTop <= 2) {
+    if (visualTop <= 1) {
       detailsAnchorRef.current = { mode: "pinned" };
     } else if (visualTop < root.clientHeight) {
       detailsAnchorRef.current = { mode: "offset", visualTop };
     } else {
       detailsAnchorRef.current = null;
+      if (detailsPanelRef.current) {
+        detailsPanelRef.current.style.minHeight = "";
+      }
       return;
     }
     setScrollLockToken((token) => token + 1);
@@ -657,7 +681,7 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
         />
       </div>
 
-      <div className="relative z-10 min-h-0 flex-1">
+      <div className="class-report-v2-scroll-viewport relative z-10 min-h-0 flex-1">
         <div
           ref={scrollRootRef}
           data-view-scroll-root="true"
@@ -665,9 +689,10 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
             const root = scrollRootRef.current;
             const shell = detailsShellRef.current;
             if (!root || !shell) return;
+            const rootRect = root.getBoundingClientRect();
+            const scale = getElementVerticalScale(root, rootRect);
             const pinned =
-              shell.getBoundingClientRect().top <=
-              root.getBoundingClientRect().top + 2;
+              getUnscaledVisualTop(shell, rootRect, scale) <= 1;
             setDetailsPinned((current) =>
               current === pinned ? current : pinned,
             );
@@ -818,16 +843,12 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
         }}
       />
 
-      <button
-        type="button"
+      <MobileFloatingExportButton
         onClick={() => setExportOpen(true)}
-        aria-label="导出班级评价报表"
-        aria-haspopup="dialog"
+        ariaLabel="导出班级评价报表"
+        ariaHasPopup="dialog"
         className="class-report-v2-export-fab"
-      >
-        <Download aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-        <span>导出</span>
-      </button>
+      />
 
       <ClassEvaluationExportSheet
         open={exportOpen}

@@ -78,10 +78,8 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
           </button>
         </header>
       ) : undefined}
-      footer={footer}
-    >
-      <div className="min-h-full">
-        <div className="sticky top-0 z-20 -mx-3 bg-[var(--tm-bg-surface)] px-3 py-2">
+      subHeader={(
+        <div className="px-3 pb-2 pt-1">
           <MobileSearchInput
             value={searchValue}
             onChange={onSearchChange}
@@ -93,6 +91,10 @@ const MobileStudentPickerSheet: React.FC<MobileStudentPickerSheetProps> = ({
             containerClassName="flex min-h-11 items-center"
           />
         </div>
+      )}
+      footer={footer}
+    >
+      <div className="min-h-full">
         {auxiliary}
         {selectAllAction && (
           <div className="student-compact-select-sections">

@@ -1,0 +1,132 @@
+/* 工具四编辑弹窗表单样式 —— 消费晨光晴金令牌，严格对齐 20px 光学纵轴与 8px 控件圆角 */
+
+.tm-portrait-editor-sheet {
+  --tm-sheet-inline: var(--tm-gold-sheet-inline, 20px);
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+/* 弹窗底部操作区：实白底 + 顶部 18px 白雾渐隐过渡 + 轻浮投影，杜绝滑动硬切截断，不加违背规范的硬横线 */
+.tm-portrait-editor-sheet footer {
+  background: var(--tm-bg-surface);
+  box-shadow: 0 -10px 20px -12px rgb(38 45 52 / 12%);
+  padding-top: 12px;
+}
+
+.tm-portrait-editor-sheet footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--tm-bg-surface) 0%, transparent 100%);
+}
+
+.tm-portrait-input-wrap {
+  position: relative;
+}
+
+.tm-portrait-field-input,
+.tm-portrait-field-textarea {
+  width: 100%;
+  border-radius: var(--tm-radius-control-compact);
+  border: 1px solid var(--tm-border-control);
+  background: var(--tm-input-bg, var(--tm-bg-surface));
+  color: var(--tm-input-text, var(--tm-text-primary));
+  font-size: var(--tm-font-size-body);
+  line-height: 1.6;
+  outline: none;
+  transition: border-color var(--tm-duration-fast) ease;
+}
+
+.tm-portrait-field-input {
+  min-height: 44px;
+  padding: 10px 56px 10px 12px;
+}
+
+.tm-portrait-field-textarea {
+  display: block;
+  min-height: 96px;
+  padding: 10px 12px 26px;
+  resize: vertical;
+}
+
+@media (pointer: coarse) {
+  .tm-portrait-field-input,
+  .tm-portrait-field-textarea {
+    font-size: 16px;
+  }
+}
+
+.tm-portrait-field-input:focus,
+.tm-portrait-field-textarea:focus {
+  border-color: var(--tm-text-secondary);
+}
+
+.tm-portrait-field-input[aria-invalid='true'],
+.tm-portrait-field-textarea[aria-invalid='true'] {
+  border-color: var(--tm-status-negative);
+}
+
+.tm-portrait-counter {
+  position: absolute;
+  pointer-events: none;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--tm-text-tertiary);
+}
+
+.tm-portrait-counter--input {
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tm-portrait-counter--textarea {
+  right: 12px;
+  bottom: 8px;
+}
+
+.tm-portrait-counter--error {
+  color: var(--tm-status-negative-strong);
+}
+
+/* 单选卡片（晨光晴金选中描边与浅金底） */
+.tm-portrait-radio-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 50px;
+  padding: 11px 12px;
+  border-radius: var(--tm-radius-control-compact);
+  border: 1px solid var(--tm-border-subtle);
+  background: var(--tm-bg-surface);
+  cursor: pointer;
+  transition: border-color var(--tm-duration-fast) ease, background-color var(--tm-duration-fast) ease;
+}
+
+.tm-portrait-radio-card[data-selected='true'] {
+  border-color: var(--tm-gold-sheet-option-active-border);
+  background: var(--tm-gold-sheet-option-active-bg);
+}
+
+.tm-portrait-radio-card input[type='radio'] {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+}
+
+.tm-portrait-radio-card:has(input:focus-visible) {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: 2px;
+}

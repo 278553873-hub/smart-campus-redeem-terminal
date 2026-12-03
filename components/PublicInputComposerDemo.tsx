@@ -5,6 +5,7 @@ import PhoneMockup from './PhoneMockup';
 import MobileInputComposer from '../mobile-app/components/ui/MobileInputComposer';
 import { DEFAULT_MOBILE_PHOTO_LIMIT } from '../mobile-app/components/ui/mobileInputLimits';
 import TeacherMobileScreenBackground from '../mobile-app/components/TeacherMobileScreenBackground';
+import { recordHomeYellowVariables } from '../mobile-app/styles/teacherMobileYellowTheme';
 import { useHoldToTalk } from '../mobile-app/hooks/useHoldToTalk';
 
 const parameters = [
@@ -12,7 +13,7 @@ const parameters = [
   ['value / onChange', 'string / 回调', '文字草稿及更新回调。'],
   ['onSubmit', '回调', '提交有效文字；业务处理由调用方负责。'],
   ['onCameraClick', '可选回调', '传入时显示拍照入口，不传则隐藏。'],
-  ['attachments / onRemoveAttachment', '照片列表 / 删除回调', `录入条上方展示待发送照片；有照片时最右侧显示发送。默认最多 ${DEFAULT_MOBILE_PHOTO_LIMIT} 张。`],
+  ['attachments / onRemoveAttachment', '照片列表 / 删除回调', `一体化液态玻璃卡片内展示 74px 大图，大图预览支持直接删除；有照片时保留左下角相机图标并在右侧展示发送。默认最多 ${DEFAULT_MOBILE_PHOTO_LIMIT} 张。`],
   ['shadow', "'subtle' | 'floating'", '默认轻阴影；记录页用 floating，两个助理用 subtle。'],
   ['voice', 'VoiceController（语音控制器）', '通过 useHoldToTalk 接入语音会话、音量及取消能力。'],
   ['disabled', 'boolean', '禁用拍照、语音和发送；保留文字草稿及模式切换。'],
@@ -48,13 +49,21 @@ export default function PublicInputComposerDemo() {
         <PhoneMockup showDeviceFrame hideCapsule={cameraOpen} contentTopInsetMode={cameraOpen ? "none" : "status-bar"} chromeAppearance={cameraOpen ? "dark" : "light"} screenOverlayRootId="teacher-mobile-overlay-root" screenBackground={<TeacherMobileScreenBackground variant="record" />}>
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
             <header className="flex h-11 shrink-0 items-center px-5 text-[17px] font-semibold text-[var(--tm-text-primary)]">录入控件</header>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">{sent.length > 0 && <div className="grid grid-cols-3 gap-2" aria-label="已发送照片">{sent.map(photo => <img key={photo.id} src={photo.url} alt="已发送的照片" className="aspect-square w-full rounded-lg object-cover" />)}</div>}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-56">{sent.length > 0 && <div className="grid grid-cols-3 gap-2" aria-label="已发送照片">{sent.map(photo => <img key={photo.id} src={photo.url} alt="已发送的照片" className="aspect-square w-full rounded-lg object-cover" />)}</div>}</div>
             {cameraOpen && <MobilePhotoCapture remaining={DEFAULT_MOBILE_PHOTO_LIMIT - photos.length} thumbnail={photos.at(-1)?.url} onClose={() => setCameraOpen(false)} onSelect={files => {
               const additions = files.slice(0, DEFAULT_MOBILE_PHOTO_LIMIT - photos.length).map(file => { const url = URL.createObjectURL(file); urls.current.add(url); return { id: url, url }; });
               setPhotos(items => [...items, ...additions].slice(0, DEFAULT_MOBILE_PHOTO_LIMIT)); setCameraOpen(false);
             }} />}
-            <div className="absolute inset-x-3 bottom-6">
-              <MobileInputComposer mode={mode} value={draft} shadow={shadow} voice={voice} attachments={photos} onRemoveAttachment={removePhoto} sendLabel="发送记录"
+            <div
+              aria-hidden="true"
+              style={{
+                ...(recordHomeYellowVariables as React.CSSProperties),
+                background: 'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tm-bg-page, #F7F9FB) 48%, transparent) 58%, color-mix(in srgb, var(--tm-bg-page, #F7F9FB) 86%, transparent) 100%)',
+              }}
+              className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] ${photos.length > 0 ? 'h-[196px]' : 'h-[112px]'}`}
+            />
+            <div className="absolute inset-x-3 bottom-6 z-10" style={recordHomeYellowVariables as React.CSSProperties}>
+              <MobileInputComposer mode={mode} value={draft} shadow={shadow} attachmentLayout="panel" voice={voice} attachments={photos} onRemoveAttachment={removePhoto} sendLabel="发送记录"
                 placeholder={fallback ? '当前环境暂不支持语音，请输入文字' : '请输入'}
                 onModeChange={next => { setMode(next); setFallback(false); }} onChange={setDraft} onSubmit={() => submit(draft)}
                 onCameraClick={camera ? () => { voice.cancel(); if (photos.length < DEFAULT_MOBILE_PHOTO_LIMIT) setCameraOpen(true); } : undefined} />
@@ -67,7 +76,7 @@ export default function PublicInputComposerDemo() {
       <header className="pb-5">
         <p className="text-xs font-semibold text-[var(--tm-brand-primary)]">通用组件层 · 教师手机端</p>
         <h2 className="mt-2 text-2xl font-semibold text-slate-950">录入控件</h2>
-        <p className="mt-3 text-sm leading-6 text-slate-600">记录页、班主任助理和校长助理共用 MobileInputComposer，拍照能力与阴影档位由参数控制。</p>
+        <p className="mt-3 text-sm leading-6 text-slate-600">记录页、班主任助理、校长助理与家长端共用 MobileInputComposer，统一采用纯无色 Apple Liquid Glass（苹果液态玻璃）质感、一体化多图大缩略图卡片与多行自适应文本输入。</p>
       </header>
       <section className="border-t border-slate-200 py-5" aria-labelledby="composer-preview-config">
         <h3 id="composer-preview-config" className="text-sm font-semibold text-slate-950">预览配置</h3>

@@ -15,7 +15,7 @@ for (const required of [
   'coverageItems',
   'style={{ width: `${item.coverageRate}%` }}',
   'aria-label={`${item.label}${item.coverageRate}%`}',
-  '<span className="text-2xl font-bold',
+  '<span className="tm-numeral text-2xl font-bold leading-none">{item.coverageRate}</span>',
   '未覆盖 {item.uncovered}',
 ]) {
   if (!indicatorSource.includes(required)) {
@@ -24,13 +24,17 @@ for (const required of [
 }
 
 for (const required of [
+  '<MobileBottomSheet',
+  '<MobileSunlitSheetHeader',
+  'themeVariables={leaderReportSheetStyle}',
+  'leader-report-pill',
   'className="space-y-3"',
   'className="space-y-2"',
-  'rounded-xl bg-[var(--tm-bg-surface)]',
-  'h-5 w-1 rounded-full',
+  'bg-[var(--tm-bg-surface)]',
+  'w-1 rounded-full',
 ]) {
   if (!sheetSource.includes(required)) {
-    throw new Error(`指标使用明细需要通过分组标题和填充背景建立层级，缺少：${required}`);
+    throw new Error(`指标使用明细需要接入公共晨光底部弹层并通过分组标题与填充背景建立层级，缺少：${required}`);
   }
 }
 
@@ -38,9 +42,11 @@ for (const forbidden of [
   'rounded-3xl bg-white p-2.5 shadow-sm ring-1',
   'rounded-2xl bg-white px-3 py-2.5 shadow-sm ring-1',
   'rounded-xl border border-[var(--tm-border-subtle)] bg-white px-3 py-2',
+  'rounded-t-[32px]',
+  'font-black',
 ]) {
   if (sheetSource.includes(forbidden)) {
-    throw new Error(`指标使用明细不应保留嵌套描边卡片：${forbidden}`);
+    throw new Error(`指标使用明细不应保留嵌套描边卡片、旧手写弹层或过粗字重：${forbidden}`);
   }
 }
 

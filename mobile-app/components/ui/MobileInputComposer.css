@@ -1,60 +1,309 @@
-/* 统一使用班主任助理的轻玻璃表面；无模糊支持时回退白色。 */
-.mobile-input-composer,
-.mobile-input-composer-panel {
-    background: var(--tm-bg-surface);
-    box-shadow: var(--tm-composer-shadow-subtle);
+@property --tm-composer-strip-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
 }
-.mobile-input-composer[data-shadow='floating'],
-.mobile-input-composer-panel[data-shadow='floating'] { box-shadow: var(--tm-composer-shadow-floating); }
-.mobile-input-composer__icon {
+
+@property --tm-composer-strip-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+/* 统一 Apple Liquid Glass（苹果液态玻璃）纯无色光学表面；无模糊支持时优雅回退纯白。 */
+.mobile-input-composer-shell {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--tm-composer-panel-radius, 27px);
+    background: var(--tm-bg-surface, #FFFFFF);
+    box-shadow: var(--tm-composer-shadow-subtle);
+    transition: border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, background-color 220ms ease;
+}
+
+.mobile-input-composer-shell[data-shadow='floating'] {
+    box-shadow: var(--tm-composer-shadow-floating);
+}
+
+.mobile-input-composer-shell[data-expanded='true'] {
+    border-radius: var(--tm-composer-expanded-radius, 24px);
+}
+
+/* 玻璃内壁柔和发光层（上亮下微收，不重复叠加暗色边线，建立清晰光学层次） */
+.mobile-input-composer__bevel {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    box-shadow:
+        inset 0 1.5px 3px -1px rgba(255, 255, 255, 0.88),
+        inset 0 -1.5px 3px -1px rgba(0, 0, 0, 0.022),
+        inset 1.5px 0 3px -1px rgba(255, 255, 255, 0.48);
+}
+
+/* 顶边全长笔直连贯的 1px 纯白分层镜面高光环（主高光 → 柔透 → 次高光，无灰黑边框线） */
+.mobile-input-composer-shell::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--tm-composer-glass-rim, linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.26) 46%, rgba(255, 255, 255, 0.14) 64%, rgba(255, 255, 255, 0.64) 100%));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* 指针滑过或按压玻璃表面时产生的克制纯白镜面微追光 */
+.mobile-input-composer__specular {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 240ms ease;
+    background: radial-gradient(
+        140px circle at var(--composer-px, 50%) var(--composer-py, 50%),
+        rgba(255, 255, 255, 0.48) 0%,
+        rgba(255, 255, 255, 0.12) 42%,
+        rgba(255, 255, 255, 0) 72%
+    );
+}
+
+.mobile-input-composer-shell[data-pointer-active='true'] .mobile-input-composer__specular {
+    opacity: 1;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .mobile-input-composer-shell {
+        background: var(--tm-composer-glass-bg, rgba(255, 255, 255, 0.72));
+        -webkit-backdrop-filter: blur(var(--tm-composer-glass-blur, 18px)) saturate(var(--tm-composer-glass-saturation, 185%)) brightness(var(--tm-composer-glass-brightness, 1.03));
+        backdrop-filter: blur(var(--tm-composer-glass-blur, 18px)) saturate(var(--tm-composer-glass-saturation, 185%)) brightness(var(--tm-composer-glass-brightness, 1.03));
+    }
+
+    .mobile-input-composer-shell[data-expanded='true'] {
+        background: var(--tm-composer-glass-bg-expanded, rgba(255, 255, 255, 0.80));
+    }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .mobile-input-composer-shell,
+    .mobile-input-composer-shell[data-expanded='true'] {
+        background: var(--tm-bg-surface, #FFFFFF);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: 0 0 0 1px var(--tm-border-control, rgba(0, 0, 0, 0.16)), 0 8px 20px -6px rgba(0, 0, 0, 0.12);
+    }
+
+    .mobile-input-composer__bevel,
+    .mobile-input-composer__specular,
+    .mobile-input-composer-shell::after {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-input-composer-shell,
+    .mobile-input-composer__specular {
+        transition: none;
+    }
+}
+
+/* =========================================================
+   多图附件队列（零废话、74px 清晰大图、由底部相机入口继续加图）
+   ========================================================= */
+.mobile-input-composer__attachments-wrap {
+    position: relative;
+    z-index: 2;
+    padding: 12px 12px 6px;
+}
+
+.mobile-input-composer__attachments {
+    --photo-thumb-size: var(--tm-composer-thumb-size, 74px);
+    --photo-thumb-radius: var(--tm-composer-thumb-radius, 12px);
+    --attachment-gap: var(--tm-space-2, 8px);
+    --composer-fade-size: 24px;
+    align-items: center;
+    scroll-padding-inline: 24px;
+    mask:
+        linear-gradient(#000, #000) no-clip subtract,
+        linear-gradient(to right, #000, transparent) 0 0 / var(--tm-composer-strip-fade-start) 100% no-repeat no-clip,
+        linear-gradient(to right, transparent, #000) 100% 0 / var(--tm-composer-strip-fade-end) 100% no-repeat no-clip;
+    transition: --tm-composer-strip-fade-start 180ms ease, --tm-composer-strip-fade-end 180ms ease;
+}
+
+.mobile-input-composer__attachments.is-more-start {
+    --tm-composer-strip-fade-start: var(--composer-fade-size);
+}
+
+.mobile-input-composer__attachments.is-more-end {
+    --tm-composer-strip-fade-end: var(--composer-fade-size);
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+    .mobile-input-composer__attachments {
+        animation: tm-composer-fade-start linear both, tm-composer-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: 0 24px, calc(100% - 24px) 100%;
+    }
+
+    @keyframes tm-composer-fade-start {
+        to {
+            --tm-composer-strip-fade-start: 24px;
+        }
+    }
+
+    @keyframes tm-composer-fade-end {
+        from {
+            --tm-composer-strip-fade-end: 24px;
+        }
+    }
+}
+
+.mobile-input-composer__attachments .mobile-photo-thumbnail {
+    overflow: hidden;
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+
+/* 豆包 / Kimi 同款磨砂白环删除角标：深浅照片均清晰，32px 扩区防误触 */
+.mobile-input-composer__attachments .mobile-photo-thumbnail .mobile-photo-thumbnail__remove {
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    inline-size: 32px;
+    block-size: 32px;
+    padding: 5px;
+    border-radius: 0 var(--photo-thumb-radius) 0 0;
+}
+
+.mobile-input-composer__attachments .mobile-photo-thumbnail__remove svg {
+    width: 11px;
+    height: 11px;
+    padding: 3.5px;
+    border-radius: 50%;
+    background: rgba(24, 26, 30, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+/* =========================================================
+   核心输入操作行（语音态 / 豆包风多行文字态）
+   ========================================================= */
+.mobile-input-composer {
+    position: relative;
+    z-index: 2;
     display: flex;
-    height: var(--tm-size-touch);
-    width: var(--tm-size-touch);
+    align-items: flex-end;
+    min-height: var(--tm-composer-height, 54px);
+    padding: 5px 6px;
+    gap: 2px;
+}
+
+.mobile-input-composer-shell[data-has-photos='true'] .mobile-input-composer {
+    min-height: 52px;
+    padding: 4px 8px 7px;
+}
+
+.mobile-input-composer--voice {
+    align-items: center;
+}
+
+.mobile-input-composer__edge {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.mobile-input-composer__icon {
+    position: relative;
+    display: flex;
+    height: var(--tm-size-touch, 44px);
+    width: var(--tm-size-touch, 44px);
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
     color: var(--tm-text-primary);
 }
+
 .mobile-input-composer__send {
     position: relative;
     isolation: isolate;
-    color: var(--tm-brand-primary-foreground, var(--tm-text-inverse));
+    color: var(--tm-composer-send-fg, var(--tm-brand-primary-foreground, var(--tm-text-inverse)));
 }
+
 .mobile-input-composer__send::before {
     content: '';
     position: absolute;
-    inset: 8px;
+    inset: 7px;
     z-index: -1;
     border-radius: 50%;
-    background: var(--tm-brand-primary);
+    background: var(--tm-composer-send-bg, var(--tm-brand-primary));
 }
-.mobile-input-composer__send svg { width: 18px; height: 18px; stroke-width: 3; }
-.mobile-input-composer__icon:disabled { opacity: .4; }
-.mobile-input-composer__icon:focus-visible { outline: 2px solid var(--tm-focus-ring); outline-offset: -2px; }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .mobile-input-composer {
-        background: var(--tm-composer-glass-bg);
-        -webkit-backdrop-filter: blur(var(--tm-composer-glass-blur)) saturate(var(--tm-composer-glass-saturation));
-        backdrop-filter: blur(var(--tm-composer-glass-blur)) saturate(var(--tm-composer-glass-saturation));
-    }
+
+.mobile-input-composer__send svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 3;
 }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    .mobile-input-composer {
-        background: var(--tm-bg-surface);
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-    }
+
+.mobile-input-composer__icon:disabled {
+    opacity: 0.4;
 }
-.mobile-input-composer__attachments {
-    padding-block: var(--tm-space-2, 8px);
+
+.mobile-input-composer__icon:focus-visible {
+    outline: 2px solid var(--tm-focus-ring);
+    outline-offset: -2px;
 }
-.mobile-input-composer-panel {
-    border-radius: var(--tm-composer-panel-radius, 20px);
-    padding-inline: var(--tm-space-2, 8px);
-}
-.mobile-input-composer-panel .mobile-input-composer {
+
+/* 豆包风自适应多行输入框：空态锁死单行高度（绝不被占位符撑高），输入长文本后平滑增高至最多 4 行 */
+.mobile-input-composer__textarea {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    border: 0;
+    outline: none;
     background: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    resize: none;
+    font: inherit;
+    font-size: var(--tm-font-size-body, 15px);
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--tm-text-primary);
+    caret-color: var(--tm-composer-caret, var(--tm-brand-primary-strong));
+    padding: 11px 8px;
+    min-height: 44px;
+    max-height: 110px;
+    overflow-y: auto;
+    field-sizing: content;
+}
+
+.mobile-input-composer__textarea[data-empty='true'] {
+    height: 44px !important;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mobile-input-composer__textarea::placeholder {
+    color: var(--tm-input-placeholder, #868E99);
+    font-weight: 400;
+}
+
+/* 无左侧拍照入口（如两个助理页）时留足 16px 左内距（距胶囊左外沿总计 22px），避免文字贴近 27px 大圆弧 */
+.mobile-input-composer__textarea--aligned {
+    padding-left: 16px;
+}
+
+/* 兼容旧 strip 显式传参时的独立容器样式 */
+.mobile-input-composer-strip-attachments {
+    padding-block: 0 var(--tm-space-2, 8px);
 }

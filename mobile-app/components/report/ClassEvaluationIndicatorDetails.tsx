@@ -231,6 +231,7 @@ const ClassEvaluationIndicatorDetails: React.FC<
   };
 
   const toggleSort = (key: SortKey) => {
+    onBeforeFilterChange?.();
     if (sortKey === key) {
       setSortOrder((current) =>
         current === "descending" ? "ascending" : "descending",

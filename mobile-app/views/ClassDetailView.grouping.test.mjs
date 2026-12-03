@@ -112,7 +112,7 @@ if (viewSource.includes('当前可见 {visibleStudents.length} 人')) {
 requireText(viewSource, 'isAllVisibleSelected', '多选态应根据当前可见学生判断是否已经全选。');
 requireText(viewSource, 'containerClassName="flex min-h-11 items-center"', '紧凑搜索框的整体可点区域应保持44像素高度。');
 requireText(viewSource, "isAllVisibleSelected ? '取消全选' : '全选'", '全选按钮应只在已全选后变为取消全选。');
-requireText(viewSource, 'class-detail-tab-toolbar sticky top-0 z-10 shrink-0 bg-[var(--tm-bg-surface)] px-4 py-1', '学生与分组应共享52像素高的不透明白色工具栏。');
+requireText(viewSource, 'class-detail-tab-toolbar shrink-0 bg-[var(--tm-bg-surface)] px-4 py-1', '学生与分组应共享52像素高的不透明白色工具栏，并与标题栏合入同一白色顶部容器以消除透灰接缝。');
 requireText(viewSource, '<ClassDetailTabToolbar rowClassName="student-action-row gap-1.5">', '学生 Tab 应复用班级详情公共工具栏。');
 requireText(viewSource, '<ClassDetailTabToolbar rowClassName="justify-between gap-2">', '分组 Tab 应复用班级详情公共工具栏。');
 requireText(viewSource, 'const ClassDetailMultiSelectButton', '学生与分组应共享同一多选按钮组件。');
@@ -214,7 +214,8 @@ requireText(viewSource, 'hasActiveStudentGroups', '分组缺省态应以当前�
 requireText(viewSource, 'activeGroupPlan && hasActiveStudentGroups ? (', '当前方案不存在小组时应回到统一缺省态。');
 requireText(viewSource, 'handleStartFirstGrouping', '无分组时应提供统一的开始分组入口。');
 const startFirstGroupingHandler = viewSource.match(/const handleStartFirstGrouping = \(\) => \{[\s\S]*?\n    \};/)?.[0] || '';
-requireText(startFirstGroupingHandler, "name: '常用分组'", '首次分组应在内部创建默认的常用分组方案。');
+requireText(viewSource, '`${normalizedTeacherName}的分组方案`', '首次分组默认方案名应按“创建人姓名+的分组方案”生成。');
+requireText(startFirstGroupingHandler, 'name: getDefaultGroupPlanName(currentTeacherName)', '首次分组应在内部按当前创建人姓名生成默认分组方案名称。');
 requireText(startFirstGroupingHandler, "setAddStudentGroupStep('name')", '点击开始分组后应先进入小组名称步骤。');
 requireText(startFirstGroupingHandler, 'setShowNewStudentGroupNameSheet(true)', '点击开始分组后应复用添加小组弹窗。');
 if (startFirstGroupingHandler.includes("setGroupEditor({ mode: 'create'")) {
@@ -261,10 +262,10 @@ requireText(bottomSheetSource, 'relative z-0 isolate min-h-0 flex-1 overflow-y-a
 requireText(bottomSheetSource, 'relative z-20 shrink-0 bg-[var(--tm-bg-surface-glass)]', '公共底部抽屉底部操作区应稳定覆盖滚动内容。');
 requireText(pickerSource, 'contentTone="plain"', '公共学生选择弹窗应使用浅灰内容底承载紧凑学生选择项。');
 requireText(bottomSheetSource, "contentTone?: 'surface' | 'plain';", '公共底部抽屉应提供语义化内容底色。');
-requireText(pickerSource, 'sticky top-0 z-20 -mx-3 bg-[var(--tm-bg-surface)] px-3 py-2', '公共选人弹窗的搜索工具条应覆盖滚动学生卡并使用横向铺满的白色矩形底。');
+requireText(pickerSource, 'subHeader={(', '公共选人弹窗的搜索工具条应与标题栏共用同一连续纯白顶部容器，避免出现浅灰缝隙。');
 requireText(pickerSource, 'appearance="filled"', '公共选人弹窗的搜索框应使用无边框填充样式。');
-if (!pickerSource.includes('</div>\n        {auxiliary}')) {
-  failures.push('辅助筛选行应位于白色搜索区之后的浅灰内容区。');
+if (!pickerSource.includes('<div className="min-h-full">\n        {auxiliary}')) {
+  failures.push('辅助筛选行应位于白色顶部搜索区之后的浅灰内容区。');
 }
 if (viewSource.includes('aria-label="搜索学生"\n                            density="compact"\n                            appearance="filled"\n                            fillTone="surface"')) {
   failures.push('学生 Tab 应由整条工具栏承载白色分区，搜索输入框自身继续使用浅灰填充。');
@@ -304,6 +305,10 @@ requireText(viewSource, "const assignedGroup = groupEditor?.mode === 'add-group'
 requireText(viewSource, "return assignedGroup ? `当前在${assignedGroup.name}` : '未分组';", '添加小组时应向紧凑学生选择项传入归组信息。');
 requireText(compactSelectSource, "${selectionDescription ? `，${selectionDescription}` : ''}", '紧凑学生选择项应通过读屏名称保留归组信息。');
 requireText(viewSource, 'type="checkbox"', '仅看未分组应使用符合筛选语义的复选框。');
+const onlyUngroupedFilterSource = viewSource.match(/const OnlyUngroupedFilter:[\s\S]*?\n\);/)?.[0] || '';
+requireText(onlyUngroupedFilterSource, 'gap-1.5', '仅看未分组图标与文案间距应保持6像素，与端内其他筛选框一致。');
+requireText(onlyUngroupedFilterSource, 'flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px]', '仅看未分组可见复选框应使用16×16像素方框，与13像素文案比例协调。');
+requireText(onlyUngroupedFilterSource, 'CheckIcon className="h-3 w-3 [stroke-width:3]"', '仅看未分组选中对勾应使用12×12像素。');
 requireText(viewSource, '{checked && (', '“仅看未分组”人数应只在筛选开启时显示。');
 requireText(viewSource, '>{ungroupedCount}人</span>', '筛选开启时应在筛选行显示未分组人数。');
 if (viewSource.includes('totalCount={activeStudents.length}')) failures.push('筛选关闭时不应在筛选行重复显示全部人数。');
@@ -371,15 +376,17 @@ requireText(viewSource, "import StudentRosterCard, { StudentRosterAddCard } from
 const rosterCardUsages = viewSource.match(/<StudentRosterCard\s/g)?.length || 0;
 if (rosterCardUsages !== 2) failures.push('完整花名册卡片只应用于班级学生列表和小组详情，不得重新侵入选人状态。');
 if (addStudentGroupNameSheet.includes('<StudentRosterCard')) failures.push('添加小组选人状态不得重新使用完整花名册卡片。');
-requireText(viewSource, '<GroupPerformanceMeta', '小组列表卡片应展示小组正负向评价次数。');
-requireText(viewSource, 'showPraise={groupCardDisplaySettings.showEvaluation && groupCardDisplaySettings.showPraise}', '小组列表加分应同时受总开关和显示内容控制。');
-requireText(viewSource, 'showCriticism={groupCardDisplaySettings.showEvaluation && groupCardDisplaySettings.showCriticism}', '小组列表扣分应同时受总开关和显示内容控制。');
+requireText(viewSource, '<GroupPerformanceMeta', '小组列表卡片应展示小组右侧统一数据区。');
+requireText(viewSource, 'showNetScore={groupCardDisplayState.showNetScore}', '小组列表净得分应受独立开关控制。');
+requireText(viewSource, 'showPraise={groupCardDisplayState.showPraise}', '小组列表表扬分值应受独立开关控制。');
+requireText(viewSource, 'showCriticism={groupCardDisplayState.showCriticism}', '小组列表待改进分值应受独立开关控制。');
 if (viewSource.includes('valueMode')) failures.push('小组加分与扣分固定按分值展示，不应再传递次数或分值模式。');
-requireText(viewSource, 'orientation="vertical"', '小组列表评价次数应使用竖排。');
-requireText(viewSource, 'flex min-w-0 items-center gap-1', '小组等级应与组名同行展示。');
+if (viewSource.includes('StudentPerformanceLevelIcons') || viewSource.includes('StudentPerformanceLevelScore')) {
+  failures.push('教师手机端小组卡片不应展示等级图标或等级分值。');
+}
 if (viewSource.includes('ChevronRightIcon')) failures.push('小组卡片整卡可点击，不应继续显示右侧箭头。');
 requireText(viewSource, 'min-h-[76px]', '小组卡片应以76像素为最小高度。');
-requireText(groupPerformanceSource, '<StudentPerformanceValues', '小组表现应复用正负向评价数值色片。');
+requireText(groupPerformanceSource, 'tm-numeral', '小组表现数值应使用统一等宽数字类保障纵向对齐。');
 if (groupPerformanceSource.includes('StudentPerformanceLevelIcons')) failures.push('小组表现不得展示学生等级图标。');
 requireText(groupPerformanceDomainSource, 'netScore:', '小组表现应包含净得分以派生等级。');
 requireText(groupPerformanceDomainSource, 'if (record.groupId !== groupId) return summary;', '小组表现只应汇总直接指向该小组的原始评价事件。');
@@ -407,8 +414,9 @@ requireText(teacherMobileGuidelines, '头像与组名右侧并列展示轻量`�
 requireText(teacherMobileGuidelines, '危险确认是唯一允许叠加在小组详情上的临时决策浮层', '教师手机端规范应明确危险确认是弹窗叠加的唯一例外。');
 requireText(teacherMobileGuidelines, '只统计评价对象明确为该小组 ID 的原始评价事件', '教师手机端规范应明确小组表现数据口径。');
 requireText(teacherMobileGuidelines, '不因学生移入、移出、调整或解散而回算历史', '教师手机端规范应明确成员变化不影响小组历史表现。');
-requireText(teacherMobileGuidelines, '小组在分组列表卡片展示等级和表扬/待改进数据', '教师手机端规范应明确小组卡片展示等级与表扬/待改进。');
-requireText(teacherMobileGuidelines, '卡片第一行展示小组名称与等级（图标或分值）', '教师手机端规范应明确小组等级与组名同行展示。');
+requireText(teacherMobileGuidelines, '小组在分组列表卡片按配置展示总分、表扬和待改进数据，不展示等级', '教师手机端规范应明确小组卡片按配置展示总分、表扬和待改进且不展示等级。');
+requireText(teacherMobileGuidelines, '卡片采用“左身份、右数据”结构', '教师手机端规范应明确小组卡片左身份右数据布局。');
+requireText(teacherMobileGuidelines, '未配置的班级三项默认全部关闭', '教师手机端规范应明确未配置班级默认关闭小组卡片三项展示开关。');
 requireText(viewSource, 'MobileBottomSheet', '分组浮层应复用教师端公共底部抽屉。');
 if (viewSource.includes('Math.random')) {
   failures.push('分组创建不得随机安排学生。');

@@ -508,7 +508,7 @@
 
 .class-report-v2-trend-empty {
   display: grid;
-  height: 140px;
+  height: 176px;
   margin: 0;
   place-items: center;
   color: var(--tm-text-secondary);
@@ -516,9 +516,16 @@
   font-weight: 500;
 }
 
+/* 滚动视口容器：为下方明细面板提供 100cqh 精确视口高度基准（对应微信小程序 scroll-view 可视区高度） */
+.class-report-v2-scroll-viewport {
+  container-name: class-report-viewport;
+  container-type: size;
+}
+
 /* 最下方表扬/待改进通栏区域：无缝紧贴吸顶 + 仿图1柔和暖黄渐变斜切页签 */
 .class-report-v2-details-shell {
   margin-inline: calc(-1 * var(--tm-report-page-inline));
+  overflow-anchor: none;
 }
 
 .class-report-v2-details-sticky {
@@ -533,8 +540,20 @@
   background: var(--tm-gold-tab-surface-start);
 }
 
+/* 吸顶态向上延伸 2px 不占位实体遮罩（超出滚动容器顶边自动裁切），封死缩放预览与高分屏下 sticky top:0 的 1px 子像素透底缝隙 */
+.class-report-v2-details-sticky.is-pinned::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: -2px 0 auto;
+  height: 4px;
+  background: var(--tm-gold-tab-surface-start);
+  pointer-events: none;
+}
+
 .class-report-v2-direction-tabs {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -637,8 +656,11 @@
 .class-report-v2-direction-panel {
   position: relative;
   z-index: 2;
+  /* 常驻整屏保底高度（旧环境 320px 回退 + 现代容器高度 100cqh 扣除 48px 页签与 2px 上移重叠，并留 4px 防回弹余量）：
+     对应微信小程序明细区最小高度 = 滚动可视区高 - 48px，切换表扬/待改进、一级指标或排序时零脚本稳住吸顶 */
   min-height: 320px;
-  margin-top: -1px;
+  min-height: calc(100cqh - 42px);
+  margin-top: -2px;
   background: var(--tm-bg-surface);
   padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px));
 }
@@ -692,10 +714,10 @@
 /* 轻量化锁定首列 + 整页吸顶组合（一级指标筛选 + 轻表头）+ 全量展示横向对比列表 */
 .class-report-v2-table-header-sticky {
   position: sticky;
-  top: 47px;
+  top: 46px;
   z-index: 20;
   background: var(--tm-bg-surface);
-  padding-top: 6px;
+  padding-top: 7px;
 }
 
 .class-report-v2-dim-filter {
@@ -958,43 +980,7 @@ th[aria-sort="descending"] .sort-arrow-down {
 }
 
 /* 右下角轻量悬浮「导出」胶囊：克制磨砂白底 + 细浅暖金描边，无按压缩放 */
-.class-report-v2-export-fab {
-  position: absolute;
-  right: var(--tm-report-page-inline);
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 30;
-  display: inline-flex;
-  height: var(--tm-size-touch);
-  min-height: var(--tm-size-touch);
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 999px;
-  border: 1px solid var(--tm-gold-fab-border);
-  background: var(--tm-gold-fab-bg);
-  padding: 0 16px;
-  color: var(--tm-gold-fab-text);
-  font-size: var(--tm-font-size-compact);
-  font-weight: 600;
-  line-height: 1;
-  box-shadow: var(--tm-gold-fab-shadow);
-  backdrop-filter: blur(12px);
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--tm-duration-fast) ease;
-}
-
-.class-report-v2-export-fab > svg {
-  color: var(--tm-gold-fab-icon);
-}
-
-.class-report-v2-export-fab:active {
-  background: var(--tm-gold-fab-pressed-bg);
-}
-
-.class-report-v2-export-fab:focus-visible {
-  outline: 2px solid var(--tm-gold-period-focus-ring);
-  outline-offset: 2px;
-}
+/* 悬浮导出按钮已抽离至公共组件 MobileFloatingExportButton.css，此处仅保留兼容选择器注释 */
 
 /* 导出报表底部弹窗（纵向单列板块勾选 + Excel / PDF 直接导出） */
 .class-report-v2-export-body {

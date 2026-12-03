@@ -23,6 +23,8 @@ interface CompactSegmentedControlProps<TValue extends string> {
   disabled?: boolean;
 }
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+
 const CompactSegmentedControl = <TValue extends string,>({
   value,
   items,
@@ -41,7 +43,7 @@ const CompactSegmentedControl = <TValue extends string,>({
   const contentSizing = sizing === 'content';
   const rootRef = React.useRef<HTMLDivElement>(null);
   const [indicator, setIndicator] = React.useState<{ width: number; left: number } | null>(null);
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!contentSizing) return;
     const root = rootRef.current;
     if (!root) return;
@@ -49,13 +51,31 @@ const CompactSegmentedControl = <TValue extends string,>({
       const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
       const button = buttons[items.findIndex(item => item.value === value)];
       if (!button) return;
-      // 滑块使用容器内的布局坐标；屏幕坐标会包含手机预览的祖先缩放。
-      setIndicator({ width: button.offsetWidth, left: button.offsetLeft });
+      // 使用缩放补偿后的亚像素布局坐标，消除安卓多倍屏整数取整偏差，同时兼容手机预览壳缩放。
+      const rootRect = root.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      const scale = root.offsetWidth > 0 && rootRect.width > 0 ? rootRect.width / root.offsetWidth : 1;
+      const width = buttonRect.width > 0 ? buttonRect.width / scale : button.offsetWidth;
+      const left = rootRect.width > 0 ? (buttonRect.left - rootRect.left) / scale : button.offsetLeft;
+      setIndicator(current => (
+        current && Math.abs(current.width - width) < 0.1 && Math.abs(current.left - left) < 0.1
+          ? current
+          : { width, left }
+      ));
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(root);
+    let disposed = false;
+    if (typeof document !== 'undefined' && 'fonts' in document && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!disposed) measure();
+      });
+    }
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+    };
   }, [contentSizing, value, items]);
   const selectedIndex = Math.max(0, items.findIndex(item => item.value === value));
   const totalWeight = items.reduce((sum, item) => sum + (item.weight ?? 1), 0);
@@ -99,6 +119,7 @@ const CompactSegmentedControl = <TValue extends string,>({
   return (
     <div
       ref={rootRef}
+      data-sizing={sizing}
       className={`${fullWidth ? 'grid w-full' : 'inline-grid'} relative h-[var(--tm-selection-touch-height)] items-center ${fontSizeClass} ${contentSizing ? motionInsetClass : ''} ${shape === 'pill' ? 'mobile-segmented-control--pill' : ''} ${className}`}
       style={{
         gridTemplateColumns: contentSizing ? `repeat(${items.length}, max-content)` : items.map(item => `minmax(0, ${item.weight ?? 1}fr)`).join(' '),

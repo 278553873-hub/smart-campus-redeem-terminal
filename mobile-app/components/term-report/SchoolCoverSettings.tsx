@@ -36,7 +36,7 @@ export default function SchoolCoverSettings({ config, draft, grade, onChange, on
   };
   return <div className="school-cover-workspace">
     <section className="school-cover-workspace__canvas" aria-label="封面实时预览">
-      <CoverPreview fit config={value} style={style} grade={grade} gender="male" hideArtwork={!hasImage && style.artwork !== 'preset'} artworkEditor={hasImage ? { selected: tool === 'image' && imageSelected, disabled: busy, onSelect: () => { setTool('image'); setImageSelected(true); }, onDeselect: () => setImageSelected(false), onChange: changeStyle } : undefined} />
+      <CoverPreview fit config={value} style={style} grade={grade} gender="male" artworkEditor={hasImage ? { selected: tool === 'image' && imageSelected, disabled: busy, onSelect: () => { setTool('image'); setImageSelected(true); }, onDeselect: () => setImageSelected(false), onChange: changeStyle } : undefined} />
     </section>
     <div className="school-cover-workspace__tools">
       <div className="school-cover-workspace__toolbar">
@@ -50,7 +50,7 @@ export default function SchoolCoverSettings({ config, draft, grade, onChange, on
             <label className="report-management__button relative flex-1 focus-within:ring-2 focus-within:ring-[var(--tm-focus-ring)]">{hasImage ? '更换封面图' : '上传封面图'}<input disabled={busy} type="file" accept="image/png,image/jpeg,image/webp" aria-label="上传封面图" onChange={event => upload(event, 'image')} className="absolute inset-0 w-full cursor-pointer opacity-0" /></label>
             {hasImage && <button disabled={busy} className="report-management__button" onClick={() => changeStyle({ ...constrainCoverPlacement(100), imageRotation: 0 })}>重置</button>}
           </div>
-          {!hasImage && <p className="report-management__secondary mt-2">PNG、JPG、WebP，单张最大 10 MB</p>}
+          {!hasImage && <p className="report-management__secondary mt-2">未上传时展示默认插画 · PNG、JPG、WebP（≤10 MB）</p>}
         </>}
         {tool === 'background' && <div className="flex items-center gap-2" role="group" aria-label="背景配色">{(['blue', 'violet', 'sage', 'sand'] as const).map(theme => <button disabled={busy} key={theme} aria-pressed={style.theme === theme} onClick={() => changeStyle({ theme })} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-[var(--tm-form-control-radius)] text-sm ${style.theme === theme ? 'bg-[var(--tm-brand-primary-soft)] ring-1 ring-inset ring-[var(--tm-brand-primary)]' : ''}`}><span className="report-management__swatch" data-theme={theme} />{COVER_THEME_LABELS[theme]}</button>)}</div>}
         {tool === 'logo' && <div className="flex flex-wrap items-center justify-center gap-3">

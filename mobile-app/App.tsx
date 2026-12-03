@@ -84,11 +84,12 @@ import { useTeacherRecordPhotos } from './hooks/useTeacherRecordPhotos';
 import TeacherMobileScreenBackground from './components/TeacherMobileScreenBackground';
 import TeacherBottomNavigation, { type TeacherBottomTab } from './components/TeacherBottomNavigation';
 import TeacherRecordInputBar from './components/TeacherRecordInputBar';
+import MobileInputComposer from './components/ui/MobileInputComposer';
 import MobilePhotoCapture from './components/ui/MobilePhotoCapture';
 import MobileGradePickerSheet from './components/ui/MobileGradePickerSheet';
 import MobileConfirmSheet from './components/ui/MobileConfirmSheet';
 import { teacherBrandCssVariables } from './styles/teacherMobileTokens';
-import { classDetailYellowVariables } from './styles/teacherMobileYellowTheme';
+import { classDetailYellowVariables, recordHomeYellowVariables } from './styles/teacherMobileYellowTheme';
 import type { TeacherGradientPreviewConfig } from './styles/teacherGradientPreview';
 import { DeviceWrapper } from '../components/DeviceWrapper';
 import PhoneMockup, { type DevicePreviewBounds } from '../components/PhoneMockup';
@@ -2146,6 +2147,11 @@ const App: React.FC<MobileAppProps> = ({
                     recordPhotoDraft.setCameraOpen(true);
                 }}
                 onKeyboardClick={() => setShowKeyboard(true)}
+                themeStyle={currentView === 'home_log'
+                    ? (recordHomeYellowVariables as React.CSSProperties)
+                    : currentView === 'class_detail'
+                        ? (classDetailYellowVariables as React.CSSProperties)
+                        : undefined}
             />
         );
     };
@@ -2165,9 +2171,10 @@ const App: React.FC<MobileAppProps> = ({
     // 助理各页面（含入口页与报告页）的标题栏必须承接屏幕级角色背景，所以由子页面自己持有滚动容器，
     // 避免透明标题栏与滚动正文互相压盖；滚动记忆与恢复通过 [data-view-scroll-root] 识别该容器。
     const isClassEvaluationReport = currentView === 'moral_education_cockpit';
+    const isLeaderReportView = currentView === 'leader_report';
     const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
     const hasPlainBackground = PLAIN_BACKGROUND_VIEWS.includes(currentView) || isStudentTeamFullPage;
-    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
+    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || isLeaderReportView || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
     const hasStudentDetailBackground = currentView === 'student_detail';
     const hasScreenLevelBackground = isAirecView || ['home_log', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_report', 'student_detail', 'student_archive', 'student_body_measurements', 'me', 'mine_settings', 'subject_management', 'department_management', 'coin_issuance', 'suggestion_feedback', 'questionnaire', 'archive_design', 'report_management', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground || hasHeadteacherReportBackground;
     const activeBottomTab: TeacherBottomTab = activeIndex === 1 ? 'class' : activeIndex === 2 ? 'me' : 'record';
@@ -2293,7 +2300,7 @@ const App: React.FC<MobileAppProps> = ({
                 deviceType={previewDevice}
                 onDeviceBoundsChange={onPreviewDeviceBoundsChange}
                 hideCapsule={showRecordCamera || !features.miniProgramCapsule}
-                contentTopInsetMode={showRecordCamera || currentView === 'student_detail' || isStudentMedalDetailView || isClassEvaluationReport ? 'none' : 'status-bar'}
+                contentTopInsetMode={showRecordCamera || currentView === 'student_detail' || isStudentMedalDetailView || isClassEvaluationReport || isLeaderReportView ? 'none' : 'status-bar'}
                 chromeAppearance={showRecordCamera ? 'dark' : 'light'}
                 screenOverlayRootId="teacher-mobile-overlay-root"
                 screenBackground={getPhoneScreenBackground()}
@@ -2510,6 +2517,38 @@ const App: React.FC<MobileAppProps> = ({
                                     onUpdateGroupCardDisplaySettings={settings => handleUpdateGroupCardDisplaySettings(selectedClassId, settings)}
                                     showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay}
                                     onStudentCardDisplayPreviewVisibilityChange={onStudentCardDisplayPreviewVisibilityChange}
+                                    renderGroupDetailComposer={({ groupName, memberIds, onCloseDetail }) => (
+                                        <MobileInputComposer
+                                            shadow="floating"
+                                            attachmentLayout="panel"
+                                            mode={showKeyboard ? 'text' : 'voice'}
+                                            value={inputText}
+                                            placeholder={`评价${groupName}`}
+                                            voice={recordVoice}
+                                            voiceState={recordVoice.state}
+                                            voiceLabel={`按住说话 · ${groupName}`}
+                                            attachments={recordPhotoDraft.photos}
+                                            onRemoveAttachment={recordPhotoDraft.removePhoto}
+                                            sendLabel="发送记录"
+                                            onCameraClick={() => {
+                                                recordVoice.cancel();
+                                                onCloseDetail();
+                                                recordPhotoDraft.setCameraOpen(true);
+                                            }}
+                                            onModeChange={mode => setShowKeyboard(mode === 'text')}
+                                            onChange={setInputText}
+                                            onSubmit={() => {
+                                                if (!inputText.trim() && !recordPhotoDraft.photos.length) return;
+                                                onCloseDetail();
+                                                handleAnalysisComplete({
+                                                    type: inputText.trim() ? 'text' : 'camera',
+                                                    text: inputText,
+                                                    mockStudents: memberIds,
+                                                    candidateStudentIds: [],
+                                                });
+                                            }}
+                                        />
+                                    )}
                                 />
                             )}
 
@@ -2727,6 +2766,7 @@ const App: React.FC<MobileAppProps> = ({
                                         setStudentDetailInitialSection('report');
                                         navigateTo('student_initial_imaging_report');
                                     }}
+                                    onViewGrowthReport={() => handleViewTermReport()}
                                     onBack={goBack}
                                     onEditBasicInfo={() => navigateTo('student_basic_edit')}
                                     onUpdateStudentStatus={handleUpdateStudentStatus}
@@ -2830,6 +2870,9 @@ const App: React.FC<MobileAppProps> = ({
                                     key={`${activeTeacherSpace.id}:${activeStudent.id}`}
                                     spaceId={activeTeacherSpace.id}
                                     studentId={activeStudent.id}
+                                    student={activeStudent}
+                                    classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
+                                    currentSpace={activeTeacherSpace}
                                     onBack={goBack}
                                 />
                             )}

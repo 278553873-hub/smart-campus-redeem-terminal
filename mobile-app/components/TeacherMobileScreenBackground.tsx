@@ -4,6 +4,7 @@ import {
     type TeacherGradientDirection,
     type TeacherGradientPreviewConfig,
 } from '../styles/teacherGradientPreview';
+import { recordHomeScreenBackgroundVariables } from '../styles/teacherMobileYellowTheme';
 
 export type TeacherMobileScreenBackgroundVariant = 'ambient' | 'class-list' | 'me' | 'plain' | 'preview' | 'record' | 'student-detail' | 'assistant-headteacher' | 'assistant-principal';
 export type TeacherMobileRecordMode = 'student' | 'class';
@@ -155,7 +156,11 @@ const TeacherMobileScreenBackground: React.FC<TeacherMobileScreenBackgroundProps
         : 'var(--tm-glow-secondary)';
 
     return (
-        <div className="absolute inset-0 overflow-hidden bg-[var(--tm-bg-page)]" aria-hidden="true">
+        <div
+            className="absolute inset-0 overflow-hidden bg-[var(--tm-bg-page)]"
+            style={variant === 'record' ? (recordHomeScreenBackgroundVariables as React.CSSProperties) : undefined}
+            aria-hidden="true"
+        >
             <SharedAmbientBase />
             {variant === 'ambient' ? (
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_2%,var(--tm-glow-primary),transparent_32%),radial-gradient(circle_at_94%_18%,var(--tm-glow-secondary),transparent_34%)]" />

@@ -1,0 +1,109 @@
+.student-growth-report {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tm-space-2);
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    color: var(--tm-text-primary);
+}
+
+.student-growth-report-toolbar {
+    margin-block: -6px -2px;
+}
+
+.student-growth-report-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tm-layout-card-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.student-growth-report-card {
+    display: flex;
+    width: 100%;
+    min-height: 70px;
+    align-items: center;
+    gap: var(--tm-space-3);
+    padding: 13px var(--tm-space-4);
+    border: 1px solid var(--tm-student-detail-card-border, var(--tm-border-subtle));
+    border-radius: var(--tm-radius-card-compact);
+    background: var(--tm-bg-surface);
+    box-shadow: var(--tm-shadow-card-ambient, var(--tm-shadow-card));
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--tm-duration-fast) ease;
+}
+
+.student-growth-report-card:active {
+    background: var(--tm-student-detail-press-neutral-bg, var(--tm-bg-surface-soft));
+}
+
+.student-growth-report-card:focus-visible {
+    outline: 2px solid var(--tm-focus-ring);
+    outline-offset: 2px;
+}
+
+.student-growth-report-card__art {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    object-fit: contain;
+    user-select: none;
+}
+
+.student-growth-report-card__art[data-report-kind='term'] {
+    filter: var(--tm-student-detail-report-term-art-shadow, none);
+}
+
+.student-growth-report-card__art[data-report-kind='imaging'] {
+    filter: var(--tm-student-detail-report-imaging-art-shadow, none);
+}
+
+.student-growth-report-card__art[data-report-kind='monthly'] {
+    filter: var(--tm-student-detail-report-monthly-art-shadow, none);
+}
+
+.student-growth-report-card__body {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.student-growth-report-card__title {
+    color: var(--tm-text-primary);
+    font-size: var(--tm-font-size-card-title);
+    font-weight: var(--tm-font-weight-bold);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.student-growth-report-card__date {
+    color: var(--tm-text-secondary);
+    font-size: var(--tm-font-size-meta);
+    font-weight: var(--tm-font-weight-regular);
+    line-height: 1.35;
+}
+
+.student-growth-report-card__arrow {
+    flex: none;
+    color: var(--tm-text-tertiary);
+}
+
+.student-growth-report-empty {
+    padding-block: 48px 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-growth-report-card {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .student-growth-report-card {
+        border-color: ButtonBorder;
+    }
+}

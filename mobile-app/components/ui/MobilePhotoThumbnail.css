@@ -13,10 +13,10 @@
 
 .mobile-photo-thumbnail {
   position: relative;
-  /* 首屏有 6.8 张图和 6 段间距，极窄屏幕保留点击间隔。 */
-  flex: 0 0 max(calc(var(--attachment-touch) - var(--attachment-gap)), calc((100% - 6 * var(--attachment-gap)) / 6.8));
+  /* 默认首屏有 6.8 张图和 6 段间距（供相机取景条）；录入面板通过自定义变量独立放大，互不影响。 */
+  flex: 0 0 var(--photo-thumb-size, max(calc(var(--attachment-touch) - var(--attachment-gap)), calc((100% - 6 * var(--attachment-gap)) / 6.8)));
   aspect-ratio: 1;
-  border-radius: var(--tm-radius-control-compact, 8px);
+  border-radius: var(--photo-thumb-radius, var(--tm-radius-control-compact, 8px));
 }
 
 .mobile-photo-thumbnail__preview,

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 const viewSource = readFileSync(new URL('./LeaderReportView.tsx', import.meta.url), 'utf8');
 const serviceSource = readFileSync(new URL('../services/leaderReportService.ts', import.meta.url), 'utf8');
 const reportDateTabsSource = readFileSync(new URL('../components/report/ReportDateRangeTabs.tsx', import.meta.url), 'utf8');
+const dateRangeSheetSource = readFileSync(new URL('../components/ui/MobileDateRangeSheet.tsx', import.meta.url), 'utf8');
+const dateRangePickerSource = readFileSync(new URL('../components/ui/MobileDateRangePicker.tsx', import.meta.url), 'utf8');
 
 const requireText = (source, text, message) => {
   if (!source.includes(text)) throw new Error(message);
@@ -27,16 +29,22 @@ for (const required of [
   'handleReportPeriodChange',
   'getDateRangeError',
   'currentTermToDateRange(localToday())',
-  '选择时间段',
-  '开始日期',
-  '结束日期',
-  '确定',
+  '<MobileDatePickerSheet',
+  'mode="range"',
+  'sheetClassName="tm-gold-sheet leader-report-sheet"',
+  'themeVariables={leaderReportSheetStyle}',
   '不能选择未来日期',
   '开始日期不能晚于结束日期',
-  'type="date"',
-  'activePeriod === \'custom\'',
+  "activePeriod === 'custom'",
 ]) {
   requireText(viewSource, required, `学校数据报表自定义时间段交互缺少：${required}`);
+}
+
+for (const required of ['选择时间段', '确定']) {
+  requireText(dateRangeSheetSource, required, `公共日期范围弹层缺少：${required}`);
+}
+for (const required of ['开始日期', '结束日期']) {
+  requireText(dateRangePickerSource, required, `公共日期范围选择器缺少：${required}`);
 }
 
 for (const required of [
@@ -47,13 +55,13 @@ for (const required of [
   '{confirmedDateRange.startDate} 至 {confirmedDateRange.endDate}',
   'aria-label="修改自定义日期范围"',
   'onClick={openCustomDateSheet}',
-  'after:-inset-1.5',
+  'leader-report-custom-edit-btn',
   '<PencilLine aria-hidden="true"',
 ]) {
-  requireText(viewSource, required, `学校报表日期选择需要复用班级报告交互，缺少：${required}`);
+  requireText(viewSource, required, `学校报表日期选择需要复用公共交互，缺少：${required}`);
 }
-requireText(reportDateTabsSource, 'grid h-[var(--tm-size-touch)] grid-cols-5', '学校报表日期筛选应复用班级报告的五等分开放式文字页签');
-requireText(reportDateTabsSource, 'h-[var(--tm-report-date-indicator-height)]', '学校报表日期选中态应复用班级报告底部短线');
+requireText(reportDateTabsSource, 'grid h-[var(--tm-size-touch)] grid-cols-5', '学校报表日期筛选应复用五等分开放式文字页签');
+requireText(reportDateTabsSource, 'h-[var(--tm-report-date-indicator-height)]', '学校报表日期选中态应复用底部短线');
 
 for (const forbidden of ['--tm-report-period-pill-height', '--tm-report-period-pill-inline', '--tm-report-period-font-size']) {
   if (viewSource.includes(forbidden)) {
@@ -78,35 +86,10 @@ const periodChangeStart = viewSource.indexOf('const handleReportPeriodChange');
 const periodChangeEnd = viewSource.indexOf('const applyCustomDateRange', periodChangeStart);
 const periodChangeSource = viewSource.slice(periodChangeStart, periodChangeEnd);
 for (const required of [
-  "if (confirmedDateRange)",
+  'if (confirmedDateRange)',
   "setActivePeriod('custom')",
   'return;',
   'openCustomDateSheet()',
 ]) {
   requireText(periodChangeSource, required, `已有自定义日期时应在当前页面会话内直接恢复，缺少：${required}`);
-}
-
-const customDateSheetStart = viewSource.indexOf('{showCustomDateSheet && (');
-const classCoverageSheetStart = viewSource.indexOf('{showClassCoverageSheet', customDateSheetStart);
-const customDateSheetSource = viewSource.slice(customDateSheetStart, classCoverageSheetStart);
-
-if (customDateSheetSource.includes('leaderReportPeriods.slice(0, 3)')) {
-  throw new Error('自定义时间段快捷选项应统一由公共日期组件生成');
-}
-
-for (const forbidden of ['设为今日', '设为本周', '设为本月', '昨天']) {
-  if (customDateSheetSource.includes(forbidden)) {
-    throw new Error(`自定义时间段快捷操作不应出现低价值选项：${forbidden}`);
-  }
-}
-
-for (const required of [
-  'min-h-[44px]',
-  'rounded-t-[32px]',
-  'max-h-[82%]',
-  'bg-[var(--tm-mask)] backdrop-blur-sm',
-  'disabled={Boolean(dateRangeError)}',
-  "activePeriod === 'custom' && confirmedDateRange",
-]) {
-  requireText(viewSource, required, `自定义时间段底部抽屉或静态筛选需要满足手机触控和状态细节，缺少：${required}`);
 }

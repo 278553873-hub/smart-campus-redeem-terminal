@@ -1,3 +1,5 @@
+import { classReportIndicatorDemoPaths } from '../data/classReportIndicatorDemo.ts';
+
 export type LeaderReportPeriod = 'today' | 'week' | 'month' | 'term' | 'custom';
 
 export interface LeaderReportDateRange {
@@ -46,7 +48,7 @@ export interface LeaderReportInputSource {
 }
 
 export interface LeaderReportFiveEducationStat {
-  key: 'virtue' | 'wisdom' | 'fitness' | 'aesthetic' | 'labor';
+  key: string;
   name: string;
   plusScore: number;
   minusScore: number;
@@ -80,7 +82,7 @@ export interface LeaderReportIndicatorSecondUsage {
 }
 
 export interface LeaderReportIndicatorGroupUsage {
-  id: LeaderReportFiveEducationStat['key'];
+  id: string;
   name: string;
   children: LeaderReportIndicatorSecondUsage[];
 }
@@ -274,13 +276,73 @@ const demoInputSources: LeaderReportInputSource[] = [
   { type: 'file', name: '图片/文件', percent: 17 },
 ];
 
-const demoFiveEducationStats: LeaderReportFiveEducationStat[] = [
-  { key: 'virtue', name: '育德', plusScore: 18, minusScore: 26, netScore: -8, score: -8, positiveEventCount: 2, negativeEventCount: 2, eventCount: 4 },
-  { key: 'wisdom', name: '慧智', plusScore: 48, minusScore: 12, netScore: 36, score: 36, positiveEventCount: 16, negativeEventCount: 4, eventCount: 20 },
-  { key: 'fitness', name: '强体', plusScore: 92, minusScore: 6, netScore: 86, score: 86, positiveEventCount: 42, negativeEventCount: 3, eventCount: 45 },
-  { key: 'aesthetic', name: '润美', plusScore: 8, minusScore: 8, netScore: 0, score: 0, positiveEventCount: 1, negativeEventCount: 1, eventCount: 2 },
-  { key: 'labor', name: '健劳', plusScore: 16, minusScore: 12, netScore: 4, score: 4, positiveEventCount: 1, negativeEventCount: 1, eventCount: 2 },
-];
+// 直接与记录页（teacherIndicatorCatalogs）、学生详情及班级报告共用同一份学校指标源 classReportIndicatorDemoPaths，
+// 彻底消除各页面一级/二级/三级指标不一致问题，且保持纯数据零重依赖以便脚本直接校验。
+const createIndicatorNodeId = (...parts: string[]) => parts.join('-').replace(/\s+/g, '-');
+
+const demoIndicatorUsageWeekPattern = [14, 9, 6, 4, 2, 0, 12, 8, 5, 3, 1, 0, 11, 7, 4, 2, 0];
+
+const demoIndicatorUsage: LeaderReportIndicatorGroupUsage[] = (() => {
+  const groups: LeaderReportIndicatorGroupUsage[] = [];
+  let cursor = 0;
+
+  classReportIndicatorDemoPaths.forEach(([levelOneName, levelTwoName, levelThreeName]) => {
+    let group = groups.find(item => item.name === levelOneName);
+    if (!group) {
+      group = { id: createIndicatorNodeId('student', levelOneName), name: levelOneName, children: [] };
+      groups.push(group);
+    }
+
+    let levelTwo = group.children.find(item => item.name === levelTwoName);
+    if (!levelTwo) {
+      levelTwo = { id: createIndicatorNodeId(group.id, levelTwoName), name: levelTwoName, children: [] };
+      group.children.push(levelTwo);
+    }
+
+    const weekCount = demoIndicatorUsageWeekPattern[cursor % demoIndicatorUsageWeekPattern.length];
+    const isCompletelyUnused = cursor % 11 === 10;
+    cursor += 1;
+    levelTwo.children.push({
+      id: createIndicatorNodeId(levelTwo.id, levelThreeName),
+      name: levelThreeName,
+      weekCount: isCompletelyUnused ? 0 : weekCount,
+      monthCount: isCompletelyUnused ? 0 : (weekCount === 0 ? 2 : Math.round(weekCount * 3.4)),
+      termCount: isCompletelyUnused ? 0 : (weekCount === 0 ? 7 : Math.round(weekCount * 10.6)),
+    });
+  });
+
+  return groups;
+})();
+
+const demoFiveEducationScorePresetByName: Record<string, { plusScore: number; minusScore: number; positiveEventCount: number; negativeEventCount: number }> = {
+  崇德: { plusScore: 28, minusScore: 34, positiveEventCount: 14, negativeEventCount: 8 },
+  求知: { plusScore: 64, minusScore: 14, positiveEventCount: 31, negativeEventCount: 6 },
+  向阳: { plusScore: 92, minusScore: 6, positiveEventCount: 42, negativeEventCount: 3 },
+  尚美: { plusScore: 24, minusScore: 8, positiveEventCount: 12, negativeEventCount: 2 },
+  躬行: { plusScore: 36, minusScore: 12, positiveEventCount: 17, negativeEventCount: 4 },
+  乐创: { plusScore: 18, minusScore: 4, positiveEventCount: 9, negativeEventCount: 1 },
+};
+
+const demoFiveEducationStats: LeaderReportFiveEducationStat[] = demoIndicatorUsage.map((levelOne, index) => {
+  const preset = demoFiveEducationScorePresetByName[levelOne.name] ?? {
+    plusScore: Math.max(8, 24 - index * 2),
+    minusScore: Math.max(2, 6 - (index % 4)),
+    positiveEventCount: Math.max(4, 12 - index),
+    negativeEventCount: Math.max(1, 3 - (index % 3)),
+  };
+  const netScore = preset.plusScore - preset.minusScore;
+  return {
+    key: levelOne.id,
+    name: levelOne.name,
+    plusScore: preset.plusScore,
+    minusScore: preset.minusScore,
+    netScore,
+    score: netScore,
+    positiveEventCount: preset.positiveEventCount,
+    negativeEventCount: preset.negativeEventCount,
+    eventCount: preset.positiveEventCount + preset.negativeEventCount,
+  };
+});
 
 const demoTeacherScoreSummaries: LeaderReportTeacherScoreSummary[] = [
   { teacherId: 't1', teacherName: '周老师', plusScore: 128, minusScore: 12, netScore: 116 },
@@ -299,103 +361,6 @@ const demoTeacherScoreSummaries: LeaderReportTeacherScoreSummary[] = [
   { teacherId: 't14', teacherName: '许老师', plusScore: 12, minusScore: 3, netScore: 9 },
   { teacherId: 't15', teacherName: '高老师', plusScore: 8, minusScore: 11, netScore: -3 },
   { teacherId: 't16', teacherName: '孙主任', plusScore: 2, minusScore: 0, netScore: 2 },
-];
-
-const demoIndicatorUsage: LeaderReportIndicatorGroupUsage[] = [
-  {
-    id: 'virtue', name: '明礼',
-    children: [
-      { id: 'virtue-civil', name: '文明守纪', children: [
-        { id: 'virtue-civil-politeness', name: '文明礼貌', weekCount: 8, monthCount: 26, termCount: 82 },
-        { id: 'virtue-civil-discipline', name: '遵守纪律', weekCount: 14, monthCount: 48, termCount: 156 },
-      ] },
-      { id: 'virtue-honesty', name: '诚信自律', children: [
-        { id: 'virtue-honesty-trust', name: '诚实守信', weekCount: 4, monthCount: 14, termCount: 42 },
-        { id: 'virtue-honesty-self', name: '自律自省', weekCount: 2, monthCount: 7, termCount: 18 },
-      ] },
-      { id: 'virtue-truth', name: '守正求是', children: [
-        { id: 'virtue-truth-cultivate', name: '守正修身', weekCount: 1, monthCount: 4, termCount: 9 },
-        { id: 'virtue-truth-factual', name: '实事求是', weekCount: 0, monthCount: 1, termCount: 2 },
-      ] },
-      { id: 'virtue-country', name: '家国情怀', children: [
-        { id: 'virtue-country-school', name: '爱国爱校', weekCount: 1, monthCount: 5, termCount: 16 },
-        { id: 'virtue-country-duty', name: '社会责任', weekCount: 0, monthCount: 2, termCount: 8 },
-      ] },
-    ],
-  },
-  {
-    id: 'wisdom', name: '求知',
-    children: [
-      { id: 'wisdom-will', name: '砺志笃行', children: [
-        { id: 'wisdom-will-heart', name: '砺志坚心', weekCount: 2, monthCount: 8, termCount: 21 },
-        { id: 'wisdom-will-persist', name: '持之以恒', weekCount: 5, monthCount: 18, termCount: 52 },
-      ] },
-      { id: 'wisdom-study', name: '勤奋治学', children: [
-        { id: 'wisdom-study-learn', name: '勤奋学习', weekCount: 15, monthCount: 54, termCount: 170 },
-        { id: 'wisdom-study-homework', name: '认真作业', weekCount: 18, monthCount: 61, termCount: 188 },
-      ] },
-      { id: 'wisdom-careful', name: '谨慎求真', children: [
-        { id: 'wisdom-careful-ask', name: '虚心求教', weekCount: 6, monthCount: 20, termCount: 58 },
-        { id: 'wisdom-careful-think', name: '细心思考', weekCount: 9, monthCount: 32, termCount: 96 },
-      ] },
-      { id: 'wisdom-create', name: '进取拓新', children: [
-        { id: 'wisdom-create-try', name: '探索尝试', weekCount: 3, monthCount: 11, termCount: 30 },
-        { id: 'wisdom-create-hard', name: '挑战难题', weekCount: 1, monthCount: 3, termCount: 7 },
-      ] },
-    ],
-  },
-  {
-    id: 'fitness', name: '健体',
-    children: [
-      { id: 'fitness-habit', name: '运动习惯', children: [
-        { id: 'fitness-habit-class', name: '课内锻炼', weekCount: 10, monthCount: 36, termCount: 112 },
-        { id: 'fitness-habit-after', name: '课外运动', weekCount: 4, monthCount: 15, termCount: 44 },
-      ] },
-      { id: 'fitness-health', name: '身心健康', children: [
-        { id: 'fitness-health-strong', name: '身体强健', weekCount: 3, monthCount: 13, termCount: 38 },
-        { id: 'fitness-health-sunshine', name: '积极乐观', weekCount: 5, monthCount: 16, termCount: 49 },
-      ] },
-      { id: 'fitness-spirit', name: '竞赛精神', children: [
-        { id: 'fitness-spirit-fight', name: '顽强拼搏', weekCount: 1, monthCount: 4, termCount: 11 },
-        { id: 'fitness-spirit-fair', name: '公平比赛', weekCount: 0, monthCount: 0, termCount: 3 },
-      ] },
-    ],
-  },
-  {
-    id: 'aesthetic', name: '尚美',
-    children: [
-      { id: 'aesthetic-sense', name: '审美感知', children: [
-        { id: 'aesthetic-sense-find', name: '发现美好', weekCount: 2, monthCount: 8, termCount: 22 },
-        { id: 'aesthetic-sense-express', name: '表达美好', weekCount: 1, monthCount: 5, termCount: 13 },
-      ] },
-      { id: 'aesthetic-art', name: '艺术实践', children: [
-        { id: 'aesthetic-art-create', name: '作品创作', weekCount: 1, monthCount: 4, termCount: 15 },
-        { id: 'aesthetic-art-stage', name: '舞台呈现', weekCount: 0, monthCount: 1, termCount: 4 },
-      ] },
-      { id: 'aesthetic-culture', name: '文化浸润', children: [
-        { id: 'aesthetic-culture-tradition', name: '传统文化', weekCount: 0, monthCount: 2, termCount: 8 },
-        { id: 'aesthetic-culture-school', name: '学校特色', weekCount: 0, monthCount: 0, termCount: 0 },
-      ] },
-    ],
-  },
-  {
-    id: 'labor', name: '劳行',
-    children: [
-      { id: 'labor-life', name: '个人生活', children: [
-        { id: 'labor-life-hygiene', name: '卫生习惯', weekCount: 4, monthCount: 16, termCount: 47 },
-        { id: 'labor-life-tidy', name: '整理内务', weekCount: 2, monthCount: 7, termCount: 18 },
-        { id: 'labor-life-housework', name: '分担家务', weekCount: 0, monthCount: 2, termCount: 6 },
-      ] },
-      { id: 'labor-campus', name: '校园责任', children: [
-        { id: 'labor-campus-duty', name: '认真值日', weekCount: 5, monthCount: 19, termCount: 58 },
-        { id: 'labor-campus-service', name: '校园服务', weekCount: 1, monthCount: 4, termCount: 12 },
-      ] },
-      { id: 'labor-practice', name: '劳动实践', children: [
-        { id: 'labor-practice-outside', name: '校外活动', weekCount: 0, monthCount: 0, termCount: 0 },
-        { id: 'labor-practice-apply', name: '活学活用', weekCount: 1, monthCount: 3, termCount: 9 },
-      ] },
-    ],
-  },
 ];
 
 const scaleEvaluationRecords = (records: number, scale: number) => Math.max(records === 0 ? 0 : 1, Math.round(records * scale));

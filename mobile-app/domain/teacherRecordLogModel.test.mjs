@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { build } from 'esbuild';
+
+const tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'record-model-test-')));
+const outFile = path.join(tempDir, 'model.mjs');
+
+await build({
+    entryPoints: ['mobile-app/domain/teacherRecordLogModel.ts'],
+    outfile: outFile,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    target: 'node22',
+    loader: {
+        '.png': 'text',
+        '.jpg': 'text',
+        '.jpeg': 'text',
+        '.webp': 'text',
+        '.svg': 'text',
+        '.css': 'empty',
+    },
+});
+
+const model = await import(`file://${outFile}`);
+
+// 1. 初始演示数据包含多事件拆分卡，且无 4班/1班 矛盾
+const studentLogs = model.INITIAL_TEACHER_RECORD_LOGS.filter(log => log.scope === 'student');
+assert.ok(studentLogs.length >= 3, '学生记录应至少包含 3 条演示卡片');
+const multiEventLog = studentLogs[0];
+const splitEvents = model.getRecordEvents(multiEventLog);
+assert.equal(splitEvents.length, 2, '首条演示卡片应拆分为 2 个事件（1 负向 + 1 正向）');
+assert.equal(model.resolveEventTone(splitEvents[0]), 'negative');
+assert.equal(model.resolveEventTone(splitEvents[1]), 'positive');
+
+// 2. 语音同音字快捷换人推荐（张子同 → 张子彤、张志同 排在近音推荐区）
+const swapResult = model.rankSwapCandidates(
+    { id: 'stu_zzt_same', name: '张子同', className: '小2025级2班' },
+    model.RECORD_DEMO_STUDENT_POOL,
+    '',
+);
+assert.ok(
+    swapResult.recommended.some(item => item.name === '张子彤'),
+    '替换「张子同」时应优先推荐同音字「张子彤」',
+);
+assert.ok(
+    swapResult.recommended.some(item => item.name === '张志同'),
+    '替换「张子同」时应优先推荐近音「张志同」',
+);
+
+// 3. 自然中文日期时间与跨天补录判定
+assert.equal(model.formatCompactCardTime('2026-11-30 09:21'), '11月30日 09:21', '顶栏日期时间应使用自然中文短日期');
+assert.equal(model.isBackdatedEvent('2026-11-30 09:21', '2026-11-30'), false, '同天录入不应打补录标');
+assert.equal(model.isBackdatedEvent('2026-11-29 14:55', '2026-11-28'), true, '跨天补录应准确识别');
+assert.ok(model.RECORD_PROOF_SAMPLE_PHOTOS.length >= 4, '应提供演示补图示例集合');
+assert.ok((model.getRecordEvents(studentLogs[2])[0]?.photos?.length ?? 0) >= 1, '获奖演示事件应附带示例图片证明');
+
+// 4. 修改分值正负方向时，syncLogWithEvents 应同步刷新 theme 与旧投影字段
+const flippedEvents = [
+    {
+        ...splitEvents[0],
+        scores: [{ id: 'ms1', label: '德育-文明守纪-遵守纪律', value: 3 }],
+        editedByTeacher: true,
+    },
+    splitEvents[1],
+];
+const synced = model.syncLogWithEvents(multiEventLog, flippedEvents);
+assert.equal(synced.events[0].theme, 'positive', '把扣分改为正分后，事件极性应自动切为 positive');
+assert.equal(synced.scores.length, 2, '投影 scores 应包含全部拆分事件的指标');
+
+// 5. 多子句语音自动拆分为多个事件 & 无效短文本进入失败态
+const analyzedSplit = model.buildDemoRecordEvents({
+    logId: 'test_split',
+    text: '赵小美课间打闹违纪，张子彤主动劝阻值得表扬。',
+    scope: 'student',
+    dateStr: '2026-12-02',
+    classes: [],
+});
+assert.equal(analyzedSplit.status, 'done');
+assert.equal(analyzedSplit.events.length, 2, '同时含违纪与表扬的描述应自动拆为 2 个事件');
+
+const analyzedFail = model.buildDemoRecordEvents({
+    logId: 'test_fail',
+    text: '1',
+    scope: 'student',
+    dateStr: '2026-12-02',
+    classes: [],
+});
+assert.equal(analyzedFail.status, 'failed', '信息不足的无效输入应返回 failed 失败态');
+
+// 6. 指标路径分隔符兼容与真实目录级联选项
+assert.deepEqual(model.normalizeIndicatorParts('德育 > 文明守纪 > 遵守纪律'), ['德育', '文明守纪', '遵守纪律']);
+assert.deepEqual(model.normalizeIndicatorParts('崇德-责任担当-集体劳动'), ['崇德', '责任担当', '集体劳动']);
+const treePaths = model.getIndicatorTreePaths('student', ['德育-文明守纪-遵守纪律']);
+const [l1, l2, l3] = model.getIndicatorCascadeOptions(treePaths, ['德育', '文明守纪', '遵守纪律']);
+assert.ok(l1.includes('德育') && l2.includes('文明守纪') && l3.includes('遵守纪律'), '当前记录已有指标应保留在级联目录中以确保高亮');
+
+fs.rmSync(tempDir, { recursive: true, force: true });
+console.log('teacherRecordLogModel unit tests passed');

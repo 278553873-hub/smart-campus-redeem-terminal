@@ -1,6 +1,8 @@
 /* 亮黄新体系公共底部弹窗布局原语：全部消费 --tm-gold-sheet-* 光学间距与材质令牌，杜绝业务页重复写死边距 */
 .tm-gold-sheet {
   --tm-gold-sheet-gradient-space: ;
+  --tm-sheet-inline: var(--tm-gold-sheet-inline, 16px);
+  --tm-wheel-inset: calc(var(--tm-gold-sheet-inline, 16px) - var(--tm-space-1, 4px));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -34,7 +36,7 @@
   margin: 0;
   color: var(--tm-text-primary);
   font-size: var(--tm-gold-sheet-title-size);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--tm-gold-sheet-title-line-height);
   text-wrap: balance;
 }
@@ -53,8 +55,19 @@
   transition: background-color var(--tm-duration-fast) ease-out;
 }
 
-.tm-gold-sheet-close:active {
+.tm-gold-sheet-close-badge {
+  display: inline-flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
   background-color: var(--tm-bg-surface-soft);
+  transition: background-color var(--tm-duration-fast) ease-out;
+}
+
+.tm-gold-sheet-close:active .tm-gold-sheet-close-badge {
+  background-color: var(--tm-bg-surface-muted);
 }
 
 .tm-gold-sheet-toolbar {
@@ -72,7 +85,7 @@
   padding-top: var(--tm-gold-sheet-body-top);
 }
 
-/* 晨光晴金公共日期与周期选择器：严格对齐 20px 视觉纵轴，对称大热区左右翻页、无按压缩放 */
+/* 晨光晴金公共日期与周期选择器：严格对齐 16px 视觉纵轴，对称大热区左右翻页、无按压缩放 */
 .tm-gold-picker {
   padding-top: 2px;
 }
@@ -83,23 +96,23 @@
   min-height: var(--tm-gold-picker-nav-height);
   align-items: center;
   gap: 8px;
-  padding-inline: calc(var(--tm-gold-sheet-inline) - 3px);
-  margin-bottom: 6px;
+  padding-inline: calc(var(--tm-gold-sheet-inline) - 6px);
+  margin-bottom: 4px;
 }
 
 .tm-gold-picker-nav-heading {
   display: inline-flex;
-  min-height: var(--tm-size-touch);
+  min-height: var(--tm-gold-picker-nav-height);
   align-items: center;
   justify-content: center;
   justify-self: center;
   gap: 4px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-radius: 999px;
   color: var(--tm-text-primary);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 22px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
@@ -137,12 +150,12 @@ button.tm-gold-picker-nav-heading:focus-visible {
 
 .tm-gold-picker-shortcut > span {
   display: inline-flex;
-  height: 26px;
+  height: 24px;
   align-items: center;
   justify-content: center;
   border-radius: var(--tm-gold-picker-shortcut-radius);
   background: var(--tm-gold-picker-shortcut-bg);
-  padding: 0 10px;
+  padding: 0 9px;
   color: var(--tm-gold-picker-shortcut-text);
   font-size: var(--tm-font-size-meta);
   font-weight: 600;
@@ -203,15 +216,15 @@ button.tm-gold-picker-nav-heading:focus-visible {
   border-radius: 999px;
 }
 
-/* 12px 水平内距 + 36px 圆在 7 列中的 8px 光学留白 ≈ 精确对齐 20px 弹层纵轴 */
+/* 8px 水平内距 + 34px 圆在 7 列中的 8px 光学留白 ≈ 精确对齐 16px 弹层纵轴 */
 .tm-gold-picker-calendar {
-  padding-inline: 12px;
+  padding-inline: 8px;
 }
 
 .tm-gold-picker-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 2px 0 6px;
+  padding: 2px 0 4px;
 }
 
 .tm-gold-picker-weekday {
@@ -253,7 +266,7 @@ button.tm-gold-picker-nav-heading:focus-visible {
   justify-content: center;
   border-radius: var(--tm-gold-picker-day-radius);
   color: var(--tm-text-primary);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -373,6 +386,7 @@ button.tm-gold-picker-nav-heading:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .tm-gold-sheet-close,
+  .tm-gold-sheet-close-badge,
   .tm-gold-picker-nav-heading,
   .tm-gold-picker-nav-caret,
   .tm-gold-picker-shortcut > span,

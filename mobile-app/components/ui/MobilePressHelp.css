@@ -1,0 +1,138 @@
+/* 公共轻量口径说明浮层：全部消费 --tm-help-tooltip-* 设计令牌，禁止业务页临时手写说明黑框 */
+.tm-help-tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tm-size-touch);
+  color: var(--tm-help-tooltip-trigger-color);
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--tm-duration-fast) ease;
+}
+
+.tm-help-tooltip-trigger--labeled {
+  min-width: var(--tm-size-touch);
+  justify-content: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+  margin-block: -7px;
+  padding-inline: 2px;
+}
+
+.tm-help-tooltip-trigger--icon {
+  width: var(--tm-size-touch);
+  height: var(--tm-size-touch);
+  margin-block: -10px;
+  margin-inline: -9px;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+.tm-help-tooltip-trigger--icon > span {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    color var(--tm-duration-fast) ease;
+}
+
+.tm-help-tooltip-trigger--icon.is-open > span,
+.tm-help-tooltip-trigger--icon:active > span {
+  background: var(--tm-help-tooltip-trigger-active-bg);
+  color: var(--tm-help-tooltip-trigger-active-color);
+}
+
+.tm-help-tooltip-trigger--labeled.is-open,
+.tm-help-tooltip-trigger--labeled:active {
+  color: var(--tm-help-tooltip-trigger-active-color);
+}
+
+.tm-help-tooltip-trigger:focus-visible {
+  outline: 2px solid var(--tm-focus-ring);
+  outline-offset: -4px;
+  border-radius: 999px;
+}
+
+.tm-help-tooltip-popover {
+  pointer-events: auto;
+  z-index: 1300;
+  border-radius: var(--tm-help-tooltip-radius);
+  border: 1px solid var(--tm-help-tooltip-border);
+  background: var(--tm-help-tooltip-bg);
+  padding: var(--tm-help-tooltip-padding-y) var(--tm-help-tooltip-padding-x);
+  color: var(--tm-help-tooltip-text);
+  font-size: var(--tm-help-tooltip-font-size);
+  font-weight: 500;
+  line-height: var(--tm-help-tooltip-line-height);
+  text-align: left;
+  box-shadow: var(--tm-help-tooltip-shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.tm-help-tooltip-title {
+  margin: 0 0 4px;
+  color: var(--tm-help-tooltip-title);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tm-help-tooltip-body {
+  margin: 0;
+  color: var(--tm-help-tooltip-text);
+  font-size: var(--tm-help-tooltip-font-size);
+  font-weight: 500;
+  line-height: var(--tm-help-tooltip-line-height);
+  text-wrap: pretty;
+}
+
+.tm-help-tooltip-arrow {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: var(--tm-help-tooltip-bg);
+  border-right: 1px solid var(--tm-help-tooltip-border);
+  border-bottom: 1px solid var(--tm-help-tooltip-border);
+  pointer-events: none;
+}
+
+.tm-help-tooltip-popover[data-placement="top"] .tm-help-tooltip-arrow {
+  bottom: -5px;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tm-help-tooltip-popover[data-placement="bottom"] .tm-help-tooltip-arrow {
+  top: -5px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-help-tooltip-trigger,
+  .tm-help-tooltip-trigger--icon > span {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tm-help-tooltip-popover {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .tm-help-tooltip-title {
+    color: CanvasText;
+  }
+
+  .tm-help-tooltip-arrow {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}

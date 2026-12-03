@@ -10,7 +10,7 @@
 .pad-record-base{display:contents}.pad-record-base[hidden]{display:none}
 .pad-record-adapted{flex:1;min-height:0;overflow:hidden;padding:0 calc(var(--tp-page-gutter) - 20px)}
 .pad-record-adapted>div{height:100%;background:transparent}
-.pad-shared-input{position:static}.pad-shared-input>div{max-width:var(--tp-record-input-max);bottom:16px}
+.pad-shared-input{position:static}.pad-shared-input>[data-placement='floating']{max-width:var(--tp-record-input-max);bottom:16px}
 .pad-input-overlay{position:absolute;inset:0;z-index:100;overflow:hidden;background:var(--tm-bg-surface)}
 .pad-input-overlay textarea{width:100%;max-width:880px;align-self:center}
 .pad-input-overlay .px-8{max-width:960px;width:100%;margin-inline:auto}

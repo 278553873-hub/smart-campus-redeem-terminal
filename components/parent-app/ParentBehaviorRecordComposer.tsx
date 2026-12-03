@@ -87,20 +87,32 @@ export default function ParentBehaviorRecordComposer({ draft, onChange, onSave, 
       if (mounted.current) setFeedback(reason instanceof Error ? reason.message : '图片读取失败，请重试。');
     } finally { if (mounted.current) setReadingImages(false); }
   };
-  return <div className="mx-auto w-full max-w-md shrink-0 px-3 pt-2 pb-[calc(var(--pm-space-3)+var(--mini-program-bottom-safe-area,0px))]">
-    {showFirstRecordGuide && <div aria-hidden="true" className="pointer-events-none relative mb-[var(--pm-space-2)] h-[72px]">
-      <img src={voiceOnboardingArrow} alt="" className="teacher-record-onboarding-arrow absolute bottom-0 left-1/2 h-[72px] w-[64px]" />
-    </div>}
-    {(error || feedback) && <p role="alert" className="mb-2 px-1 text-[length:var(--pm-font-size-compact)] leading-relaxed text-[var(--pm-status-negative-strong)]">{error || feedback}</p>}
-    {readingImages && <p role="status" className="mb-2 px-1 text-[length:var(--pm-font-size-compact)] text-[var(--pm-text-secondary)]">正在添加图片…</p>}
-    <MobileInputComposer
-      shadow="floating" mode={mode} value={draft.content} placeholder="记录孩子的表现" sendLabel="发送记录"
-      voice={voice} disabled={disabled || readingImages} maxAttachments={MAX_PHOTOS}
-      attachments={photoEnabled ? draft.images.map((url, index) => ({ id: String(index), url })) : []}
-      onRemoveAttachment={id => changeDraft({ ...latestDraft.current, images: latestDraft.current.images.filter((_, index) => String(index) !== id) })}
-      onModeChange={setMode} onChange={content => changeDraft({ ...latestDraft.current, content })} onSubmit={() => submit()}
-      onCameraClick={photoEnabled ? () => { voice.cancel(); setCameraOpen(true); } : undefined}
+  const hasPhotos = photoEnabled && draft.images.length > 0;
+  return <>
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-x-0 bottom-0 z-[55] ${hasPhotos ? 'h-[196px]' : 'h-[112px]'}`}
+      style={{
+        background: 'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--pm-bg-page, #F6F8F9) 48%, transparent) 58%, color-mix(in srgb, var(--pm-bg-page, #F6F8F9) 86%, transparent) 100%)',
+      }}
     />
-    {cameraOpen && photoEnabled && !disabled && createPortal(<MobilePhotoCapture remaining={MAX_PHOTOS - draft.images.length} thumbnail={draft.images.at(-1)} onClose={() => setCameraOpen(false)} onSelect={files => { setCameraOpen(false); void addPhotos(files); }} />, document.getElementById('teacher-mobile-overlay-root') ?? document.body)}
-  </div>;
+    <div data-placement="floating" className="pointer-events-none absolute inset-x-0 bottom-0 z-[60] mx-auto w-full max-w-md px-3 pb-[calc(var(--pm-space-3)+var(--mini-program-bottom-safe-area,0px))]">
+      {showFirstRecordGuide && <div aria-hidden="true" className="pointer-events-none relative mb-[var(--pm-space-2)] h-[72px]">
+        <img src={voiceOnboardingArrow} alt="" className="teacher-record-onboarding-arrow absolute bottom-0 left-1/2 h-[72px] w-[64px]" />
+      </div>}
+      <div className="pointer-events-auto">
+        {(error || feedback) && <p role="alert" className="mb-2 px-1 text-[length:var(--pm-font-size-compact)] leading-relaxed text-[var(--pm-status-negative-strong)]">{error || feedback}</p>}
+        {readingImages && <p role="status" className="mb-2 px-1 text-[length:var(--pm-font-size-compact)] text-[var(--pm-text-secondary)]">正在添加图片…</p>}
+        <MobileInputComposer
+          shadow="floating" attachmentLayout="panel" mode={mode} value={draft.content} placeholder="记录孩子的表现" sendLabel="发送记录"
+          voice={voice} disabled={disabled || readingImages} maxAttachments={MAX_PHOTOS}
+          attachments={photoEnabled ? draft.images.map((url, index) => ({ id: String(index), url })) : []}
+          onRemoveAttachment={id => changeDraft({ ...latestDraft.current, images: latestDraft.current.images.filter((_, index) => String(index) !== id) })}
+          onModeChange={setMode} onChange={content => changeDraft({ ...latestDraft.current, content })} onSubmit={() => submit()}
+          onCameraClick={photoEnabled ? () => { voice.cancel(); setCameraOpen(true); } : undefined}
+        />
+      </div>
+      {cameraOpen && photoEnabled && !disabled && createPortal(<MobilePhotoCapture remaining={MAX_PHOTOS - draft.images.length} thumbnail={draft.images.at(-1)} onClose={() => setCameraOpen(false)} onSelect={files => { setCameraOpen(false); void addPhotos(files); }} />, document.getElementById('teacher-mobile-overlay-root') ?? document.body)}
+    </div>
+  </>;
 }

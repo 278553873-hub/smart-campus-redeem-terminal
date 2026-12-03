@@ -71,16 +71,22 @@ export const unifySchoolCover = (config: ReportAppearance, style: CoverStyle): R
 export function effectiveReportAppearance(config: ReportAppearance, schoolName: string): ReportAppearance {
   return config.enabled ? simplifyReportAppearance({ ...config, schoolName }) : createReportAppearance(schoolName);
 }
-/** 第一版个性化封面全校统一。保留旧学段素材，但不参与实际选图。 */
+/** 第一版个性化封面全校统一。保留旧学段素材，但不参与实际选图；未上传自定义图时回退默认学段插画。 */
 export function simplifyReportAppearance(config: ReportAppearance): ReportAppearance {
   const previous = config.defaultCover;
   const image = previous.imageId && config.assets[previous.imageId]
     ? { imageId: previous.imageId, scale: previous.imageScale, layout: previous.imageLayout }
     : previous.genderImages?.male ?? previous.genderImages?.female;
+  const hasCustomImage = previous.artwork === 'custom' && Boolean(image && config.assets[image.imageId]);
+  const artwork: CoverStyle['artwork'] = hasCustomImage
+    ? 'custom'
+    : previous.artwork === 'preset'
+      ? 'preset'
+      : 'students';
   const defaultCover: CoverStyle = {
     ...previous, splitByGender: false, theme: previous.theme === 'gender' ? 'blue' : previous.theme,
-    ...(previous.artwork === 'custom' && image ? { imageId: image.imageId, imageScale: image.scale, imageLayout: image.layout } : {}),
-    artwork: previous.artwork === 'students' ? 'none' : previous.artwork,
+    ...(hasCustomImage && image ? { imageId: image.imageId, imageScale: image.scale, imageLayout: image.layout } : {}),
+    artwork,
   };
   return { ...config, mode: 'school', defaultCover };
 }

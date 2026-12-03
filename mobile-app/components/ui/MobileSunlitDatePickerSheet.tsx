@@ -237,7 +237,7 @@ const SymmetricPickerNav: React.FC<SymmetricNavProps> = ({
       className="tm-gold-picker-step"
     >
       <span>
-        <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.2} />
+        <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
       </span>
     </button>
     {heading}
@@ -249,7 +249,7 @@ const SymmetricPickerNav: React.FC<SymmetricNavProps> = ({
       className="tm-gold-picker-step"
     >
       <span>
-        <ChevronRight className="h-[18px] w-[18px]" strokeWidth={2.2} />
+        <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
       </span>
     </button>
   </div>

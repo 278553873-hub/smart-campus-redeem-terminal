@@ -65,18 +65,17 @@ for (const forbidden of [
   }
 }
 
-
 for (const required of [
   '年级评价数',
-  'aria-label="查看年级评价数统计口径"',
-  '按住查看统计口径',
-  'showEvaluationRecordsHelp',
+  '<MobilePressHelp',
+  'variant="icon"',
+  'ariaLabel="查看年级评价数统计口径"',
   '按学生明细记录统计，即如果老师记录“2023级1班全体同学积极参加运动会”，且2023级1班有30名学生。那么评价数是30。',
   'getEvaluationRecordsAxis',
   'interval: evaluationAxis.interval',
   'GradeEvaluationRecordsChart',
   'ClassEvaluationRecordsChart',
-  '班级评价数明细',
+  '评价数明细',
   'evaluationRecords',
   '评价记录：${grade.evaluationRecords}条',
 ]) {
@@ -94,7 +93,6 @@ for (const repeatedCopy of [
   }
 }
 
-
 const teacherUsageSectionStart = source.indexOf('教师使用排行榜');
 const teacherScoreSectionStart = source.indexOf('<TeacherScoreRankingCard', teacherUsageSectionStart);
 const teacherUsageSection = source.slice(teacherUsageSectionStart, teacherScoreSectionStart);
@@ -105,13 +103,8 @@ if (!teacherUsageSection.includes('查看全部')) {
 if (teacherUsageSection.includes('<Trophy') || teacherUsageSection.includes('<ClipboardList')) {
   throw new Error('教师使用排行榜 Tab 不应使用图标，应与其他排行榜筛选样式统一为纯文字');
 }
-if (!teacherUsageSection.includes('className={`min-h-[36px] rounded-[var(--tm-radius-control)] px-4 text-sm font-semibold')) {
-  throw new Error('教师使用排行榜 Tab 需要使用纯文字分段控件样式');
-}
-
-
-if (!teacherUsageSection.includes('className="inline-flex rounded-[var(--tm-radius-inner)] bg-[var(--tm-bg-surface-muted)] p-1"')) {
-  throw new Error('教师使用排行榜筛选外层应使用 inline-flex，避免背景铺满溢出');
+if (!teacherUsageSection.includes('<CompactSegmentedControl') || !teacherUsageSection.includes('sizing="content"')) {
+  throw new Error('教师使用排行榜 Tab 需要复用公共分段控件并保持紧凑内容宽度');
 }
 if (teacherUsageSection.includes('text-emerald') || teacherUsageSection.includes('text-orange')) {
   throw new Error('教师使用排行榜不应残留旧绿色或工具类橙色，应统一引用品牌 Token');
@@ -123,13 +116,13 @@ if (!source.includes('const ReportSectionAction')) {
   throw new Error('学校报表标题右侧入口需要抽象统一组件');
 }
 for (const required of [
-  'text-[var(--tm-brand-primary)]',
-  'active:text-[var(--tm-brand-primary-pressed)]',
-  'text-[length:var(--tm-font-size-body)]',
+  'text-[var(--tm-brand-primary-strong)]',
+  'active:text-[var(--tm-focus-ring)]',
+  'text-[length:var(--tm-font-size-compact)]',
   '<ChevronRight aria-hidden="true"',
 ]) {
   if (!source.includes(required)) {
-    throw new Error(`学校报表标题右侧入口需要使用品牌文字与右箭头样式，缺少：${required}`);
+    throw new Error(`学校报表标题右侧入口需要使用晨光蜂蜜琥珀文字与右箭头样式，缺少：${required}`);
   }
 }
 if (!teacherUsageSection.includes('<ReportSectionAction label="查看全部"')) {

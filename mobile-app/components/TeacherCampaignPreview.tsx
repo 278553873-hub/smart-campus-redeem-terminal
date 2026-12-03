@@ -2,6 +2,7 @@ import React from 'react';
 import PhoneMockup from '../../components/PhoneMockup';
 import type { TeacherCampaign } from '../data/teacherCampaigns';
 import { teacherBrandCssVariables } from '../styles/teacherMobileTokens';
+import { recordHomeYellowVariables } from '../styles/teacherMobileYellowTheme';
 import ClassRecordLogView from '../views/ClassRecordLogView';
 import TeacherBottomNavigation from './TeacherBottomNavigation';
 import TeacherCampaignModal from './TeacherCampaignModal';
@@ -60,6 +61,7 @@ export default function TeacherCampaignPreview({ campaign }: TeacherCampaignPrev
                         onCameraClick={() => undefined}
                         onVoicePointerDown={() => undefined}
                         onKeyboardClick={() => undefined}
+                        themeStyle={recordHomeYellowVariables as React.CSSProperties}
                     />
 
                     <TeacherBottomNavigation activeTab="record" onTabChange={() => undefined} />

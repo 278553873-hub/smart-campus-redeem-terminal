@@ -1796,11 +1796,12 @@ const ParentApp: React.FC<ParentAppProps> = ({
         : 'grid-cols-1';
     const statisticTitle = growthRangeMode === 'day' ? '当天统计' : growthRangeMode === 'week' ? '本周统计' : growthRangeMode === 'month' ? '本月统计' : '本学期统计';
     const showRecordComposer = effectiveRecordSource === 'family';
+    const hasComposerPhotos = showRecordComposer && recordingSettings.photoEnabled && behaviorDraft.images.length > 0;
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         <Header title="成长记录" showBack backLabel="返回成长页" onBack={() => setScreen('growth')} />
         {parentBehaviorRecordingEnabled && <ParentRecordSourceTabs value={effectiveRecordSource} onChange={setRecordSource} />}
-        <ParentPageShell className={showRecordComposer ? 'scroll-pt-[var(--pm-size-touch)] pb-3' : 'pb-[calc(var(--pm-space-8)+var(--mini-program-bottom-safe-area,0px))]'}>
+        <ParentPageShell className={showRecordComposer ? `scroll-pt-[var(--pm-size-touch)] ${hasComposerPhotos ? 'pb-[calc(232px+var(--mini-program-bottom-safe-area,0px))]' : 'pb-[calc(128px+var(--mini-program-bottom-safe-area,0px))]'}` : 'pb-[calc(var(--pm-space-8)+var(--mini-program-bottom-safe-area,0px))]'}>
           {effectiveRecordSource === 'family' ? (
             <ParentBehaviorRecordList onDelete={record => { if (!activeChild) return; try { setParentBehaviorRecords(deleteParentBehaviorRecord(record.id, activeChild, PARENT_PROFILE.phone)); setSubmitSuccessMessage('记录已删除'); } catch { setSubmitSuccessMessage('删除失败，请重试'); } }} onEdit={record => { setEditingBehavior(record); setBehaviorError(''); }} records={visibleParentRecords} childName={activeChild.name} canRecord={parentBehaviorRecordingEnabled} />
           ) : <>

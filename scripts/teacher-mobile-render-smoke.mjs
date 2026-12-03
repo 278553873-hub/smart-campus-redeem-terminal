@@ -139,13 +139,74 @@ for (const recordMode of [
       if (showFirstRecordGuide) {
         if (!text.includes('试试通过语音描述一下内容：')) throw new Error('初次记录应展示语音示例');
         if (!html.includes('teacher-record-onboarding-arrow')) throw new Error('空草稿应展示首次录入箭头');
-        if (text.includes('AI 智能解读')) throw new Error('引导态不应同时展示历史识别结果');
-      } else if (!text.includes('AI 智能解读') || !text.includes('总分')) {
-        throw new Error('记录列表应完整展示识别结果与分数');
+        if (html.includes('data-record-event-card')) throw new Error('引导态不应同时展示历史识别结果');
+      } else {
+        if (!html.includes('data-record-submission-card') || !html.includes('data-record-event-card')) {
+          throw new Error('记录列表应完整展示识别提交卡与拆分事件卡');
+        }
+        if (!text.includes('· 2个事件') || !html.includes('tm-numeral') || !text.includes('补图')) {
+          throw new Error('记录列表应展示多事件拆分提示、原生数字分值与事件补图入口');
+        }
       }
     });
   }
 }
+
+await renderPage('记录首页（识别中保留原文、失败恢复与未匹配对象）', () => import('../mobile-app/views/ClassRecordLogView'), {
+  activeTab: 'student',
+  isMainView: true,
+  onBack: noop,
+  onTabChange: noop,
+  onViewIndicators: noop,
+  logsState: [[
+    {
+      id: 'smoke_proc',
+      type: 'voice',
+      status: 'processing',
+      time: '2026-12-02 10:00',
+      content: '正在识别的课堂原始语音内容',
+      audioDuration: '5s',
+      scope: 'student',
+    },
+    {
+      id: 'smoke_fail',
+      type: 'text',
+      status: 'failed',
+      time: '2026-12-02 09:50',
+      content: '杂音片段',
+      errorMessage: '录音信息不足，请重新分析。',
+      scope: 'student',
+    },
+    {
+      id: 'smoke_unmatched',
+      type: 'text',
+      status: 'done',
+      time: '2026-12-02 09:40',
+      content: '今天表现很好。',
+      scope: 'student',
+      events: [{
+        id: 'smoke_unmatched_e0',
+        occurredDate: '2026-12-01',
+        targets: [],
+        scores: [{ id: 's0', label: '崇德-文明礼仪-文明礼貌', value: 1 }],
+        aiSummary: '表现良好。',
+        theme: 'positive',
+        editedByTeacher: true,
+      }],
+    },
+  ], noop],
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('正在识别的课堂原始语音内容') || !text.includes('AI 正在识别并拆分事件')) {
+    throw new Error('识别中状态应保留老师原文并展示识别提示');
+  }
+  if (!text.includes('识别未完成') || !text.includes('重新分析') || !text.includes('手动补充')) {
+    throw new Error('识别失败状态应提供重新分析与手动补充入口');
+  }
+  if (!text.includes('未匹配到学生，点此选择') || !text.includes('2026-12-01') || !text.includes('补录') || !text.includes('已修改')) {
+    throw new Error('应正确展示未匹配对象提示、跨天补录标签与已修改标记');
+  }
+});
 
 await renderPage('记录首页（有草稿时隐藏引导箭头）', () => import('../mobile-app/views/ClassRecordLogView'), {
   activeTab: 'student', isMainView: true, showFirstRecordGuide: true, showFirstRecordGuideArrow: false,
@@ -172,8 +233,8 @@ for (const scenario of [
   { label: '多选对象', props: { isMultiSelectMode: true, selectedTargetCount: 12 }, text: '按住说话 · 12人' },
   { label: '键盘空内容', props: { showKeyboard: true }, text: '请输入' },
   { label: '键盘草稿', props: { showKeyboard: true, inputText: '全班同学积极参与劳动。' }, text: '全班同学积极参与劳动。' },
-  { label: '有照片时占位在底部导航上方', props: { attachments: recordDraftPhotos, onRemoveAttachment: noop }, text: '按住说话' },
-  { label: '无底部导航的照片面板', props: { showTabBar: false, showKeyboard: true, attachments: recordDraftPhotos, onRemoveAttachment: noop }, text: '请输入' },
+  { label: '有照片时悬浮在底部导航上方', props: { attachments: recordDraftPhotos, onRemoveAttachment: noop }, text: '按住说话' },
+  { label: '无底部导航的照片面板', props: { showTabBar: false, showKeyboard: true, attachments: recordDraftPhotos, onRemoveAttachment: noop }, text: '输入内容或直接发送...' },
 ]) {
   await renderPage('悬浮录入条（' + scenario.label + '）', () => import('../mobile-app/components/TeacherRecordInputBar'), {
     ...inputBarProps, ...scenario.props,
@@ -181,11 +242,17 @@ for (const scenario of [
     if (!plainText(html).includes(scenario.text)) throw new Error('录入状态文案缺失：' + scenario.text);
     if (scenario.props.hasSelectionTarget === false && (html.match(/disabled=""/g) ?? []).length !== 2) throw new Error('没有选择对象时禁用拍照与语音提交，允许保留文字草稿');
     if (scenario.props.showKeyboard && !html.includes((scenario.props.inputText || scenario.props.attachments?.length) ? 'aria-label="发送记录"' : 'aria-label="切换到语音输入"')) throw new Error('文字形态应按草稿内容提供发送或语音入口');
+    if (!html.includes('data-placement="floating"')) throw new Error('单行与多图录入条均应保持悬浮定位避免列表跳动');
+    if (!html.includes(scenario.props.showTabBar === false ? 'bottom-4' : 'bottom-[82px]')) throw new Error('录入条应位于对应的悬浮高度');
     if (scenario.props.attachments?.length) {
-      if (!html.includes('data-placement="docked"') || !html.includes('mobile-input-composer-panel') || !html.includes('预览待发送照片 8')) throw new Error('有照片时应以同一面板展示缩略图和录入控件');
-      if (!html.includes(scenario.props.showTabBar === false ? 'mb-4' : 'mb-[82px]')) throw new Error('照片面板应在对应的底部位置占位');
-    } else if (!html.includes('data-placement="floating"') || html.includes('mobile-input-composer-panel')) {
-      throw new Error('无照片时应展示单行悬浮录入条');
+      if (!html.includes('data-has-photos="true"') || !html.includes('mobile-input-composer__attachments-wrap') || !html.includes('预览待发送照片 8') || !html.includes('aria-label="拍照记录"') || html.includes('aria-label="继续添加照片"')) {
+        throw new Error('有照片时应以一体化液态玻璃卡片展示大缩略图并保留底部相机入口、不展示队尾加号格');
+      }
+      if (scenario.props.showKeyboard && !scenario.props.inputText && !html.includes('aria-label="切换到语音输入"')) {
+        throw new Error('有照片且文字为空时应保留语音切换入口');
+      }
+    } else if (html.includes('mobile-input-composer__attachments-wrap')) {
+      throw new Error('无照片时应展示单行全胶囊悬浮录入条');
     }
   });
 }
@@ -977,7 +1044,12 @@ for (const schoolType of ['primary', 'middle']) {
   const dataReportSpace = { id: 'data-report-' + schoolType, title: '示范学校', type: 'school', role: 'administrator', schoolType };
   await renderPage('学生评价报表初始页（' + schoolType + '）', () => import('../mobile-app/views/LeaderReportView'), {
     onBack: noop, currentSpace: dataReportSpace,
-  }, html => assertPageTabs(html, '学生评价报表类型', '教师使用情况'));
+  }, html => {
+    assertPageTabs(html, '学生评价报表类型', '教师使用情况');
+    for (const expected of ['data-color-theme="yellow"', 'data-accent-theme="sky"', 'leader-report-screen', 'leader-report-header-shell', 'leader-report-overview-tile', 'leader-report-section-title', 'leader-report-seg-pill', 'leader-report-table-head']) {
+      if (!html.includes(expected)) throw new Error('学生评价报表缺少晴空澄蓝分析台主题结构：' + expected);
+    }
+  });
   const settlementCycle = schoolType === 'primary' ? 'week' : 'month';
   await renderPage('班级评价报表初始页（' + schoolType + '）', () => import('../mobile-app/views/MoralEducationCockpitView'), {
     onBack: noop,
@@ -1545,7 +1617,7 @@ for (const medals of [studentMedals, []]) {
         || termCards.some(card => !card.includes('h-full w-full min-w-0 shrink-0 overflow-x-hidden overflow-y-auto'))
         || !html.includes('select-none overflow-clip')
         || !html.includes('[touch-action:pan-y_pinch-zoom]')
-        || !html.includes('transform:translateX(calc(-2 * (100% - 2 * var(--medal-term-card-gutter) + var(--medal-term-card-gap))))')
+        || !html.includes(`transform:translateX(calc(${-(chronologicalMedalTerms.length - 1)} * (100% - 2 * var(--medal-term-card-gutter) + var(--medal-term-card-gap))))`)
         || !html.includes('--medal-term-card-gap:var(--tm-space-2);--medal-term-card-gutter:var(--tm-space-6)')) {
         throw new Error('学期卡片应按时间顺序展示卡内学期标题，每次只停靠一张卡片');
       }
@@ -1799,26 +1871,93 @@ await renderPage('学生详情（成长报告目录）', () => import('../mobile
   scores: [], growthReports: [{ id: 'render-smoke-student-report', title: '11月成长报告', date: '2026-11' }], collectionHistory: [], evaluationRecords: [],
   campusCoinDetail: GET_MOCK_CAMPUS_COIN_DETAIL(rosterStudents[0]), currentTeacherId: rosterTeacher.id,
   currentTeacherName: rosterTeacher.name, canEditOtherTeachersEvaluationRecords: false,
-  onBack: noop, onEditBasicInfo: noop, onUpdateStudentStatus: noop, onViewCampusCoins: noop, onViewMedals: noop, onViewTermReport: noop, onViewInitialImagingReport: noop,
+  onBack: noop, onEditBasicInfo: noop, onUpdateStudentStatus: noop, onViewCampusCoins: noop, onViewMedals: noop, onViewTermReport: noop, onViewInitialImagingReport: noop, onViewGrowthReport: noop,
   onUpdateEvaluationRecord: noop, onViewCollectionRecord: noop, onOpenStudentArchive: noop,
 }, html => {
   const reportHtml = plainText(html);
-  if (reportHtml.includes('data-color-theme="yellow"') || reportHtml.includes('--tm-brand-primary:#FFD700')) {
-    throw new Error('黄色试点应限于学生详情首页');
+  if (!reportHtml.includes('data-color-theme="yellow"') || !reportHtml.includes('#FFCE26') || reportHtml.includes('--tm-brand-primary:#FFD700')) {
+    throw new Error('成长报告子页面应升级至最新晨光晴金设计令牌底座');
+  }
+  if (/<select\b/.test(reportHtml)) {
+    throw new Error('成长报告学期筛选应升级为轻盈工具行与晨光晴金底部抽屉，不再使用原生 select');
   }
   if (!/<h1\b[^>]*>成长报告<\/h1>/.test(reportHtml) || !reportHtml.includes('aria-label="返回"')) {
     throw new Error('成长报告子页面应保留标题与返回按钮');
   }
-  for (const title of ['学生初成像（2026年10月30日）', '期末综合素质报告', '11月成长报告']) {
-    if (!html.includes(title)) throw new Error('成长报告目录缺少：' + title);
+  for (const label of ['学生初成像', '2026年10月30日 生成', '期末综合素质报告', '2026年11月30日 生成', '11月成长报告', '2026年12月1日 生成']) {
+    if (!reportHtml.includes(label)) throw new Error('成长报告目录缺少：' + label);
   }
-  if (html.includes('吴浩 · 示例报告')) throw new Error('初成像入口不应显示示例报告副标题');
+  if ((reportHtml.match(/class="student-growth-report-card__art"/g)?.length ?? 0) !== 3) {
+    throw new Error('成长报告目录每张报告卡片应展示对应的晴光微瓷主体直出图标');
+  }
+  if ((reportHtml.match(/class="student-growth-report-card__date tm-numeral"/g)?.length ?? 0) !== 3) {
+    throw new Error('成长报告目录每张报告卡片均应统一展示生成时间');
+  }
+  if (!/>共 <span[^>]*class="[^"]*tm-numeral[^"]*"[^>]*>3<\/span> 份</.test(reportHtml)) {
+    throw new Error('成长报告目录应使用等宽数字展示本学期报告份数');
+  }
+  for (const forbidden of ['阶段与专项报告', '月度成长报告', '学期报告', '月度报告', '本月在德育方面表现优异', '吴浩 · 示例报告']) {
+    if (reportHtml.includes(forbidden)) {
+      throw new Error('成长报告目录不应展示冗余分组、重复徽标或硬编码假摘要：' + forbidden);
+    }
+  }
 });
-await renderPage('学生初成像（嵌入可编辑H5）', () => import('../mobile-app/views/StudentInitialImagingReportView'), {
-  spaceId: profileSpace.id, studentId: rosterStudents[0].id, onBack: noop,
+await renderPage('学生详情（成长报告目录·往期空学期）', () => import('../mobile-app/views/DashboardView'), {
+  student: rosterStudents[0], classInfo: rosterClass, currentSpace: profileSpace, initialSection: 'report', initialTerm: '2025-spring',
+  scores: [], growthReports: [], collectionHistory: [], evaluationRecords: [],
+  campusCoinDetail: GET_MOCK_CAMPUS_COIN_DETAIL(rosterStudents[0]), currentTeacherId: rosterTeacher.id,
+  currentTeacherName: rosterTeacher.name, canEditOtherTeachersEvaluationRecords: false,
+  onBack: noop, onEditBasicInfo: noop, onUpdateStudentStatus: noop, onViewCampusCoins: noop, onViewMedals: noop, onViewTermReport: noop, onViewInitialImagingReport: noop, onViewGrowthReport: noop,
+  onUpdateEvaluationRecord: noop, onViewCollectionRecord: noop, onOpenStudentArchive: noop,
 }, html => {
-  if (!html.includes('<iframe') || !html.includes('embed=teacher')) throw new Error('初成像未嵌入独立报告');
-  if (!html.includes('scope=')) throw new Error('初成像缺少学校与学生隔离的保存范围');
+  const reportHtml = plainText(html);
+  if (!reportHtml.includes('该学期暂无成长报告') || !reportHtml.includes('role="status"')) {
+    throw new Error('无报告的历史学期应复用公共 MobileEmptyState 展示空状态');
+  }
+});
+const termReportCoverAssets = await import('../mobile-app/assets/termReportCovers');
+const expectedPrimaryLowerGirlCover = termReportCoverAssets.getTermReportCover({ gender: 'female', grade: '一年级' }).src;
+await renderPage('学生初成像（通用报告卡片体系·女生自动适配封面与每板块编辑入口）', () => import('../mobile-app/views/StudentInitialImagingReportView'), {
+  spaceId: profileSpace.id,
+  studentId: 'smoke-girl-initial',
+  student: { id: 'smoke-girl-initial', name: '于思涵', gender: 'female', grade: '一年级', class: '2026级1班', studentNo: '01' },
+  currentSpace: profileSpace,
+  onBack: noop,
+}, html => {
+  if (html.includes('<iframe')) throw new Error('重构后的初成像页不应再使用 iframe 嵌套静态页');
+  if (!html.includes('data-color-theme="yellow"') || !html.includes('#FFCE26')) throw new Error('通用报告骨架应注入最新晨光晴金设计令牌');
+  if (!html.includes(expectedPrimaryLowerGirlCover)) throw new Error('女生初成像封面应自动匹配一年级女生插画');
+  const text = plainText(html);
+  for (const label of [
+    '学生初成像',
+    '倾听那些正在发生且千姿百态的成长叙事……',
+    '家长问卷 × 学生访谈 × 教师观察',
+    '于思涵',
+    '一、基础信息汇总',
+    '二、成像卡',
+    '五育初印象',
+    '文明习惯与交往方式',
+    '三力小萌芽',
+    '光芒图初始方向',
+    '需要留意的“待观察区”',
+    '成像寄语（给老师自己的一句话提醒）',
+    '（此为“待验证的假设”，而非定论。）',
+  ]) {
+    if (!text.includes(label)) throw new Error('初成像页面缺少校方确认内容：' + label);
+  }
+  for (const noise of ['待老师核对', '核对提示', '演示模式', '三方对照', '一年级专属画像', '学籍锁定', '报告板块目录']) {
+    if (text.includes(noise)) throw new Error('报告页不应展示多余提示或目录废话：' + noise);
+  }
+  const categoryCount = (html.match(/class="tm-sr-category"/g) ?? []).length;
+  if (categoryCount !== 7) throw new Error('报告正文应按 7 个分类层组织，实际为：' + categoryCount);
+  const categoryHeaders = html.match(/<header class="tm-sr-category__header">[\s\S]*?<\/header>/g) ?? [];
+  if (categoryHeaders.length !== 7 || categoryHeaders.some(header => header.includes('tm-sr-edit-btn'))) {
+    throw new Error('编辑按钮应挂在卡片上，而非分类标题行');
+  }
+  const editButtonCount = (html.match(/tm-sr-edit-btn/g) ?? []).length;
+  if (editButtonCount !== 17) throw new Error('封面及全页 16 张内容卡片应各挂 1 个专注编辑按钮（共 17 个），实际为：' + editButtonCount);
+  if (!text.includes('新增待观察卡片')) throw new Error('待观察区应支持新增卡片入口');
+  if (!html.includes('tm-floating-export-btn') || !text.includes('导出')) throw new Error('学生初成像应复用全局统一右下角悬浮导出按钮');
 });
 
 await renderPage('设置兑换密码页', () => import('../mobile-app/views/bank-password/BankPasswordView'), {
@@ -2120,7 +2259,7 @@ for (const camera of [false, true]) {
       if (html.includes('aria-label="拍照记录"') !== camera) throw new Error('拍照入口必须只由能力参数决定');
       if (!html.includes('mobile-input-composer')) throw new Error('必须使用同一玻璃面板');
       if (scenario.mode === 'text') {
-        if (!html.includes('<input') || !html.includes('value="' + scenario.value + '"')) throw new Error('文字态必须完整保留草稿');
+        if (!html.includes('<textarea') || !html.includes('>' + scenario.value + '</textarea>')) throw new Error('文字态必须完整保留草稿');
         if (html.includes('aria-label="发送问题"') !== Boolean(scenario.value.trim())) throw new Error('空文字不得展示发送按钮');
       }
       if (scenario.state === 'canceling' && !plainText(html).includes('松开取消')) throw new Error('取消录音状态必须可辨识');
@@ -2538,9 +2677,10 @@ for (const mode of ['school', 'stage']) {
   const config = { ...reportAppearanceDomain.createReportAppearance('星河实验学校'), enabled: true, mode };
   localStorage.getItem = key => key === reportAppearanceStore.appearanceKey(reportSpace.id) ? JSON.stringify(config) : null;
   await renderPage('统一报告配置（旧模式 ' + mode + '）', () => import('../mobile-app/views/ReportManagementView'), { currentSpace: reportSpace, onBack: noop }, html => {
+    const htmlWithoutDataUrl = html.replace(/src="data:[^"]*"/g, 'src="[dataurl]"');
     for (const label of ['封面预览', '编辑封面', 'cover-preview__overlay']) if (!html.includes(label)) throw new Error('缺少：' + label);
-    for (const label of ['按学校', '按学段', '区分男女', '男生', '女生', 'A4', '小学低段']) if (html.includes(label)) throw new Error('第一版不应出现：' + label);
-    for (const label of ['封面工具', '背景配色', '上传学校标识', '保存', 'cover-artwork-control']) if (html.includes(label)) throw new Error('预览页不得出现编辑操作：' + label);
+    for (const label of ['按学校', '按学段', '区分男女', '男生', '女生', 'A4', '小学低段']) if (htmlWithoutDataUrl.includes(label)) throw new Error('第一版不应出现：' + label);
+    for (const label of ['封面工具', '背景配色', '上传学校标识', '保存', 'cover-artwork-control']) if (htmlWithoutDataUrl.includes(label)) throw new Error('预览页不得出现编辑操作：' + label);
   });
 }
 localStorage.getItem = previousGetItem;
@@ -2564,8 +2704,21 @@ await renderPage('学校封面默认预览（无上传图片）', () => import('
   config: { ...reportAppearanceDomain.createReportAppearance('星河实验学校'), enabled: true }, draft: null, grade: '一年级', onChange: noop, onSave: noop, onBusyChange: noop,
 }, html => {
   for (const text of ['成长手册', '陈子涵', '好奇善问', 'term-report-cover__wash']) if (!html.includes(text)) throw new Error('无图片时仍须展示完整封面：' + text);
-  if (html.includes('<img') || html.includes('请上传')) throw new Error('无图片时不得回退默认插画或占位提示');
+  if (!html.includes('<img')) throw new Error('无上传图片时应回退展示平台默认插画');
+  if (html.includes('请上传')) throw new Error('无图片时不得出现阻断占位提示');
   if ((html.match(/星河实验学校/g) ?? []).length !== 1) throw new Error('校名仅在封面成品中展示');
+});
+await renderPage('女生学期报告封面（开启个性化但未上传封面图回退默认女生插画）', () => import('../mobile-app/components/term-report/TermReportCover'), {
+  student: { id: 'cover-girl-fallback', name: '李亦洋', gender: 'female', grade: '一年级', class: '2025级1班' },
+  appearance: { ...reportAppearanceDomain.createReportAppearance('星河实验学校'), enabled: true },
+  tags: ['好奇善问', '乐于分享', '细心专注'],
+}, html => {
+  if (!html.includes('<img') || !html.includes(expectedPrimaryLowerGirlCover)) throw new Error('女生未上传自定义封面图时必须回退对应学段默认女生插画');
+});
+await renderPage('期末报告可配置板块演示页（女生李亦洋）', () => import('../components/TermReportRedesignDemo'), {}, html => {
+  const text = plainText(html);
+  for (const label of ['李亦洋', '学期成长手册', '封面']) if (!text.includes(label)) throw new Error('期末报告板块演示页缺少：' + label);
+  if (!html.includes(expectedPrimaryLowerGirlCover)) throw new Error('期末报告演示页女生封面图缺失');
 });
 
 await renderPage('公共组件库：录入控件', () => import('../components/PublicInputComposerDemo'), {}, html => {

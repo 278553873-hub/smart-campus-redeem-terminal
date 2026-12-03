@@ -1,0 +1,664 @@
+import { ASSETS } from '../assets/images';
+import { MOCK_CLASS_RECORD_LOGS, MOCK_STUDENTS_CLASS_1 } from '../constants';
+import { teacherIndicatorCatalogs, type TeacherIndicatorScope } from '../data/teacherIndicatorCatalog';
+import { buildClassRecordDemoAnalysis } from './classRecordDemoAnalysis';
+import type { ClassInfo } from '../types';
+
+export type LogStatus = 'processing' | 'done' | 'failed';
+export type LogType = 'file' | 'voice' | 'camera' | 'text';
+
+export interface RecordTarget {
+    id: string;
+    name: string;
+    className?: string;
+}
+
+export interface RecordScoreItem {
+    id: string;
+    label: string;
+    value: number;
+}
+
+export interface RecordEventPhoto {
+    id: string;
+    url: string;
+    label?: string;
+    isObjectUrl?: boolean;
+}
+
+export interface TeacherRecordEvent {
+    id: string;
+    occurredDate: string;
+    targets: RecordTarget[];
+    scores: RecordScoreItem[];
+    aiSummary: string;
+    theme: 'neutral' | 'negative' | 'positive';
+    photos?: RecordEventPhoto[];
+    editedByTeacher?: boolean;
+}
+
+/** 演示用快速补图示例（复用项目既有校园场景与获奖插图，便于桌面端一键体验事件补图）。 */
+export const RECORD_PROOF_SAMPLE_PHOTOS: ReadonlyArray<{ id: string; label: string; url: string }> = [
+    { id: 'sample_classroom', label: '课堂表现', url: ASSETS.HIGHLIGHT_DEFAULTS['daily-classroom-thinking'] },
+    { id: 'sample_kindness', label: '友善互助', url: ASSETS.HIGHLIGHT_DEFAULTS['daily-kindness-collaboration'] },
+    { id: 'sample_labor', label: '劳动卫生', url: ASSETS.HIGHLIGHT_DEFAULTS['daily-labor-service'] },
+    { id: 'sample_award', label: '奖状证书', url: ASSETS.HIGHLIGHT_DEFAULTS['award-certificate-default'] },
+];
+
+export interface TeacherRecordSubmission {
+    requestId?: string;
+    type?: LogType;
+    text?: string;
+    scope?: 'student' | 'class';
+    mockStudents?: string[];
+    photos?: File[];
+    photoTargets?: RecordTarget[];
+}
+
+export interface TeacherRecordLog {
+    id: string;
+    type: LogType;
+    status: LogStatus;
+    time: string;
+    content: string;
+    photos?: File[];
+    events?: TeacherRecordEvent[];
+    errorMessage?: string;
+    reported?: boolean;
+    // 兼容旧单事件结构的只读投影字段，与 events 同步维护。
+    aiSummary?: string;
+    students?: RecordTarget[];
+    score?: { label: string; value: number };
+    scores?: { label: string; value: number }[];
+    theme?: 'neutral' | 'negative' | 'positive';
+    audioDuration?: string;
+    recordedAt?: string;
+    rawDate?: string;
+    scope: 'student' | 'class';
+}
+
+/** 学生快换与演示识别候选池，包含典型语音同音字示例（张子同 / 张子彤 / 张志同）。 */
+export const RECORD_DEMO_STUDENT_POOL: RecordTarget[] = [
+    { id: 'stu_zxm', name: '赵小美', className: '小2026级1班' },
+    { id: 'stu_zzt_tong', name: '张子彤', className: '小2025级2班' },
+    { id: 'stu_zzt_same', name: '张子同', className: '小2025级2班' },
+    { id: 'stu_zzt_zhi', name: '张志同', className: '小2025级2班' },
+    { id: 'stu_lxm', name: '李小明', className: '小2026级1班' },
+    { id: 'stu_lxj', name: '林小杰', className: '2025级1班' },
+    { id: 'stu_zzx', name: '张子轩', className: '2025级1班' },
+    ...MOCK_STUDENTS_CLASS_1.map(student => ({
+        id: student.id,
+        name: student.name,
+        className: '2025级1班',
+    })),
+].filter((item, index, list) => list.findIndex(other => other.name === item.name && other.className === item.className) === index);
+
+const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
+    ['张子同', '张子彤', '张志同', '张梓桐', '张子童'],
+    ['林小杰', '林晓杰', '林小洁'],
+    ['赵小美', '赵晓美'],
+    ['李小明', '李晓明'],
+    ['张子轩', '张梓轩'],
+];
+
+export const normalizeIndicatorParts = (label: string): string[] => {
+    const trimmed = label.trim();
+    if (!trimmed) return [];
+    const delimiter = trimmed.includes(' › ')
+        ? /\s*›\s*/
+        : trimmed.includes(' > ')
+            ? /\s*>\s*/
+            : trimmed.includes(' / ')
+                ? /\s*\/\s*/
+                : /-/;
+    return trimmed.split(delimiter).map(part => part.trim()).filter(Boolean);
+};
+
+export const formatIndicatorPath = (parts: readonly string[]): string =>
+    parts.map(part => part.trim()).filter(Boolean).join('-');
+
+export const formatScoreValue = (value: number): string =>
+    value > 0 ? `+${value}` : `${value}`;
+
+export const formatAudioSeconds = (duration?: string): string => {
+    if (!duration) return '6"';
+    const colonMatch = duration.match(/(\d+):(\d+)/);
+    if (colonMatch) {
+        const seconds = Number(colonMatch[1]) * 60 + Number(colonMatch[2]);
+        return `${Math.max(1, seconds)}"`;
+    }
+    const numberMatch = duration.match(/(\d+)/);
+    return `${Math.max(1, Number(numberMatch?.[1] ?? 6))}"`;
+};
+
+export const formatCompactCardTime = (time: string): string => {
+    const match = time.trim().match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
+    if (!match) return time;
+    return `${Number(match[2])}月${Number(match[3])}日 ${match[4]}`;
+};
+
+export const extractSubmissionDate = (time: string): string =>
+    time.trim().split(/\s+/)[0] ?? '';
+
+export const isBackdatedEvent = (submissionTime: string, occurredDate?: string): boolean => {
+    if (!occurredDate) return false;
+    const submissionDate = extractSubmissionDate(submissionTime);
+    return Boolean(submissionDate && occurredDate !== submissionDate);
+};
+
+export const formatShortMonthDay = (dateStr: string): string => {
+    const match = dateStr.trim().match(/^\d{4}-(\d{2}-\d{2})$/);
+    return match ? match[1] : dateStr;
+};
+
+export const parseTargetDisplay = (
+    target: RecordTarget,
+    formatClassRef?: (value: string) => string,
+): { primary: string; secondary?: string } => {
+    const rawName = (formatClassRef ? formatClassRef(target.name) : target.name).trim();
+    if (target.className) {
+        const classLabel = (formatClassRef ? formatClassRef(target.className) : target.className).trim();
+        return {
+            primary: rawName.replace(/[（(][^）)]+[）)]$/, '').trim(),
+            secondary: classLabel ? `(${classLabel})` : undefined,
+        };
+    }
+    const match = rawName.match(/^([^（(]+?)\s*[（(]([^）)]+)[）)]$/);
+    if (match) {
+        return {
+            primary: match[1].trim(),
+            secondary: `(${match[2].trim()})`,
+        };
+    }
+    return { primary: rawName };
+};
+
+export const formatTargetFullLabel = (
+    target: RecordTarget,
+    formatClassRef?: (value: string) => string,
+): string => {
+    const { primary, secondary } = parseTargetDisplay(target, formatClassRef);
+    return secondary ? `${primary}${secondary}` : primary;
+};
+
+export const getEventTotalScore = (event: Pick<TeacherRecordEvent, 'scores'>): number =>
+    event.scores.reduce((sum, item) => sum + item.value, 0);
+
+export const resolveEventTone = (
+    event: Pick<TeacherRecordEvent, 'scores' | 'theme'>,
+): 'positive' | 'negative' | 'neutral' => {
+    if (event.scores.length > 0) {
+        const total = getEventTotalScore(event);
+        if (total < 0) return 'negative';
+        if (total > 0) return 'positive';
+    }
+    return event.theme ?? 'neutral';
+};
+
+/** 兼容读取：优先消费 events 拆分数组，旧单事件字段自动归一为 1 条事件。 */
+export const getRecordEvents = (log: TeacherRecordLog): TeacherRecordEvent[] => {
+    if (log.events) return log.events;
+    const rawScores = log.scores && log.scores.length > 0
+        ? log.scores
+        : log.score
+            ? [log.score]
+            : [];
+    const hasContent = Boolean(log.aiSummary) || rawScores.length > 0;
+    if (!hasContent) return [];
+
+    const scores: RecordScoreItem[] = rawScores.map((item, index) => ({
+        id: `${log.id}_score_${index}`,
+        label: item.label,
+        value: item.value,
+    }));
+    const total = scores.reduce((sum, item) => sum + item.value, 0);
+    const derivedTheme: TeacherRecordEvent['theme'] =
+        total < 0 ? 'negative' : total > 0 ? 'positive' : (log.theme ?? 'neutral');
+
+    return [{
+        id: `${log.id}_evt_0`,
+        occurredDate: log.rawDate || extractSubmissionDate(log.time),
+        targets: log.students ?? [],
+        scores,
+        aiSummary: log.aiSummary ?? '',
+        theme: derivedTheme,
+    }];
+};
+
+/** 更新 events 后同步刷新旧单事件投影字段，保证外部调用方口径一致。 */
+export const syncLogWithEvents = (
+    log: TeacherRecordLog,
+    events: TeacherRecordEvent[],
+): TeacherRecordLog => {
+    const normalizedEvents = events.map(event => ({
+        ...event,
+        theme: resolveEventTone(event),
+    }));
+    const primaryEvent = normalizedEvents[0];
+    const allTargets = normalizedEvents.flatMap(event => event.targets);
+    const uniqueTargets = allTargets.filter(
+        (target, index, list) => list.findIndex(other => other.id === target.id && other.name === target.name) === index,
+    );
+    const allScores = normalizedEvents.flatMap(event => event.scores.map(item => ({ label: item.label, value: item.value })));
+    const totalScore = allScores.reduce((sum, item) => sum + item.value, 0);
+
+    return {
+        ...log,
+        status: 'done',
+        errorMessage: undefined,
+        events: normalizedEvents,
+        students: uniqueTargets,
+        score: primaryEvent?.scores[0]
+            ? { label: primaryEvent.scores[0].label, value: totalScore }
+            : undefined,
+        scores: allScores,
+        aiSummary: primaryEvent?.aiSummary ?? log.aiSummary,
+        rawDate: primaryEvent?.occurredDate ?? log.rawDate,
+        theme: primaryEvent ? resolveEventTone(primaryEvent) : 'neutral',
+    };
+};
+
+export const getIndicatorTreePaths = (
+    scope: TeacherIndicatorScope,
+    extraPaths: readonly string[] = [],
+): Array<[string, string, string]> => {
+    const catalog = teacherIndicatorCatalogs[scope];
+    const paths: Array<[string, string, string]> = [];
+    const seen = new Set<string>();
+
+    const pushPath = (parts: readonly string[]) => {
+        if (parts.length < 3) return;
+        const tuple: [string, string, string] = [parts[0], parts[1], parts[2]];
+        const key = tuple.join('::');
+        if (seen.has(key)) return;
+        seen.add(key);
+        paths.push(tuple);
+    };
+
+    for (const extra of extraPaths) {
+        pushPath(normalizeIndicatorParts(extra));
+    }
+
+    for (const levelOne of catalog.levels) {
+        for (const levelTwo of levelOne.children) {
+            for (const levelThree of levelTwo.children) {
+                pushPath([levelOne.name, levelTwo.name, levelThree.name]);
+            }
+        }
+    }
+
+    return paths;
+};
+
+export const getIndicatorCascadeOptions = (
+    paths: ReadonlyArray<readonly [string, string, string]>,
+    selectedPath: readonly [string, string, string],
+): [string[], string[], string[]] => {
+    const levelOneOptions = Array.from(new Set(paths.map(path => path[0])));
+    const levelTwoOptions = Array.from(new Set(
+        paths
+            .filter(path => path[0] === selectedPath[0])
+            .map(path => path[1]),
+    ));
+    const levelThreeOptions = Array.from(new Set(
+        paths
+            .filter(path => path[0] === selectedPath[0] && path[1] === selectedPath[1])
+            .map(path => path[2]),
+    ));
+    return [levelOneOptions, levelTwoOptions, levelThreeOptions];
+};
+
+/** 语音同音字 / 同姓近音候选优先排序，用于 `[⇄]` 快捷换人抽屉。 */
+export const rankSwapCandidates = (
+    currentTarget: RecordTarget | null,
+    pool: readonly RecordTarget[],
+    query: string,
+): { recommended: RecordTarget[]; others: RecordTarget[] } => {
+    const keyword = query.trim().toLowerCase();
+    const filtered = keyword
+        ? pool.filter(item =>
+            item.name.toLowerCase().includes(keyword) ||
+            (item.className ?? '').toLowerCase().includes(keyword),
+        )
+        : [...pool];
+
+    if (!currentTarget) {
+        return { recommended: [], others: filtered };
+    }
+
+    const currentPrimary = parseTargetDisplay(currentTarget).primary;
+    const matchingGroup = HOMOPHONE_GROUPS.find(group => group.includes(currentPrimary));
+    const surname = currentPrimary.charAt(0);
+
+    const isRecommended = (candidate: RecordTarget) => {
+        const candidatePrimary = parseTargetDisplay(candidate).primary;
+        if (candidatePrimary === currentPrimary && candidate.className === currentTarget.className) {
+            return false;
+        }
+        if (matchingGroup?.includes(candidatePrimary)) return true;
+        if (surname && candidatePrimary.startsWith(surname) && candidatePrimary !== currentPrimary) return true;
+        return false;
+    };
+
+    const recommended = filtered.filter(isRecommended);
+    const recommendedKeys = new Set(recommended.map(item => `${item.id}:${item.name}:${item.className ?? ''}`));
+    const others = filtered.filter(item => !recommendedKeys.has(`${item.id}:${item.name}:${item.className ?? ''}`));
+
+    return { recommended, others };
+};
+
+const NEGATIVE_KEYWORDS = /欺负|殴打|打架|违纪|没有|未佩戴|不整齐|不规范|追逐|打闹|迟到|垃圾|扣分|讲话|吵闹/;
+const POSITIVE_KEYWORDS = /劝阻|安慰|表扬|积极|主动|整齐|规范|获奖|二等奖|一等奖|干净|帮助|认真|点赞/;
+
+/** 演示用智能分析器：支持单事件及多子句自动拆分为多事件，并模拟未匹配对象与识别失败。 */
+export const buildDemoRecordEvents = ({
+    logId,
+    text,
+    scope,
+    dateStr,
+    classes,
+    studentPool = RECORD_DEMO_STUDENT_POOL,
+    preferredTargets,
+}: {
+    logId: string;
+    text: string;
+    scope: 'student' | 'class';
+    dateStr: string;
+    classes: ClassInfo[];
+    studentPool?: readonly RecordTarget[];
+    preferredTargets?: RecordTarget[];
+}): { status: 'done' | 'failed'; events: TeacherRecordEvent[]; errorMessage?: string } => {
+    const cleaned = text.trim();
+    if (!cleaned || cleaned.length < 2 || /^[\d\s.,，。!?！？]+$/.test(cleaned)) {
+        return {
+            status: 'failed',
+            events: [],
+            errorMessage: '录音或文字信息不足，未能识别出有效评价事件，请编辑内容或重新分析。',
+        };
+    }
+
+    if (scope === 'class') {
+        const clauses = cleaned.split(/[；;。]/).map(item => item.trim()).filter(Boolean);
+        if (clauses.length >= 2) {
+            const events = clauses.slice(0, 3).map((clause, index) => {
+                const analysis = buildClassRecordDemoAnalysis(clause, classes);
+                const scoreItem = {
+                    id: `${logId}_cls_${index}_0`,
+                    label: analysis.score.label,
+                    value: analysis.score.value,
+                };
+                return {
+                    id: `${logId}_evt_${index}`,
+                    occurredDate: dateStr,
+                    targets: analysis.students,
+                    scores: [scoreItem],
+                    aiSummary: analysis.aiSummary,
+                    theme: analysis.theme,
+                } satisfies TeacherRecordEvent;
+            });
+            return { status: 'done', events };
+        }
+        const single = buildClassRecordDemoAnalysis(cleaned, classes);
+        return {
+            status: 'done',
+            events: [{
+                id: `${logId}_evt_0`,
+                occurredDate: dateStr,
+                targets: preferredTargets?.length ? preferredTargets : single.students,
+                scores: [{
+                    id: `${logId}_cls_0`,
+                    label: single.score.label,
+                    value: single.score.value,
+                }],
+                aiSummary: single.aiSummary,
+                theme: single.theme,
+            }],
+        };
+    }
+
+    // 学生记录模式：检测是否包含多个独立行为子句（例如一句里同时有扣分和表扬）
+    const hasBothPolarities = NEGATIVE_KEYWORDS.test(cleaned) && POSITIVE_KEYWORDS.test(cleaned);
+    const mentionedStudents = studentPool.filter(student => {
+        const primary = parseTargetDisplay(student).primary;
+        return primary.length >= 2 && cleaned.includes(primary);
+    });
+
+    if (hasBothPolarities) {
+        const segments = cleaned.split(/[，,；;。]/).map(item => item.trim()).filter(Boolean);
+        const negativeText = segments.filter(seg => NEGATIVE_KEYWORDS.test(seg)).join('，') || cleaned;
+        const positiveText = segments.filter(seg => POSITIVE_KEYWORDS.test(seg) && !NEGATIVE_KEYWORDS.test(seg)).join('，') || cleaned;
+        const negTarget = mentionedStudents[0] ? [mentionedStudents[0]] : (preferredTargets?.slice(0, 1) ?? []);
+        const posTarget = mentionedStudents[1]
+            ? [mentionedStudents[1]]
+            : mentionedStudents[0]
+                ? [mentionedStudents[0]]
+                : [];
+        return {
+            status: 'done',
+            events: [
+                {
+                    id: `${logId}_evt_0`,
+                    occurredDate: dateStr,
+                    targets: negTarget,
+                    scores: [{ id: `${logId}_s_0`, label: '崇德-文明守纪-遵守纪律', value: -2 }],
+                    aiSummary: `在「${negativeText}」中违反了校园纪律，需及时反思并改正行为。`,
+                    theme: 'negative',
+                },
+                {
+                    id: `${logId}_evt_1`,
+                    occurredDate: dateStr,
+                    targets: posTarget,
+                    scores: [{ id: `${logId}_s_1`, label: '崇德-品格涵养-友善交往', value: 2 }],
+                    aiSummary: `在「${positiveText}」中主动关怀同伴、传递正向能量，值得表扬。`,
+                    theme: 'positive',
+                },
+            ],
+        };
+    }
+
+    const isNegative = NEGATIVE_KEYWORDS.test(cleaned) && !POSITIVE_KEYWORDS.test(cleaned);
+    const targets = preferredTargets?.length
+        ? preferredTargets
+        : mentionedStudents.length > 0
+            ? mentionedStudents
+            : /全班|全体/.test(cleaned)
+                ? MOCK_STUDENTS_CLASS_1.slice(0, 12).map(student => ({ id: student.id, name: student.name, className: '2025级1班' }))
+                : [];
+
+    const indicatorLabel = isNegative
+        ? '崇德-文明守纪-遵守纪律'
+        : /大扫除|劳动|卫生|桌椅/.test(cleaned)
+            ? '躬行-劳动习惯-集体劳动'
+            : /竞赛|编程|发言|数学|课堂/.test(cleaned)
+                ? '求知-专注有序-课堂专注'
+                : '崇德-文明礼仪-文明礼貌';
+    const scoreValue = isNegative ? -2 : 2;
+
+    return {
+        status: 'done',
+        events: [{
+            id: `${logId}_evt_0`,
+            occurredDate: dateStr,
+            targets,
+            scores: [{ id: `${logId}_s_0`, label: indicatorLabel, value: scoreValue }],
+            aiSummary: isNegative
+                ? '该行为影响了校园或课堂秩序，望认真反思并及时改正。'
+                : '表现主动积极，展现出良好的习惯与集体意识，值得点赞表扬。',
+            theme: isNegative ? 'negative' : 'positive',
+        }],
+    };
+};
+
+const buildClassInitialLogs = (): TeacherRecordLog[] => {
+    const multiClassEventLog: TeacherRecordLog = syncLogWithEvents({
+        id: 'class_rec_multi_001',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-30 08:35',
+        content: '2025级一班早操期间队伍整齐动作规范；2023级三班红领巾佩戴不全，有三位同学未佩戴。',
+        audioDuration: '9s',
+        scope: 'class',
+    }, [
+        {
+            id: 'class_rec_multi_001_evt_0',
+            occurredDate: '2026-11-30',
+            targets: [{ id: 'c_2025_1', name: '2025级一班' }],
+            scores: [{ id: 'c_m_s1', label: '健体班级-早操体锻-做操规范', value: 2 }],
+            aiSummary: '早操体锻精神面貌饱满、队列整齐，动作标准规范。',
+            theme: 'positive',
+        },
+        {
+            id: 'class_rec_multi_001_evt_1',
+            occurredDate: '2026-11-30',
+            targets: [{ id: 'c_2023_3', name: '2023级三班' }],
+            scores: [{ id: 'c_m_s2', label: '诗意中队-少先队礼仪-佩戴规范', value: -1 }],
+            aiSummary: '少先队礼仪检查中有三位同学未规范佩戴红领巾，需加强晨检提醒。',
+            theme: 'negative',
+        },
+    ]);
+
+    const legacyClassLogs = (MOCK_CLASS_RECORD_LOGS as TeacherRecordLog[])
+        .slice(2)
+        .map(log => syncLogWithEvents(log, getRecordEvents(log)));
+
+    const fileRecordLog: TeacherRecordLog = {
+        id: 'rec_f1',
+        type: 'file',
+        status: 'done',
+        time: '2026-11-26 13:59',
+        content: '体育综合素质评价表三年级体育.xlsx',
+        aiSummary: '这份文档是“2025-2026学年上学期”三年级体育学科期末成绩，涉及 5 个班共计 200 名学生，涵盖学习态度、课后锻炼、健康知识与体能维度。',
+        theme: 'neutral',
+        scope: 'class',
+    };
+
+    return [multiClassEventLog, ...legacyClassLogs, fileRecordLog];
+};
+
+const buildStudentInitialLogs = (): TeacherRecordLog[] => {
+    // 1. 一次评价自动拆分多事件（还原线上真实场景，并保留语音同音字「张子彤→张子同」快捷换人演示）
+    const multiEventLog = syncLogWithEvents({
+        id: 'rec_s_multi_1',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-30 09:21',
+        content: '赵小美下课的时候欺负同学殴打了李小明，张子彤看见后进行了劝阻，并安慰李小明。',
+        audioDuration: '3s',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s_multi_1_evt_0',
+            occurredDate: '2026-11-30',
+            targets: [{ id: 'stu_zxm', name: '赵小美', className: '小2026级1班' }],
+            scores: [{ id: 'ms1', label: '德育-文明守纪-遵守纪律', value: -2 }],
+            aiSummary: '你下课殴打同学行为恶劣，需深刻反省并改正。',
+            theme: 'negative',
+        },
+        {
+            id: 'rec_s_multi_1_evt_1',
+            occurredDate: '2026-11-30',
+            targets: [{ id: 'stu_zzt_same', name: '张子同', className: '小2025级2班' }],
+            scores: [{ id: 'ms2', label: '德育-守正求是-守正修身', value: 2 }],
+            aiSummary: '你看见同学被欺负主动劝阻并安慰，这份正义与温暖值得点赞。',
+            theme: 'positive',
+        },
+    ]);
+
+    // 2. 多学生 + 双指标 + 跨天补录（补录标签 + 默认展示 2 名学生 + 可点 +N人）
+    const classWideStudents: RecordTarget[] = [
+        { id: 's2', name: '林小杰', className: '2025级1班' },
+        { id: 's3', name: '赵小美', className: '2025级1班' },
+        { id: 's4', name: '王一鸣', className: '2025级1班' },
+        { id: 's5', name: '周雨晴', className: '2025级1班' },
+        { id: 's6', name: '陈子涵', className: '2025级1班' },
+        { id: 's7', name: '刘浩然', className: '2025级1班' },
+        { id: 's8', name: '黄思思', className: '2025级1班' },
+        { id: 's9', name: '何嘉乐', className: '2025级1班' },
+        { id: 's10', name: '唐心怡', className: '2025级1班' },
+        { id: 's11', name: '马宇航', className: '2025级1班' },
+        { id: 's12', name: '宋佳宁', className: '2025级1班' },
+        { id: 's13', name: '冯子墨', className: '2025级1班' },
+        { id: 's14', name: '罗诗涵', className: '2025级1班' },
+        { id: 's15', name: '邓博文', className: '2025级1班' },
+        { id: 's16', name: '高若曦', className: '2025级1班' },
+        { id: 's17', name: '谢一诺', className: '2025级1班' },
+        { id: 's18', name: '蒋明轩', className: '2025级1班' },
+        { id: 's19', name: '曹艺菲', className: '2025级1班' },
+        { id: 's20', name: '彭俊熙', className: '2025级1班' },
+        { id: 's21', name: '叶梓萱', className: '2025级1班' },
+        { id: 's22', name: '余昊天', className: '2025级1班' },
+        { id: 's23', name: '潘思源', className: '2025级1班' },
+        { id: 's24', name: '钟雅琪', className: '2025级1班' },
+        { id: 's25', name: '戴睿哲', className: '2025级1班' },
+        { id: 's26', name: '袁欣怡', className: '2025级1班' },
+        { id: 's27', name: '夏知远', className: '2025级1班' },
+        { id: 's28', name: '许梦瑶', className: '2025级1班' },
+        { id: 's29', name: '邱泽宇', className: '2025级1班' },
+        { id: 's30', name: '魏思齐', className: '2025级1班' },
+        { id: 's31', name: '曾沐阳', className: '2025级1班' },
+        { id: 's32', name: '苏语桐', className: '2025级1班' },
+        { id: 's33', name: '卢嘉懿', className: '2025级1班' },
+        { id: 's34', name: '丁睿轩', className: '2025级1班' },
+        { id: 's35', name: '乔芷晴', className: '2025级1班' },
+        { id: 's36', name: '韩子昂', className: '2025级1班' },
+        { id: 's37', name: '程若琳', className: '2025级1班' },
+        { id: 's38', name: '田宇辰', className: '2025级1班' },
+        { id: 's39', name: '傅安然', className: '2025级1班' },
+        { id: 's40', name: '顾星辰', className: '2025级1班' },
+    ];
+
+    const multiStudentLog = syncLogWithEvents({
+        id: 'rec_s1',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-29 14:55',
+        content: '2025级1班全体同学昨天下午积极参加大扫除，分工明确，教室焕然一新。',
+        audioDuration: '12s',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s1_evt_0',
+            occurredDate: '2026-11-28',
+            targets: classWideStudents,
+            scores: [
+                { id: 's1_sc1', label: '崇德-责任担当-集体劳动', value: 2 },
+                { id: 's1_sc2', label: '躬行-劳动习惯-环境维护', value: 1 },
+            ],
+            aiSummary: '全体同学积极参与劳动，体现出良好的集体意识和责任感。',
+            theme: 'positive',
+        },
+    ]);
+
+    // 3. 单事件纯文本记录（单指标不重复展示总分）
+    const singleTextLog = syncLogWithEvents({
+        id: 'rec_s2',
+        type: 'text',
+        status: 'done',
+        time: '2026-11-28 10:12',
+        content: '张子轩获得四川省青少年编程竞赛图形化编程组二等奖。',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s2_evt_0',
+            occurredDate: '2026-11-28',
+            targets: [{ id: 'stu_zzx', name: '张子轩', className: '2025级1班' }],
+            scores: [{ id: 's2_sc1', label: '求知-专注有序-课堂专注', value: 2 }],
+            aiSummary: '张子轩在科技创新活动中表现突出，体现出较强的问题解决能力。',
+            theme: 'positive',
+            photos: [
+                {
+                    id: 'proof_award_1',
+                    url: ASSETS.HIGHLIGHT_DEFAULTS['award-certificate-default'],
+                    label: '获奖证书',
+                },
+            ],
+        },
+    ]);
+
+    return [multiEventLog, multiStudentLog, singleTextLog];
+};
+
+export const INITIAL_TEACHER_RECORD_LOGS: TeacherRecordLog[] = [
+    ...buildStudentInitialLogs(),
+    ...buildClassInitialLogs(),
+];

@@ -38,7 +38,10 @@ const compactSegmentSource = read('../components/ui/CompactSegmentedControl.tsx'
 const textSelectionSource = read('../components/ui/TextSelectionControl.tsx');
 const evaluationRecordsSource = read('./StudentEvaluationRecordsView.tsx');
 const termSelectorSource = read('../components/student-detail/StudentTermSelector.tsx');
+const termPickerSheetSource = read('../components/student-detail/StudentTermPickerSheet.tsx');
 const timeRangeSelectorSource = read('../components/student-detail/StudentTimeRangeSelector.tsx');
+const growthReportSectionSource = read('../components/student-detail/StudentGrowthReportSection.tsx');
+const growthReportSectionStyles = read('../components/student-detail/StudentGrowthReportSection.css');
 const coinFormatSource = read('../utils/coinFormat.ts');
 const coinFlowSource = read('../../shared/growthCoinFlow.ts');
 const coinDemoSource = read('../../shared/demoGrowthCoinFlow.ts');
@@ -125,7 +128,8 @@ if (studentDetailBackgroundBlock.includes('gradient') || studentDetailBackground
 if (tokenSource.includes("'--tm-student-detail-header-height'")) {
   throw new Error('固定高度线性渐变移除后，应清理失效的学生详情背景高度 Token。');
 }
-requireText(dashboardSource, "data-color-theme={isOverview ? 'yellow' : undefined}", '学生详情首页应启用最新晨光晴金主题。');
+requireText(dashboardSource, "data-color-theme={usesSunlitTheme ? 'yellow' : undefined}", '学生详情首页与已升级的成长报告子页面应启用最新晨光晴金主题。');
+requireText(dashboardSource, 'studentDetailSubpageVariables', '成长报告子页面应消费学生详情子页面通用晨光晴金令牌底座。');
 requireText(read('../components/student-detail/StudentDetailYellowTheme.css'), ".student-detail-page[data-color-theme='yellow']", '暖色主题样式应限定在启用晨光晴金主题的学生详情根元素。');
 requireText(appSource, "hasPlainBackground ? 'z-[2]' : 'z-auto'", '学生详情内容层必须高于纯白标题背景，避免返回、档案和学籍入口被遮挡。');
 requireText(appSource, "'student_collection_detail'", 'App 路由应包含学生采集记录详情页。');
@@ -142,6 +146,7 @@ const scrollHandledViews = appSource.match(/const viewHandlesScroll = [^\n]*?\[(
 requireText(scrollHandledViews, "'student_detail'", '学生详情页应在手机屏幕内自行管理滚动。');
 requireText(scrollHandledViews, "'student_initial_imaging_report'", '初成像报告页应使用嵌入页面自身滚动。');
 requireText(dashboardSource, 'relative flex h-full min-h-0 flex-col overflow-hidden', '学生详情根容器应占满屏幕并容纳独立滚动区域。');
+requireText(dashboardSource, "isReportSection ? 'bg-[var(--tm-page-plain-content-bg)]' : 'bg-transparent'", '成长报告子页面应铺设晴空冷灰内容底盘，避免透出旧版暖灰底色。');
 requireText(dashboardSource, 'min-h-0 flex-1 overflow-y-auto pb-safe no-scrollbar', '学生详情内容应独立滚动，避免底部抽屉挂到长页面底部。');
 requireText(dashboardSource, '<StudentDetailOverview', '学生详情首页应通过独立组件展示资料和快捷入口。');
 requireText(overviewSource, '编辑信息', '资料卡右上角应展示编辑信息入口。');
@@ -200,8 +205,10 @@ requireText(overviewBackStyle, 'width: var(--tm-size-touch)', '学生详情返�
 requireText(overviewBackStyle, 'height: var(--tm-size-touch)', '学生详情返回按钮应保持44像素触控高度。');
 requireText(dashboardSource, 'tm-gold-header-screen tm-gold-header--silk', '学生详情首页应通过浓郁晨光丝绸柔波金色头部避让模拟手机状态栏。');
 assert.match(appSource, /currentView === 'student_detail' \|\| isStudentMedalDetailView[^?]*\? 'none' : 'status-bar'/, '学生详情和奖章明细应独立管理顶部安全区。');
-requireText(dashboardSource, '<StudentTermSelector', '成长报告必须使用学期选择器。');
-requireText(termSelectorSource, '<StudentTimeRangeSelector', '学期筛选必须复用学生详情通用时间选择器。');
+requireText(growthReportSectionSource, '<StudentTermSelector', '成长报告必须使用学期选择器。');
+requireText(growthReportSectionSource, 'variant="sunlit-bar"', '成长报告学期筛选应采用晨光晴金轻盈工具行形态并呼出公共底部抽屉。');
+requireText(termSelectorSource, '<StudentTermPickerSheet', '轻盈学期工具行应复用公共「选择学期」底部抽屉。');
+requireText(termSelectorSource, '<StudentTimeRangeSelector', '学期筛选兼容模式应继续复用学生详情通用时间选择器。');
 requireText(timeRangeSelectorSource, 'h-11 w-full', '时间选择器必须满足 44px 触控高度。');
 requireText(timeRangeSelectorSource, 'bg-[var(--tm-bg-surface)]', '学生学期筛选必须使用白色表面。');
 requireText(timeRangeSelectorSource, '[box-shadow:var(--tm-shadow-control)]', '学生学期筛选必须使用统一控件轻阴影。');
@@ -236,10 +243,23 @@ for (const legacyColor of ['blue-', 'purple-', 'violet-', 'indigo-', 'cyan-', 'p
   }
 }
 for (const required of [
+  'studentDetailSubpageVariables',
   '--tm-brand-primary-soft',
   '办理离校',
 ]) {
   requireText(dashboardSource, required, `学生详情页未完整接入新设计 Token：${required}`);
+}
+requireText(growthReportSectionSource, 'report-term-porcelain.png', '成长报告期末卡片应使用晴光微瓷暖金荣誉册图标。');
+requireText(growthReportSectionSource, 'report-initial-imaging-porcelain.png', '成长报告初成像卡片应使用晴光微瓷晴空画像卡图标。');
+requireText(growthReportSectionSource, 'report-monthly-porcelain.png', '成长报告月度卡片应使用晴光微瓷青岚日历成长线图标。');
+requireText(growthReportSectionSource, 'formatGeneratedDateZh', '成长报告每张卡片应统一展示规范的中文生成时间。');
+requireText(growthReportSectionStyles, '--tm-student-detail-report-term-art-shadow', '成长报告图标投影应消费集中令牌。');
+requireText(growthReportSectionSource, '<MobileEmptyState', '成长报告空学期应复用公共缺省状态组件。');
+requireText(growthReportSectionSource, 'ASSETS.DEFAULT_STATE.WORRIED_CLIPBOARD', '成长报告空状态应使用担忧清单长颈鹿缺省图。');
+for (const forbidden of ['aria-expanded', '本月在德育方面表现优异', '阶段与专项报告', '月度成长报告', '学期报告', '月度报告']) {
+  if (growthReportSectionSource.includes(forbidden)) {
+    throw new Error(`成长报告不应再包含折叠、假摘要、冗余分组或重复徽标：${forbidden}`);
+  }
 }
 if (overviewStyles.includes("[data-history='true']") || termSelectorSource.includes('data-history')) {
   throw new Error('学生详情首页眉标与成长报告学期筛选不应再按是否本学期改变文字颜色。');
@@ -263,8 +283,12 @@ requireText(dashboardSource, '`${compactTermLabel}（本学期）`', '本学期�
 if (dashboardSource.includes('回到本学期') || dashboardSource.includes('往期 · ')) {
   throw new Error('切换往期学期时不应显示往期前缀或回到本学期快捷按钮。');
 }
-requireText(dashboardSource, 'title="选择学期"', '点击透明学期眉标应复用公共晨光晴金「选择学期」底部弹层。');
-requireText(dashboardSource, 'role="radiogroup" aria-label="选择学生成长学期"', '选择学期弹层应提供无障碍单选学期列表。');
+requireText(dashboardSource, '<StudentTermPickerSheet', '点击透明学期眉标应复用公共晨光晴金「选择学期」底部弹层。');
+requireText(termPickerSheetSource, "title = '选择学期'", '选择学期弹层应使用明确标题。');
+requireText(termPickerSheetSource, '<MobileTermWheel', '选择学期弹层应复用公共双列滚轮 MobileTermWheel（左学年 · 右上下学期）。');
+requireText(termPickerSheetSource, 'tm-gold-picker-shortcut', '选择学期弹层标题旁应提供「本学期」快捷回跳胶囊。');
+requireText(termPickerSheetSource, 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]', '选择学期弹层确认主按钮应消费晨光晴金主色与深焦糖前景色令牌。');
+requireText(termPickerSheetSource, 'onSettlingChange={setSettling}', '选择学期双列滚轮应在滚动未停稳时防止误提交。');
 if (dashboardSource.includes('切换下方奖章、报告、成长曲线与动态；资料卡资产为历史累计')) {
   throw new Error('选择学期弹层不应展示冗余提示说明文案。');
 }
@@ -304,13 +328,19 @@ requireText(timelineSource, 'data-timeline-month={group.monthKey}', '各月份�
 requireText(timelineSource, '<MobileDatePickerSheet', '点击左侧月份应复用升级后的公共日期范围滚轮选择器。');
 requireText(timelineSource, 'presets={datePickerPresets}', '学生详情动态自定义时间段应提供本周、本月、本学期等快捷选项。');
 requireText(timelineSource, 'quickResetAction={isTimeFiltered', '已限定月份或时间段时应在弹窗标题右侧提供一键回跳本学期的快捷胶囊。');
-requireText(dateRangeSheetSource, '<MobileSunlitSheetHeader', '晨光体系下的公共日期范围弹层应接入光学顶栏，避免回退经典红。');
+requireText(dateRangeSheetSource, '<MobileSunlitSheetHeader', '晨光体系下的公共日期范围弹层应接入光学顶栏，对齐 16px 纵轴并避免回退经典红。');
 requireText(dateRangePickerSource, 'rounded-[var(--tm-gold-pill-radius,999px)]', '晨光体系下的日期快捷选项应使用 999px 全圆角胶囊与实色选中态。');
 requireText(wheelPickerSource, 'bg-[var(--tm-wheel-indicator-bg,var(--tm-bg-surface-soft))]', '公共滚轮选择器应消费 --tm-wheel-indicator-bg 选中高亮条令牌。');
 requireText(wheelPickerSource, "text-[16px] leading-6 font-semibold' : 'text-[14px] leading-5 font-normal'", '滚轮选中项与未选候选应保持 16px/600 vs 14px/400 的清晰景深层级。');
+requireText(yellowThemeSource, "'--tm-gold-sheet-inline': '16px'", '全站晨光晴金弹层纵轴应与页面 16px 纵轴统一。');
+requireText(yellowThemeSource, "'--tm-gold-sheet-title-size': '16px'", '全站晨光晴金弹层标题字号应收精至 Apple HIG 16px 工具层级。');
+requireText(read('../styles/teacherMobileTokens.ts'), "'--tm-radius-sheet': '22px'", '全站底部弹层顶部圆角应收精至 22px。');
+requireText(read('../styles/teacherMobileTokens.ts'), "'--tm-date-row-height': '40px'", '全站滚轮与日期行高应收精至 40px（5 行 200px）。');
+requireText(read('../styles/teacherMobileTokens.ts'), "'--tm-sheet-action-height': '44px'", '全站弹窗底部操作按钮高度应统一收敛至 Apple 44px 触控标尺。');
+requireText(read('../components/ui/MobileConfirmSheet.tsx'), 'h-[var(--tm-sheet-action-height)]', '确认弹窗按钮应复用全站统一的 44px 底部按钮高度，不再孤立写死 52px。');
 requireText(yellowThemeSource, "'--tm-wheel-indicator-bg': sunlitNeutral[75]", '晨光体系主题应提供晴空冷灰滚轮高亮条令牌。');
 const yellowSheetBlock = yellowThemeSource.match(/export const teacherMobileYellowSheetVariables = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
-requireText(yellowSheetBlock, "'--tm-domain-accent': sunlitGold[400]", '晨光暖金弹窗令牌应提供 --tm-domain-accent，防止页签底线回退经典红。');
+requireText(yellowSheetBlock, '...sunlitGoldDomainDefaults', '晨光暖金弹窗令牌应继承 --tm-domain-accent，防止页签底线回退经典红。');
 requireText(yellowSheetBlock, "'--tm-brand-primary-foreground': sunlitGold[900]", '晨光暖金弹窗确认主按钮应采用深焦糖前景色配亮晴金实底。');
 requireText(timelineSource, 'stickyFloorHeight', '在吸顶状态下筛选动态后，应维持当前吸顶视图高度并停留在结果顶部，不应弹回完整首页。');
 requireText(timelineSource, '<span>筛选</span>', '筛选按钮文案应保持精简的“筛选”，不再重复拼接与下方标签重叠的数字。');
@@ -622,7 +652,9 @@ if (dashboardSource.includes('onViewAll')) {
   assert.equal(formatTimelineRangeLabel('2026-10-15', '2026-11-05'), '10月15日–11月5日', '同年自定义时间段应采用紧凑月日区间格式。');
   assert.equal(formatTimelineRangeLabel('2026-12-28', '2027-01-03'), '2026/12/28–2027/01/03', '跨年自定义时间段应自动补全年份。');
 }
-requireText(dashboardSource, "section === 'report' && renderReportTab()", '成长报告应在独立目录呈现。');
+requireText(dashboardSource, "section === 'report' && (", '成长报告应在独立目录呈现。');
+requireText(dashboardSource, '<StudentGrowthReportSection', '成长报告目录应拆分为高内聚独立组件。');
+requireText(appSource, 'onViewGrowthReport={() => handleViewTermReport()}', '点击月度成长报告应支持直接跳转查看报告。');
 requireText(evaluationRecordsSource, '>评价记录</h3>', '评价记录应保留完整板块。');
 requireText(dashboardSource, 'title="评价详情"', '单条评价记录详情必须使用公共底部抽屉。');
 requireText(dashboardSource, 'open={Boolean(activeEvaluationRecord)}', '评价详情抽屉应由当前选中的记录控制。');
@@ -656,6 +688,8 @@ requireText(dashboardSource, 'selectedTerm={selectedTerm}', '成长报告与采�
 requireText(dashboardSource, 'onSelectedTermChange={setSelectedTerm}', '采集记录必须能够切换共享学期。');
 assert.equal(CURRENT_STUDENT_TERM.value, '2026-fall', '学生详情当前学期必须与演示日期保持一致。');
 assert.equal(STUDENT_TERM_OPTIONS[1].value, '2025-spring', '学生详情应保留上一个学期。');
+assert.equal(STUDENT_TERM_OPTIONS.length, 7, '学生详情演示可选学期应覆盖近 4 个学年共 7 个学期，方便多学年滚轮筛选体验。');
+assert.equal(STUDENT_TERM_OPTIONS.at(-1)?.value, '2023-fall', '最早可选学期应自然落在 2023-2024学年上学期。');
 requireText(questionnaireStoreSource, 'getCompletedStudentCollectionHistory', '问卷数据层必须提供按学生查询采集历史的方法。');
 requireText(questionnaireStoreSource, "item.studentNo === studentNo && item.status === 'completed'", '学生详情只能展示已完成的学生采集记录。');
 requireText(questionnaireStoreSource, 'createdByCurrentTeacher', '学生采集历史查询必须校验任务创建权限。');

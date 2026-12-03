@@ -168,6 +168,7 @@ export interface StudentCardDisplaySettings extends EvaluationCardDisplaySetting
 export interface GroupCardDisplaySettings extends EvaluationCardDisplaySettings {
   showLevel: boolean;
   levelForm: StudentLevelForm;
+  showNetScore?: boolean;
 }
 
 export interface ClassInfo {
@@ -229,6 +230,7 @@ export interface GrowthReportItem {
   id: string;
   title: string;
   date: string;
+  generatedAt?: string;
 }
 
 export interface DetailedReportSection {

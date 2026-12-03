@@ -18,7 +18,7 @@ const COVER_SCENES: Readonly<Record<string, Readonly<Record<Student['gender'], s
 };
 
 export function getTermReportCover(student: Pick<Student, 'gender' | 'grade'>) {
-  const grade = student.grade.trim();
+  const grade = (student.grade ?? '').trim();
   const stage = /^(?:小学)?[一二12]年级$/.test(grade) ? 'primary-lower'
     : /^(?:小学)?[三四34]年级$/.test(grade) ? 'primary-middle'
       : /^(?:小学)?[五六56]年级$/.test(grade) ? 'primary-upper'

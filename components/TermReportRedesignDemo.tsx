@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import PhoneMockup from './PhoneMockup';
 import type { Student } from '../mobile-app/types';
+import type { TeacherSpaceOption } from '../mobile-app/domain/teacherSpaceAccess';
 import { ASSETS } from '../mobile-app/assets/images';
 import { teacherBrandCssVariables } from '../mobile-app/styles/teacherMobileTokens';
 import MobileBottomSheet from '../mobile-app/components/ui/MobileBottomSheet';
@@ -316,6 +317,14 @@ const ReportMedalsPage: React.FC<ReportMedalsPageProps> = ({ mode, medals, onCha
   );
 };
 
+
+const demoSpace: TeacherSpaceOption = {
+  id: 'demo-term-report-redesign',
+  title: '未来实验小学',
+  type: 'school',
+  role: 'administrator',
+  schoolType: 'primary',
+};
 
 const demoStudent: Student = {
   id: 'school-demo-li-yiyang',
@@ -748,6 +757,7 @@ const TermReportRedesignDemo: React.FC = () => {
                 <TermReportView
                   key="mobile-report"
                   student={demoStudent}
+                  currentSpace={demoSpace}
                   onBack={() => undefined}
                   additionalMobilePages={additionalMobilePages}
                   additionalA4Pages={additionalA4Pages}
@@ -772,6 +782,7 @@ const TermReportRedesignDemo: React.FC = () => {
                 <TermReportView
                   key="a4-report"
                   student={demoStudent}
+                  currentSpace={demoSpace}
                   onBack={() => undefined}
                   additionalMobilePages={additionalMobilePages}
                   additionalA4Pages={additionalA4Pages}

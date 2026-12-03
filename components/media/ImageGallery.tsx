@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff, Trash2, X } from 'lucide-react';
 
 interface GalleryProps {
   images: string[];
@@ -41,13 +41,14 @@ interface ImagePreviewProps {
   images: string[];
   initialIndex: number;
   onClose: () => void;
+  onRemove?: (index: number) => void;
   label?: string;
   topInset?: React.CSSProperties['paddingTop'];
   confirmation?: { cancelLabel: string; onConfirm: () => void };
 }
 
 /** 挂在手机容器根部，避免随记录列表滚动或被卡片裁切。 */
-export const ImagePreview: React.FC<ImagePreviewProps> = ({ images, initialIndex, onClose, label = '图片预览', topInset, portalRootId, confirmation }) => {
+export const ImagePreview: React.FC<ImagePreviewProps> = ({ images, initialIndex, onClose, onRemove, label = '图片预览', topInset, portalRootId, confirmation }) => {
   const [index, setIndex] = useState(() => Math.max(0, Math.min(initialIndex, images.length - 1)));
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +82,19 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ images, initialIndex
       {!confirmation && (
         <header className="flex shrink-0 items-center justify-between gap-3 p-3">
           <span className="px-2 text-sm tabular-nums" aria-live="polite" aria-atomic="true">{currentIndex + 1} / {images.length}</span>
-          <button ref={closeRef} type="button" onClick={onClose} className={controlClass} aria-label="关闭图片预览"><X className="h-5 w-5" /></button>
+          <div className="flex items-center gap-2">
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(currentIndex)}
+                className="flex h-11 min-w-11 items-center justify-center rounded-full bg-red-500/20 px-3 text-red-300 active:bg-red-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                aria-label={`删除${label}第 ${currentIndex + 1} 张`}
+              >
+                <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            )}
+            <button ref={closeRef} type="button" onClick={onClose} className={controlClass} aria-label="关闭图片预览"><X className="h-5 w-5" /></button>
+          </div>
         </header>
       )}
       <div className="min-h-0 flex-1 touch-pan-y overflow-hidden" onTouchStart={event => {
