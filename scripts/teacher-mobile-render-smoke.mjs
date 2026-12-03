@@ -1647,7 +1647,7 @@ for (const medals of [studentMedals, []]) {
 
 const { MOCK_BEHAVIOR_RECORDS } = await import('../mobile-app/constants');
 await renderPage('学生详情（实际积分）', () => import('../mobile-app/views/DashboardView'), {
-  student: demoStudents[0],
+  student: { ...demoStudents[0], gender: 'male' },
   currentSpace: { id: 'render-smoke-space', name: '示范学校' },
   scores: [
     { category: 'moral', label: '德育', score: 1250 },
@@ -1702,7 +1702,10 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   if (!profileToolbar || /<select\b/.test(profileToolbar)) {
     throw new Error('学生详情首页暂不展示学期切换胶囊');
   }
-  if (!plainHtml.includes('class="student-detail-profile-gender"')
+  const profileGenderBadge = plainHtml.match(/<span role="img" aria-label="男生"[^>]*><svg data-gender-icon="male"[^>]*>/)?.[0] ?? '';
+  if (!profileGenderBadge.includes('h-3.5 w-3.5')
+      || !profileGenderBadge.includes('[background-image:var(--tm-student-card-gender-male-bg)]')
+      || !profileGenderBadge.includes('h-2.5 w-2.5 text-white')
       || !plainHtml.includes('aria-label="在校，查看学籍状态操作"')
       || !/<div class="student-detail-profile-meta"><span>[^<]+<\/span><span><span class="sr-only">学号 <\/span>[^<]+<\/span>/.test(plainHtml)) {
     throw new Error('资料卡应显示头像性别、可操作的在校标签，以及分行的班级和学号');

@@ -5,6 +5,7 @@ import { ASSETS } from '../../assets/images';
 import type { Student, StudentCardDisplaySettings } from '../../types';
 import { CheckIcon, CircleIcon, PlusIcon } from '../Icons';
 import StudentPerformanceAvatar from '../student-performance/StudentPerformanceAvatar';
+import StudentGenderBadge, { getStudentGenderLabel } from './StudentGenderBadge';
 import StudentRosterNumber from './StudentRosterNumber';
 import {
   StudentPerformanceValues,
@@ -56,8 +57,8 @@ const getStudentRosterCardHeightClass = (displaySettings: StudentCardDisplaySett
   }
 
   const heightClass = hasContext
-    ? 'h-[calc(var(--tm-student-card-base-height)+18px)]'
-    : 'h-[var(--tm-student-card-base-height)]';
+    ? 'min-h-[calc(var(--tm-student-card-base-height)+18px)]'
+    : 'min-h-[var(--tm-student-card-base-height)]';
   return `${baseHeightClass} ${heightClass}`;
 };
 
@@ -96,9 +97,10 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
       : 'gap-[4px]';
   const avatarSlotSizeClass = showLevelIcons ? 'h-[58px] w-[58px]' : 'h-[50px] w-[50px]';
   const heightClass = getStudentRosterCardHeightClass(displaySettings, Boolean(contextLabel));
+  const visibleGender = displaySettings.showGender ? student.gender : undefined;
   const accessibilityDetails = [
     `${student.name}，学号${studentNo}`,
-    student.gender === 'male' ? '男生' : '女生',
+    getStudentGenderLabel(visibleGender),
     contextLabel ?? '',
     displaySettings.showLevel ? `总分（${displaySettings.levelForm === 'scoreWithBase' ? '含基础分' : '不含基础分'}）${shownTotalScore}分` : '',
     showPraise
@@ -118,7 +120,7 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
       onClick={onClick}
       aria-pressed={showSelection ? selected : undefined}
       aria-label={accessibilityDetails}
-      className={`relative flex w-full min-w-0 select-none flex-col items-center overflow-visible rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] py-[4px] text-center [box-shadow:var(--tm-shadow-card)] ${heightClass}`}
+      className={`relative flex w-full min-w-0 select-none flex-col items-center overflow-visible rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] py-[var(--tm-space-2)] text-center [box-shadow:var(--tm-shadow-card)] ${heightClass}`}
     >
       {showSelection && (
         <span className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full animate-in fade-in zoom-in duration-200 ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]' : 'bg-white'}`}>
@@ -132,7 +134,7 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
           {contextLabel}
         </span>
       )}
-      <span className={`flex min-h-0 w-full flex-1 flex-col items-center justify-center ${contentGapClass}`}>
+      <span className={`flex w-full flex-col items-center ${contentGapClass}`}>
         {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
         {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
         {displaySettings.showFullStudentNo && (
@@ -152,6 +154,11 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             level={level}
             showLevelProgress={showLevelIcons}
           />
+          <StudentGenderBadge
+            gender={visibleGender}
+            decorative
+            positionClassName={showLevelIcons ? 'bottom-1.5 right-1.5' : undefined}
+          />
         </span>
         {showPerformanceValues && (
           <StudentPerformanceValues
@@ -161,13 +168,11 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             showCriticism={showCriticism}
           />
         )}
-        <span className="flex h-[var(--tm-student-card-identity-height)] w-full shrink-0 items-center justify-center px-0.5">
-          <span className="inline-flex min-w-0 max-w-full items-center justify-center gap-0.5">
-            <StudentRosterNumber studentNo={studentNo} ariaLabel={`学号${studentNo}`} variant="student-card" className="self-center" />
-            <span className="block min-w-0 max-w-[52px] truncate text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-4 text-[var(--tm-text-primary)]">
-              {student.name}
-            </span>
+        <span className="w-full shrink-0 whitespace-normal px-1 text-center text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-[var(--tm-student-card-identity-height)] text-[var(--tm-text-primary)] [overflow-wrap:anywhere]">
+          <span className="mr-1 inline-flex align-middle">
+            <StudentRosterNumber studentNo={studentNo} ariaLabel={`学号${studentNo}`} variant="student-card" />
           </span>
+          {student.name}
         </span>
       </span>
     </button>

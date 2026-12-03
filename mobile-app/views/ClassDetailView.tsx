@@ -13,7 +13,7 @@ import MobileEmptyState from '../components/ui/MobileEmptyState';
 import MobileSearchInput from '../components/ui/MobileSearchInput';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import { MobileImageSelectionTile } from '../components/ui/MobileImageTile';
-import MobileSettingsSwitchRow from '../components/ui/MobileSettingsSwitchRow';
+import StudentIdentityDisplaySettings from '../components/student/StudentIdentityDisplaySettings';
 import CardEvaluationDisplaySettings from '../components/student-performance/CardEvaluationDisplaySettings';
 import CardLevelDisplaySettings from '../components/student-performance/CardLevelDisplaySettings';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
@@ -1319,12 +1319,9 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                             onChange={({ showLevel, levelForm }) => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, showLevel, levelForm })}
                                         />
                                     )}
-                                    <MobileSettingsSwitchRow
-                                        shape="subtle"
-                                        surface="plain"
-                                        label="显示完整学号"
-                                        checked={savedStudentCardDisplaySettings.showFullStudentNo}
-                                        onChange={showFullStudentNo => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, showFullStudentNo })}
+                                    <StudentIdentityDisplaySettings
+                                        settings={savedStudentCardDisplaySettings}
+                                        onChange={settings => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, ...settings })}
                                     />
                                     {showUnreleasedStudentCardDisplay && (
                                         <CardEvaluationDisplaySettings

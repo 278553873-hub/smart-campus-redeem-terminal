@@ -9,6 +9,7 @@ export const DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS: StudentCardDisplaySettings =
   showLevel: true,
   levelForm: 'icon',
   showFullStudentNo: false,
+  showGender: false,
   ...DEFAULT_EVALUATION_CARD_DISPLAY_SETTINGS,
 };
 
@@ -18,6 +19,7 @@ export const getStudentCardDisplaySettings = (
   showLevel: settings?.showLevel ?? DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS.showLevel,
   levelForm: settings?.levelForm ?? DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS.levelForm,
   showFullStudentNo: settings?.showFullStudentNo ?? DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS.showFullStudentNo,
+  showGender: settings?.showGender ?? DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS.showGender,
   ...getEvaluationCardDisplaySettings(settings),
 });
 

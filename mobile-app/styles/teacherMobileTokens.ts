@@ -3,6 +3,8 @@ import { questionnaireThemePalette } from '../../shared/questionnaireThemeTokens
 import { evaluationScoreSemantic } from '../../shared/evaluationScoreTokens';
 import { overlaySemantic } from '../../shared/overlayTokens';
 import {
+  classReportV2YellowVariables,
+  leaderReportSkyVariables,
   teacherMobileSunlitAccentSpotVariables,
   teacherMobileSunlitChartCategoryVariables,
   teacherMobileSunlitGoldPalette,
@@ -661,6 +663,8 @@ export const teacherBrandCssVariables = {
   '--tm-student-card-roster-font-weight-strong': '700',
   '--tm-student-roster-number-bg': teacherStudentRosterNumberSemantic.background,
   '--tm-student-roster-number-text': teacherStudentRosterNumberSemantic.text,
+  '--tm-student-card-gender-male-bg': `linear-gradient(145deg, ${leaderReportSkyVariables['--tm-leader-overview-sky-dot']}, ${leaderReportSkyVariables['--tm-domain-accent']})`,
+  '--tm-student-card-gender-female-bg': `linear-gradient(145deg, ${classReportV2YellowVariables['--tm-chart-negative']}, ${classReportV2YellowVariables['--tm-chart-negative-text']})`,
   '--tm-student-card-count-font-size': '10px',
   '--tm-student-card-identity-height': '16px',
   '--tm-student-card-roster-height': '14px',

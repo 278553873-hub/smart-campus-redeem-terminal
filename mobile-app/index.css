@@ -11,6 +11,8 @@
 
 .student-roster-grid {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-auto-rows: max-content;
+  align-items: stretch;
 }
 
 .student-compact-select-sections {

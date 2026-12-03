@@ -163,6 +163,7 @@ export interface StudentCardDisplaySettings extends EvaluationCardDisplaySetting
   showLevel: boolean;
   levelForm: StudentLevelForm;
   showFullStudentNo: boolean;
+  showGender: boolean;
 }
 
 export interface GroupCardDisplaySettings extends EvaluationCardDisplaySettings {

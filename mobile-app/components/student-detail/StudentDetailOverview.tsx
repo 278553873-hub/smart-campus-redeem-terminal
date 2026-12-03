@@ -1,9 +1,10 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Mars, Triangle, Venus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Triangle } from 'lucide-react';
 import { useGrowthCoinTerms } from '../../../components/GrowthCoinBranding';
 import { ASSETS } from '../../assets/images';
 import type { CampusCoinDetail, Student } from '../../types';
 import { formatCoinAmount } from '../../utils/coinFormat';
+import StudentGenderBadge from '../student/StudentGenderBadge';
 import './StudentDetailOverview.css';
 import StudentDetailProfileGlass, { studentDetailProfileLayout } from './StudentDetailProfileGlass';
 
@@ -50,7 +51,6 @@ export default function StudentDetailOverview({
 }: StudentDetailOverviewProps) {
     const coinTerms = useGrowthCoinTerms();
     const coinBalance = formatCoinAmount(campusCoinDetail.balance);
-    const GenderIcon = student.gender === 'male' ? Mars : Venus;
     const isLeft = student.status === 'left';
     const status = isLeft ? '离校' : '在校';
     const metrics = [
@@ -89,14 +89,7 @@ export default function StudentDetailOverview({
                                 alt=""
                                 width={60}
                             />
-                            <span
-                                className="student-detail-profile-gender"
-                                data-gender={student.gender}
-                                role="img"
-                                aria-label={student.gender === 'male' ? '男生' : '女生'}
-                            >
-                                <GenderIcon size={11} strokeWidth={2.6} aria-hidden="true" />
-                            </span>
+                            <StudentGenderBadge gender={student.gender} />
                         </div>
                         <div className="student-detail-profile-info">
                             <div className="student-detail-profile-name-row">

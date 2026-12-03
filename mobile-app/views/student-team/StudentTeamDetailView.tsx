@@ -6,7 +6,7 @@ import StudentRosterCard from '../../components/student/StudentRosterCard';
 import MobileBottomSheet from '../../components/ui/MobileBottomSheet';
 import MobileEmptyState from '../../components/ui/MobileEmptyState';
 import MobileSearchInput from '../../components/ui/MobileSearchInput';
-import MobileSettingsSwitchRow from '../../components/ui/MobileSettingsSwitchRow';
+import StudentIdentityDisplaySettings from '../../components/student/StudentIdentityDisplaySettings';
 import CardLevelDisplaySettings from '../../components/student-performance/CardLevelDisplaySettings';
 import CardEvaluationDisplaySettings from '../../components/student-performance/CardEvaluationDisplaySettings';
 import { ASSETS } from '../../assets/images';
@@ -229,12 +229,9 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
               onChange={({ showLevel, levelForm }) => setDisplaySettings(current => ({ ...current, showLevel, levelForm }))}
             />
           )}
-          <MobileSettingsSwitchRow
-            shape="subtle"
-            surface="plain"
-            label="显示完整学号"
-            checked={displaySettings.showFullStudentNo}
-            onChange={showFullStudentNo => setDisplaySettings(current => ({ ...current, showFullStudentNo }))}
+          <StudentIdentityDisplaySettings
+            settings={displaySettings}
+            onChange={settings => setDisplaySettings(current => ({ ...current, ...settings }))}
           />
           {showUnreleasedStudentCardDisplay && (
             <CardEvaluationDisplaySettings

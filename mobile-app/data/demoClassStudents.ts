@@ -12,6 +12,10 @@ export interface DemoClassStudent {
 }
 
 export const DEMO_CLASS_STUDENTS: Record<string, readonly DemoClassStudent[]> = {
+  'c_2025_1': [
+    { index: 4, name: '古力格娜·努尔特列克', gender: 'female' },
+    { index: 5, name: '吾那尔·叶尔包勒', gender: 'male' },
+  ],
   'c_2024_1': [
     { index: 0, name: '杨悠然', gender: 'female' },
     { index: 1, name: '邹艾琳', gender: 'female' },

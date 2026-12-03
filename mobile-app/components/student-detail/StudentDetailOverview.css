@@ -130,24 +130,6 @@
     object-fit: cover;
 }
 
-.student-detail-profile-gender {
-    position: absolute;
-    inset: auto 0 0 auto;
-    display: grid;
-    width: 18px;
-    height: 18px;
-    place-items: center;
-    border: 1px solid var(--tm-bg-surface);
-    border-radius: 50%;
-    background: var(--tm-student-detail-gender-male-bg, var(--tm-chart-positive-soft));
-    color: var(--tm-student-detail-gender-male-text, var(--tm-chart-positive-text-contrast));
-}
-
-.student-detail-profile-gender[data-gender="female"] {
-    background: var(--tm-student-detail-gender-female-bg, var(--tm-chart-negative-soft));
-    color: var(--tm-student-detail-gender-female-text, var(--tm-chart-negative-text-contrast));
-}
-
 .student-detail-profile-info {
     min-width: 0;
 }

@@ -17,6 +17,9 @@ const requireText = (text, message) => {
 };
 
 requireText('student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3', '学生列表应使用横向10像素、纵向12像素间距。');
+if (!/\.student-roster-grid\s*\{[^}]*grid-auto-rows:\s*max-content;[^}]*align-items:\s*stretch;/.test(mobileStyles)) {
+  throw new Error('学生网格每排应以最高卡片撑开并拉齐同排卡片。');
+}
 requireText('px-3 pb-40', '学生列表应保留12像素左右留白。');
 requireText('--tm-student-card-base-height:var(--tm-student-card-height-full)', '完整学生卡片应使用120像素高度 Token。');
 requireText('--tm-student-card-base-height:var(--tm-student-card-height-compact)', '只保留一类表现信息时应使用104像素紧凑高度 Token。');
@@ -35,14 +38,14 @@ if (source.includes('bg-[var(--tm-brand-primary-soft)] ring-2')) {
 requireText('rounded-[var(--tm-student-card-radius)]', '高密度学生花名册卡片应统一消费8像素组件圆角令牌，兼顾全学段利落观感。');
 requireText('StudentRosterNumber', '学生卡片应复用统一的班内学号组件。');
 if (!rosterNumberSource.includes("padStart(2, '0')")) throw new Error('两位班内学号应保留前导零。');
-requireText('inline-flex min-w-0 max-w-full items-center justify-center gap-0.5', '班内学号与姓名应组成完整身份组并整体居中。');
+requireText('w-full shrink-0 whitespace-normal px-1 text-center', '班内学号与姓名应保留左右留白并居中换行。');
 requireText('StudentRosterNumber studentNo={studentNo}', '班内学号应保持稳定宽度，不因姓名长度发生变化。');
 requireText('variant="student-card"', '学生卡片应使用独立的学号强化规格，避免影响其他复用场景。');
-requireText('text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-4', '手机端姓名应使用12像素字号 Token 和500字重。');
+requireText('text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-[var(--tm-student-card-identity-height)]', '手机端姓名应使用12像素字号、500字重和16像素行高 Token。');
 if (!rosterNumberSource.includes("variant === 'student-card'")) throw new Error('学号组件应提供学生卡片专用变体。');
 if (!rosterNumberSource.includes('h-[var(--tm-student-card-roster-height-strong)] w-[var(--tm-student-card-roster-width-strong)] text-[length:var(--tm-student-card-roster-font-size-strong)] [font-weight:var(--tm-student-card-roster-font-weight-strong)]')) throw new Error('学生卡片学号应使用16像素宽、14像素高、11像素字号和700字重的强化规格。');
 if (!rosterNumberSource.includes('h-[var(--tm-student-card-roster-height)] w-4 text-[length:var(--tm-student-card-roster-font-size)]')) throw new Error('非学生卡片场景应保留16像素宽、14像素高和9像素字号的默认规格。');
-requireText('self-center', '班内学号应在16像素姓名信息行内垂直居中。');
+requireText('mr-1 inline-flex align-middle', '班内学号应在姓名首行内联显示并保留间距。');
 if (!rosterNumberSource.includes('shrink-0 items-center justify-center rounded-[4px]') || !rosterNumberSource.includes('font-bold')) throw new Error('班内学号应保持稳定宽度并使用700字重。');
 if (!rosterNumberSource.includes('text-[var(--tm-student-roster-number-text)]')) throw new Error('班内学号应统一使用公共文字色 Token。');
 if (!tokenSource.includes("'--tm-student-roster-number-bg': teacherStudentRosterNumberSemantic.background")
@@ -76,7 +79,7 @@ requireText('const showCriticism = displaySettings.showEvaluation && displaySett
 requireText('showPraise={showPraise}', '学生卡片应使用总开关处理后的加分状态。');
 requireText('showCriticism={showCriticism}', '学生卡片应使用总开关处理后的扣分状态。');
 if (source.includes('valueMode')) throw new Error('可见的加分和扣分固定按分值展示，不应再传递次数或分值模式。');
-requireText('flex min-h-0 w-full flex-1 flex-col items-center justify-center ${contentGapClass}', '学生卡片内容应垂直居中并按进度环与行数保持对称间距，避免姓名偏坠底部。');
+requireText('flex w-full flex-col items-center ${contentGapClass}', '同排学生卡片内容应从顶部对齐，长姓名向下展开。');
 if (!avatarSource.includes('stroke="var(--tm-student-level-progress)"')) {
   throw new Error('头像进度环应统一使用奖励进度色。');
 }

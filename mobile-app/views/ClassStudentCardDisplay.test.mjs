@@ -12,6 +12,7 @@ const detailSource = read('./ClassDetailView.tsx');
 const groupSettingsSource = read('../components/group/GroupCardDisplaySettings.tsx');
 const groupPerformanceMetaSource = read('../components/group/GroupPerformanceMeta.tsx');
 const rosterCardSource = read('../components/student/StudentRosterCard.tsx');
+const identitySettingsSource = read('../components/student/StudentIdentityDisplaySettings.tsx');
 const evaluationSettingsSource = read('../components/student-performance/CardEvaluationDisplaySettings.tsx');
 const levelSettingsSource = read('../components/student-performance/CardLevelDisplaySettings.tsx');
 const performanceMetaSource = read('../components/student-performance/StudentPerformanceMeta.tsx');
@@ -68,7 +69,7 @@ assert.doesNotMatch(switchSource, /(?:^|\s)border(?:\s|\")/, '设置开关行不
 assert.doesNotMatch(switchSource, /focus-visible:ring/, '手机端设置开关聚焦时不应出现品牌红外环。');
 assert.match(segmentedControlSource, /insetTrack \? 'px-\[var\(--tm-selection-segment-compact-inset\)\] py-0'/, '紧凑分段控件的滑块应使用统一的四周内距。');
 assert.match(tokenSource, /--tm-selection-segment-compact-active-radius'[\s\S]*--tm-selection-segment-compact-inset/, '紧凑分段控件的滑块圆角应根据轨道圆角和内距派生。');
-assert.match(detailSource, /getStudentCardDisplaySettings\(classInfo\.studentCardDisplaySettings \?\? \{\s*showLevel: false,\s*showFullStudentNo: false,\s*showEvaluation: false,\s*\}\)/, '学生页应读取班级配置，未配置时三个开关默认关闭。');
+assert.match(detailSource, /getStudentCardDisplaySettings\(classInfo\.studentCardDisplaySettings \?\? \{\s*showLevel: false,\s*showFullStudentNo: false,\s*showEvaluation: false,\s*\}\)/, '学生页应读取并规范化班级展示配置。');
 assert.match(detailSource, /getMobileGroupCardDisplayState\(classInfo\.groupCardDisplaySettings\)/, '分组页应通过专用领域函数读取小组卡片三开关状态，未配置班级默认全关。');
 assert.doesNotMatch(detailSource, /<CardLevelDisplaySettings[\s\S]*target="group"/, '小组卡片展示弹窗不应再展示等级开关。');
 assert.doesNotMatch(detailSource, /StudentPerformanceLevelIcons|StudentPerformanceLevelScore/, '教师手机端小组卡片不应再展示等级图标或等级分值。');
@@ -114,7 +115,7 @@ assert.doesNotMatch(performanceMetaSource, /formatScore\(normalizedScore\)\}分/
 assert.match(performanceMetaSource, /formatScore\(normalizedScore\)\}/, '等级总分应直接展示数值。');
 assert.match(performanceMetaSource, /h-\[var\(--tm-student-card-level-row-height\)\]/, '等级图标与等级分值应共用同一等级行高度。');
 assert.match(tokenSource, /'--tm-student-card-level-row-height': '16px'[\s\S]*'--tm-student-card-level-score-font-size': '12px'/, '等级行高度与分值字号应由教师手机端 Token 统一管理。');
-assert.match(guidelinesSource, /学生页与分组页普通态工具栏的三点入口[\s\S]*设置按班级保存。未配置的班级默认关闭学生卡片的三个展示开关/, '教师手机端规范应记录就近入口、默认值和保存范围。');
+assert.match(guidelinesSource, /学生页与分组页普通态工具栏的三点入口[\s\S]*设置按班级保存。未配置的班级默认关闭学生卡片展示开关/, '教师手机端规范应记录就近入口、默认值和保存范围。');
 assert.match(guidelinesSource, /显示总分[\s\S]*总分[\s\S]*总分\+基础分/, '教师手机端规范应记录总分展示的三选一规则。');
 assert.match(rootAppSource, /showStudentCardDisplayPreview[\s\S]*showUnreleasedStudentCardDisplay[\s\S]*显示未上线功能/, '进入学生卡片展示弹窗时，右侧预览卡片应提供显示未上线功能开关。');
 assert.match(rootAppSource, /const \[showUnreleasedStudentCardDisplay, setShowUnreleasedStudentCardDisplay\] = useState\(false\);/, '学生卡片展示右侧预览开关默认应关闭，不显示未上线功能。');
@@ -123,7 +124,9 @@ assert.match(detailSource, /showUnreleasedStudentCardDisplay && petSettings\.ena
 assert.match(detailSource, /showUnreleasedStudentCardDisplay && \(\s*<CardLevelDisplaySettings/, '关闭未上线功能时应隐藏显示总分开关。');
 assert.match(detailSource, /showUnreleasedStudentCardDisplay && \(\s*<CardEvaluationDisplaySettings/, '关闭未上线功能时应隐藏显示表扬/待改进开关。');
 assert.match(teamDetailSource, /onStudentCardDisplayPreviewVisibilityChange\?\.\(showCardSettings\);/, '团队成员页打开学生卡片展示弹窗时也应联动右侧预览卡片。');
-assert.match(teamDetailSource, /label="显示完整学号"/, '团队成员页学生卡片展示弹窗应保留已上线的完整学号开关。');
+assert.match(identitySettingsSource, /label="显示完整学号"[\s\S]*label="显示性别"/, '两个已上线的开关应依次显示完整学号和性别。');
+assert.match(detailSource, /<StudentIdentityDisplaySettings\s+settings=\{savedStudentCardDisplaySettings\}/, '班级学生列表应接入公共学生身份展示开关。');
+assert.match(teamDetailSource, /<StudentIdentityDisplaySettings\s+settings=\{displaySettings\}/, '团队成员页应接入同一组学生身份展示开关。');
 
 assert.match(detailSource, /style=\{classDetailYellowVariables as React\.CSSProperties\}/, '班级学生列表与分组页应注入晨光晴金新令牌集合。');
 assert.match(detailSource, /sheetClassName: 'tm-gold-sheet'[\s\S]*themeVariables: classDetailYellowSheetVariables/, '班级学生列表与分组页唤起的全部弹层应注入晨光晴金弹层令牌，避免回退经典红。');
