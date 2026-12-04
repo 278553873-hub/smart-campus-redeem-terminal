@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../student/StudentAvatarImage';
 import React from 'react';
 import type { Student } from '../../types';
 import type { StudentPerformanceLevel } from '../../domain/studentPerformance';
@@ -62,7 +63,7 @@ const StudentPerformanceAvatar: React.FC<StudentPerformanceAvatarProps> = ({
 
       <div className={`absolute ${showLevelProgress ? 'inset-1' : 'inset-0'} overflow-hidden rounded-full ${student.avatar ? '' : fallbackClassName}`}>
         {student.avatar ? (
-          <img src={student.avatar} alt="" className="h-full w-full object-cover" />
+          <StudentAvatarImage src={student.avatar} alt="" className="h-full w-full object-cover" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-base font-semibold">{fallbackText}</span>
         )}

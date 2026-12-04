@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../student/StudentAvatarImage';
 import React from 'react';
 import { ChevronLeft, ChevronRight, Triangle } from 'lucide-react';
 import { useGrowthCoinTerms } from '../../../components/GrowthCoinBranding';
@@ -83,7 +84,7 @@ export default function StudentDetailOverview({
                 <div className="student-detail-profile-surface">
                     <div className="student-detail-profile-identity">
                         <div className="student-detail-profile-avatar-frame">
-                            <img
+                            <StudentAvatarImage
                                 className="student-detail-profile-avatar"
                                 src={student.avatar || (student.gender === 'male' ? ASSETS.AVATAR.GENERIC_BOY : ASSETS.AVATAR.STUDENT_GIRL_DEFAULT)}
                                 alt=""

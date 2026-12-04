@@ -6,6 +6,7 @@ import { getSystemStudentAvatarGroups } from '../assets/studentAvatarCatalog';
 import { MobileCard } from '../components/ui/MobileCard';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import { MobileImageSelectionTile } from '../components/ui/MobileImageTile';
+import StudentAvatarImage from '../components/student/StudentAvatarImage';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import { MobileEditableRow } from '../components/ui/MobileEditableRow';
 import MobileToast from '../components/ui/MobileToast';
@@ -18,20 +19,6 @@ interface StudentBasicEditViewProps {
   currentSpace: TeacherSpaceOption;
   onBack: () => void;
   onChange: (student: Student) => void | Promise<void>;
-}
-
-function StudentAvatarImage({ src, alt, backgroundColor }: { src: string; alt: string; backgroundColor?: string }) {
-  return (
-    <span className="relative block aspect-square w-full overflow-hidden rounded-full" style={{ backgroundColor }}>
-      <img
-        src={src}
-        alt={alt}
-        className={backgroundColor
-          ? 'absolute bottom-0 left-1/2 aspect-square w-[88%] -translate-x-1/2 object-cover [mask-image:linear-gradient(90deg,transparent,black_3%,black_97%,transparent),linear-gradient(180deg,transparent,black_2%)] [mask-composite:intersect]'
-          : 'absolute inset-0 h-full w-full object-cover'}
-      />
-    </span>
-  );
 }
 
 const fieldInputClass = 'mt-2 h-12 w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-4 text-sm font-medium text-[var(--tm-input-text)] outline-none transition-all placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)] disabled:cursor-not-allowed disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] disabled:opacity-100 read-only:border-[var(--tm-input-readonly-border)] read-only:bg-[var(--tm-input-readonly-bg)] read-only:text-[var(--tm-input-readonly-text)]';
@@ -404,7 +391,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                   <StudentAvatarImage
                     src={draft.avatar || (draft.gender === 'male' ? ASSETS.AVATAR.GENERIC_BOY : ASSETS.AVATAR.STUDENT_GIRL_DEFAULT)}
                     alt="学生头像"
-                    backgroundColor={currentSystemAvatar?.backgroundColor}
+                    className="aspect-square w-full rounded-full object-cover"
                   />
                 </span>
                 <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-white [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95" aria-hidden="true">
@@ -748,7 +735,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                         onClick={() => setPendingAvatar(avatar.src)}
                         className="p-1 transition-transform active:scale-95"
                       >
-                        <StudentAvatarImage src={avatar.src} alt="" backgroundColor={avatar.backgroundColor} />
+                        <StudentAvatarImage src={avatar.src} alt="" className="aspect-square w-full rounded-full object-cover" />
                       </MobileImageSelectionTile>
                     ))}
                   </div>

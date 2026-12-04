@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../mobile-app/components/student/StudentAvatarImage';
 import React from 'react';
 import { Check } from 'lucide-react';
 import type { ClassroomDisplayConfig } from '../../shared/classroomDisplay';
@@ -26,7 +27,7 @@ const ClassroomStudentSelectCard: React.FC<ClassroomStudentSelectCardProps> = ({
     <span className={`absolute right-2 top-2 flex items-center justify-center rounded-full border ${selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-transparent'}`} style={{ width: Math.max(20, Math.round(layout.nameFontSize * 1.7)), height: Math.max(20, Math.round(layout.nameFontSize * 1.7)) }} aria-hidden="true">
       <Check size={Math.max(12, Math.round(layout.nameFontSize * 0.9))} strokeWidth={3} />
     </span>
-    <img src={student.avatar} alt="" className="h-12 w-12 shrink-0 rounded-full bg-slate-100 object-cover" style={{ width: layout.avatarSize, height: layout.avatarSize }} decoding="async" />
+    <StudentAvatarImage src={student.avatar} alt="" className="h-12 w-12 shrink-0 rounded-full bg-slate-100 object-cover" style={{ width: layout.avatarSize, height: layout.avatarSize }} decoding="async" />
     <span className="flex w-full min-w-0 items-center justify-center gap-1" style={{ minHeight: Math.max(20, layout.studentNoFontSize + 4) }}>
       <ClassroomRosterBadge studentNo={student.studentNo} fontSize={layout.studentNoFontSize} lineHeight={16} variant="select" ariaHidden />
       <span className="min-w-0 truncate text-xs font-semibold leading-4 text-slate-700" style={{ fontSize: layout.nameFontSize }}>{student.name}</span>

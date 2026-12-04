@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../mobile-app/components/student/StudentAvatarImage';
 import React from 'react';
 import type {
   StudentPerformanceLevel,
@@ -93,7 +94,7 @@ export const ClassroomStudentAvatar: React.FC<ClassroomStudentAvatarProps> = ({
           />
         </svg>
       )}
-      <img
+      <StudentAvatarImage
         src={avatar}
         alt=""
         className="absolute rounded-full object-cover"

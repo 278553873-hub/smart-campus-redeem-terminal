@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../components/student/StudentAvatarImage';
 import React, { useState } from 'react';
 import { Check, ChevronLeft, Edit3 } from 'lucide-react';
 import { PasswordRevealButton } from '../../components/ui/PasswordRevealButton';
@@ -79,7 +80,7 @@ const BankPasswordView: React.FC<BankPasswordViewProps> = ({ classInfo, currentS
           {filteredStudents.map(student => (
             <article key={student.id} className="rounded-[var(--tm-radius-card-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] py-[var(--tm-space-2)] [box-shadow:var(--tm-shadow-control)]">
               <div className="flex min-h-[var(--tm-size-touch)] items-center gap-[var(--tm-space-3)]">
-                {student.avatar ? <img src={student.avatar} alt="" className="h-10 w-10 shrink-0 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tm-brand-primary-soft)] font-semibold text-[var(--tm-brand-primary)]">{student.name.slice(0, 1)}</span>}
+                {student.avatar ? <StudentAvatarImage src={student.avatar} alt="" className="h-10 w-10 shrink-0 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" /> : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tm-brand-primary-soft)] font-semibold text-[var(--tm-brand-primary)]">{student.name.slice(0, 1)}</span>}
                 <div className="min-w-0 flex-1"><strong className="block truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{student.name}</strong><small className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-tertiary)]">{student.studentNo ?? student.id}</small></div>
 
                 {editingId === student.id ? (

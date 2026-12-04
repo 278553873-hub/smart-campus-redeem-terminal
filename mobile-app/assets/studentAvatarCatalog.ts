@@ -131,6 +131,10 @@ const systemAvatarBackgrounds: Partial<Record<string, string>> = {
   [primary_boy_curl2]: '#C2F168',
 };
 
+export function getSystemStudentAvatarBackground(src?: string): string | undefined {
+  return src ? systemAvatarBackgrounds[src] : undefined;
+}
+
 export function getStudentAvatarStage(gradeLevel?: string): AvatarStage {
   const grade = gradeLevel?.normalize('NFKC').replace(/\s/g, '') ?? '';
   if (/(?:幼儿园|托班|[小中大]班|学前班)/.test(grade)) return 'kindergarten';
@@ -143,15 +147,11 @@ export function getSystemStudentAvatarGroups(gender: Gender, gradeLevel?: string
   return hairGroups[gender].map(({ id, label, optionLabels }, groupIndex) => ({
     id,
     label,
-    avatars: optionLabels.map((optionLabel, index) => {
-      const src = imagesByStage[stage][gender][groupIndex][index];
-      return {
-        id: `${stage}-${gender}-${id}-${index + 1}`,
-        label: optionLabel,
-        src,
-        backgroundColor: systemAvatarBackgrounds[src],
-      };
-    }),
+    avatars: optionLabels.map((optionLabel, index) => ({
+      id: `${stage}-${gender}-${id}-${index + 1}`,
+      label: optionLabel,
+      src: imagesByStage[stage][gender][groupIndex][index],
+    })),
   }));
 }
 

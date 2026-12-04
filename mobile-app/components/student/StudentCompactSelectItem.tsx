@@ -1,3 +1,4 @@
+import StudentAvatarImage from './StudentAvatarImage';
 import React from 'react';
 import { ASSETS } from '../../assets/images';
 import type { Student } from '../../types';
@@ -37,7 +38,7 @@ const StudentCompactSelectItem: React.FC<StudentCompactSelectItemProps> = ({
     >
       {!disabled && <MobileSelectionIndicator selected={selected} className="absolute -right-1 -top-1 z-20 animate-in fade-in zoom-in duration-200" />}
       <span className="relative h-12 w-12 shrink-0">
-        <img src={avatar} alt="" className="h-full w-full rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" decoding="async" />
+        <StudentAvatarImage src={avatar} alt="" className="h-full w-full rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" decoding="async" />
       </span>
       <span className="flex h-4 w-full min-w-0 items-center justify-center gap-0.5">
         {showRosterNumber && <StudentRosterNumber studentNo={studentNo} ariaHidden variant="student-card" />}

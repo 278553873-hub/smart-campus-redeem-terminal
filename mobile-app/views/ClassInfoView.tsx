@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../components/student/StudentAvatarImage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -167,7 +168,7 @@ const TeacherAvatar: React.FC<{ teacher: ClassTeacherItem }> = ({ teacher }) => 
 );
 
 const StudentAvatar: React.FC<{ student: Student }> = ({ student }) => student.avatar ? (
-  <img src={student.avatar} alt="" className="h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 rounded-full object-cover" />
+  <StudentAvatarImage src={student.avatar} alt="" className="h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 rounded-full object-cover" />
 ) : (
   <div className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">
     {student.name.slice(0, 1)}

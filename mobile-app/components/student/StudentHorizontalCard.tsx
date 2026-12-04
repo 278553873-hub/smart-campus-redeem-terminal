@@ -1,3 +1,4 @@
+import StudentAvatarImage from './StudentAvatarImage';
 import React from 'react';
 import { UserRound } from 'lucide-react';
 import type { Student } from '../../types';
@@ -17,7 +18,7 @@ const StudentHorizontalCard: React.FC<StudentHorizontalCardProps> = ({ student, 
   <article style={shape === 'subtle' ? { borderRadius: 'var(--tm-radius-card-compact)' } : undefined} className="rounded-[var(--tm-radius-card)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] py-[var(--tm-space-2)] [box-shadow:var(--tm-shadow-control)]">
     <div className="flex min-h-[var(--tm-size-touch)] items-center gap-[var(--tm-space-3)]">
       {avatarSrc
-        ? <img src={avatarSrc} alt="" className="h-10 w-10 shrink-0 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" />
+        ? <StudentAvatarImage src={avatarSrc} alt="" className="h-10 w-10 shrink-0 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" />
         : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-disabled)]" aria-hidden="true"><UserRound className="h-5 w-5" /></span>}
       <div className="min-w-0 flex-1">
         <strong className="block truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{student.name}</strong>

@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../components/student/StudentAvatarImage';
 import { GrowthCoinIcon, useGrowthCoinTerms } from '../../../components/GrowthCoinBranding';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, Gift, History, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -525,7 +526,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
                     ? <Check className="h-3 w-3 text-white" strokeWidth={3} />
                     : <CircleIcon className="h-[18px] w-[18px] fill-white text-[var(--tm-border-subtle)]" />}
                 </span>
-                <img src={student.avatar} alt="" className="h-11 w-11 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" />
+                <StudentAvatarImage src={student.avatar} alt="" className="h-11 w-11 rounded-full bg-[var(--tm-bg-surface-muted)] object-cover" />
                 <span className="mt-1.5 flex h-[var(--tm-student-card-identity-height)] w-full shrink-0 items-center justify-center px-0.5">
                   <span className="inline-flex min-w-0 max-w-full items-center justify-center gap-0.5">
                     <StudentRosterNumber studentNo={studentNo} ariaLabel={`学号${studentNo}`} variant="student-card" className="self-center" />

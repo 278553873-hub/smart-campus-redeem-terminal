@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../components/student/StudentAvatarImage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import type { ClassInfo, SchoolStudentTeam, Student, StudentTeamAvatarColorKey, StudentTeamAvatarKey, StudentTeamLabel } from '../../types';
@@ -269,7 +270,7 @@ const StudentTeamEditorView: React.FC<StudentTeamEditorViewProps> = ({
           const student = getStudentLabelById(id);
           return (
             <div key={id} className="flex min-h-[72px] items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-3 py-2 [box-shadow:var(--tm-shadow-card-ambient)]">
-              <img src={student?.avatar || ASSETS.AVATAR.GENERIC_BOY} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+              <StudentAvatarImage src={student?.avatar || ASSETS.AVATAR.GENERIC_BOY} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
               <div className="min-w-0 flex-1">
                 <span className="block truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{student?.name ?? '学生'}</span>
                 <span className="mt-0.5 block truncate text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-tertiary)]">{student?.classLabel}</span>

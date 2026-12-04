@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../components/student/StudentAvatarImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ImagePlus, Plus } from 'lucide-react';
 import type { ClassInfo, Student } from '../types';
@@ -269,7 +270,7 @@ const MedalIssuanceView: React.FC<MedalIssuanceViewProps> = ({ classInfo, studen
             <div className="mt-[var(--tm-space-3)] grid grid-cols-3 gap-[var(--tm-space-3)]" role="list" aria-label="待发放学生">
               {selectedStudents.map(student => (
                 <div key={student.id} role="listitem" className="flex min-w-0 flex-col items-center gap-[var(--tm-space-1)] text-center">
-                  <img
+                  <StudentAvatarImage
                     src={student.avatar || (student.gender === 'female' ? ASSETS.AVATAR.GENERIC_GIRL : ASSETS.AVATAR.GENERIC_BOY)}
                     alt=""
                     decoding="async"

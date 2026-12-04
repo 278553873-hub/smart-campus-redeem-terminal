@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../components/student/StudentAvatarImage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Check,
@@ -1129,7 +1130,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                     )}
                     {leftStudents.map(student => (
                         <div key={student.id} className="flex items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)]">
-                            <img src={student.avatar} alt={`${student.name}头像`} className="h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 rounded-full bg-[var(--tm-bg-surface)] object-cover" />
+                            <StudentAvatarImage src={student.avatar} alt={`${student.name}头像`} className="h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 rounded-full bg-[var(--tm-bg-surface)] object-cover" />
                             <div className="min-w-0 flex-1">
                                 <div className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{student.name}</div>
                                 <div className="mt-[var(--tm-space-1)] truncate text-[length:var(--tm-font-size-meta)] font-medium tabular-nums text-[var(--tm-text-tertiary)]">{student.studentNo || student.id} · {leftStudentClass ? getTeacherClassDisplayName(leftStudentClass, currentSpace) : student.class}</div>

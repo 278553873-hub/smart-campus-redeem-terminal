@@ -1,3 +1,4 @@
+import StudentAvatarImage from '../../mobile-app/components/student/StudentAvatarImage';
 import './classroomControls.css';
 import React from 'react';
 import { Modal } from '@arco-design/web-react';
@@ -65,7 +66,7 @@ export function StudentPetEvaluationContent({ student, praiseScore, petGrowth, e
         <aside className="student-pet-evaluation-profile" aria-label={`${student.name}的成长伙伴`}>
           <div className="flex shrink-0 items-center gap-3">
             {student.avatar ? (
-              <img src={student.avatar} alt={`${student.name}头像`} className="shrink-0 rounded-full object-cover ring-2 ring-white" style={{ width: identityAvatarSize, height: identityAvatarSize }} />
+              <StudentAvatarImage src={student.avatar} alt={`${student.name}头像`} className="shrink-0 rounded-full object-cover ring-2 ring-white" style={{ width: identityAvatarSize, height: identityAvatarSize }} />
             ) : (
               <span aria-hidden="true" className="flex shrink-0 items-center justify-center rounded-full bg-white font-medium text-slate-600" style={{ width: identityAvatarSize, height: identityAvatarSize }}>{student.name.slice(0, 1)}</span>
             )}

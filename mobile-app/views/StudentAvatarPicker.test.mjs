@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   }],
 });
 const {
-  createClassStudentAvatarPicker, getSystemStudentAvatarGroups, getStudentAvatarStage,
+  createClassStudentAvatarPicker, getSystemStudentAvatarGroups, getStudentAvatarStage, getSystemStudentAvatarBackground,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
 const groupLabels = {
@@ -65,7 +65,16 @@ assert.match(editSource, /<section[^>]*className=\"col-span-2[^\"]*\"[^>]*aria-l
 assert.match(editSource, /<h3[^>]*>\{group\.label\}<\/h3>/);
 assert.match(editSource, /grid grid-cols-2 gap-x-3\">\s*\{group\.avatars\.map\(avatar =>/);
 assert.ok(getSystemStudentAvatarGroups('male', '一年级').flatMap(group => group.avatars)
-  .every(avatar => /^#[\da-f]{6}$/i.test(avatar.backgroundColor)), '小学男生头像应有匹配图面留空的同色底');
+  .every(avatar => /^#[\da-f]{6}$/i.test(getSystemStudentAvatarBackground(avatar.src))), '小学男生头像应有匹配图面留空的同色底');
+assert.equal(getSystemStudentAvatarBackground('/uploads/student/photo.jpg'), undefined);
+for (const page of [
+  'mobile-app/components/student-performance/StudentPerformanceAvatar.tsx',
+  'mobile-app/components/student/StudentCompactSelectItem.tsx',
+  'mobile-app/components/student/StudentHorizontalCard.tsx',
+  'components/student-performance/ClassroomStudentPerformance.tsx',
+]) {
+  assert.match(fs.readFileSync(page, 'utf8'), /<StudentAvatarImage\b/, `${page} 应复用学生头像的留白处理`);
+}
 for (const text of ['MobileBottomSheet', 'MobileImageSelectionTile', '系统头像', '上传头像', '使用此头像', '拍照', '从相册选择']) {
   assert.ok(editSource.includes(text), '缺少头像更换能力 ' + text);
 }
