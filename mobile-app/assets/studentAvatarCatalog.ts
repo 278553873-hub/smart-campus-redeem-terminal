@@ -129,6 +129,14 @@ const systemAvatarBackgrounds: Partial<Record<string, string>> = {
   [primary_boy_side2]: '#8BB0FE',
   [primary_boy_curl1]: '#CFC4FD',
   [primary_boy_curl2]: '#C2F168',
+  [primary_girl_short1]: '#74F0C9',
+  [primary_girl_short2]: '#6DDAFD',
+  [primary_girl_ponytail1]: '#FFABB1',
+  [primary_girl_ponytail2]: '#BEF368',
+  [primary_girl_loose1]: '#FFE554',
+  [primary_girl_loose2]: '#CBBBFC',
+  [primary_girl_braid1]: '#FFAC5F',
+  [primary_girl_braid2]: '#8FB4FE',
 };
 
 export function getSystemStudentAvatarBackground(src?: string): string | undefined {

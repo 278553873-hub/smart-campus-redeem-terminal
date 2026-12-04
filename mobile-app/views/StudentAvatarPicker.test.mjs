@@ -64,8 +64,12 @@ assert.match(editSource, /systemAvatarGroups\.map\(group =>/);
 assert.match(editSource, /<section[^>]*className=\"col-span-2[^\"]*\"[^>]*aria-labelledby=/);
 assert.match(editSource, /<h3[^>]*>\{group\.label\}<\/h3>/);
 assert.match(editSource, /grid grid-cols-2 gap-x-3\">\s*\{group\.avatars\.map\(avatar =>/);
-assert.ok(getSystemStudentAvatarGroups('male', '一年级').flatMap(group => group.avatars)
-  .every(avatar => /^#[\da-f]{6}$/i.test(getSystemStudentAvatarBackground(avatar.src))), '小学男生头像应有匹配图面留空的同色底');
+for (const gender of ['male', 'female']) {
+  const backgrounds = getSystemStudentAvatarGroups(gender, '一年级')
+    .flatMap(group => group.avatars.map(avatar => getSystemStudentAvatarBackground(avatar.src)));
+  assert.ok(backgrounds.every(background => /^#[\da-f]{6}$/i.test(background)), '小学头像应有匹配图面留空的同色底');
+  assert.equal(new Set(backgrounds).size, 8, '同一组小学头像使用8种不同的底色');
+}
 assert.equal(getSystemStudentAvatarBackground('/uploads/student/photo.jpg'), undefined);
 for (const page of [
   'mobile-app/components/student-performance/StudentPerformanceAvatar.tsx',
