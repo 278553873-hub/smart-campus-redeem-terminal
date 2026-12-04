@@ -4,11 +4,11 @@ import { getGrowthCoinMode, getScoreCoinRuleSummary } from '../shared/growthCoin
 import { Student, ScoreItem, SubjectGrade, GrowthReportItem, DetailedReportSection, ClassInfo, CampusCoinDetail, type CoinIssuanceConfig } from './types';
 import { getClassBudgetTotal, isCoinIssuanceEligible, normalizeMinimumEvaluationCount } from './domain/campusCoinIssuance';
 import { ASSETS } from './assets/images';
-import { getSystemStudentAvatar } from './assets/studentAvatarCatalog';
+import { createClassStudentAvatarPicker } from './assets/studentAvatarCatalog';
 import { FIRST_GRADE_CHINESE_GENERATED_REPORT } from './data/firstGradeChineseTermReport';
 import { STUDENT_TEAM_EXACT_SEARCH_DEMO } from './data/studentTeamDemo';
 import { getDemoClassStudent } from './data/demoClassStudents';
-import { getMockClassSeed, getMockStudentNameAt } from './data/studentNamePool';
+import { getMockStudentNameAt } from './data/studentNamePool';
 
 const GENERATE_MOCK_CLASSES = (): ClassInfo[] => {
   const grades = [
@@ -50,7 +50,7 @@ export const GET_MOCK_STUDENTS_FOR_CLASS = (classId: string): Student[] => {
   const count = cls.studentCount;
 
   const classNumber = cls.id.split('_')[2] || '1';
-  const seed = getMockClassSeed(classId);
+  const pickAvatar = createClassStudentAvatarPicker(classId, cls.gradeLevel);
 
   return Array.from({ length: count }).map((_, i) => {
     const demoStudent = getDemoClassStudent(classId, i);
@@ -77,7 +77,7 @@ export const GET_MOCK_STUDENTS_FOR_CLASS = (classId: string): Student[] => {
       gender,
       grade: cls.gradeLevel,
       class: cls.name,
-      avatar: getSystemStudentAvatar(gender, seed * 31 + i * 17),
+      avatar: pickAvatar(gender),
     };
   });
 };

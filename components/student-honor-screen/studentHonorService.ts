@@ -3,7 +3,7 @@ import { CURRENT_PRINCIPAL_TERM } from '../../mobile-app/data/principalTermRepor
 import { TEACHER_SPACE_OPTIONS } from '../../mobile-app/data/teacherSpaces';
 import { createDemoStudentLevelEvaluationRecords, getStudentLevelNetScore } from '../../mobile-app/domain/studentPerformance';
 import { getMockClassSeed, getMockStudentNameAt } from '../../mobile-app/data/studentNamePool';
-import { getSystemStudentAvatar } from '../../mobile-app/assets/studentAvatarCatalog';
+import { createClassStudentAvatarPicker } from '../../mobile-app/assets/studentAvatarCatalog';
 import type { HonorSnapshot, HonorStage } from './studentHonorModel';
 
 const HONOR_DEMO_BASE_SCORE = 6 * 60; // 6 个一级指标，每项基础分 60 分。
@@ -49,10 +49,11 @@ export async function loadStudentHonor(): Promise<HonorSnapshot> {
       grades.set(gradeId, { id: gradeId, name: gradeName, total: 120 });
       for (let classNumber = 1; classNumber <= 3; classNumber++) {
         const classId = `${gradeId}-${classNumber}`;
+        const pickAvatar = createClassStudentAvatarPicker(classId, gradeName);
         for (let serial = 0; serial < 40; serial++) {
           const id = `${classId}-student-${serial + 1}`;
           const { n: displayName, g: gender } = getMockStudentNameAt(classId, serial);
-          const avatar = getSystemStudentAvatar(gender, getMockClassSeed(classId) * 31 + serial * 17);
+          const avatar = pickAvatar(gender);
           studentScores.push({
             student: { id, displayName, avatar, gradeId, gradeName, classId, className: `${classNumber}班` },
             total: getHonorDemoScore({ id, studentNo: String(serial + 1) }, classId),

@@ -156,6 +156,7 @@ import {
     MOCK_BEHAVIOR_RECORDS,
 } from './constants';
 import { ClassInfo, Student, TeacherDepartment, TeacherProfile, type CoinIssuanceConfig, type GroupCardDisplaySettings, type SchoolStudentTeam, type StudentCardDisplaySettings, type StudentTeamLabel } from './types';
+import { createClassStudentAvatarPicker } from './assets/studentAvatarCatalog';
 import { applyVendingCorrection, getVendingCorrectionBalanceChange, getVendingCorrectionPreview, getVendingExchangeCoinFlows, normalizeCoinBalance, type VendingExchangeActions, type VendingExchangeRecord } from './domain/vendingExchange';
 import {
     QUESTIONNAIRE_STORE_EVENT,
@@ -1242,7 +1243,7 @@ const App: React.FC<MobileAppProps> = ({
     // 订阅共享人脸库：老师录入人脸后，所有展示学生头像的页面一起刷新。
     useStudentFaceLibrary();
 
-    const getMergedStudentsForClass = (classId: string) => {
+    const getMergedStudentsForClass = (classId: string, showRecordedFaces = true) => {
         const sourceClassInfo = MOCK_CLASSES.find(classInfo => classInfo.id === classId);
         const currentClassInfo = classes.find(classInfo => classInfo.id === classId) ?? sourceClassInfo;
         const importedRoster = getCurrentRosterVersions(homeworkRosterVersions)
@@ -1261,7 +1262,6 @@ const App: React.FC<MobileAppProps> = ({
         const sourceStudentIds = new Set(sourceStudents.map(student => student.id));
         const addedStudents = (studentAdditionsByClassId[classId] ?? [])
             .filter(student => !sourceStudentIds.has(student.id));
-        // 演示规则：班级首次取用时预置人脸库，并把已录入的采集照合并到学生头像上。
         const mergedStudents = [...sourceStudents, ...addedStudents].map(student => {
             const mergedStudent = studentOverrides[student.id] ?? student;
             if (!sourceClassInfo || !currentClassInfo || mergedStudent.class !== sourceClassInfo.name) return mergedStudent;
@@ -1271,8 +1271,14 @@ const App: React.FC<MobileAppProps> = ({
                 grade: currentClassInfo.gradeLevel,
             };
         });
+        const pickAvatar = createClassStudentAvatarPicker(
+            classId, currentClassInfo?.gradeLevel ?? importedRoster?.className, mergedStudents,
+        );
+        const studentsWithAvatars = mergedStudents.map(student => student.avatar
+            ? student : { ...student, avatar: pickAvatar(student.gender) });
+        // 只用原名册预置演示人脸，避免新分配的头像被当成已录入人脸。
         seedClassFaceLibrary(classId, mergedStudents);
-        return applyFaceAvatars(mergedStudents);
+        return showRecordedFaces ? applyFaceAvatars(studentsWithAvatars) : studentsWithAvatars;
     };
 
     const coinLedgerToday = useMemo(() => new Date(), []);
@@ -1673,7 +1679,8 @@ const App: React.FC<MobileAppProps> = ({
     const handleAddStudents = (drafts: AddStudentDraft[]) => {
         const classInfo = classes.find(item => item.id === selectedClassId);
         if (!classInfo || drafts.length === 0) return;
-        const existingStudentCount = getMergedStudentsForClass(selectedClassId).length;
+        const existingStudents = getMergedStudentsForClass(selectedClassId, false);
+        const pickAvatar = createClassStudentAvatarPicker(selectedClassId, classInfo.gradeLevel, existingStudents);
         const createdAt = Date.now();
         const addedStudents = drafts.map((draft, index): Student => ({
             id: `student-added-${selectedClassId}-${createdAt}-${index + 1}`,
@@ -1682,6 +1689,7 @@ const App: React.FC<MobileAppProps> = ({
             gender: draft.gender,
             grade: classInfo.gradeLevel,
             class: classInfo.name,
+            avatar: pickAvatar(draft.gender),
             status: 'active',
         }));
 
@@ -1693,7 +1701,7 @@ const App: React.FC<MobileAppProps> = ({
             ...current,
             [selectedClassId]: {
                 ...(current[selectedClassId] ?? classInfo),
-                studentCount: existingStudentCount + addedStudents.length,
+                studentCount: existingStudents.length + addedStudents.length,
             },
         }));
         goBack();

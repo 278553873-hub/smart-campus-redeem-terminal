@@ -41,7 +41,8 @@ try {
         for (const row of board.rows) {
           const index = Number(row.student.id.match(/-student-(\d+)$/)[1]) - 1;
           const gender = getMockStudentNameAt(row.student.classId, index).g;
-          assert.equal(getHonorStudentAvatar(row.student), getSystemStudentAvatar(gender, getMockClassSeed(row.student.classId) * 31 + index * 17), '复用教师端同一学生头像');
+          const expected = getSystemStudentAvatar(gender, getMockClassSeed(row.student.classId) * 31 + index * 17, row.student.gradeName);
+          assert.ok(getHonorStudentAvatar(row.student) === expected, '按学生年级复用教师端头像库');
         }
       }
       assert.equal(getHonorStudentAvatar({ ...dataset.students[0], avatar: '/school/student-photo.jpg' }), '/school/student-photo.jpg');

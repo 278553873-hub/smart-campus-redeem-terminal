@@ -8,5 +8,5 @@ export function getHonorStudentAvatar(student: GrowthStudent & { avatar?: string
   const classId = student.classId ?? student.id;
   const index = Math.max(0, Number(student.id.match(/-student-(\d+)$/)?.[1] ?? 1) - 1);
   const gender = student.gender ?? getMockStudentNameAt(classId, index).g;
-  return getSystemStudentAvatar(gender, getMockClassSeed(classId) * 31 + index * 17);
+  return getSystemStudentAvatar(gender, getMockClassSeed(classId) * 31 + index * 17, student.gradeName);
 }

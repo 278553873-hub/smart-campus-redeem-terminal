@@ -1,172 +1,200 @@
-import studentGirl01 from './resources/student-avatars/girls/girl-01-ponytail-01-high-yellow-tie.jpg';
-import studentGirl02 from './resources/student-avatars/girls/girl-02-twin-ponytail-01-blue-ties.jpg';
-import studentGirl03 from './resources/student-avatars/girls/girl-04-short-01-bob-red-clip.jpg';
-import studentGirl04 from './resources/student-avatars/girls/girl-03-bun-02-double-pink-ties.jpg';
-import studentGirl05 from './resources/student-avatars/girls/girl-05-long-01-straight-yellow-headband.jpg';
-import studentGirl06 from './resources/student-avatars/girls/girl-03-bun-01-high-teal-headband.jpg';
-import studentGirl07 from './resources/student-avatars/girls/girl-01-ponytail-02-side-purple-bow.jpg';
-import studentGirl08 from './resources/student-avatars/girls/girl-04-short-02-ear-length-dual-clips.jpg';
-import studentGirl09 from './resources/student-avatars/girls/girl-05-long-02-medium-green-headband.jpg';
-import studentGirl10 from './resources/student-avatars/girls/girl-02-twin-ponytail-02-high-white-ties.jpg';
-import studentGirl11 from './resources/student-avatars/girls/girl-06-braid-01-twin-green-ties.jpg';
-import studentGirl12 from './resources/student-avatars/girls/girl-01-ponytail-03-half-up-red-bow.jpg';
-import studentGirl13 from './resources/student-avatars/girls/girl-04-short-03-ear-length-star-clip.jpg';
-import studentGirl14 from './resources/student-avatars/girls/girl-03-bun-03-braided-double.jpg';
-import studentGirl15 from './resources/student-avatars/girls/girl-01-ponytail-04-low-orange-tie.jpg';
-import studentGirl16 from './resources/student-avatars/girls/girl-05-long-03-center-part-blue-headband.jpg';
-import studentGirl17 from './resources/student-avatars/girls/girl-06-braid-02-side-daisy-clip.jpg';
-import studentGirl18 from './resources/student-avatars/girls/girl-02-twin-ponytail-03-low-red-ties.jpg';
-import studentGirl19 from './resources/student-avatars/girls/girl-05-long-04-wavy-medium-purple-headband.jpg';
-import studentGirl20 from './resources/student-avatars/girls/girl-04-short-04-straight-cross-clips.jpg';
-import studentBoy01 from './resources/student-avatars/boys/boy-01-very-short-01-round-buzz-cut.jpg';
-import studentBoy02 from './resources/student-avatars/boys/boy-01-very-short-02-textured-buzz-cut.jpg';
-import studentBoy03 from './resources/student-avatars/boys/boy-01-very-short-03-fade-buzz-cut.jpg';
-import studentBoy04 from './resources/student-avatars/boys/boy-02-textured-short-01-natural.jpg';
-import studentBoy05 from './resources/student-avatars/boys/boy-02-textured-short-02-upward.jpg';
-import studentBoy06 from './resources/student-avatars/boys/boy-02-textured-short-03-messy.jpg';
-import studentBoy07 from './resources/student-avatars/boys/boy-02-textured-short-04-spiky.jpg';
-import studentBoy08 from './resources/student-avatars/boys/boy-02-textured-short-05-side-fringe.jpg';
-import studentBoy09 from './resources/student-avatars/boys/boy-03-side-part-01-brown.jpg';
-import studentBoy10 from './resources/student-avatars/boys/boy-03-side-part-02-classic-left.jpg';
-import studentBoy11 from './resources/student-avatars/boys/boy-03-side-part-03-black-right.jpg';
-import studentBoy12 from './resources/student-avatars/boys/boy-03-side-part-04-comma-fringe.jpg';
-import studentBoy13 from './resources/student-avatars/boys/boy-03-side-part-05-smooth-swept.jpg';
-import studentBoy14 from './resources/student-avatars/boys/boy-04-fringe-01-bowl-cut-straight.jpg';
-import studentBoy15 from './resources/student-avatars/boys/boy-04-fringe-02-mushroom-cut-curved.jpg';
-import studentBoy16 from './resources/student-avatars/boys/boy-04-fringe-03-center-part-curtain.jpg';
-import studentBoy17 from './resources/student-avatars/boys/boy-04-fringe-04-french-crop-short.jpg';
-import studentBoy18 from './resources/student-avatars/boys/boy-05-curly-01-black-natural.jpg';
-import studentBoy19 from './resources/student-avatars/boys/boy-05-curly-02-brown-wavy.jpg';
-import studentBoy20 from './resources/student-avatars/boys/boy-05-curly-03-black-tight.jpg';
+import kindergarten_boy_buzz1 from './resources/student-avatars/boys/boy-01-very-short-01-round-buzz-cut.jpg';
+import kindergarten_boy_buzz2 from './resources/student-avatars/boys/boy-01-very-short-02-textured-buzz-cut.jpg';
+import kindergarten_boy_texture1 from './resources/student-avatars/boys/boy-02-textured-short-01-natural.jpg';
+import kindergarten_boy_texture2 from './resources/student-avatars/boys/boy-02-textured-short-05-side-fringe.jpg';
+import kindergarten_boy_side1 from './resources/student-avatars/boys/boy-03-side-part-05-smooth-swept.jpg';
+import kindergarten_boy_side2 from './resources/student-avatars/boys/boy-03-side-part-02-classic-left.jpg';
+import kindergarten_boy_curl1 from './resources/student-avatars/boys/boy-05-curly-03-black-tight.jpg';
+import kindergarten_boy_curl2 from './resources/student-avatars/boys/boy-05-curly-01-black-natural.jpg';
+import kindergarten_girl_short1 from './resources/student-avatars/girls/girl-04-short-02-ear-length-dual-clips.jpg';
+import kindergarten_girl_short2 from './resources/student-avatars/girls/girl-04-short-01-bob-red-clip.jpg';
+import kindergarten_girl_ponytail1 from './resources/student-avatars/girls/girl-01-ponytail-01-high-yellow-tie.jpg';
+import kindergarten_girl_ponytail2 from './resources/student-avatars/girls/girl-01-ponytail-04-low-orange-tie.jpg';
+import kindergarten_girl_loose1 from './resources/student-avatars/girls/girl-05-long-02-medium-green-headband.jpg';
+import kindergarten_girl_loose2 from './resources/student-avatars/girls/girl-05-long-04-wavy-medium-purple-headband.jpg';
+import kindergarten_girl_braid1 from './resources/student-avatars/girls/girl-06-braid-02-side-daisy-clip.jpg';
+import kindergarten_girl_braid2 from './resources/student-avatars/girls/girl-06-braid-01-twin-green-ties.jpg';
+import primary_boy_buzz1 from './resources/student-avatars/primary/boy-buzz-1.jpg';
+import primary_boy_buzz2 from './resources/student-avatars/primary/boy-buzz-2.jpg';
+import primary_boy_texture1 from './resources/student-avatars/primary/boy-texture-1.jpg';
+import primary_boy_texture2 from './resources/student-avatars/primary/boy-texture-2.jpg';
+import primary_boy_side1 from './resources/student-avatars/primary/boy-side-1.jpg';
+import primary_boy_side2 from './resources/student-avatars/primary/boy-side-2.jpg';
+import primary_boy_curl1 from './resources/student-avatars/primary/boy-curl-1.jpg';
+import primary_boy_curl2 from './resources/student-avatars/primary/boy-curl-2.jpg';
+import primary_girl_short1 from './resources/student-avatars/primary/girl-short-1.jpg';
+import primary_girl_short2 from './resources/student-avatars/primary/girl-short-2.jpg';
+import primary_girl_ponytail1 from './resources/student-avatars/primary/girl-ponytail-1.jpg';
+import primary_girl_ponytail2 from './resources/student-avatars/primary/girl-ponytail-2.jpg';
+import primary_girl_loose1 from './resources/student-avatars/primary/girl-loose-1.jpg';
+import primary_girl_loose2 from './resources/student-avatars/primary/girl-loose-2.jpg';
+import primary_girl_braid1 from './resources/student-avatars/primary/girl-braid-1.jpg';
+import primary_girl_braid2 from './resources/student-avatars/primary/girl-braid-2.jpg';
+import secondary_boy_buzz1 from './resources/student-avatars/secondary/boy-buzz-1.jpg';
+import secondary_boy_buzz2 from './resources/student-avatars/secondary/boy-buzz-2.jpg';
+import secondary_boy_texture1 from './resources/student-avatars/secondary/boy-texture-1.jpg';
+import secondary_boy_texture2 from './resources/student-avatars/secondary/boy-texture-2.jpg';
+import secondary_boy_side1 from './resources/student-avatars/secondary/boy-side-1.jpg';
+import secondary_boy_side2 from './resources/student-avatars/secondary/boy-side-2.jpg';
+import secondary_boy_curl1 from './resources/student-avatars/secondary/boy-curl-1.jpg';
+import secondary_boy_curl2 from './resources/student-avatars/secondary/boy-curl-2.jpg';
+import secondary_girl_short1 from './resources/student-avatars/secondary/girl-short-1.jpg';
+import secondary_girl_short2 from './resources/student-avatars/secondary/girl-short-2.jpg';
+import secondary_girl_ponytail1 from './resources/student-avatars/secondary/girl-ponytail-1.jpg';
+import secondary_girl_ponytail2 from './resources/student-avatars/secondary/girl-ponytail-2.jpg';
+import secondary_girl_loose1 from './resources/student-avatars/secondary/girl-loose-1.jpg';
+import secondary_girl_loose2 from './resources/student-avatars/secondary/girl-loose-2.jpg';
+import secondary_girl_braid1 from './resources/student-avatars/secondary/girl-braid-1.jpg';
+import secondary_girl_braid2 from './resources/student-avatars/secondary/girl-braid-2.jpg';
 
-export interface StudentAvatarOption {
+import type { Student } from '../types';
+
+type AvatarStage = 'kindergarten' | 'primary' | 'secondary';
+type Gender = Student['gender'];
+type Pair = readonly [string, string];
+type AvatarPool = readonly [Pair, Pair, Pair, Pair];
+
+interface HairGroup {
   id: string;
   label: string;
-  src: string;
+  optionLabels: Pair;
 }
 
-export interface StudentAvatarGroup {
-  id: string;
-  label: string;
-  avatars: StudentAvatarOption[];
-}
-
-export const studentGirlAvatarGroups: StudentAvatarGroup[] = [
-  {
-    id: 'ponytail',
-    label: '马尾',
-    avatars: [
-      { id: 'girl-01', label: '高马尾黄头绳', src: studentGirl01 },
-      { id: 'girl-07', label: '侧马尾紫蝴蝶结', src: studentGirl07 },
-      { id: 'girl-12', label: '半扎马尾红蝴蝶结', src: studentGirl12 },
-      { id: 'girl-15', label: '低马尾橙头绳', src: studentGirl15 },
-    ],
-  },
-  {
-    id: 'twin-ponytail',
-    label: '双马尾',
-    avatars: [
-      { id: 'girl-02', label: '双马尾蓝头绳', src: studentGirl02 },
-      { id: 'girl-10', label: '高双马尾白头绳', src: studentGirl10 },
-      { id: 'girl-18', label: '低双马尾红头绳', src: studentGirl18 },
-    ],
-  },
-  {
-    id: 'bun',
-    label: '丸子头',
-    avatars: [
-      { id: 'girl-06', label: '高丸子头青发带', src: studentGirl06 },
-      { id: 'girl-04', label: '双丸子粉头绳', src: studentGirl04 },
-      { id: 'girl-14', label: '编发双丸子', src: studentGirl14 },
-    ],
-  },
-  {
-    id: 'short',
-    label: '短发',
-    avatars: [
-      { id: 'girl-03', label: '短波波红发夹', src: studentGirl03 },
-      { id: 'girl-08', label: '齐耳短发双色发夹', src: studentGirl08 },
-      { id: 'girl-13', label: '齐耳短发星星发夹', src: studentGirl13 },
-      { id: 'girl-20', label: '直短发交叉发夹', src: studentGirl20 },
-    ],
-  },
-  {
-    id: 'long',
-    label: '长发与发箍',
-    avatars: [
-      { id: 'girl-05', label: '长直发黄发箍', src: studentGirl05 },
-      { id: 'girl-09', label: '中长发绿发箍', src: studentGirl09 },
-      { id: 'girl-16', label: '中分长发蓝发箍', src: studentGirl16 },
-      { id: 'girl-19', label: '微卷中长发紫发箍', src: studentGirl19 },
-    ],
-  },
-  {
-    id: 'braid',
-    label: '编发',
-    avatars: [
-      { id: 'girl-11', label: '双麻花辫绿头绳', src: studentGirl11 },
-      { id: 'girl-17', label: '侧麻花辫雏菊发夹', src: studentGirl17 },
-    ],
-  },
-];
-
-export const studentBoyAvatarGroups: StudentAvatarGroup[] = [
-  {
-    id: 'very-short',
-    label: '极短发',
-    avatars: [
-      { id: 'boy-01', label: '清爽圆寸', src: studentBoy01 },
-      { id: 'boy-02', label: '短寸碎顶', src: studentBoy02 },
-      { id: 'boy-03', label: '渐变短寸', src: studentBoy03 },
-    ],
-  },
-  {
-    id: 'textured-short',
-    label: '短碎发',
-    avatars: [
-      { id: 'boy-04', label: '活力短碎发', src: studentBoy04 },
-      { id: 'boy-05', label: '上扬碎发', src: studentBoy05 },
-      { id: 'boy-06', label: '自然乱碎发', src: studentBoy06 },
-      { id: 'boy-07', label: '立体短刺', src: studentBoy07 },
-      { id: 'boy-08', label: '斜刘海碎发', src: studentBoy08 },
-    ],
-  },
-  {
-    id: 'side-part',
-    label: '侧分',
-    avatars: [
-      { id: 'boy-09', label: '棕色侧分', src: studentBoy09 },
-      { id: 'boy-10', label: '经典左侧分', src: studentBoy10 },
-      { id: 'boy-11', label: '黑色右侧分', src: studentBoy11 },
-      { id: 'boy-12', label: '逗号刘海', src: studentBoy12 },
-      { id: 'boy-13', label: '顺滑侧扫', src: studentBoy13 },
-    ],
-  },
-  {
-    id: 'fringe',
-    label: '刘海',
-    avatars: [
-      { id: 'boy-14', label: '齐刘海锅盖', src: studentBoy14 },
-      { id: 'boy-15', label: '弧形蘑菇头', src: studentBoy15 },
-      { id: 'boy-16', label: '中分帘式', src: studentBoy16 },
-      { id: 'boy-17', label: '法式短刘海', src: studentBoy17 },
-    ],
-  },
-  {
-    id: 'curly',
-    label: '卷发',
-    avatars: [
-      { id: 'boy-18', label: '黑色自然卷', src: studentBoy18 },
-      { id: 'boy-19', label: '棕色波浪卷', src: studentBoy19 },
-      { id: 'boy-20', label: '黑色小卷', src: studentBoy20 },
-    ],
-  },
-];
-
-export const studentGirlAvatars = studentGirlAvatarGroups.flatMap(group => group.avatars.map(avatar => avatar.src));
-export const studentBoyAvatars = studentBoyAvatarGroups.flatMap(group => group.avatars.map(avatar => avatar.src));
-
-export const getSystemStudentAvatar = (gender: 'male' | 'female', seed: number) => {
-  const avatarPool = gender === 'male' ? studentBoyAvatars : studentGirlAvatars;
-  return avatarPool[Math.abs(seed) % avatarPool.length];
+const hairGroups: Record<Gender, readonly [HairGroup, HairGroup, HairGroup, HairGroup]> = {
+  male: [
+    { id: 'buzz', label: '寸头', optionLabels: ['圆寸', '平寸'] },
+    { id: 'texture', label: '碎发', optionLabels: ['自然碎发', '刘海碎发'] },
+    { id: 'side', label: '侧分', optionLabels: ['服帖侧分', '蓬松侧分'] },
+    { id: 'curl', label: '卷发', optionLabels: ['短小卷', '蓬松卷'] },
+  ],
+  female: [
+    { id: 'short', label: '短发', optionLabels: ['齐耳短发', '齐下巴短发'] },
+    { id: 'ponytail', label: '马尾', optionLabels: ['高马尾', '低马尾'] },
+    { id: 'loose', label: '披发', optionLabels: ['齐肩直发', '中长微卷'] },
+    { id: 'braid', label: '编发', optionLabels: ['单麻花辫', '低双麻花辫'] },
+  ],
 };
+
+const imagesByStage: Record<AvatarStage, Record<Gender, AvatarPool>> = {
+  kindergarten: {
+    male: [
+      [kindergarten_boy_buzz1, kindergarten_boy_buzz2],
+      [kindergarten_boy_texture1, kindergarten_boy_texture2],
+      [kindergarten_boy_side1, kindergarten_boy_side2],
+      [kindergarten_boy_curl1, kindergarten_boy_curl2],
+    ],
+    female: [
+      [kindergarten_girl_short1, kindergarten_girl_short2],
+      [kindergarten_girl_ponytail1, kindergarten_girl_ponytail2],
+      [kindergarten_girl_loose1, kindergarten_girl_loose2],
+      [kindergarten_girl_braid1, kindergarten_girl_braid2],
+    ],
+  },
+  primary: {
+    male: [
+      [primary_boy_buzz1, primary_boy_buzz2],
+      [primary_boy_texture1, primary_boy_texture2],
+      [primary_boy_side1, primary_boy_side2],
+      [primary_boy_curl1, primary_boy_curl2],
+    ],
+    female: [
+      [primary_girl_short1, primary_girl_short2],
+      [primary_girl_ponytail1, primary_girl_ponytail2],
+      [primary_girl_loose1, primary_girl_loose2],
+      [primary_girl_braid1, primary_girl_braid2],
+    ],
+  },
+  secondary: {
+    male: [
+      [secondary_boy_buzz1, secondary_boy_buzz2],
+      [secondary_boy_texture1, secondary_boy_texture2],
+      [secondary_boy_side1, secondary_boy_side2],
+      [secondary_boy_curl1, secondary_boy_curl2],
+    ],
+    female: [
+      [secondary_girl_short1, secondary_girl_short2],
+      [secondary_girl_ponytail1, secondary_girl_ponytail2],
+      [secondary_girl_loose1, secondary_girl_loose2],
+      [secondary_girl_braid1, secondary_girl_braid2],
+    ],
+  },
+};
+
+const systemAvatarBackgrounds: Partial<Record<string, string>> = {
+  [primary_boy_buzz1]: '#FFE155',
+  [primary_boy_buzz2]: '#74EDCC',
+  [primary_boy_texture1]: '#71DBFE',
+  [primary_boy_texture2]: '#FFA450',
+  [primary_boy_side1]: '#FFAEB4',
+  [primary_boy_side2]: '#8BB0FE',
+  [primary_boy_curl1]: '#CFC4FD',
+  [primary_boy_curl2]: '#C2F168',
+};
+
+export function getStudentAvatarStage(gradeLevel?: string): AvatarStage {
+  const grade = gradeLevel?.normalize('NFKC').replace(/\s/g, '') ?? '';
+  if (/(?:幼儿园|托班|[小中大]班|学前班)/.test(grade)) return 'kindergarten';
+  if (/^(?:初[一二三123]|高[一二三123]|(?:[七八九]|十[一二]?)年级|(?:[7-9]|1[0-2])年级|初中|高中|中学)/.test(grade)) return 'secondary';
+  return 'primary';
+}
+
+export function getSystemStudentAvatarGroups(gender: Gender, gradeLevel?: string) {
+  const stage = getStudentAvatarStage(gradeLevel);
+  return hairGroups[gender].map(({ id, label, optionLabels }, groupIndex) => ({
+    id,
+    label,
+    avatars: optionLabels.map((optionLabel, index) => {
+      const src = imagesByStage[stage][gender][groupIndex][index];
+      return {
+        id: `${stage}-${gender}-${id}-${index + 1}`,
+        label: optionLabel,
+        src,
+        backgroundColor: systemAvatarBackgrounds[src],
+      };
+    }),
+  }));
+}
+
+export const studentBoyAvatarGroups = getSystemStudentAvatarGroups('male');
+export const studentGirlAvatarGroups = getSystemStudentAvatarGroups('female');
+export const studentBoyAvatars = imagesByStage.primary.male.flat();
+export const studentGirlAvatars = imagesByStage.primary.female.flat();
+
+export function getSystemStudentAvatar(gender: Gender, seed: number, gradeLevel?: string) {
+  const pool = imagesByStage[getStudentAvatarStage(gradeLevel)][gender].flat();
+  return pool[Math.abs(seed) % pool.length];
+}
+
+/** 班级内每种性别使用固定的随机顺序，优先分配使用次数最少的头像。 */
+export function createClassStudentAvatarPicker(
+  classId: string,
+  gradeLevel?: string,
+  existingStudents: readonly Pick<Student, 'gender' | 'avatar'>[] = [],
+) {
+  const imagePool = imagesByStage[getStudentAvatarStage(gradeLevel)];
+  const makeDeck = (gender: Gender) => {
+    let state = 2166136261;
+    for (const character of `${classId}:${gender}`) {
+      state = Math.imul(state ^ character.charCodeAt(0), 16777619) >>> 0;
+    }
+    const deck = imagePool[gender].flat().map(src => ({ src, uses: 0 }));
+    for (let index = deck.length - 1; index > 0; index--) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const swap = Math.floor(state / 0x100000000 * (index + 1));
+      [deck[index], deck[swap]] = [deck[swap], deck[index]];
+    }
+    return deck;
+  };
+
+  const decks = { male: makeDeck('male'), female: makeDeck('female') };
+  for (const { gender, avatar } of existingStudents) {
+    const entry = decks[gender].find(item => item.src === avatar);
+    if (entry) entry.uses++;
+  }
+
+  return (gender: Gender): string => {
+    const entry = decks[gender].reduce((leastUsed, item) => item.uses < leastUsed.uses ? item : leastUsed);
+    entry.uses++;
+    return entry.src;
+  };
+}

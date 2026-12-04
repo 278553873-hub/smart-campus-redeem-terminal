@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Image, Plus, Trash2 } from 'lucide-react';
 import { ClassInfo, GuardianContact, GuardianRelation, Student } from '../types';
 import { ASSETS } from '../assets/images';
+import { getSystemStudentAvatarGroups } from '../assets/studentAvatarCatalog';
 import { MobileCard } from '../components/ui/MobileCard';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import { MobileImageSelectionTile } from '../components/ui/MobileImageTile';
@@ -17,6 +18,20 @@ interface StudentBasicEditViewProps {
   currentSpace: TeacherSpaceOption;
   onBack: () => void;
   onChange: (student: Student) => void | Promise<void>;
+}
+
+function StudentAvatarImage({ src, alt, backgroundColor }: { src: string; alt: string; backgroundColor?: string }) {
+  return (
+    <span className="relative block aspect-square w-full overflow-hidden rounded-full" style={{ backgroundColor }}>
+      <img
+        src={src}
+        alt={alt}
+        className={backgroundColor
+          ? 'absolute bottom-0 left-1/2 aspect-square w-[88%] -translate-x-1/2 object-cover [mask-image:linear-gradient(90deg,transparent,black_3%,black_97%,transparent),linear-gradient(180deg,transparent,black_2%)] [mask-composite:intersect]'
+          : 'absolute inset-0 h-full w-full object-cover'}
+      />
+    </span>
+  );
 }
 
 const fieldInputClass = 'mt-2 h-12 w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-4 text-sm font-medium text-[var(--tm-input-text)] outline-none transition-all placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)] disabled:cursor-not-allowed disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] disabled:opacity-100 read-only:border-[var(--tm-input-readonly-border)] read-only:bg-[var(--tm-input-readonly-bg)] read-only:text-[var(--tm-input-readonly-text)]';
@@ -84,10 +99,6 @@ const editableFieldConfig: Record<EditableField, { label: string; placeholder: s
   studentNo: { label: '学号', placeholder: '请输入学号', type: 'text', maxLength: 30 },
   birthDate: { label: '出生日期', placeholder: '请选择出生日期', type: 'date' },
 };
-
-const getSystemAvatarGroups = (gender: Student['gender']) => gender === 'female'
-  ? ASSETS.AVATAR.SYSTEM_GIRL_GROUPS
-  : ASSETS.AVATAR.SYSTEM_BOY_GROUPS;
 
 const getInitialContacts = (student: Student): GuardianContact[] => {
   if (student.guardianContacts?.length) {
@@ -179,7 +190,10 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
   const gradeOptions = useMemo(() => getTeacherSchoolGradeOptions(currentSpace)
     ?? Array.from(new Set(classes.map(item => item.gradeLevel))), [classes, currentSpace]);
   const classOptions = useMemo(() => classes.filter(item => item.gradeLevel === classPickerGrade), [classes, classPickerGrade]);
-  const systemAvatarGroups = useMemo(() => getSystemAvatarGroups(draft.gender), [draft.gender]);
+  const avatarGrade = selectedClass?.gradeLevel ?? draft.grade;
+  const systemAvatarGroups = useMemo(() => getSystemStudentAvatarGroups(draft.gender, avatarGrade), [draft.gender, avatarGrade]);
+  const systemAvatars = systemAvatarGroups.flatMap(group => group.avatars);
+  const currentSystemAvatar = systemAvatars.find(avatar => avatar.src === draft.avatar);
   const currentContactValidationErrors = useMemo(
     () => getContactValidationErrors(contactForm, draft.guardianContacts ?? [], editingContactIndex),
     [contactForm, draft.guardianContacts, editingContactIndex],
@@ -259,8 +273,6 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
   };
 
   const openAvatarSheet = () => {
-    const systemAvatars = systemAvatarGroups.flatMap(group => group.avatars);
-    const currentSystemAvatar = systemAvatars.find(avatar => avatar.src === draft.avatar);
     setPendingAvatar(currentSystemAvatar?.src ?? systemAvatars[0]?.src ?? '');
     setAvatarSheetMode('system');
     setShowAvatarSheet(true);
@@ -389,10 +401,10 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
             <button type="button" onClick={openAvatarSheet} className="group mx-auto block" aria-label="更换头像">
               <div className="relative mx-auto h-24 w-24 rounded-full bg-[linear-gradient(145deg,var(--tm-bg-surface),var(--tm-brand-primary-soft-strong),var(--tm-brand-secondary-soft))] p-[3px] [box-shadow:var(--tm-shadow-avatar)] ring-1 ring-white/90">
                 <span className="block h-full w-full overflow-hidden rounded-full bg-[var(--tm-bg-surface)]">
-                  <img
+                  <StudentAvatarImage
                     src={draft.avatar || (draft.gender === 'male' ? ASSETS.AVATAR.GENERIC_BOY : ASSETS.AVATAR.STUDENT_GIRL_DEFAULT)}
                     alt="学生头像"
-                    className="h-full w-full object-cover object-center"
+                    backgroundColor={currentSystemAvatar?.backgroundColor}
                   />
                 </span>
                 <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-white [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95" aria-hidden="true">
@@ -723,25 +735,22 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
           </div>
 
           {avatarSheetMode === 'system' ? (
-            <div className="space-y-5 pb-1">
+            <div className="grid grid-cols-4 gap-x-3 gap-y-4 pb-1" role="group" aria-label="选择系统头像">
               {systemAvatarGroups.map(group => (
-                <section key={group.id} aria-labelledby={`avatar-group-${group.id}`}>
-                  <h3 id={`avatar-group-${group.id}`} className="mb-2 text-sm font-semibold text-[var(--tm-text-secondary)]">{group.label}</h3>
-                  <div className="grid grid-cols-4 gap-3">
-                    {group.avatars.map(avatar => {
-                      const isSelected = pendingAvatar === avatar.src;
-                      return (
-                        <MobileImageSelectionTile
-                          key={avatar.id}
-                          ariaLabel={`选择${avatar.label}`}
-                          selected={isSelected}
-                          onClick={() => setPendingAvatar(avatar.src)}
-                          className="transition-transform active:scale-95"
-                        >
-                          <img src={avatar.src} alt="" className="h-full w-full object-cover" />
-                        </MobileImageSelectionTile>
-                      );
-                    })}
+                <section key={group.id} className="col-span-2 min-w-0" aria-labelledby={`avatar-group-${group.id}`}>
+                  <h3 id={`avatar-group-${group.id}`} className="mb-1.5 text-sm font-semibold text-[var(--tm-text-secondary)]">{group.label}</h3>
+                  <div className="grid grid-cols-2 gap-x-3">
+                    {group.avatars.map(avatar => (
+                      <MobileImageSelectionTile
+                        key={avatar.id}
+                        ariaLabel={`选择${avatar.label}`}
+                        selected={pendingAvatar === avatar.src}
+                        onClick={() => setPendingAvatar(avatar.src)}
+                        className="p-1 transition-transform active:scale-95"
+                      >
+                        <StudentAvatarImage src={avatar.src} alt="" backgroundColor={avatar.backgroundColor} />
+                      </MobileImageSelectionTile>
+                    ))}
                   </div>
                 </section>
               ))}

@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const assetsSource = fs.readFileSync('mobile-app/assets/images.ts', 'utf8');
-const avatarCatalogSource = fs.readFileSync('mobile-app/assets/studentAvatarCatalog.ts', 'utf8');
 const constantsSource = fs.readFileSync('mobile-app/constants.ts', 'utf8');
+const teacherAppSource = fs.readFileSync('mobile-app/App.tsx', 'utf8');
 const parentAppSource = fs.readFileSync('components/ParentApp.tsx', 'utf8');
 const rosterCardSource = fs.readFileSync('mobile-app/components/student/StudentRosterCard.tsx', 'utf8');
 const studentDetailSource = fs.readFileSync('mobile-app/components/student-detail/StudentDetailOverview.tsx', 'utf8');
 
 assert.match(assetsSource, /STUDENT_GIRL_DEFAULT: studentGirlDefaultAvatar/);
-assert.match(avatarCatalogSource, /gender === 'male' \? studentBoyAvatars : studentGirlAvatars/);
-assert.match(constantsSource, /getSystemStudentAvatar\(gender, seed \* 31 \+ i \* 17\)/);
+assert.match(constantsSource, /createClassStudentAvatarPicker\(classId, cls\.gradeLevel\)/);
+assert.match(constantsSource, /avatar: pickAvatar\(gender\)/);
+assert.match(teacherAppSource, /createClassStudentAvatarPicker\(selectedClassId, classInfo\.gradeLevel, existingStudents\)/);
+assert.match(teacherAppSource, /avatar: pickAvatar\(draft\.gender\)/);
 assert.doesNotMatch(constantsSource, /ASSETS\.AVATAR\.BOYS\[/);
 assert.doesNotMatch(constantsSource, /ASSETS\.AVATAR\.GIRLS\[/);
 assert.doesNotMatch(constantsSource, /isMissingFace/);
