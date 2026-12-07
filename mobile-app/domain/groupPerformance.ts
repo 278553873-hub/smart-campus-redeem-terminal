@@ -1,3 +1,5 @@
+import { getSchoolDate, getStudentTermForDate } from './studentTerms.ts';
+
 export interface GroupEvaluationRecord {
   id: string;
   groupId: string;
@@ -45,3 +47,17 @@ export const createDemoGroupPerformanceSummary = (groupId: string): GroupPerform
     netScore: praiseCount * (1 + (seed % 4)) - criticismCount * (1 + (seed % 3)),
   };
 };
+
+export const GROUP_SCORING_RULES = [
+  '评价整组时，小组和每位有效组员同时计分。',
+  '只评价部分组员，或语音只报学生姓名时，只给学生计分。',
+  '小组每学期开学时自动清零，也可手动清除所选小组积分。',
+] as const;
+
+export const getCurrentGroupTerm = (now = new Date()) => getStudentTermForDate(getSchoolDate(now));
+
+export function countsTowardsGroupScore(occurredDate: string, recordedAt?: string, resetAt?: string, now = new Date()) {
+  const term = getCurrentGroupTerm(now);
+  if (occurredDate < term.startDate || occurredDate > term.endDate) return false;
+  return !resetAt || (recordedAt ? Date.parse(recordedAt) > Date.parse(resetAt) : occurredDate > getSchoolDate(new Date(resetAt)));
+}

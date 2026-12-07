@@ -4,8 +4,10 @@ import { ImageGallery, ImagePreview } from '../../../components/media/ImageGalle
 import {
     formatAudioSeconds,
     formatCompactCardTime,
+    formatTargetFullLabel,
     getRecordEvents,
     type TeacherRecordEvent,
+    type RecordTargetKind,
     type TeacherRecordLog,
 } from '../../domain/teacherRecordLogModel';
 import RecordEventCard from './RecordEventCard';
@@ -16,7 +18,7 @@ interface RecordSubmissionCardProps {
     formatClassReferences?: (value: string) => string;
     onToggleAudio: (log: TeacherRecordLog) => void;
     onOpenParentActions: (log: TeacherRecordLog) => void;
-    onEditEventTargets: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onEditEventTargets: (log: TeacherRecordLog, event: TeacherRecordEvent, targetKind?: RecordTargetKind) => void;
     onEditEventScores: (log: TeacherRecordLog, event: TeacherRecordEvent, focusScoreIndex?: number) => void;
     onEditEventComment: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventDate: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
@@ -174,8 +176,9 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
             )}
 
             {isPhotoOnly && log.students && log.students.length > 0 && (
-                <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]" aria-label="记录对象">
-                    {log.students.map(student => student.name).join('、')}
+                <p className="flex items-baseline gap-2.5 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
+                    <span className="shrink-0" data-record-target-kind={log.scope}>{log.scope === 'class' ? '记录班级' : '记录学生'}</span>
+                    <span>{log.students.map(target => formatTargetFullLabel(target, formatClassReferences)).join('、')}</span>
                 </p>
             )}
 
@@ -281,7 +284,7 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                             scope={log.scope}
                             submissionTime={log.time}
                             formatClassReferences={formatClassReferences}
-                            onEditTargets={targetEvent => onEditEventTargets(log, targetEvent)}
+                            onEditTargets={(targetEvent, targetKind) => onEditEventTargets(log, targetEvent, targetKind)}
                             onEditScores={(targetEvent, focusScoreIndex) => onEditEventScores(log, targetEvent, focusScoreIndex)}
                             onEditComment={targetEvent => onEditEventComment(log, targetEvent)}
                             onEditDate={targetEvent => onEditEventDate(log, targetEvent)}

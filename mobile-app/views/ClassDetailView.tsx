@@ -1,4 +1,6 @@
+import { CircleHelp } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getStudentCardDisplaySettings } from '../domain/studentCardDisplay';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
 import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
 import { ASSETS } from '../assets/images';
@@ -28,10 +30,10 @@ import {
     type StudentPerformanceSummary,
 } from '../domain/studentPerformance';
 import {
-    createDemoGroupPerformanceSummary,
+    GROUP_SCORING_RULES,
+    summarizeGroupPerformance,
     type GroupPerformanceSummary,
 } from '../domain/groupPerformance';
-import { getStudentCardDisplaySettings } from '../domain/studentCardDisplay';
 import {
     getMobileGroupCardDisplayState,
     updateMobileGroupCardDisplaySettings,
@@ -43,7 +45,7 @@ import { classDetailYellowSheetVariables, classDetailYellowVariables } from '../
 import { readSchoolClassPetSettings } from '../../shared/classPetSettings';
 import { CLASS_PET_ROSTER_EVENT, readClassPetRoster, saveClassPetRoster, claimClassPetEggs, getClaimedPetGrowth } from '../../shared/classPetRoster';
 import { useGroupListSort } from '../../shared/groupListSort';
-import { getClassGroupingStorageKey, useClassGrouping } from '../../shared/classGroupingStore';
+import { clearClassGroupScores, getClassGroupingStorageKey, useClassGrouping } from '../../shared/classGroupingStore';
 import { useScrollEdges } from '../hooks/useScrollEdges';
 
 type ClassDetailActionTarget = 'student' | 'group';
@@ -59,7 +61,7 @@ interface ClassDetailViewProps {
     onToggleSelectionMode: () => void;
     selectedIds: Set<string>;
     onSelectionChange: (ids: Set<string>) => void;
-    onGroupSelectionStateChange?: (state: { active: boolean; count: number }) => void;
+    onGroupSelectionStateChange?: (state: { active: boolean; count: number; groupIds?: readonly string[] }) => void;
     onStartRecord?: (studentIds: string[]) => void;
     onViewRecords?: () => void;
     onBack?: () => void;
@@ -69,10 +71,10 @@ interface ClassDetailViewProps {
     performanceByStudentId?: Record<string, StudentPerformanceSummary>;
     groupPerformanceByGroupId?: Record<string, GroupPerformanceSummary>;
     levelNetScoreByStudentId?: Record<string, number>;
-    canConfigureCardDisplay: boolean;
     canAddStudent: boolean;
     onAddStudent: () => void;
     onUpdateStudentCardDisplaySettings: (settings: StudentCardDisplaySettings) => void;
+    groupCardDisplaySettings?: GroupCardDisplaySettings;
     onUpdateGroupCardDisplaySettings: (settings: GroupCardDisplaySettings) => void;
     showUnreleasedStudentCardDisplay?: boolean;
     onStudentCardDisplayPreviewVisibilityChange?: (visible: boolean) => void;
@@ -202,10 +204,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     performanceByStudentId = {},
     groupPerformanceByGroupId = {},
     levelNetScoreByStudentId = {},
-    canConfigureCardDisplay,
     canAddStudent,
     onAddStudent,
     onUpdateStudentCardDisplaySettings,
+    groupCardDisplaySettings = classInfo.groupCardDisplaySettings,
     onUpdateGroupCardDisplaySettings,
     showUnreleasedStudentCardDisplay = false,
     onStudentCardDisplayPreviewVisibilityChange,
@@ -268,7 +270,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const studentCardDisplaySettings = showUnreleasedStudentCardDisplay
         ? savedStudentCardDisplaySettings
         : { ...savedStudentCardDisplaySettings, showLevel: false, showEvaluation: false };
-    const groupCardDisplayState = getMobileGroupCardDisplayState(classInfo.groupCardDisplaySettings);
+    const groupCardDisplayState = getMobileGroupCardDisplayState(groupCardDisplaySettings);
     const [activeView, setActiveView] = useState<'student' | 'group'>('student');
     const [searchQuery, setSearchQuery] = useState('');
     const {
@@ -299,10 +301,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const [dissolveStudentGroupTargetId, setDissolveStudentGroupTargetId] = useState<string | null>(null);
     const [groupingToastMessage, setGroupingToastMessage] = useState('');
     const [studentSelectionMoveNotice, setStudentSelectionMoveNotice] = useState('');
-    const [showDiscardGroupingConfirm, setShowDiscardGroupingConfirm] = useState(false);
     const [draftActiveGroupId, setDraftActiveGroupId] = useState('');
     const [draftSearchQuery, setDraftSearchQuery] = useState('');
     const [moreActionTarget, setMoreActionTarget] = useState<ClassDetailActionTarget | null>(null);
+    const [showGroupScoringRules, setShowGroupScoringRules] = useState(false);
+    const [clearScoreStep, setClearScoreStep] = useState<'select' | 'confirm' | null>(null);
+    const [clearGroupIds, setClearGroupIds] = useState<string[]>([]);
     const [cardDisplayTarget, setCardDisplayTarget] = useState<ClassDetailActionTarget | null>(null);
     const activeStudents = useMemo(() => students.filter(student => (student.status ?? 'active') === 'active'), [students]);
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
@@ -336,10 +340,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setDissolveStudentGroupTargetId(null);
         setGroupingToastMessage('');
         setStudentSelectionMoveNotice('');
-        setShowDiscardGroupingConfirm(false);
         setDraftSearchQuery('');
         setSearchQuery('');
         setMoreActionTarget(null);
+        setShowGroupScoringRules(false);
+        setClearScoreStep(null);
+        setClearGroupIds([]);
         setCardDisplayTarget(null);
     }, [activeStudentKey, schoolId, classInfo.id, currentTeacherName]);
 
@@ -355,7 +361,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         return () => window.clearTimeout(timer);
     }, [studentSelectionMoveNotice]);
 
-    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget);
+    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget || showGroupScoringRules || clearScoreStep);
 
     useEffect(() => {
         onGroupingEditorChange?.(isGroupingEditorOpen);
@@ -388,7 +394,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)
     );
     const getDisplayedGroupPerformance = (groupId: string) => (
-        groupPerformanceByGroupId[groupId] ?? createDemoGroupPerformanceSummary(groupId)
+        groupPerformanceByGroupId[groupId] ?? summarizeGroupPerformance([], groupId)
     );
     const { sort: groupSort, setSort: setGroupSort, displayedGroups } = useGroupListSort(
         activeGroupPlan?.groups ?? [],
@@ -595,7 +601,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         if (next.has(groupId)) next.delete(groupId);
         else next.add(groupId);
         setGroupSelectionIds(next);
-        onGroupSelectionStateChange?.({ active: true, count: next.size });
+        onGroupSelectionStateChange?.({ active: true, count: next.size, groupIds: [...next] });
         const memberIds = activeGroupPlan?.groups
             .filter(group => next.has(group.id))
             .flatMap(group => group.memberIds) ?? [];
@@ -603,7 +609,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     };
 
     const handleOpenCardDisplaySettings = (target: ClassDetailActionTarget) => {
-        if (target === 'group' && !canConfigureCardDisplay) return;
         setMoreActionTarget(null);
         setCardDisplayTarget(target);
     };
@@ -745,46 +750,17 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setAddStudentGroupStep('name');
     };
 
-    const handleConfirmDiscardGrouping = () => {
-        setShowDiscardGroupingConfirm(false);
+    const handleCloseGroupingEditor = () => {
         setShowNewGroupNameSheet(false);
         setShowNewStudentGroupNameSheet(false);
         setNewGroupName('');
-        setNewStudentGroupName('');
-        setAddStudentGroupStep('name');
-        setGroupEditor(null);
-        setDraftSearchQuery('');
-        setStudentSelectionMoveNotice('');
-    };
-
-    const handleCloseNewGroupingDetails = () => {
-        if (groupEditor?.mode === 'create') {
-            setShowDiscardGroupingConfirm(true);
-            return;
-        }
-        setShowNewGroupNameSheet(false);
-        setNewGroupName('');
-        setNewStudentGroupName('');
-    };
-
-    const handleCloseStudentGroupNameSheet = () => {
-        if (groupEditor?.mode === 'create') {
-            setShowDiscardGroupingConfirm(true);
-            return;
-        }
-        setShowNewStudentGroupNameSheet(false);
         setNewStudentGroupName('');
         setAddStudentGroupStep('name');
         setAddGroupShowOnlyUngrouped(true);
+        setGroupEditor(null);
+        setDraftActiveGroupId('');
+        setDraftSearchQuery('');
         setStudentSelectionMoveNotice('');
-        if (groupEditor) {
-            setGroupEditor(null);
-            setDraftSearchQuery('');
-        }
-    };
-
-    const handleCloseDiscardGroupingConfirm = () => {
-        setShowDiscardGroupingConfirm(false);
     };
 
     const resetAdjustStudentGroupDraft = () => {
@@ -1159,7 +1135,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                             if (isSelectionMode !== nextActive) onToggleSelectionMode();
                         }}
                     />
-                    {!isGroupSelectionMode && hasActiveStudentGroups && canConfigureCardDisplay && (
+                    {!isGroupSelectionMode && hasActiveStudentGroups && (
                         <button type="button" onClick={() => setMoreActionTarget('group')} aria-label="小组更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
                             <MenuIcon className="h-5 w-5" />
                         </button>
@@ -1174,7 +1150,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             {activeGroupPlan && hasActiveStudentGroups ? (
                 <>
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共{activeGroupPlan.groups.length}个小组</span>
+                        <div className="flex items-center text-[var(--tm-text-secondary)]">
+                            <span className="text-[length:var(--tm-font-size-meta)]">共{activeGroupPlan.groups.length}个小组</span>
+                            <button type="button" aria-label="分组计分和清零规则" aria-haspopup="dialog" onClick={() => setShowGroupScoringRules(true)} className="flex h-11 w-11 items-center justify-center rounded-full">
+                                <CircleHelp size={17} />
+                            </button>
+                        </div>
                         <MobileGroupSortControl
                             key={activeGroupPlan.id}
                             value={groupSort}
@@ -1328,7 +1309,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 {...sunlitSheetProps}
             >
                 <div className="tm-gold-sheet-body space-y-1 pb-4">
-                    {moreActionTarget && (moreActionTarget === 'student' || canConfigureCardDisplay) && (
+                    {moreActionTarget && (
                         <button
                             type="button"
                             onClick={() => handleOpenCardDisplaySettings(moreActionTarget)}
@@ -1338,8 +1319,74 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                             {moreActionTarget === 'group' ? '小组卡片展示' : '学生卡片展示'}
                         </button>
                     )}
+                    {moreActionTarget === 'group' && Boolean(activeGroupPlan?.groups.length) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMoreActionTarget(null);
+                                setClearGroupIds([]);
+                                setClearScoreStep('select');
+                            }}
+                            className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left font-semibold text-[var(--tm-status-negative)]"
+                        >
+                            <DeleteIcon className="h-5 w-5" />
+                            清除小组积分
+                        </button>
+                    )}
                 </div>
             </MobileBottomSheet>
+
+            <MobileBottomSheet
+                open={showGroupScoringRules}
+                title="分组计分和清零规则"
+                header={<MobileSunlitSheetHeader title="分组计分和清零规则" onClose={() => setShowGroupScoringRules(false)} />}
+                onClose={() => setShowGroupScoringRules(false)}
+                contentInset="none"
+                {...sunlitSheetProps}
+            >
+                <ol className="tm-gold-sheet-body list-inside list-decimal space-y-2 pb-5 text-sm leading-6 text-[var(--tm-text-primary)]">
+                    {GROUP_SCORING_RULES.map(rule => <li key={rule}>{rule}</li>)}
+                </ol>
+            </MobileBottomSheet>
+
+            <MobileBottomSheet
+                open={clearScoreStep === 'select'}
+                title="清除小组积分"
+                header={<MobileSunlitSheetHeader title="清除小组积分" onClose={() => setClearScoreStep(null)} />}
+                onClose={() => setClearScoreStep(null)}
+                contentInset="none"
+                {...sunlitSheetProps}
+                footer={<button type="button" disabled={!clearGroupIds.length} className={sunlitPrimaryActionClass} onClick={() => setClearScoreStep('confirm')}>清空积分</button>}
+            >
+                <div className="tm-gold-sheet-body pb-4">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
+                        <input type="checkbox" checked={Boolean(activeGroupPlan?.groups.length && clearGroupIds.length === activeGroupPlan.groups.length)} onChange={event => setClearGroupIds(event.target.checked ? activeGroupPlan?.groups.map(group => group.id) ?? [] : [])} />
+                        全选
+                    </label>
+                    {activeGroupPlan?.groups.map(group => (
+                        <label key={group.id} className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-[var(--tm-divider)]">
+                            <input type="checkbox" checked={clearGroupIds.includes(group.id)} onChange={event => setClearGroupIds(current => event.target.checked ? [...current, group.id] : current.filter(id => id !== group.id))} />
+                            {group.name}
+                        </label>
+                    ))}
+                </div>
+            </MobileBottomSheet>
+
+            <MobileConfirmSheet
+                open={clearScoreStep === 'confirm'}
+                title="清空所选小组积分？"
+                description={`将所选 ${clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。`}
+                confirmLabel="确认清空"
+                tone="danger"
+                onClose={() => setClearScoreStep('select')}
+                onConfirm={() => {
+                    updateGrouping(current => clearClassGroupScores(current, clearGroupIds));
+                    setClearScoreStep(null);
+                    setClearGroupIds([]);
+                    setGroupingToastMessage('已清空所选小组积分');
+                }}
+                {...sunlitSheetProps}
+            />
 
             <MobileBottomSheet
                 open={Boolean(cardDisplayTarget)}
@@ -1459,8 +1506,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 open={showNewGroupNameSheet}
                 title="新建另一套分组"
                 contentInset="none"
-                header={<MobileSunlitSheetHeader title="新建另一套分组" onClose={handleCloseNewGroupingDetails} />}
-                onClose={handleCloseNewGroupingDetails}
+                header={<MobileSunlitSheetHeader title="新建另一套分组" onClose={handleCloseGroupingEditor} />}
+                onClose={handleCloseGroupingEditor}
                 footerDivider={false}
                 {...sunlitSheetProps}
                 footer={(
@@ -1483,8 +1530,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 open={showNewStudentGroupNameSheet && addStudentGroupStep === 'name'}
                 title="添加小组"
                 contentInset="none"
-                header={<MobileSunlitSheetHeader title="添加小组" onClose={handleCloseStudentGroupNameSheet} />}
-                onClose={handleCloseStudentGroupNameSheet}
+                header={<MobileSunlitSheetHeader title="添加小组" onClose={handleCloseGroupingEditor} />}
+                onClose={handleCloseGroupingEditor}
                 footerDivider={false}
                 {...sunlitSheetProps}
                 footer={(
@@ -1501,7 +1548,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 open={showNewStudentGroupNameSheet && addStudentGroupStep === 'members'}
                 title="选择学生"
                 onBack={handleReturnToStudentGroupName}
-                onClose={handleCloseStudentGroupNameSheet}
+                onClose={handleCloseGroupingEditor}
                 searchValue={draftSearchQuery}
                 onSearchChange={event => setDraftSearchQuery(event.target.value)}
                 sections={draftStudentSelectionSections}
@@ -1740,7 +1787,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     </button>
                     <button type="button" onClick={handleRequestDeleteGroupPlan} className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-status-negative-soft)]">
                         <DeleteIcon className="h-5 w-5 text-[var(--tm-action-icon-danger)]" />
-                        删除这套分组
+                        删除这套分组方案
                     </button>
                 </div>
             </MobileBottomSheet>
@@ -1784,18 +1831,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 header={<MobileSunlitSheetHeader title={`解散“${dissolveStudentGroupTarget?.name || ''}”？`} onClose={() => setDissolveStudentGroupTargetId(null)} />}
                 onClose={() => setDissolveStudentGroupTargetId(null)}
                 onConfirm={handleConfirmDissolveStudentGroup}
-                {...sunlitSheetProps}
-            />
-
-            <MobileConfirmSheet shape="subtle"
-                open={showDiscardGroupingConfirm}
-                title="放弃本次创建？"
-                description="已完成的分组内容不会保存。"
-                confirmLabel="放弃创建"
-                tone="danger"
-                header={<MobileSunlitSheetHeader title="放弃本次创建？" onClose={handleCloseDiscardGroupingConfirm} />}
-                onClose={handleCloseDiscardGroupingConfirm}
-                onConfirm={handleConfirmDiscardGrouping}
                 {...sunlitSheetProps}
             />
 

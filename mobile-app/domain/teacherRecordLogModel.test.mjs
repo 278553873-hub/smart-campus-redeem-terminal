@@ -99,3 +99,25 @@ assert.ok(l1.includes('德育') && l2.includes('文明守纪') && l3.includes('�
 
 fs.rmSync(tempDir, { recursive: true, force: true });
 console.log('teacherRecordLogModel unit tests passed');
+
+const groupStudents = [
+    { id: '1', name: '张三', className: '一班' },
+    { id: '2', name: '李四', className: '一班' },
+    { id: '3', name: '王五', className: '一班' },
+];
+const sunshineGroup = {
+    id: 'sunshine', name: '阳光组', className: '一班',
+    group: { classId: 'class-1', planId: 'plan-1', planName: '课堂分组', memberIds: ['1', '2', '3'], members: groupStudents },
+};
+const analyzeGroupSpeech = text => model.buildDemoRecordEvents({
+    logId: 'group-review', text, scope: 'student', dateStr: '2026-12-07',
+    classes: [], studentPool: groupStudents, availableGroups: [sunshineGroup],
+    preferredTargets: [sunshineGroup],
+}).events[0];
+const wholeGroupEvent = analyzeGroupSpeech('阳光组积极发言');
+assert.deepEqual(wholeGroupEvent.targets, [sunshineGroup]);
+assert.deepEqual(model.getRecordEventStudents(wholeGroupEvent), groupStudents);
+assert.deepEqual(analyzeGroupSpeech('阳光组的张三积极发言').targets, [groupStudents[0]]);
+assert.deepEqual(analyzeGroupSpeech('阳光组里的张三、李四、王五积极发言').targets, groupStudents);
+assert.deepEqual(analyzeGroupSpeech('一班的张三、李四、王五积极发言').targets, groupStudents);
+assert.deepEqual(model.getRecordEventStudents({ ...wholeGroupEvent, studentTargets: [groupStudents[0]] }), [groupStudents[0]]);

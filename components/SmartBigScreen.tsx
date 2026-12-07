@@ -11,6 +11,7 @@ import { Button, Drawer, Input, Modal, Select, Switch } from '@arco-design/web-r
 import {
   Users,
   ChevronDown,
+  CircleHelp,
   Check,
   Dices,
   X,
@@ -62,7 +63,10 @@ import {
   type MobileGroupCardDisplayState,
 } from '../mobile-app/domain/groupCardDisplay';
 import {
-  createDemoGroupPerformanceSummary,
+  countsTowardsGroupScore,
+  getCurrentGroupTerm,
+  GROUP_SCORING_RULES,
+  summarizeGroupPerformance,
   type GroupPerformanceSummary,
 } from '../mobile-app/domain/groupPerformance';
 import type {
@@ -84,7 +88,9 @@ import { getClassroomPetCardLayout } from './classroom/classroomPetCardLayout';
 import ClassroomStudentSelectCard from './classroom/ClassroomStudentSelectCard';
 import { resolveStudentsBySpokenNumbers } from './classroom/classroomVoiceTargets.mjs';
 import { GROUP_SORT_OPTIONS, useGroupListSort } from '../shared/groupListSort';
-import { getClassGroupingStorageKey, useClassGrouping } from '../shared/classGroupingStore';
+import { resolveGroupMemberSubset } from '../shared/groupEvaluationTargets';
+import { getSchoolDate } from '../mobile-app/domain/studentTerms';
+import { clearClassGroupScores, getClassGroupingStorageKey, useClassGrouping } from '../shared/classGroupingStore';
 import {
   CLASSROOM_DISPLAY_MODE_OPTIONS,
   CLASSROOM_PAGE_CONTROLS,
@@ -524,6 +530,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [evaluationModalOpen, setEvaluationModalOpen] = useState(false);
   const [evalStudent, setEvalStudent] = useState<StudentData | null>(null);
   const [evalGroup, setEvalGroup] = useState<GroupData | null>(null);
+  const [showGroupScoringRules, setShowGroupScoringRules] = useState(false);
+  const [clearScoreStep, setClearScoreStep] = useState<'select' | 'confirm' | null>(null);
+  const [clearGroupIds, setClearGroupIds] = useState<string[]>([]);
   const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
   const [evalTab, setEvalTab] = useState<'positive' | 'negative'>('positive');
   const [isManagerMode, setIsManagerMode] = useState(false);
@@ -586,16 +595,19 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const demoGroupPlans = useMemo(() => GENERATE_MOCK_GROUP_PLANS(currentClass, students), [currentClass, students]);
   const {
     plans: groupPlans, activePlanId: selectedGroupPlanId, setActivePlanId: setSelectedGroupPlanId,
-    performanceByGroupId, setGroupPlans, setPerformanceByGroupId, updateGrouping,
+    performanceByGroupId, performanceTerm, setGroupPlans, updateGrouping,
   } = useClassGrouping(getClassGroupingStorageKey('classroom', schoolId, classId), demoGroupPlans);
   const activeGroupPlan = useMemo(
     () => groupPlans.find(plan => plan.id === selectedGroupPlanId) || groupPlans[0] || null,
     [groupPlans, selectedGroupPlanId]
   );
   const groups = useMemo(() => activeGroupPlan?.groups || [], [activeGroupPlan]);
+  const currentGroupTerm = getCurrentGroupTerm().value;
   const isFirstGroupPlan = groupPlans.length === 0;
   const isActiveGroupPlanOwnedByCurrentTeacher = activeGroupPlan?.teacherName === CURRENT_TEACHER_NAME;
   const groupDrawerTarget = groups.find(group => group.id === groupDrawerTargetId) || null;
+  const allGroupMembersSelected = Boolean(groupDrawerTarget?.memberIds.length
+    && groupDrawerTarget.memberIds.every(id => selectedGroupMemberIds.includes(id)));
   const activeGroupMembershipByStudentId = useMemo(() => {
     const membership = new Map<string, GroupData>();
     groups.forEach(group => group.memberIds.forEach(studentId => membership.set(studentId, group)));
@@ -639,8 +651,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     score: getStudentLevelScore(student, getBaseStudentPerformance(student)),
   }))) : null;
 
-  const getGroupPerformance = (groupId: string) => performanceByGroupId[groupId]
-    ?? createDemoGroupPerformanceSummary(groupId);
+  const getGroupPerformance = (groupId: string) => (performanceTerm === currentGroupTerm ? performanceByGroupId[groupId] : undefined)
+    ?? summarizeGroupPerformance([], groupId);
   const { sort: groupSort, setSort: setGroupSort, displayedGroups } = useGroupListSort(
     groups,
     JSON.stringify([schoolId, classId, activeGroupPlan?.id]),
@@ -673,28 +685,35 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const updateGroupPerformance = (
     groupIds: string[],
     scoreChange: number,
+    recordedAt: string | undefined,
     mode: 'apply' | 'revert' = 'apply',
   ) => {
-    const validGroupIds = [...new Set(groupIds)].filter(id => groupPlans.some(plan => plan.groups.some(group => group.id === id)));
-    if (validGroupIds.length === 0) return;
+    if (!groupIds.length || !recordedAt) return;
+    const now = new Date();
+    const term = getCurrentGroupTerm(now);
+    const occurredDate = getSchoolDate(new Date(recordedAt));
+    updateGrouping(current => {
+      const validGroupIds = [...new Set(groupIds)].filter(id =>
+        current.plans.some(plan => plan.groups.some(group => group.id === id))
+        && countsTowardsGroupScore(occurredDate, recordedAt, current.scoreResetAtByGroupId?.[id], now)
+      );
+      if (!validGroupIds.length || (mode === 'revert' && current.performanceTerm !== term.value)) return current;
 
-    setPerformanceByGroupId(previous => {
-      const next = { ...previous };
+      const next = current.performanceTerm === term.value ? { ...current.performanceByGroupId } : {};
+      const direction = mode === 'apply' ? 1 : -1;
       validGroupIds.forEach(groupId => {
-        const current = next[groupId] ?? createDemoGroupPerformanceSummary(groupId);
-        const praiseDelta = scoreChange > 0 ? 1 : 0;
-        const criticismDelta = scoreChange < 0 ? 1 : 0;
-        const praiseScoreDelta = scoreChange > 0 ? scoreChange : 0;
-        const criticismScoreDelta = scoreChange < 0 ? Math.abs(scoreChange) : 0;
+        const previous = next[groupId] ?? summarizeGroupPerformance([], groupId);
+        const praiseScore = Math.max(0, previous.praiseScore + Math.max(0, scoreChange) * direction);
+        const criticismScore = Math.max(0, previous.criticismScore + Math.max(0, -scoreChange) * direction);
         next[groupId] = {
-          netScore: current.netScore + (mode === 'apply' ? scoreChange : -scoreChange),
-          praiseCount: Math.max(0, current.praiseCount + (mode === 'apply' ? praiseDelta : -praiseDelta)),
-          criticismCount: Math.max(0, current.criticismCount + (mode === 'apply' ? criticismDelta : -criticismDelta)),
-          praiseScore: Math.max(0, current.praiseScore + (mode === 'apply' ? praiseScoreDelta : -praiseScoreDelta)),
-          criticismScore: Math.max(0, current.criticismScore + (mode === 'apply' ? criticismScoreDelta : -criticismScoreDelta)),
+          netScore: praiseScore - criticismScore,
+          praiseCount: Math.max(0, previous.praiseCount + (scoreChange > 0 ? direction : 0)),
+          criticismCount: Math.max(0, previous.criticismCount + (scoreChange < 0 ? direction : 0)),
+          praiseScore,
+          criticismScore,
         };
       });
-      return next;
+      return { ...current, performanceTerm: term.value, performanceByGroupId: next };
     });
   };
 
@@ -1134,6 +1153,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         groups: [nextGroup],
       };
       updateGrouping(current => ({
+        ...current,
         plans: [nextPlan, ...current.plans],
         activePlanId: nextPlan.id,
         performanceByGroupId: { ...current.performanceByGroupId, ...nextPerformance },
@@ -1267,7 +1287,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     syncPetEvaluation(newRecord);
     setEvalRecords(prev => [newRecord, ...prev].slice(0, 15));
     updateStudentPerformance(targetStudentIds, scoreChange);
-    updateGroupPerformance(targetGroupIds, scoreChange);
+    updateGroupPerformance(targetGroupIds, scoreChange, newRecord.recordedAt);
 
     if (option.type === 'positive') {
       fireCelebration();
@@ -1342,13 +1362,28 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     const normalized = text.replace(/\s/g, '');
     const matchedGroup = groups.find(group => {
       const groupName = group.name.replace(/\s/g, '');
+      if (!groupName) return false;
       const compactGroupName = groupName.replace(/(\D+?)0?(\d+)组/, '$1$2组');
       return normalized.includes(groupName) || normalized.includes(compactGroupName);
     });
     if (matchedGroup) {
+      const groupName = matchedGroup.name.replace(/\s/g, '');
+      const compactName = groupName.replace(/(\D+?)0?(\d+)组/, '$1$2组');
+      const description = normalized.replaceAll(normalized.includes(groupName) ? groupName : compactName, '，');
+      const members = students.filter(student => matchedGroup.memberIds.includes(student.id));
+      if (!members.length) return { names: [], studentIds: [], groupIds: [] };
+      const numberedMembers = resolveStudentsBySpokenNumbers(description, members);
+      const subset = resolveGroupMemberSubset(
+        description,
+        members,
+        numberedMembers.numbers.length ? numberedMembers.students.map((student: StudentData) => student.id) : undefined,
+      );
+      if (subset !== null) {
+        return { names: subset.map(student => student.name), studentIds: subset.map(student => student.id), groupIds: [] };
+      }
       return {
         names: [matchedGroup.name],
-        studentIds: matchedGroup.memberIds,
+        studentIds: members.map(student => student.id),
         groupIds: [matchedGroup.id],
       };
     }
@@ -1372,6 +1407,10 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       .filter(student => excludeNames.some(name => student.name.includes(name) || student.surname === name))
       .map(student => student.id);
     const isClassWide = normalized.includes(currentClass) || normalized.includes('全班') || normalized.includes('其余学生') || normalized.includes('其他学生') || normalized.includes('全体学生');
+
+    if (matchedStudents.length && !excludeMatch) {
+      return { names: matchedStudents.map(student => student.name), studentIds: matchedStudents.map(student => student.id), groupIds: [] };
+    }
 
     if (isClassWide) {
       const targets = students.filter(student => !excludedIds.includes(student.id));
@@ -1424,7 +1463,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     syncPetEvaluation(voiceRecord);
     setEvalRecords(prev => [voiceRecord, ...prev].slice(0, 15));
     updateStudentPerformance(targets.studentIds, scoreChange);
-    updateGroupPerformance(targets.groupIds ?? [], scoreChange);
+    updateGroupPerformance(targets.groupIds ?? [], scoreChange, voiceRecord.recordedAt);
 
     if (option.type === 'positive') {
       fireCelebration();
@@ -1860,7 +1899,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     )}
                   </div>
                   {groupPlanActionTargetId === plan.id && (
-                    <div className="absolute right-2 z-[80] rounded-lg border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.16)]" style={{ top: `calc(100% + 4px)`, width: pageControls.toolbar.groupPlanActionMenuWidth }}>
+                    <div className="absolute right-2 z-[80] rounded-lg border border-slate-200 bg-white p-1 shadow-[0_12px_32px_rgba(15,23,42,0.16)]" style={{ top: `calc(100% + 4px)`, width: Math.max(pageControls.toolbar.groupPlanActionMenuWidth, pageControls.toolbar.groupPlanActionFontSize * 10 + pageControls.toolbar.groupPlanActionIconSize) }}>
                       <Button
                         type="text"
                         long
@@ -1885,7 +1924,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                           setIsGroupPlanMenuOpen(false);
                         }}
                       >
-                        <span className="inline-flex items-center gap-2"><Trash2 size={pageControls.toolbar.groupPlanActionIconSize} />删除</span>
+                        <span className="inline-flex items-center gap-2"><Trash2 size={pageControls.toolbar.groupPlanActionIconSize} />删除这套分组方案</span>
                       </Button>
                     </div>
                   )}
@@ -1903,6 +1942,11 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {viewMode === 'group' && activeGroupPlan && (
+        <button type="button" aria-label="分组计分和清零规则" aria-haspopup="dialog" onClick={() => setShowGroupScoringRules(true)} className="classroom-control inline-flex shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" style={{ width: pageControls.toolbar.height, height: pageControls.toolbar.height }}>
+          <CircleHelp size={pageControls.toolbar.iconSize} />
+        </button>
       )}
       {((isSidebarOpen && viewMode === 'student') || (!isSidebarOpen && viewMode !== 'student' && viewMode !== 'group')) && (
         <div className="shrink-0" style={{ minWidth: viewMode === 'group' ? pageControls.toolbar.groupPlanMinWidth : pageControls.toolbar.utilityMinWidth, height: pageControls.toolbar.height }} />
@@ -2175,7 +2219,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                           setEvalRecords(prev => prev.filter(r => r.id !== record.id));
                           syncPetEvaluation(record, true);
                           updateStudentPerformance(record.studentIds, record.scoreChange, 'revert');
-                          updateGroupPerformance(record.groupIds ?? [], record.scoreChange, 'revert');
+                          updateGroupPerformance(record.groupIds ?? [], record.scoreChange, record.recordedAt, 'revert');
                           setToastMsg(`已撤销点评「${record.optionLabel}」`);
                           setTimeout(() => setToastMsg(null), 3000);
                         }}
@@ -2333,10 +2377,69 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                   )}
                 </div>}
               </div>}
+              {viewMode === 'group' && groups.length > 0 && (
+                <Button
+                  type="text"
+                  status="danger"
+                  className="classroom-control mt-3"
+                  style={{ minHeight: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.moreActions.bodyFontSize }}
+                  onClick={() => {
+                    setIsMoreActionsOpen(false);
+                    setClearGroupIds([]);
+                    setClearScoreStep('select');
+                  }}
+                >清除小组积分</Button>
+              )}
             </section>
           </div>
         </GroupDrawerBody>
       </Drawer>
+
+      <Modal visible={showGroupScoringRules} title="分组计分和清零规则" wrapStyle={{ zIndex: 10020 }} maskStyle={{ zIndex: 10020 }} footer={null} onCancel={() => setShowGroupScoringRules(false)} style={{ width: formModalWidth }} unmountOnExit>
+        <ol className="list-inside list-decimal space-y-2 text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>
+          {GROUP_SCORING_RULES.map(rule => <li key={rule}>{rule}</li>)}
+        </ol>
+      </Modal>
+
+      <Modal
+        visible={clearScoreStep !== null}
+        wrapStyle={{ zIndex: 10020 }}
+        maskStyle={{ zIndex: 10020 }}
+        title={clearScoreStep === 'confirm' ? '清空所选小组积分？' : '清除小组积分'}
+        okText={clearScoreStep === 'confirm' ? '确认清空' : '清空积分'}
+        okButtonProps={{ disabled: !clearGroupIds.length, status: clearScoreStep === 'confirm' ? 'danger' : 'default' }}
+        onCancel={() => setClearScoreStep(clearScoreStep === 'confirm' ? 'select' : null)}
+        onOk={() => {
+          if (clearScoreStep === 'select') {
+            setClearScoreStep('confirm');
+            return;
+          }
+          updateGrouping(current => clearClassGroupScores(current, clearGroupIds));
+          setClearScoreStep(null);
+          setClearGroupIds([]);
+          setToastMsg('已清空所选小组积分');
+          setTimeout(() => setToastMsg(null), 3000);
+        }}
+        style={{ width: formModalWidth }}
+        unmountOnExit
+      >
+        {clearScoreStep === 'confirm' ? (
+          <p className="text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>将所选 {clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。</p>
+        ) : (
+          <div className="max-h-[50vh] overflow-y-auto text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>
+            <label className="flex cursor-pointer items-center gap-3 font-semibold" style={{ minHeight: classroomDisplay.modal.buttonHeight }}>
+              <input type="checkbox" checked={groups.length > 0 && clearGroupIds.length === groups.length} onChange={event => setClearGroupIds(event.target.checked ? groups.map(group => group.id) : [])} />
+              全选
+            </label>
+            {groups.map(group => (
+              <label key={group.id} className="flex cursor-pointer items-center gap-3 border-t border-slate-100" style={{ minHeight: classroomDisplay.modal.buttonHeight }}>
+                <input type="checkbox" checked={clearGroupIds.includes(group.id)} onChange={event => setClearGroupIds(current => event.target.checked ? [...current, group.id] : current.filter(id => id !== group.id))} />
+                {group.name}
+              </label>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <Modal visible={petClaimOpen && petSettings.enabled && petSettings.claimMethod === 'teacher'} title="在本班开启AI宠物" okText="领取初始蛋" cancelText="暂不使用" onCancel={() => setPetClaimOpen(false)} onOk={confirmClassPetClaim} style={{ width: formModalWidth }} unmountOnExit>
         <p className="leading-relaxed text-slate-600" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>学校已开启AI宠物。AI将结合每位学生的画像、评价记录等信息，生成专属宠物。领取后，本班所有学生将获得初始蛋；从领取时起，新增评价将影响宠物的成长与进化。是否在本班使用？</p>
@@ -2439,10 +2542,14 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         unmountOnExit
         footer={groupDrawerMode === 'view' ? (
           <div className="flex w-full flex-wrap items-center justify-end gap-3">
-            <Button className="classroom-control"
+            <Button className="classroom-control" type="primary"
               disabled={selectedGroupMemberIds.length === 0}
               style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }}
               onClick={() => {
+                if (allGroupMembersSelected && groupDrawerTarget) {
+                  evaluateGroup(groupDrawerTarget);
+                  return;
+                }
                 const firstStudent = students.find(student => student.id === selectedGroupMemberIds[0]) || null;
                 closeGroupDrawer();
                 setIsMultiSelect(true);
@@ -2453,8 +2560,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                 setEvalTab('positive');
                 setIsManagerMode(false);
               }}
-            >评价所选成员（{selectedGroupMemberIds.length}）</Button>
-            <Button className="classroom-control" type="primary" disabled={!groupDrawerTarget?.memberIds.length} style={{ height: classroomDisplay.modal.buttonHeight, fontSize: classroomDisplay.modal.buttonFontSize }} onClick={() => groupDrawerTarget && evaluateGroup(groupDrawerTarget)}>评价本组</Button>
+            >{allGroupMembersSelected ? '评价本组' : '只评价所选学生'}</Button>
           </div>
         ) : groupDrawerMode === 'adjust' ? (
           <div className="flex w-full justify-end gap-3">

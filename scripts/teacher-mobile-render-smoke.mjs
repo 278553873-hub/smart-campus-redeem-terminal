@@ -135,7 +135,7 @@ for (const recordMode of [
       const text = plainText(html);
       const hasMultipleScopes = recordMode.canRecordClass && (recordMode.availableRecordScopes?.length ?? 2) > 1;
       if (html.includes('aria-label="记录对象"') !== hasMultipleScopes) throw new Error('仅双对象展示切换入口');
-      if (!hasMultipleScopes && />记录(?:学生|班级)</.test(html)) throw new Error('单对象不应展示替代标题');
+      if (!hasMultipleScopes && />记录(?:学生|班级)</.test(html.split('data-record-submission-card')[0])) throw new Error('单对象不应展示替代标题');
       if (showFirstRecordGuide) {
         if (!text.includes('试试通过语音描述一下内容：')) throw new Error('初次记录应展示语音示例');
         if (!html.includes('teacher-record-onboarding-arrow')) throw new Error('空草稿应展示首次录入箭头');

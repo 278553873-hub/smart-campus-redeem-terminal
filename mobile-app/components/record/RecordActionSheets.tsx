@@ -378,9 +378,10 @@ export const RecordReportSheet: React.FC<RecordReportSheetProps> = ({ log, onClo
 
 interface RecordTargetEditSheetProps {
     open: boolean;
-    scope: 'student' | 'class';
+    scope: 'student' | 'class' | 'group';
     targets: readonly RecordTarget[];
     candidates: readonly RecordTarget[];
+    allowEmpty?: boolean;
     formatClassReferences?: (value: string) => string;
     onClose: () => void;
     onSave: (nextTargets: RecordTarget[]) => void;
@@ -391,6 +392,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     scope,
     targets,
     candidates,
+    allowEmpty = false,
     formatClassReferences,
     onClose,
     onSave,
@@ -399,6 +401,8 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     const [multiMode, setMultiMode] = useState(false);
     const [query, setQuery] = useState('');
     const searchId = useId();
+    const groupMode = scope === 'group';
+    const isMultiSelect = groupMode || allowEmpty || multiMode;
 
     useEffect(() => {
         if (!open) return;
@@ -407,15 +411,17 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
         setQuery('');
     }, [open, targets, scope]);
 
-    const entityLabel = scope === 'class' ? '班级' : '学生';
-    const primaryTarget = targets.length === 1 ? targets[0] : null;
+    const entityLabel = groupMode ? '小组' : scope === 'class' ? '班级' : '学生';
+    const unit = groupMode ? '组' : '人';
+    const primaryTarget = !groupMode && targets.length === 1 ? targets[0] : null;
+    const sameTarget = (left: RecordTarget, right: RecordTarget) => left.id === right.id && (groupMode || left.name === right.name);
 
     const mergedPool = useMemo(() => {
         const list = [...targets, ...candidates];
         return list.filter(
-            (item, index, arr) => arr.findIndex(other => other.id === item.id && other.name === item.name) === index,
+            (item, index, arr) => arr.findIndex(other => other.id === item.id && (groupMode || other.name === item.name)) === index,
         );
-    }, [targets, candidates]);
+    }, [targets, candidates, groupMode]);
 
     const { recommended, others } = useMemo(
         () => rankSwapCandidates(primaryTarget, mergedPool, query),
@@ -423,23 +429,23 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     );
 
     const isSelected = (candidate: RecordTarget) =>
-        draftTargets.some(item => item.id === candidate.id && item.name === candidate.name);
+        draftTargets.some(item => sameTarget(item, candidate));
 
     const handlePickCandidate = (candidate: RecordTarget) => {
-        if (!multiMode || scope === 'class') {
+        if (!isMultiSelect || scope === 'class') {
             // 单人快换或班级单选：点选一步立即完成，极致减负
             onSave([candidate]);
             return;
         }
         setDraftTargets(prev => {
-            const exists = prev.some(item => item.id === candidate.id && item.name === candidate.name);
+            const exists = prev.some(item => sameTarget(item, candidate));
             return exists
-                ? prev.filter(item => !(item.id === candidate.id && item.name === candidate.name))
+                ? prev.filter(item => !sameTarget(item, candidate))
                 : [...prev, candidate];
         });
     };
 
-    const subtitle = primaryTarget
+    const subtitle = groupMode ? undefined : primaryTarget
         ? `当前识别：${formatTargetFullLabel(primaryTarget, formatClassReferences)}`
         : targets.length > 1
             ? `当前已选 ${targets.length} 名学生，可直接勾选增删`
@@ -462,11 +468,11 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
             >
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                     <span className="text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">
-                        {primary}
+                        {groupMode ? formatTargetFullLabel(candidate, formatClassReferences) : primary}
                     </span>
-                    {secondary && (
+                    {(candidate.group?.planName || (!groupMode && secondary)) && (
                         <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                            {secondary}
+                            {candidate.group?.planName || secondary}
                         </span>
                     )}
                     {highlightRecommended && (
@@ -475,7 +481,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                         </span>
                     )}
                 </div>
-                {multiMode ? (
+                {isMultiSelect ? (
                     <span
                         aria-hidden="true"
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
@@ -510,9 +516,9 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title={multiMode ? `涉及学生（${draftTargets.length}人）` : `修改记录${entityLabel}`}
+                    title={isMultiSelect ? `涉及${entityLabel}（${draftTargets.length}${unit}）` : `修改记录${entityLabel}`}
                     subtitle={subtitle}
-                    rightAction={scope === 'student' ? (
+                    rightAction={scope === 'student' && !allowEmpty ? (
                         <button
                             type="button"
                             onClick={() => setMultiMode(prev => !prev)}
@@ -524,7 +530,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                     onClose={onClose}
                 />
             )}
-            footer={multiMode ? (
+            footer={isMultiSelect ? (
                 <div className="grid grid-cols-2 gap-3">
                     <button
                         type="button"
@@ -535,11 +541,11 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                     </button>
                     <button
                         type="button"
-                        disabled={draftTargets.length === 0}
+                        disabled={!groupMode && !allowEmpty && draftTargets.length === 0}
                         onClick={() => onSave(draftTargets)}
                         className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        保存（{draftTargets.length}人）
+                        保存（{draftTargets.length}{unit}）
                     </button>
                 </div>
             ) : undefined}
@@ -557,7 +563,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                         type="search"
                         value={query}
                         onChange={e => setQuery(e.target.value)}
-                        placeholder={scope === 'class' ? '搜索年级或班级名称' : '搜索学生姓名或班级'}
+                        placeholder={groupMode ? '搜索小组、班级或方案' : scope === 'class' ? '搜索年级或班级名称' : '搜索学生姓名或班级'}
                         className="h-11 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] pl-9 pr-9 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:ring-2 focus:ring-[var(--tm-focus-ring)]"
                     />
                     {query && (

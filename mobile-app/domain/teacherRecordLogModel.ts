@@ -3,6 +3,7 @@ import { MOCK_CLASS_RECORD_LOGS, MOCK_STUDENTS_CLASS_1 } from '../constants';
 import { teacherIndicatorCatalogs, type TeacherIndicatorScope } from '../data/teacherIndicatorCatalog';
 import { buildClassRecordDemoAnalysis } from './classRecordDemoAnalysis';
 import type { ClassInfo } from '../types';
+import { resolveGroupMemberSubset } from '../../shared/groupEvaluationTargets';
 
 export type LogStatus = 'processing' | 'done' | 'failed';
 export type LogType = 'file' | 'voice' | 'camera' | 'text';
@@ -11,6 +12,25 @@ export interface RecordTarget {
     id: string;
     name: string;
     className?: string;
+    group?: { classId: string; planId: string; planName: string; memberIds: readonly string[]; members?: readonly RecordTarget[] };
+}
+
+export type RecordTargetKind = 'student' | 'class' | 'group';
+
+export function getRecordTargetKind(event: Pick<TeacherRecordEvent, 'targets' | 'targetKind'>, scope: 'student' | 'class'): RecordTargetKind {
+    if (event.targets.some(target => target.group)) return 'group';
+    return event.targets.length ? scope : event.targetKind ?? scope;
+}
+
+export function getRecordTargetStudentIds(targets: readonly RecordTarget[]) {
+    return [...new Set(targets.flatMap(target => target.group ? [...target.group.memberIds] : [target.id]))];
+}
+
+export function getRecordEventStudents(event: Pick<TeacherRecordEvent, 'targets' | 'studentTargets'>, pool: readonly RecordTarget[] = []) {
+    if (event.studentTargets) return event.studentTargets;
+    const members = event.targets.flatMap(target => target.group?.members ?? []);
+    const known = new Map([...pool, ...members, ...event.targets.filter(target => !target.group)].map(target => [target.id, target]));
+    return getRecordTargetStudentIds(event.targets).map(id => known.get(id) ?? { id, name: id });
 }
 
 export interface RecordScoreItem {
@@ -30,6 +50,8 @@ export interface TeacherRecordEvent {
     id: string;
     occurredDate: string;
     targets: RecordTarget[];
+    targetKind?: RecordTargetKind;
+    studentTargets?: RecordTarget[];
     scores: RecordScoreItem[];
     aiSummary: string;
     theme: 'neutral' | 'negative' | 'positive';
@@ -51,6 +73,7 @@ export interface TeacherRecordSubmission {
     text?: string;
     scope?: 'student' | 'class';
     mockStudents?: string[];
+    groupTargets?: RecordTarget[];
     photos?: File[];
     photoTargets?: RecordTarget[];
 }
@@ -178,6 +201,10 @@ export const formatTargetFullLabel = (
     formatClassRef?: (value: string) => string,
 ): string => {
     const { primary, secondary } = parseTargetDisplay(target, formatClassRef);
+    if (target.group) {
+        const className = target.className && (formatClassRef ? formatClassRef(target.className) : target.className);
+        return className ? `${target.name}（${className}）` : target.name;
+    }
     return secondary ? `${primary}${secondary}` : primary;
 };
 
@@ -318,7 +345,8 @@ export const rankSwapCandidates = (
     const filtered = keyword
         ? pool.filter(item =>
             item.name.toLowerCase().includes(keyword) ||
-            (item.className ?? '').toLowerCase().includes(keyword),
+            (item.className ?? '').toLowerCase().includes(keyword) ||
+            (item.group?.planName ?? '').toLowerCase().includes(keyword),
         )
         : [...pool];
 
@@ -358,7 +386,10 @@ export const buildDemoRecordEvents = ({
     dateStr,
     classes,
     studentPool = RECORD_DEMO_STUDENT_POOL,
+    groupMemberPool = studentPool,
+    availableGroups = [],
     preferredTargets,
+    retainSelectedGroups = false,
 }: {
     logId: string;
     text: string;
@@ -366,7 +397,9 @@ export const buildDemoRecordEvents = ({
     dateStr: string;
     classes: ClassInfo[];
     studentPool?: readonly RecordTarget[];
+    groupMemberPool?: readonly RecordTarget[];
     preferredTargets?: RecordTarget[];
+    availableGroups?: readonly RecordTarget[];
 }): { status: 'done' | 'failed'; events: TeacherRecordEvent[]; errorMessage?: string } => {
     const cleaned = text.trim();
     if (!cleaned || cleaned.length < 2 || /^[\d\s.,，。!?！？]+$/.test(cleaned)) {
@@ -418,21 +451,35 @@ export const buildDemoRecordEvents = ({
 
     // 学生记录模式：检测是否包含多个独立行为子句（例如一句里同时有扣分和表扬）
     const hasBothPolarities = NEGATIVE_KEYWORDS.test(cleaned) && POSITIVE_KEYWORDS.test(cleaned);
-    const mentionedStudents = studentPool.filter(student => {
-        const primary = parseTargetDisplay(student).primary;
-        return primary.length >= 2 && cleaned.includes(primary);
+    const groupTargets = [...new Map([...availableGroups, ...(preferredTargets ?? [])].filter(target => target.group).map(target => [target.id, target])).values()];
+    const findStudents = (clause: string) => [...new Map([...studentPool, ...groupMemberPool].map(student => [student.id, student])).values()].filter(student => {
+        const name = parseTargetDisplay(student).primary;
+        return name.length >= 2 && clause.includes(name);
     });
+    const resolveTargets = (clause: string): RecordTarget[] | undefined => {
+        const namedGroups = groupTargets.filter(target => clause.includes(target.name));
+        if (!namedGroups.length) {
+            const students = findStudents(clause);
+            const selected = preferredTargets?.filter(target => retainSelectedGroups || !target.group);
+            return students.length ? students : selected?.length ? selected : undefined;
+        }
+        const results = namedGroups.filter(target => {
+            const sameName = namedGroups.filter(candidate => candidate.name === target.name);
+            return sameName.length === 1 || (preferredTargets ?? []).some(candidate => candidate.id === target.id);
+        }).flatMap(target => {
+            const description = clause.replaceAll(target.name, '，');
+            const members = target.group?.members ?? groupMemberPool.filter(student => target.group?.memberIds.includes(student.id));
+            return resolveGroupMemberSubset(description, members) ?? [target];
+        });
+        return [...new Map(results.map(target => [target.id, target])).values()];
+    };
 
     if (hasBothPolarities) {
         const segments = cleaned.split(/[，,；;。]/).map(item => item.trim()).filter(Boolean);
         const negativeText = segments.filter(seg => NEGATIVE_KEYWORDS.test(seg)).join('，') || cleaned;
         const positiveText = segments.filter(seg => POSITIVE_KEYWORDS.test(seg) && !NEGATIVE_KEYWORDS.test(seg)).join('，') || cleaned;
-        const negTarget = mentionedStudents[0] ? [mentionedStudents[0]] : (preferredTargets?.slice(0, 1) ?? []);
-        const posTarget = mentionedStudents[1]
-            ? [mentionedStudents[1]]
-            : mentionedStudents[0]
-                ? [mentionedStudents[0]]
-                : [];
+        const negTarget = resolveTargets(negativeText) ?? [];
+        const posTarget = resolveTargets(positiveText) ?? [];
         return {
             status: 'done',
             events: [
@@ -457,13 +504,7 @@ export const buildDemoRecordEvents = ({
     }
 
     const isNegative = NEGATIVE_KEYWORDS.test(cleaned) && !POSITIVE_KEYWORDS.test(cleaned);
-    const targets = preferredTargets?.length
-        ? preferredTargets
-        : mentionedStudents.length > 0
-            ? mentionedStudents
-            : /全班|全体/.test(cleaned)
-                ? MOCK_STUDENTS_CLASS_1.slice(0, 12).map(student => ({ id: student.id, name: student.name, className: '2025级1班' }))
-                : [];
+    const targets = resolveTargets(cleaned) ?? (/全班|全体/.test(cleaned) ? studentPool.slice(0, 12) : []);
 
     const indicatorLabel = isNegative
         ? '崇德-文明守纪-遵守纪律'

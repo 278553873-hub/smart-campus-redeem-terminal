@@ -26,6 +26,9 @@ import {
     formatTargetFullLabel,
     getEventTotalScore,
     getRecordEvents,
+    getRecordTargetKind,
+    getRecordEventStudents,
+    type RecordTargetKind,
     INITIAL_TEACHER_RECORD_LOGS,
     RECORD_DEMO_STUDENT_POOL,
     resolveEventTone,
@@ -82,12 +85,15 @@ interface ClassRecordLogViewProps {
     onViewIndicators: () => void;
     classes?: ClassInfo[];
     currentSpace?: TeacherSpaceOption;
+    studentTargets?: readonly RecordTarget[];
+    groupTargets?: readonly RecordTarget[];
 }
 
 const sunlitSheetTheme = recordHomeYellowSheetVariables as React.CSSProperties;
+const emptyTargets: readonly RecordTarget[] = [];
 
 type DirectEventFieldEditor =
-    | { kind: 'targets'; logId: string; eventId: string }
+    | { kind: 'targets'; logId: string; eventId: string; targetKind?: RecordTargetKind }
     | { kind: 'scores'; logId: string; eventId: string; focusScoreIndex: number }
     | { kind: 'comment'; logId: string; eventId: string }
     | { kind: 'date'; logId: string; eventId: string }
@@ -110,6 +116,8 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     onViewIndicators,
     classes = [],
     currentSpace,
+    studentTargets,
+    groupTargets = emptyTargets,
     onStudentEvaluationChange,
     headerRightAccessory,
 }) => {
@@ -170,7 +178,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             ]
     ), [classes, currentSpace]);
 
-    const studentCandidates = useMemo<RecordTarget[]>(() => RECORD_DEMO_STUDENT_POOL, []);
+    const studentCandidates = studentTargets ?? RECORD_DEMO_STUDENT_POOL;
 
     const isAnyOverlayOpen = Boolean(
         parentActionLogId
@@ -196,14 +204,23 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
 
     const notifyPetForLog = (log: TeacherRecordLog, events: TeacherRecordEvent[], remove = false) => {
         if (log.scope !== 'student' || !log.recordedAt) return;
-        const studentIds = Array.from(new Set(events.flatMap(event => event.targets.map(target => target.id))));
-        const totalScore = events.reduce((sum, event) => sum + getEventTotalScore(event), 0);
-        onStudentEvaluationChange?.({
-            id: log.id,
-            studentIds,
-            score: remove ? 0 : totalScore,
-            recordedAt: log.recordedAt,
-        }, remove);
+        const scoresByStudent = new Map<string, number>();
+        for (const event of events) {
+            if (!remove && !event.scores.length) continue;
+            const score = remove ? 0 : getEventTotalScore(event);
+            for (const { id: studentId } of getRecordEventStudents(event, studentCandidates)) {
+                scoresByStudent.set(studentId, (scoresByStudent.get(studentId) ?? 0) + score);
+            }
+        }
+        const studentsByScore = new Map<number, string[]>();
+        for (const [id, score] of scoresByStudent) {
+            const studentIds = studentsByScore.get(score) ?? [];
+            studentIds.push(id);
+            studentsByScore.set(score, studentIds);
+        }
+        for (const [score, studentIds] of studentsByScore) {
+            onStudentEvaluationChange?.({ id: log.id, studentIds, score, recordedAt: log.recordedAt }, remove);
+        }
     };
 
     const patchSingleEvent = (
@@ -215,6 +232,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             if (log.id !== logId) return log;
             const currentEvents = getRecordEvents(log);
             const nextEvents = currentEvents.map(event => event.id === eventId ? updater(event) : event);
+            notifyPetForLog(log, currentEvents, true);
             notifyPetForLog(log, nextEvents);
             return syncLogWithEvents(log, nextEvents);
         }));
@@ -227,6 +245,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         dateStr: string,
         recordedAtIso: string,
         preferredTargets?: RecordTarget[],
+        retainSelectedGroups = false,
     ) => {
         const existingTimer = pendingTimersRef.current.get(targetLogId);
         if (existingTimer) clearTimeout(existingTimer);
@@ -240,7 +259,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 dateStr,
                 classes,
                 studentPool: studentCandidates,
+                groupMemberPool: studentTargets,
+                availableGroups: groupTargets,
                 preferredTargets,
+                retainSelectedGroups,
             });
 
             if (result.status === 'failed') {
@@ -253,23 +275,13 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 return;
             }
 
-            if (scope === 'student') {
-                const studentIds = Array.from(new Set(result.events.flatMap(event => event.targets.map(item => item.id))));
-                const totalScore = result.events.reduce((sum, event) => sum + getEventTotalScore(event), 0);
-                onStudentEvaluationChange?.({
-                    id: targetLogId,
-                    studentIds,
-                    score: totalScore,
-                    recordedAt: recordedAtIso,
-                });
-            }
-
             setLogs(prev => prev.map(log => {
                 if (log.id !== targetLogId) return log;
+                const updatedLog = { ...log, recordedAt: recordedAtIso };
+                notifyPetForLog(updatedLog, result.events);
                 return syncLogWithEvents({
-                    ...log,
+                    ...updatedLog,
                     audioDuration: log.type === 'voice' ? (log.audioDuration || '8s') : log.audioDuration,
-                    recordedAt: recordedAtIso,
                 }, result.events);
             }));
         }, 1400);
@@ -291,7 +303,9 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         const scope = newRecordData.scope ?? activeTab;
         const hasPhotos = Boolean(newRecordData.photos?.length);
         const photoOnly = hasPhotos && !newRecordData.text?.trim();
-        const preferredTargets: RecordTarget[] | undefined = newRecordData.photoTargets?.length
+        const preferredTargets: RecordTarget[] | undefined = newRecordData.groupTargets?.length
+            ? newRecordData.groupTargets
+            : newRecordData.photoTargets?.length
             ? newRecordData.photoTargets
             : newRecordData.mockStudents?.length
                 ? newRecordData.mockStudents.map(id => {
@@ -308,6 +322,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             content: photoOnly ? '' : (newRecordData.text || '正在转写语音内容…'),
             photos: newRecordData.photos,
             students: preferredTargets,
+            events: photoOnly && newRecordData.groupTargets?.length ? [{
+                id: `${newId}_evt_0`, occurredDate: dateStr, targets: newRecordData.groupTargets,
+                scores: [], aiSummary: '', theme: 'neutral',
+            }] : undefined,
             audioDuration: newRecordData.type === 'voice' ? '6s' : undefined,
             recordedAt: now.toISOString(),
             scope,
@@ -317,7 +335,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         onClearNewRecord?.();
         if (photoOnly) return;
 
-        scheduleDemoAnalysis(newId, incomingLog.content, scope, dateStr, now.toISOString(), preferredTargets);
+        scheduleDemoAnalysis(newId, incomingLog.content, scope, dateStr, now.toISOString(), preferredTargets, incomingLog.type === 'text');
     }, [newRecordData, onClearNewRecord]);
 
     // 语音播放与暂停反馈
@@ -369,7 +387,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         } : item));
 
         showToast(overrideText ? '已更新原文，正在重新分析' : '正在重新分析本次评价');
-        scheduleDemoAnalysis(log.id, nextText, log.scope, dateStr, recordedAtIso);
+        const events = getRecordEvents(log);
+        const groups = events.flatMap(event => event.targets.filter(target => target.group));
+        notifyPetForLog(log, events, true);
+        scheduleDemoAnalysis(log.id, nextText, log.scope, dateStr, recordedAtIso, groups.length ? groups : undefined);
     };
 
     const handleCopyContent = (log: TeacherRecordLog) => {
@@ -425,16 +446,31 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     // 逐字段保存回调
     const handleSaveTargets = (nextTargets: RecordTarget[]) => {
         if (!directEditor || directEditor.kind !== 'targets') return;
-        patchSingleEvent(directEditor.logId, directEditor.eventId, event => ({
-            ...event,
-            targets: nextTargets,
-            editedByTeacher: true,
-        }));
+        patchSingleEvent(directEditor.logId, directEditor.eventId, event => {
+            const hasGroup = event.targets.some(target => target.group);
+            if (activeTargetKind === 'group') {
+                const studentTargets = event.targets.filter(target => !target.group);
+                return {
+                    ...event,
+                    targets: nextTargets.length ? [...studentTargets, ...nextTargets] : getRecordEventStudents(event, studentCandidates),
+                    studentTargets: nextTargets.length ? event.studentTargets : undefined,
+                    targetKind: nextTargets.length ? 'group' : 'student',
+                    editedByTeacher: true,
+                };
+            }
+            return {
+                ...event,
+                targets: hasGroup ? event.targets.filter(target => target.group) : nextTargets,
+                studentTargets: hasGroup ? nextTargets : undefined,
+                targetKind: hasGroup ? 'group' : activeTargetKind,
+                editedByTeacher: true,
+            };
+        });
         setDirectEditor(null);
         showToast(
             nextTargets.length === 1
                 ? `已更新为 ${formatTargetFullLabel(nextTargets[0], formatClassReferences)}`
-                : `已更新涉及对象（${nextTargets.length}人）`,
+                : `已更新涉及对象（${nextTargets.length}${activeTargetKind === 'group' ? '组' : activeTargetKind === 'class' ? '班' : '人'}）`,
         );
     };
 
@@ -498,7 +534,9 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
 
         setLogs(prev => prev.map(log => {
             if (log.id !== logId) return log;
-            const remaining = getRecordEvents(log).filter(item => item.id !== event.id);
+            const events = getRecordEvents(log);
+            const remaining = events.filter(item => item.id !== event.id);
+            notifyPetForLog(log, events, true);
             notifyPetForLog(log, remaining);
             return syncLogWithEvents(log, remaining);
         }));
@@ -516,6 +554,13 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const activeEditorEvent = activeEditorLog && directEditor
         ? getRecordEvents(activeEditorLog).find(item => item.id === directEditor.eventId) ?? null
         : null;
+    const activeTargetKind = directEditor?.kind === 'targets' && directEditor.targetKind
+        ? directEditor.targetKind : activeEditorEvent ? getRecordTargetKind(activeEditorEvent, activeEditorLog?.scope ?? activeTab) : activeTab;
+    const editableTargets = useMemo(() => activeTargetKind === 'group'
+        ? (activeEditorEvent?.targets ?? emptyTargets).filter(target => target.group)
+        : activeTargetKind === 'student' && activeEditorEvent
+            ? getRecordEventStudents(activeEditorEvent, studentCandidates)
+            : activeEditorEvent?.targets ?? emptyTargets, [activeTargetKind, activeEditorEvent, studentCandidates]);
     const eventActionLog = eventActionState ? logs.find(item => item.id === eventActionState.logId) ?? null : null;
     const eventActionEvents = eventActionLog ? getRecordEvents(eventActionLog) : [];
     const eventActionTarget = eventActionState
@@ -623,7 +668,8 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                                 formatClassReferences={formatClassReferences}
                                 onToggleAudio={handleToggleAudio}
                                 onOpenParentActions={target => setParentActionLogId(target.id)}
-                                onEditEventTargets={(targetLog, event) => setDirectEditor({
+                                onEditEventTargets={(targetLog, event, targetKind) => setDirectEditor({
+                                    targetKind,
                                     kind: 'targets',
                                     logId: targetLog.id,
                                     eventId: event.id,
@@ -752,9 +798,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             {/* 4. 逐字段单独修改：记录对象 */}
             <RecordTargetEditSheet
                 open={Boolean(directEditor?.kind === 'targets' && activeEditorEvent && activeEditorLog)}
-                scope={activeEditorLog?.scope ?? activeTab}
-                targets={activeEditorEvent?.targets ?? []}
-                candidates={(activeEditorLog?.scope ?? activeTab) === 'class' ? classCandidates : studentCandidates}
+                scope={activeTargetKind}
+                targets={editableTargets}
+                allowEmpty={activeTargetKind === 'student' && Boolean(activeEditorEvent?.targets.some(target => target.group))}
+                candidates={activeTargetKind === 'group' ? groupTargets : activeTargetKind === 'class' ? classCandidates : studentCandidates}
                 formatClassReferences={formatClassReferences}
                 onClose={() => setDirectEditor(null)}
                 onSave={handleSaveTargets}

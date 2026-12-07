@@ -10,6 +10,8 @@ interface ClassGrouping<Plan extends GroupingPlan> {
   plans: Plan[];
   activePlanId: string | null;
   performanceByGroupId: Record<string, GroupPerformanceSummary>;
+  performanceTerm?: string;
+  scoreResetAtByGroupId?: Record<string, string>;
 }
 
 const GROUPING_CHANGED_EVENT = 'class-grouping-updated';
@@ -43,6 +45,9 @@ function decodeGrouping<Plan extends GroupingPlan>(snapshot: string | null, init
     ))) {
       return {
         plans: grouping.plans,
+        performanceTerm: typeof grouping.performanceTerm === 'string' ? grouping.performanceTerm : undefined,
+        scoreResetAtByGroupId: grouping.scoreResetAtByGroupId && typeof grouping.scoreResetAtByGroupId === 'object'
+          ? grouping.scoreResetAtByGroupId : undefined,
         activePlanId: typeof grouping.activePlanId === 'string' ? grouping.activePlanId : null,
         performanceByGroupId: grouping.performanceByGroupId && typeof grouping.performanceByGroupId === 'object'
           ? grouping.performanceByGroupId : {},
@@ -110,4 +115,17 @@ export function useClassGrouping<Plan extends GroupingPlan>(key: string, initial
       performanceByGroupId: update(current.performanceByGroupId),
     })),
   };
+}
+
+export function clearClassGroupScores<Plan extends GroupingPlan>(current: ClassGrouping<Plan>, groupIds: readonly string[], now = new Date()): ClassGrouping<Plan> {
+  const resetAt = now.toISOString();
+  const knownIds = new Set(current.plans.flatMap(plan => plan.groups.map(group => group.id)));
+  const scores = { ...current.performanceByGroupId };
+  const resets = { ...current.scoreResetAtByGroupId };
+  for (const groupId of groupIds) {
+    if (!knownIds.has(groupId)) continue;
+    delete scores[groupId];
+    resets[groupId] = resetAt;
+  }
+  return { ...current, performanceByGroupId: scores, scoreResetAtByGroupId: resets };
 }
