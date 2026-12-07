@@ -36,7 +36,8 @@ requireText('updateGroupPerformance(targetGroupIds, scoreChange, newRecord.recor
 requireText('!isMultiSelect && evalGroup ? [evalGroup.id]', '从详情直接评价小组时应记录小组目标');
 requireText("allGroupMembersSelected ? '评价本组' : '只评价所选学生'", '小组详情根据选中的成员显示一个评价动作');
 assert.doesNotMatch(source, /评价所选成员/, '小组详情不再单独提供评价所选按钮');
-requireText("setClearScoreStep('confirm')", '清空小组积分须再次确认');
+requireText('isClearingGroupScores ? handleToggleClearGroup(group.id) : handleGroupCardClick(group)', '通过当前小组卡片勾选要清除积分的小组');
+requireText('setShowClearScoreConfirm(true)', '清空小组积分须再次确认');
 requireText("updateGroupPerformance(record.groupIds ?? [], record.scoreChange, record.recordedAt, 'revert')", '撤销小组评价时应同步恢复小组统计');
 requireText('groupIds: [matchedGroup.id]', '语音识别到小组时应保留小组目标');
 requireText('updateGroupPerformance(targets.groupIds ?? [], scoreChange, voiceRecord.recordedAt)', '语音小组评价应更新小组统计');

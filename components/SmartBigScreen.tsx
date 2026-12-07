@@ -372,6 +372,7 @@ const GroupCard: React.FC<{
   const hasMoreMembers = memberNames.length > visibleNames.length;
   const memberCountLabel = `${hasMoreMembers ? '等' : '共'}${group.memberCount}名学生`;
   const { showNetScore, showPraise, showCriticism } = displaySettings;
+  const hasScores = showNetScore || showPraise || showCriticism;
 
   const baseClassName = compact
     ? 'h-auto w-full rounded-lg px-5 gap-3'
@@ -388,11 +389,6 @@ const GroupCard: React.FC<{
       className={`relative flex cursor-pointer items-center border-2 bg-white text-left shadow-[0_8px_20px_rgba(0,0,0,0.03)] transition-all active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${baseClassName} ${selected ? 'border-blue-500 shadow-lg z-10' : 'border-white hover:border-blue-500 hover:shadow-xl'} ${isRolling ? 'animate-random-card-shuffle' : ''} ${className}`}
       style={{ height: compact ? layout.compactHeight : layout.fullHeight, gap: layout.gap }}
     >
-      {isSelectable && (
-        <span aria-hidden="true" className={`absolute flex items-center justify-center rounded-md border transition-all ${checkClassName} ${selected ? 'bg-blue-500 border-blue-500 text-white' : 'border-slate-200 bg-white/80 text-slate-300'}`} style={{ width: checkSize, height: checkSize }}>
-          <Check size={Math.round(checkSize * 0.6)} strokeWidth={4} />
-        </span>
-      )}
       <img src={avatar.src} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-sm" style={{ width: layout.avatarSize, height: layout.avatarSize }} decoding="async" />
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 overflow-hidden pr-1">
         <span className="min-w-0 truncate font-bold leading-tight text-slate-800" style={{ fontSize: layout.titleFontSize }}>
@@ -404,7 +400,7 @@ const GroupCard: React.FC<{
           ) : '暂无学生'}
         </span>
       </span>
-      {(showNetScore || showPraise || showCriticism) && (
+      {hasScores && (
         <span className="flex shrink-0 flex-col items-end justify-center gap-1">
           {showNetScore && (
             <span className={`whitespace-nowrap font-bold tabular-nums ${performance.netScore < 0 ? 'text-rose-700' : 'text-slate-800'}`} style={{ fontSize: layout.titleFontSize }}>
@@ -422,6 +418,11 @@ const GroupCard: React.FC<{
             gap={layout.countGap}
             orientation={showNetScore ? 'horizontal' : 'vertical'}
           />
+        </span>
+      )}
+      {isSelectable && (
+        <span aria-hidden="true" className={`flex items-center justify-center rounded-md border transition-all ${hasScores ? 'shrink-0' : `absolute ${checkClassName}`} ${selected ? 'bg-blue-500 border-blue-500 text-white' : 'border-slate-200 bg-white/80 text-slate-300'}`} style={{ width: checkSize, height: checkSize }}>
+          <Check size={Math.round(checkSize * 0.6)} strokeWidth={4} />
         </span>
       )}
     </button>
@@ -531,7 +532,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [evalStudent, setEvalStudent] = useState<StudentData | null>(null);
   const [evalGroup, setEvalGroup] = useState<GroupData | null>(null);
   const [showGroupScoringRules, setShowGroupScoringRules] = useState(false);
-  const [clearScoreStep, setClearScoreStep] = useState<'select' | 'confirm' | null>(null);
+  const [isClearingGroupScores, setIsClearingGroupScores] = useState(false);
+  const [showClearScoreConfirm, setShowClearScoreConfirm] = useState(false);
   const [clearGroupIds, setClearGroupIds] = useState<string[]>([]);
   const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
   const [evalTab, setEvalTab] = useState<'positive' | 'negative'>('positive');
@@ -602,6 +604,19 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     [groupPlans, selectedGroupPlanId]
   );
   const groups = useMemo(() => activeGroupPlan?.groups || [], [activeGroupPlan]);
+  const allGroupsSelectedForClearing = groups.length > 0 && groups.every(group => clearGroupIds.includes(group.id));
+  const stopClearingGroupScores = () => {
+    setShowClearScoreConfirm(false);
+    setIsClearingGroupScores(false);
+    setClearGroupIds([]);
+  };
+  const handleToggleClearGroup = (groupId: string) => {
+    setClearGroupIds(current => current.includes(groupId) ? current.filter(id => id !== groupId) : [...current, groupId]);
+  };
+
+  useEffect(() => {
+    stopClearingGroupScores();
+  }, [schoolId, classId, activeGroupPlan?.id]);
   const currentGroupTerm = getCurrentGroupTerm().value;
   const isFirstGroupPlan = groupPlans.length === 0;
   const isActiveGroupPlanOwnedByCurrentTeacher = activeGroupPlan?.teacherName === CURRENT_TEACHER_NAME;
@@ -1822,7 +1837,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         aria-label="学生或小组视图"
         className="classroom-segment-track inline-flex border border-slate-200 bg-white/85 p-1 shadow-sm backdrop-blur-md">
       <button
-        onClick={() => { setViewMode('student'); setSelectedIds([]); setIsMultiSelect(false); setIsGroupPlanMenuOpen(false); }}
+        onClick={() => { stopClearingGroupScores(); setViewMode('student'); setSelectedIds([]); setIsMultiSelect(false); setIsGroupPlanMenuOpen(false); }}
         aria-pressed={viewMode === 'student'}
         className={`classroom-segment-option flex items-center gap-2 px-8 font-black transition-all ${viewMode === 'student' ? 'text-white' : 'text-slate-400 hover:text-slate-600'}`}
         style={{ height: pageControls.shell.viewSwitcherHeight, fontSize: pageControls.shell.viewSwitcherFontSize }}
@@ -1830,7 +1845,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         <User size={pageControls.shell.viewSwitcherIconSize} strokeWidth={2.5} />学生
       </button>
       <button
-        onClick={() => { setViewMode('group'); setSelectedIds([]); setIsMultiSelect(false); setIsSidebarOpen(false); resetFilters(); }}
+        onClick={() => { stopClearingGroupScores(); setViewMode('group'); setSelectedIds([]); setIsMultiSelect(false); setIsSidebarOpen(false); resetFilters(); }}
         aria-pressed={viewMode === 'group'}
         className={`classroom-segment-option flex items-center gap-2 px-8 font-black transition-all ${viewMode === 'group' ? 'text-white' : 'text-slate-400 hover:text-slate-600'}`}
         style={{ height: pageControls.shell.viewSwitcherHeight, fontSize: pageControls.shell.viewSwitcherFontSize }}
@@ -1840,7 +1855,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     </PreviewSegmentTrack>
   );
 
-  const modeUtilityControl = (
+  const modeUtilityControl = isClearingGroupScores ? (
+    <span className="font-bold text-slate-700" style={{ fontSize: pageControls.toolbar.fontSize }}>清除小组积分</span>
+  ) : (
     <div className="flex items-center gap-2">
       {!isSidebarOpen && viewMode === 'student' && (
         <button onClick={() => setIsSidebarOpen(true)} className="classroom-control flex items-center justify-center gap-2 border border-slate-200 bg-white px-6 text-slate-500 shadow-sm hover:text-blue-600 hover:border-blue-400 transition-all active:scale-95" style={{ minWidth: pageControls.toolbar.utilityMinWidth, height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>
@@ -2105,13 +2122,13 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                             performance={getGroupPerformance(group.id)}
                             displaySettings={isMultiSelect ? HIDDEN_GROUP_CARD_DISPLAY_STATE : groupCardDisplaySettings}
                             layout={classroomDisplay.groupCard}
-                            selected={selectedIds.includes(group.id)}
-                            isSelectable={isMultiSelect}
-                            onClick={() => handleGroupCardClick(group)}
+                            selected={isClearingGroupScores ? clearGroupIds.includes(group.id) : selectedIds.includes(group.id)}
+                            isSelectable={isClearingGroupScores || isMultiSelect}
+                            onClick={() => isClearingGroupScores ? handleToggleClearGroup(group.id) : handleGroupCardClick(group)}
                           />
                         </div>
                       ))}
-                      {isActiveGroupPlanOwnedByCurrentTeacher && !isMultiSelect && (
+                      {isActiveGroupPlanOwnedByCurrentTeacher && !isMultiSelect && !isClearingGroupScores && (
                         <div>
                           <button
                             type="button"
@@ -2386,7 +2403,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                   onClick={() => {
                     setIsMoreActionsOpen(false);
                     setClearGroupIds([]);
-                    setClearScoreStep('select');
+                    setIsMultiSelect(false);
+                    setSelectedIds([]);
+                    setIsClearingGroupScores(true);
                   }}
                 >清除小组积分</Button>
               )}
@@ -2402,43 +2421,24 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       </Modal>
 
       <Modal
-        visible={clearScoreStep !== null}
+        visible={showClearScoreConfirm}
         wrapStyle={{ zIndex: 10020 }}
         maskStyle={{ zIndex: 10020 }}
-        title={clearScoreStep === 'confirm' ? '清空所选小组积分？' : '清除小组积分'}
-        okText={clearScoreStep === 'confirm' ? '确认清空' : '清空积分'}
-        okButtonProps={{ disabled: !clearGroupIds.length, status: clearScoreStep === 'confirm' ? 'danger' : 'default' }}
-        onCancel={() => setClearScoreStep(clearScoreStep === 'confirm' ? 'select' : null)}
+        title="清空所选小组积分？"
+        okText="确认清空"
+        cancelText="取消"
+        okButtonProps={{ disabled: !clearGroupIds.length, status: 'danger', className: 'classroom-control' }}
+        onCancel={() => setShowClearScoreConfirm(false)}
         onOk={() => {
-          if (clearScoreStep === 'select') {
-            setClearScoreStep('confirm');
-            return;
-          }
           updateGrouping(current => clearClassGroupScores(current, clearGroupIds));
-          setClearScoreStep(null);
-          setClearGroupIds([]);
+          stopClearingGroupScores();
           setToastMsg('已清空所选小组积分');
           setTimeout(() => setToastMsg(null), 3000);
         }}
         style={{ width: formModalWidth }}
         unmountOnExit
       >
-        {clearScoreStep === 'confirm' ? (
-          <p className="text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>将所选 {clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。</p>
-        ) : (
-          <div className="max-h-[50vh] overflow-y-auto text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>
-            <label className="flex cursor-pointer items-center gap-3 font-semibold" style={{ minHeight: classroomDisplay.modal.buttonHeight }}>
-              <input type="checkbox" checked={groups.length > 0 && clearGroupIds.length === groups.length} onChange={event => setClearGroupIds(event.target.checked ? groups.map(group => group.id) : [])} />
-              全选
-            </label>
-            {groups.map(group => (
-              <label key={group.id} className="flex cursor-pointer items-center gap-3 border-t border-slate-100" style={{ minHeight: classroomDisplay.modal.buttonHeight }}>
-                <input type="checkbox" checked={clearGroupIds.includes(group.id)} onChange={event => setClearGroupIds(current => event.target.checked ? [...current, group.id] : current.filter(id => id !== group.id))} />
-                {group.name}
-              </label>
-            ))}
-          </div>
-        )}
+        <p className="text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>将所选 {clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。</p>
       </Modal>
 
       <Modal visible={petClaimOpen && petSettings.enabled && petSettings.claimMethod === 'teacher'} title="在本班开启AI宠物" okText="领取初始蛋" cancelText="暂不使用" onCancel={() => setPetClaimOpen(false)} onOk={confirmClassPetClaim} style={{ width: formModalWidth }} unmountOnExit>
@@ -3088,9 +3088,19 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
       <footer className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-slate-100 bg-white px-6 z-50 lg:px-10" style={{ paddingTop: pageControls.layout.footerPadding, paddingBottom: pageControls.layout.footerPadding }}>
         <div className="min-w-0 justify-self-start">
-          {!isMultiSelect && displayModeControl}
+          {!isMultiSelect && !isClearingGroupScores && displayModeControl}
         </div>
-        {isMultiSelect ? (
+        {isClearingGroupScores ? (
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Button className="classroom-control" aria-pressed={allGroupsSelectedForClearing} onClick={() => setClearGroupIds(allGroupsSelectedForClearing ? [] : groups.map(group => group.id))} style={{ height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>
+              {allGroupsSelectedForClearing ? '取消全选' : '全选'}
+            </Button>
+            <Button className="classroom-control" onClick={stopClearingGroupScores} style={{ height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>取消</Button>
+            <Button className="classroom-control" type="primary" status="danger" disabled={!clearGroupIds.length} onClick={() => setShowClearScoreConfirm(true)} style={{ height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>
+              清空积分{clearGroupIds.length > 0 && `（${clearGroupIds.length}组）`}
+            </Button>
+          </div>
+        ) : isMultiSelect ? (
           <div className="flex min-w-0 items-center justify-self-center gap-4">
             <div className="classroom-control-panel flex items-center bg-slate-100 p-1 gap-2 shadow-inner">
               <button
@@ -3205,7 +3215,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         )}
 
         <div className="min-w-0 justify-self-end">
-          {!isMultiSelect && (
+          {!isMultiSelect && !isClearingGroupScores && (
             <button
               onClick={() => setHistoryOpen(true)}
               className="group flex flex-col items-center justify-center gap-1 text-slate-600 transition-all hover:text-blue-700 active:scale-95"
