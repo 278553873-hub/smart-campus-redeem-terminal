@@ -44,7 +44,7 @@ interface ClassroomStudentLevelIconsProps {
 interface ClassroomStudentLevelScoreProps {
   netScore: number;
   fontSize?: number;
-  height?: number;
+  compact?: boolean;
 }
 
 const TIER_META: Record<StudentPerformanceTier, { label: string; iconSrc: string }> = {
@@ -144,18 +144,19 @@ export const ClassroomStudentLevelIcons: React.FC<ClassroomStudentLevelIconsProp
   );
 };
 
-export const ClassroomStudentLevelScore: React.FC<ClassroomStudentLevelScoreProps> = ({ netScore, fontSize = 20, height = 24 }) => {
+export const ClassroomStudentLevelScore: React.FC<ClassroomStudentLevelScoreProps> = ({ netScore, fontSize = 20, compact = false }) => {
   const normalizedScore = Number.isFinite(netScore) ? netScore : 0;
-  const isNegative = normalizedScore < 0;
+  const scoreColor = normalizedScore < 0 ? 'text-rose-700' : 'text-slate-800';
 
   return (
-    <div
+    <span
       aria-hidden="true"
-      className={`flex min-w-[24px] items-center justify-center rounded-md px-1 font-bold tabular-nums ${isNegative ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'}`}
-      style={{ height, fontSize, lineHeight: 1 }}
+      className={`inline-flex items-baseline gap-0.5 whitespace-nowrap tabular-nums ${compact ? 'font-medium' : 'font-bold'} ${scoreColor}`}
+      style={{ fontSize, lineHeight: 1 }}
     >
-      <span className="block w-fit [text-box-trim:trim-both] [text-box-edge:cap_alphabetic]">{formatScore(normalizedScore)}</span>
-    </div>
+      <span>{formatScore(normalizedScore)}</span>
+      <span className="font-medium text-slate-500" style={{ fontSize: Math.max(8, Math.round(fontSize * 0.75)) }}>分</span>
+    </span>
   );
 };
 

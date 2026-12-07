@@ -1,6 +1,7 @@
 import type { ClassInfo, EducationStage } from '../types';
 
 export const EDUCATION_STAGE_OPTIONS: ReadonlyArray<{ value: EducationStage; label: string; years: number }> = [
+  { value: 'kindergarten', label: '幼儿园', years: 3 },
   { value: 'primary', label: '小学', years: 6 },
   { value: 'middle', label: '初中', years: 3 },
   { value: 'high', label: '高中', years: 3 },
@@ -19,9 +20,16 @@ const CHINESE_CLASS_NUMBERS: Record<string, number> = {
   十: 10,
 };
 
-const PRIMARY_GRADES = ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级'];
-const MIDDLE_GRADES = ['七年级', '八年级', '九年级'];
-const HIGH_GRADES = ['高一', '高二', '高三'];
+export const KINDERGARTEN_GRADES = ['小班', '中班', '大班'] as const;
+
+const gradesByStage: Record<EducationStage, readonly string[]> = {
+  kindergarten: KINDERGARTEN_GRADES,
+  primary: ['一年级', '二年级', '三年级', '四年级', '五年级', '六年级'],
+  middle: ['七年级', '八年级', '九年级'],
+  high: ['高一', '高二', '高三'],
+};
+
+export const isKindergartenGrade = (grade: string): boolean => /(?:幼儿园|托班|[小中大]班|学前班)/.test(grade);
 
 export const getCurrentAcademicYear = (date = new Date()): number => (
   date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1
@@ -29,6 +37,7 @@ export const getCurrentAcademicYear = (date = new Date()): number => (
 
 export const inferEducationStage = (classInfo: ClassInfo): EducationStage => {
   if (classInfo.educationStage) return classInfo.educationStage;
+  if (isKindergartenGrade(classInfo.gradeLevel)) return 'kindergarten';
   if (/^(初一|初二|初三|七年级|八年级|九年级)/.test(classInfo.gradeLevel)) return 'middle';
   if (classInfo.gradeLevel.startsWith('高')) return 'high';
   return 'primary';
@@ -56,7 +65,7 @@ export const getGradeLevel = (
   academicYear = getCurrentAcademicYear(),
 ): string => {
   const gradeIndex = academicYear - admissionYear;
-  const labels = stage === 'primary' ? PRIMARY_GRADES : stage === 'middle' ? MIDDLE_GRADES : HIGH_GRADES;
+  const labels = gradesByStage[stage];
   return labels[Math.max(0, Math.min(gradeIndex, labels.length - 1))];
 };
 
@@ -67,8 +76,10 @@ export const getAdmissionYearOptions = (
   return Array.from({ length: 6 }, (_, index) => academicYear + 1 - index);
 };
 
-export const buildClassName = (admissionYear: number, classNumber: number): string => (
-  `${admissionYear}级${classNumber}班`
+export const buildClassName = (admissionYear: number, classNumber: number, stage?: EducationStage): string => (
+  stage === 'kindergarten'
+    ? `幼儿园${getGradeLevel(stage, admissionYear).slice(0, -1)}${classNumber}班`
+    : `${admissionYear}级${classNumber}班`
 );
 
 export const formatClassCode = (classCode: string): string => classCode.replace(/(\d{4})(?=\d)/, '$1 ');

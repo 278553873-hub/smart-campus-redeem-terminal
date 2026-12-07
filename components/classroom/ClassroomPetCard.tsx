@@ -11,7 +11,7 @@ import { getClassroomPetCardLayout } from './classroomPetCardLayout';
 import PetGrowthProgress from '../pets/PetGrowthProgress';
 import type { StudentPerformanceSummary } from '../../mobile-app/domain/studentPerformance';
 import { DEMO_STUDENT_BASE_SCORE, getStudentCardDisplaySettings, getStudentCardTotalScore } from '../../mobile-app/domain/studentCardDisplay';
-import { formatScore } from './ClassroomPerformanceValues';
+import { ClassroomStudentLevelScore } from '../student-performance/ClassroomStudentPerformance';
 import './classroomPetCard.css';
 import '../pets/petStageBadge.css';
 
@@ -101,7 +101,7 @@ export default function ClassroomPetCard({
           fontSize={petLayout.fontSize}
           footerStart={<span className="inline-flex items-center gap-1.5">
             <span className="font-semibold tabular-nums text-slate-600" aria-hidden="true">lv{petLevel}</span>
-            {displaySettings.showLevel && <span className={shownTotalScore < 0 ? 'text-rose-700' : undefined} title={`总分${shownTotalScore}分`}>{formatScore(shownTotalScore)}</span>}
+            {displaySettings.showLevel && <ClassroomStudentLevelScore netScore={shownTotalScore} fontSize={petLayout.fontSize} compact />}
           </span>}
         />
       </div>

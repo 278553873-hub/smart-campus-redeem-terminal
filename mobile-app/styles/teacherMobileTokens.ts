@@ -311,7 +311,7 @@ export const teacherGenderSemantic = {
 } as const;
 
 export const teacherStudentRosterNumberSemantic = {
-  // 沿用「晨光晴金」配套晴空冷灰中性体系，与卡片内加扣分（绿/红）和总分（蓝）保持零语义冲突。
+  // 沿用「晨光晴金」配套晴空冷灰中性体系，供学生身份标识使用。
   background: teacherMobileSunlitGoldPalette.neutral[100],
   text: teacherMobileSunlitGoldPalette.neutral[700],
 } as const;
@@ -324,9 +324,6 @@ export const teacherStudentLevelSemantic = {
   praiseSoft: teacherBrandPalette.green[50],
   criticism: teacherEvaluationScoreSemantic.negative,
   criticismSoft: teacherBrandPalette.red[50],
-  // 等级总分使用浅蓝底配深蓝文字的圆角色片，与奖励金、正向绿、负向红区分，并满足12像素粗体的对比度要求。
-  score: teacherBrandPalette.blue[700],
-  scoreSoft: teacherBrandPalette.blue[50],
 } as const;
 
 export const teacherIndicatorCanvasMetrics = {
@@ -578,8 +575,11 @@ export const teacherBrandCssVariables = {
   '--tm-student-detail-display-weight': '900',
   '--tm-student-detail-term-text': '#70674F',
   '--tm-status-negative': teacherBrandSemantic.negative,
+  '--tm-status-negative-pressed': teacherBrandSemantic.negativeStrong,
   '--tm-status-negative-strong': teacherBrandSemantic.negativeStrong,
   '--tm-status-negative-soft': teacherBrandSemantic.negativeSoft,
+  '--tm-status-negative-soft-strong': teacherBrandPalette.red[100],
+  '--tm-status-negative-border': teacherBrandPalette.red[200],
   '--tm-score-negative': teacherEvaluationScoreSemantic.negative,
   '--tm-record-student-primary': teacherBrandSemantic.primary,
   '--tm-record-student-text': teacherBrandSemantic.primaryStrong,
@@ -641,8 +641,6 @@ export const teacherBrandCssVariables = {
   '--tm-student-level-reward': teacherStudentLevelSemantic.reward,
   '--tm-student-level-progress': teacherStudentLevelSemantic.progress,
   '--tm-student-level-track': teacherStudentLevelSemantic.track,
-  '--tm-student-level-score': teacherStudentLevelSemantic.score,
-  '--tm-student-level-score-soft': teacherStudentLevelSemantic.scoreSoft,
   '--tm-student-praise': teacherStudentLevelSemantic.praise,
   '--tm-student-praise-soft': teacherStudentLevelSemantic.praiseSoft,
   '--tm-student-criticism': teacherStudentLevelSemantic.criticism,
@@ -673,7 +671,7 @@ export const teacherBrandCssVariables = {
   '--tm-student-card-count-height': '14px',
   '--tm-student-card-level-icon-size': '16px',
   '--tm-student-card-level-row-height': '16px',
-  '--tm-student-card-level-score-font-size': '12px',
+  '--tm-student-card-total-score-font-size': '13px',
   '--tm-archive-theme-clean-bg': teacherArchiveAppearanceSemantic.clean.background,
   '--tm-archive-theme-clean-swatch': teacherArchiveAppearanceSemantic.clean.swatch,
   '--tm-archive-theme-clean-accent': teacherArchiveAppearanceSemantic.clean.accent,

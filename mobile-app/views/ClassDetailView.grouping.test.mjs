@@ -182,7 +182,7 @@ requireText(viewSource, "{groupPlans.length > 0 ? '新建另一套分组' : '开
 if (viewSource.includes('groupPlans.some(plan => plan.ownerName === currentTeacherName) ? handleStartNewGrouping')) {
   failures.push('是否需要方案命名应由班级是否已有方案决定，不能只判断当前老师是否已有方案。');
 }
-const createNamedGroupingSheet = viewSource.match(/<MobileBottomSheet open=\{showNewGroupNameSheet\}[\s\S]*?<\/MobileBottomSheet>/)?.[0] || '';
+const createNamedGroupingSheet = viewSource.match(/<MobileBottomSheet\s+open=\{showNewGroupNameSheet\}[\s\S]*?<\/MobileBottomSheet>/)?.[0] || '';
 requireText(createNamedGroupingSheet, '分组方案名称', '新建另一套分组时应明确填写用于切换识别的方案名称。');
 requireText(createNamedGroupingSheet, 'aria-label="分组方案名称"', '分组方案名称输入框应提供一致的读屏名称。');
 requireText(createNamedGroupingSheet, 'placeholder="例如：数学分组"', '分组方案名称应使用数学分组作为简洁示例。');
@@ -195,7 +195,7 @@ if (createNamedGroupingSheet.includes('用于在不同分组之间切换')) {
 requireText(createNamedGroupingSheet, 'maxLength={20}', '方案名称应限制为可在切换列表清晰展示的长度。');
 requireText(createNamedGroupingSheet, 'disabled={!newGroupName.trim() || !newStudentGroupName.trim()}', '两个名称均填写完整后才可选择学生。');
 requireText(createNamedGroupingSheet, '>选择学生</button>', '填写名称后的主按钮应直接说明下一步任务。');
-requireText(createNamedGroupingSheet, 'onClose={handleCloseNewGroupingDetails}', '新方案名称弹窗应使用统一关闭收口。');
+requireText(createNamedGroupingSheet, 'onClose={handleCloseGroupingEditor}', '新方案名称弹窗应直接关闭并清理草稿。');
 requireText(createNamedGroupingSheet, 'footerDivider={false}', '新方案名称弹窗底部不应增加横线。');
 requireText(viewSource, 'plan.ownerName', '每套分组应展示创建老师。');
 requireText(viewSource, 'text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">{plan.ownerName}创建', '分组方案切换列表的元信息应使用500字重。');
@@ -241,13 +241,14 @@ requireText(viewSource, "addStudentGroupStep, setAddStudentGroupStep] = useState
 requireText(viewSource, 'setAddStudentGroupStep(\'members\')', '填写小组名称后应在同一弹窗切换到选人步骤。');
 requireText(pickerSource, 'aria-label="返回上一步"', '添加小组选人步骤应允许返回修改名称。');
 requireText(viewSource, "groups: groupEditor.groups.map((group, index) => index === 0 ? { ...group, name: groupName } : group)", '修改小组名称时应保留已选择的学生。');
-requireText(viewSource, 'handleCloseStudentGroupNameSheet', '从名称步骤关闭时应收口放弃添加流程。');
-const closeStudentGroupSheetHandler = viewSource.match(/const handleCloseStudentGroupNameSheet = \(\) => \{[\s\S]*?\n    \};/)?.[0] || '';
-requireText(closeStudentGroupSheetHandler, 'setGroupEditor(null)', '关闭添加小组弹窗时应直接清理本次草稿。');
-requireText(closeStudentGroupSheetHandler, "if (groupEditor?.mode === 'create')", '关闭整套分组创建流程时应识别未保存的新方案草稿。');
-requireText(closeStudentGroupSheetHandler, 'setShowDiscardGroupingConfirm(true)', '关闭整套分组创建流程时应避免误丢已选学生。');
-if (viewSource.includes('放弃本次添加？')) {
-  failures.push('关闭添加小组弹窗时不应再出现二次确认。');
+requireText(addStudentGroupNameSheet, 'onClose={handleCloseGroupingEditor}', '小组名称步骤应直接关闭并清理草稿。');
+const creationPickerSheet = viewSource.match(/<MobileStudentPickerSheet\s+open=\{showNewStudentGroupNameSheet[\s\S]*?\/>/)?.[0] || '';
+requireText(creationPickerSheet, 'onClose={handleCloseGroupingEditor}', '选人步骤应直接关闭并清理草稿。');
+requireText(creationPickerSheet, 'onBack={handleReturnToStudentGroupName}', '选人步骤返回时应保留草稿并回到名称步骤。');
+const closeGroupingEditor = viewSource.match(/const handleCloseGroupingEditor = \(\) => \{[\s\S]*?\n    \};/)?.[0] || '';
+requireText(closeGroupingEditor, 'setGroupEditor(null)', '关闭新建方案和添加小组时应清理本次草稿。');
+if (/showDiscardGroupingConfirm|放弃本次创建？|放弃本次添加？/.test(viewSource)) {
+  failures.push('中途退出新建整套方案或添加小组时不应出现二次确认。');
 }
 requireText(pickerSource, "size = 'tall'", '公共学生选择弹窗应默认使用高底部抽屉。');
 requireText(bottomSheetSource, "size?: 'content' | 'tall' | 'full';", '公共底部抽屉应提供稳定的高抽屉与近全屏规格。');
@@ -419,7 +420,7 @@ if (viewSource.includes('Math.random')) {
   failures.push('分组创建不得随机安排学生。');
 }
 requireText(viewSource, 'groupSelectionIds', '分组多选状态应与学生多选状态隔离。');
-requireText(viewSource, 'onGroupSelectionStateChange?.({ active: true, count: next.size })', '勾选小组后应把小组数量回传给全局录入栏。');
+requireText(viewSource, 'onGroupSelectionStateChange?.({ active: true, count: next.size, groupIds: [...next] })', '勾选小组后应把代表小组本身的编号和数量回传给录入栏。');
 requireText(viewSource, 'if (isSelectionMode !== nextActive) onToggleSelectionMode();', '分组多选应同步开启全局录入栏的选择状态。');
 requireText(appSource, 'onGroupSelectionStateChange={setClassGroupSelectionState}', '应用层应接收分组多选状态。');
 requireText(appSource, 'selectedTargetUnit={selectedTargetUnit}', '应用层应把当前选择对象单位传入录入栏。');
@@ -431,8 +432,7 @@ requireText(viewSource, 'handleConfirmDeleteGroupPlan', '删除整套分组应�
 requireText(viewSource, 'handleConfirmDissolveStudentGroup', '小组操作应支持解散当前小组。');
 requireText(viewSource, 'plan.groups.filter(group => group.id !== dissolveStudentGroupTarget.id)', '解散时应只移除当前小组并保留分组方案。');
 requireText(viewSource, '组内${dissolveStudentGroupTarget?.memberIds.length || 0}名学生将变为未分组，学生信息不会删除。', '解散确认应明确学生去向和数据影响。');
-requireText(viewSource, 'showDiscardGroupingConfirm', '新建分组中返回应确认放弃，避免误丢内容。');
-requireText(viewSource, '<MobileConfirmSheet', '删除与放弃创建应复用公共危险操作确认抽屉。');
+requireText(viewSource, '<MobileConfirmSheet', '删除方案与解散小组应复用公共危险操作确认抽屉。');
 
 if (viewSource.includes('业务分组样式写入基础组件')) {
   failures.push('分组业务逻辑不应侵入基础组件。');

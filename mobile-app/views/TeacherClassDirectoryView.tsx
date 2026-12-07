@@ -5,7 +5,7 @@ import { TeacherClassListCard, TeacherClassListToolbar } from './ClassListView';
 import MobileGradePickerSheet from '../components/ui/MobileGradePickerSheet';
 import MobileEmptyState from '../components/ui/MobileEmptyState';
 import {
-    canViewClassLeaderboard, getTeacherGradeStage, getTeacherSchoolGradeOptions,
+    canViewClassLeaderboard, getTeacherGradeStage, getTeacherClassGradeOptions,
     shouldGroupTeacherGrades, type TeacherSpaceOption,
 } from '../domain/teacherSpaceAccess';
 
@@ -31,7 +31,7 @@ export default function TeacherClassDirectoryView({
         ...teacherProfile.homeroomClassIds, ...(teacherProfile.deputyHomeroomClassIds ?? []),
         ...teacherProfile.teachingAssignments.map(item => item.classId),
     ]), [teacherProfile]);
-    const grades = getTeacherSchoolGradeOptions(currentSpace) ?? [...new Set(classes.map(item => item.gradeLevel))];
+    const grades = getTeacherClassGradeOptions(currentSpace, classes.map(item => item.gradeLevel));
     const visibleClasses = classes.filter(item => (gradeFilter === '全部' || item.gradeLevel === gradeFilter)
         && (!showTeachingOnly || assignedIds.has(item.id)));
 
@@ -55,7 +55,7 @@ export default function TeacherClassDirectoryView({
         </div>
         <MobileGradePickerSheet open={showGradeFilter} selectionMode="single" value={gradeFilter}
             title="选择年级" options={grades.map(value => ({ value, label: value, stage: getTeacherGradeStage(value) }))}
-            showAllGradesOption allGradesValue="全部" showStageName={shouldGroupTeacherGrades(currentSpace)}
+            showAllGradesOption allGradesValue="全部" showStageName={shouldGroupTeacherGrades(currentSpace, grades)}
             onChange={setGradeFilter} onClose={() => setShowGradeFilter(false)} ariaLabel="班级列表年级筛选" />
     </div>;
 }

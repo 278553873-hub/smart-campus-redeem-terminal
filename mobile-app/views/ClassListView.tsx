@@ -51,7 +51,7 @@ import {
     getTeacherClassActionPolicy,
     getTeacherClassDisplayName,
     getTeacherGradeStage,
-    getTeacherSchoolGradeOptions,
+    getTeacherClassGradeOptions,
     shouldGroupTeacherGrades,
     type TeacherClassMembership,
     type TeacherSpaceOption,
@@ -234,9 +234,10 @@ export const TeacherClassListCard: React.FC<{
 
 export const TeacherClassListToolbar: React.FC<{
     gradeFilter: string; showGradeFilter: boolean; showTeachingOnly: boolean;
+    showTeachingFilter?: boolean;
     onOpenGradeFilter: () => void; onTeachingOnlyChange: (value: boolean) => void;
     showLeaderboard: boolean; onViewLeaderboard: () => void;
-}> = ({ gradeFilter, showGradeFilter, showTeachingOnly, onOpenGradeFilter, onTeachingOnlyChange, showLeaderboard, onViewLeaderboard }) => (
+}> = ({ gradeFilter, showGradeFilter, showTeachingOnly, showTeachingFilter = true, onOpenGradeFilter, onTeachingOnlyChange, showLeaderboard, onViewLeaderboard }) => (
                             <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
                                 <div className="flex shrink-0 items-center gap-[var(--tm-space-3)]">
                                     <button
@@ -250,7 +251,7 @@ export const TeacherClassListToolbar: React.FC<{
                                         <span>{gradeFilter === '全部' ? '全部年级' : gradeFilter}</span>
                                         <ChevronDown className="h-4 w-4 text-[var(--tm-text-tertiary)]" />
                                     </button>
-                                    <button
+                                    {showTeachingFilter && <button
                                         type="button"
                                         aria-pressed={showTeachingOnly}
                                         onClick={() => onTeachingOnlyChange(!showTeachingOnly)}
@@ -260,7 +261,7 @@ export const TeacherClassListToolbar: React.FC<{
                                             {showTeachingOnly && <Check className="h-3 w-3" strokeWidth={3} />}
                                         </span>
                                         任教班级
-                                    </button>
+                                    </button>}
                                 </div>
                                 {showLeaderboard && (
                                     <button
@@ -389,15 +390,17 @@ const ClassListView: React.FC<ClassListViewProps> = ({
     const showLeaderboard = canViewClassLeaderboard(currentSpace);
 
     const gradeOptions = useMemo(() => (
-        getTeacherSchoolGradeOptions(currentSpace) ?? Array.from(new Set(classes.map(classInfo => classInfo.gradeLevel)))
+        getTeacherClassGradeOptions(currentSpace, classes.map(classInfo => classInfo.gradeLevel))
     ), [classes, currentSpace]);
+    const canFilterByGrade = isSchoolSpace || gradeOptions.some(grade => getTeacherGradeStage(grade) === '幼儿园');
+    const hasActiveGradeFilter = canFilterByGrade && gradeFilter !== '全部';
 
     const visibleClasses = useMemo(() => classes.filter(classInfo => {
         if (!isSchoolSpace && hiddenClassIds.has(classInfo.id)) return false;
-        if (isSchoolSpace && gradeFilter !== '全部' && classInfo.gradeLevel !== gradeFilter) return false;
+        if (hasActiveGradeFilter && classInfo.gradeLevel !== gradeFilter) return false;
         if (isSchoolSpace && showTeachingOnly && !assignedClassIds.has(classInfo.id)) return false;
         return true;
-    }), [assignedClassIds, classes, gradeFilter, hiddenClassIds, isSchoolSpace, showTeachingOnly]);
+    }), [assignedClassIds, classes, gradeFilter, hasActiveGradeFilter, hiddenClassIds, isSchoolSpace, showTeachingOnly]);
     const visibleStudentTeams = useMemo(() => studentTeams.filter(team => (
         !showParticipatingTeamsOnly
         || team.ownerId === currentTeacherId
@@ -746,9 +749,10 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                 </section>
 
                 <section className="space-y-0 px-1">
-                    {activeListTab === 'class' && isSchoolSpace && (
+                    {activeListTab === 'class' && canFilterByGrade && (
                         <div className="space-y-0">
                             <TeacherClassListToolbar gradeFilter={gradeFilter} showGradeFilter={showGradeFilter}
+                                showTeachingFilter={isSchoolSpace}
                                 showTeachingOnly={showTeachingOnly} onOpenGradeFilter={() => setShowGradeFilter(true)}
                                 onTeachingOnlyChange={setShowTeachingOnly} showLeaderboard={showLeaderboard}
                                 onViewLeaderboard={onViewLeaderboard} />
@@ -853,9 +857,9 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                             <section className="px-2 py-6 text-center">
                                 <MobileEmptyState
                                     imageSrc={ASSETS.DEFAULT_STATE.CHAIR}
-                                    title={isSchoolSpace ? '没有符合条件的班级' : classes.length === 0 ? '暂无班级' : '暂无显示班级'}
+                                    title={isSchoolSpace || hasActiveGradeFilter ? '没有符合条件的班级' : classes.length === 0 ? '暂无班级' : '暂无显示班级'}
                                 />
-                                {!isSchoolSpace && (classes.length === 0 ? (
+                                {!isSchoolSpace && !hasActiveGradeFilter && (classes.length === 0 ? (
                                     <div className="mt-3 grid gap-[var(--tm-space-2)]">
                                         <button type="button" onClick={onCreateClass} className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]">
                                             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -898,7 +902,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                 }))}
                 showAllGradesOption
                 allGradesValue="全部"
-                showStageName={shouldGroupTeacherGrades(currentSpace)}
+                showStageName={shouldGroupTeacherGrades(currentSpace, gradeOptions)}
                 onChange={setGradeFilter}
                 onClose={() => setShowGradeFilter(false)}
                 ariaLabel="班级列表年级筛选"

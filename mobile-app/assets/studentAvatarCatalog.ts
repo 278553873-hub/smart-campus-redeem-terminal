@@ -1,55 +1,72 @@
-import kindergarten_boy_buzz1 from './resources/student-avatars/boys/boy-01-very-short-01-round-buzz-cut.jpg';
-import kindergarten_boy_buzz2 from './resources/student-avatars/boys/boy-01-very-short-02-textured-buzz-cut.jpg';
-import kindergarten_boy_texture1 from './resources/student-avatars/boys/boy-02-textured-short-01-natural.jpg';
-import kindergarten_boy_texture2 from './resources/student-avatars/boys/boy-02-textured-short-05-side-fringe.jpg';
-import kindergarten_boy_side1 from './resources/student-avatars/boys/boy-03-side-part-05-smooth-swept.jpg';
-import kindergarten_boy_side2 from './resources/student-avatars/boys/boy-03-side-part-02-classic-left.jpg';
-import kindergarten_boy_curl1 from './resources/student-avatars/boys/boy-05-curly-03-black-tight.jpg';
-import kindergarten_boy_curl2 from './resources/student-avatars/boys/boy-05-curly-01-black-natural.jpg';
-import kindergarten_girl_short1 from './resources/student-avatars/girls/girl-04-short-02-ear-length-dual-clips.jpg';
-import kindergarten_girl_short2 from './resources/student-avatars/girls/girl-04-short-01-bob-red-clip.jpg';
-import kindergarten_girl_ponytail1 from './resources/student-avatars/girls/girl-01-ponytail-01-high-yellow-tie.jpg';
-import kindergarten_girl_ponytail2 from './resources/student-avatars/girls/girl-01-ponytail-04-low-orange-tie.jpg';
-import kindergarten_girl_loose1 from './resources/student-avatars/girls/girl-05-long-02-medium-green-headband.jpg';
-import kindergarten_girl_loose2 from './resources/student-avatars/girls/girl-05-long-04-wavy-medium-purple-headband.jpg';
-import kindergarten_girl_braid1 from './resources/student-avatars/girls/girl-06-braid-02-side-daisy-clip.jpg';
-import kindergarten_girl_braid2 from './resources/student-avatars/girls/girl-06-braid-01-twin-green-ties.jpg';
-import primary_boy_buzz1 from './resources/student-avatars/primary/boy-buzz-1.jpg';
-import primary_boy_buzz2 from './resources/student-avatars/primary/boy-buzz-2.jpg';
-import primary_boy_texture1 from './resources/student-avatars/primary/boy-texture-1.jpg';
-import primary_boy_texture2 from './resources/student-avatars/primary/boy-texture-2.jpg';
-import primary_boy_side1 from './resources/student-avatars/primary/boy-side-1.jpg';
-import primary_boy_side2 from './resources/student-avatars/primary/boy-side-2.jpg';
-import primary_boy_curl1 from './resources/student-avatars/primary/boy-curl-1.jpg';
-import primary_boy_curl2 from './resources/student-avatars/primary/boy-curl-2.jpg';
-import primary_girl_short1 from './resources/student-avatars/primary/girl-short-1.jpg';
-import primary_girl_short2 from './resources/student-avatars/primary/girl-short-2.jpg';
-import primary_girl_ponytail1 from './resources/student-avatars/primary/girl-ponytail-1.jpg';
-import primary_girl_ponytail2 from './resources/student-avatars/primary/girl-ponytail-2.jpg';
-import primary_girl_loose1 from './resources/student-avatars/primary/girl-loose-1.jpg';
-import primary_girl_loose2 from './resources/student-avatars/primary/girl-loose-2.jpg';
-import primary_girl_braid1 from './resources/student-avatars/primary/girl-braid-1.jpg';
-import primary_girl_braid2 from './resources/student-avatars/primary/girl-braid-2.jpg';
-import secondary_boy_buzz1 from './resources/student-avatars/secondary/boy-buzz-1.jpg';
-import secondary_boy_buzz2 from './resources/student-avatars/secondary/boy-buzz-2.jpg';
-import secondary_boy_texture1 from './resources/student-avatars/secondary/boy-texture-1.jpg';
-import secondary_boy_texture2 from './resources/student-avatars/secondary/boy-texture-2.jpg';
-import secondary_boy_side1 from './resources/student-avatars/secondary/boy-side-1.jpg';
-import secondary_boy_side2 from './resources/student-avatars/secondary/boy-side-2.jpg';
-import secondary_boy_curl1 from './resources/student-avatars/secondary/boy-curl-1.jpg';
-import secondary_boy_curl2 from './resources/student-avatars/secondary/boy-curl-2.jpg';
-import secondary_girl_short1 from './resources/student-avatars/secondary/girl-short-1.jpg';
-import secondary_girl_short2 from './resources/student-avatars/secondary/girl-short-2.jpg';
-import secondary_girl_ponytail1 from './resources/student-avatars/secondary/girl-ponytail-1.jpg';
-import secondary_girl_ponytail2 from './resources/student-avatars/secondary/girl-ponytail-2.jpg';
-import secondary_girl_loose1 from './resources/student-avatars/secondary/girl-loose-1.jpg';
-import secondary_girl_loose2 from './resources/student-avatars/secondary/girl-loose-2.jpg';
-import secondary_girl_braid1 from './resources/student-avatars/secondary/girl-braid-1.jpg';
-import secondary_girl_braid2 from './resources/student-avatars/secondary/girl-braid-2.jpg';
+import kindergarten_boy_buzz1 from './resources/student-avatars/boys/boy-01-very-short-01-round-buzz-cut.png';
+import kindergarten_boy_buzz2 from './resources/student-avatars/boys/boy-01-very-short-02-textured-buzz-cut.png';
+import kindergarten_boy_texture1 from './resources/student-avatars/boys/boy-02-textured-short-01-natural.png';
+import kindergarten_boy_texture2 from './resources/student-avatars/boys/boy-02-textured-short-05-side-fringe.png';
+import kindergarten_boy_side1 from './resources/student-avatars/boys/boy-03-side-part-05-smooth-swept.png';
+import kindergarten_boy_side2 from './resources/student-avatars/boys/boy-03-side-part-02-classic-left.png';
+import kindergarten_boy_curl1 from './resources/student-avatars/boys/boy-05-curly-03-black-tight.png';
+import kindergarten_boy_curl2 from './resources/student-avatars/boys/boy-05-curly-01-black-natural.png';
+import kindergarten_girl_short1 from './resources/student-avatars/girls/girl-04-short-02-ear-length-dual-clips.png';
+import kindergarten_girl_short2 from './resources/student-avatars/girls/girl-04-short-01-bob-red-clip.png';
+import kindergarten_girl_ponytail1 from './resources/student-avatars/girls/girl-01-ponytail-01-high-yellow-tie.png';
+import kindergarten_girl_ponytail2 from './resources/student-avatars/girls/girl-01-ponytail-04-low-orange-tie.png';
+import kindergarten_girl_loose1 from './resources/student-avatars/girls/girl-05-long-02-medium-green-headband.png';
+import kindergarten_girl_loose2 from './resources/student-avatars/girls/girl-05-long-04-wavy-medium-purple-headband.png';
+import kindergarten_girl_braid1 from './resources/student-avatars/girls/girl-06-braid-02-side-daisy-clip.png';
+import kindergarten_girl_braid2 from './resources/student-avatars/girls/girl-06-braid-01-twin-green-ties.png';
+import primary_boy_buzz1 from './resources/student-avatars/primary/boy-buzz-1.png';
+import primary_boy_buzz2 from './resources/student-avatars/primary/boy-buzz-2.png';
+import primary_boy_texture1 from './resources/student-avatars/primary/boy-texture-1.png';
+import primary_boy_texture2 from './resources/student-avatars/primary/boy-texture-2.png';
+import primary_boy_side1 from './resources/student-avatars/primary/boy-side-1.png';
+import primary_boy_side2 from './resources/student-avatars/primary/boy-side-2.png';
+import primary_boy_curl1 from './resources/student-avatars/primary/boy-curl-1.png';
+import primary_boy_curl2 from './resources/student-avatars/primary/boy-curl-2.png';
+import upper_primary_boy_buzz1 from './resources/student-avatars/primary/upper/boy-buzz-1.png';
+import upper_primary_boy_buzz2 from './resources/student-avatars/primary/upper/boy-buzz-2.png';
+import upper_primary_boy_texture1 from './resources/student-avatars/primary/upper/boy-texture-1.png';
+import upper_primary_boy_texture2 from './resources/student-avatars/primary/upper/boy-texture-2.png';
+import upper_primary_boy_side1 from './resources/student-avatars/primary/upper/boy-side-1.png';
+import upper_primary_boy_side2 from './resources/student-avatars/primary/upper/boy-side-2.png';
+import upper_primary_boy_curl1 from './resources/student-avatars/primary/upper/boy-curl-1.png';
+import upper_primary_boy_curl2 from './resources/student-avatars/primary/upper/boy-curl-2.png';
+import primary_girl_short1 from './resources/student-avatars/primary/girl-short-1.png';
+import primary_girl_short2 from './resources/student-avatars/primary/girl-short-2.png';
+import primary_girl_ponytail1 from './resources/student-avatars/primary/girl-ponytail-1.png';
+import primary_girl_ponytail2 from './resources/student-avatars/primary/girl-ponytail-2.png';
+import primary_girl_loose1 from './resources/student-avatars/primary/girl-loose-1.png';
+import primary_girl_loose2 from './resources/student-avatars/primary/girl-loose-2.png';
+import primary_girl_braid1 from './resources/student-avatars/primary/girl-braid-1.png';
+import primary_girl_braid2 from './resources/student-avatars/primary/girl-braid-2.png';
+import upper_primary_girl_short1 from './resources/student-avatars/primary/upper/girl-short-1.png';
+import upper_primary_girl_short2 from './resources/student-avatars/primary/upper/girl-short-2.png';
+import upper_primary_girl_ponytail1 from './resources/student-avatars/primary/upper/girl-ponytail-1.png';
+import upper_primary_girl_ponytail2 from './resources/student-avatars/primary/upper/girl-ponytail-2.png';
+import upper_primary_girl_loose1 from './resources/student-avatars/primary/upper/girl-loose-1.png';
+import upper_primary_girl_loose2 from './resources/student-avatars/primary/upper/girl-loose-2.png';
+import upper_primary_girl_braid1 from './resources/student-avatars/primary/upper/girl-braid-1.png';
+import upper_primary_girl_braid2 from './resources/student-avatars/primary/upper/girl-braid-2.png';
+import secondary_boy_buzz1 from './resources/student-avatars/secondary/boy-buzz-1.png';
+import secondary_boy_buzz2 from './resources/student-avatars/secondary/boy-buzz-2.png';
+import secondary_boy_texture1 from './resources/student-avatars/secondary/boy-texture-1.png';
+import secondary_boy_texture2 from './resources/student-avatars/secondary/boy-texture-2.png';
+import secondary_boy_side1 from './resources/student-avatars/secondary/boy-side-1.png';
+import secondary_boy_side2 from './resources/student-avatars/secondary/boy-side-2.png';
+import secondary_boy_curl1 from './resources/student-avatars/secondary/boy-curl-1.png';
+import secondary_boy_curl2 from './resources/student-avatars/secondary/boy-curl-2.png';
+import secondary_girl_short1 from './resources/student-avatars/secondary/girl-short-1.png';
+import secondary_girl_short2 from './resources/student-avatars/secondary/girl-short-2.png';
+import secondary_girl_ponytail1 from './resources/student-avatars/secondary/girl-ponytail-1.png';
+import secondary_girl_ponytail2 from './resources/student-avatars/secondary/girl-ponytail-2.png';
+import secondary_girl_loose1 from './resources/student-avatars/secondary/girl-loose-1.png';
+import secondary_girl_loose2 from './resources/student-avatars/secondary/girl-loose-2.png';
+import secondary_girl_braid1 from './resources/student-avatars/secondary/girl-braid-1.png';
+import secondary_girl_braid2 from './resources/student-avatars/secondary/girl-braid-2.png';
 
 import type { Student } from '../types';
+import { isKindergartenGrade } from '../domain/classInfo';
 
-type AvatarStage = 'kindergarten' | 'primary' | 'secondary';
+type AvatarStage = 'kindergarten' | 'primary-lower' | 'primary-upper' | 'secondary';
 type Gender = Student['gender'];
 type Pair = readonly [string, string];
 type AvatarPool = readonly [Pair, Pair, Pair, Pair];
@@ -75,6 +92,13 @@ const hairGroups: Record<Gender, readonly [HairGroup, HairGroup, HairGroup, Hair
   ],
 };
 
+const primaryGirlAvatars: AvatarPool = [
+  [primary_girl_short1, primary_girl_short2],
+  [primary_girl_ponytail1, primary_girl_ponytail2],
+  [primary_girl_loose1, primary_girl_loose2],
+  [primary_girl_braid1, primary_girl_braid2],
+];
+
 const imagesByStage: Record<AvatarStage, Record<Gender, AvatarPool>> = {
   kindergarten: {
     male: [
@@ -90,18 +114,27 @@ const imagesByStage: Record<AvatarStage, Record<Gender, AvatarPool>> = {
       [kindergarten_girl_braid1, kindergarten_girl_braid2],
     ],
   },
-  primary: {
+  'primary-lower': {
     male: [
       [primary_boy_buzz1, primary_boy_buzz2],
       [primary_boy_texture1, primary_boy_texture2],
       [primary_boy_side1, primary_boy_side2],
       [primary_boy_curl1, primary_boy_curl2],
     ],
+    female: primaryGirlAvatars,
+  },
+  'primary-upper': {
+    male: [
+      [upper_primary_boy_buzz1, upper_primary_boy_buzz2],
+      [upper_primary_boy_texture1, upper_primary_boy_texture2],
+      [upper_primary_boy_side1, upper_primary_boy_side2],
+      [upper_primary_boy_curl1, upper_primary_boy_curl2],
+    ],
     female: [
-      [primary_girl_short1, primary_girl_short2],
-      [primary_girl_ponytail1, primary_girl_ponytail2],
-      [primary_girl_loose1, primary_girl_loose2],
-      [primary_girl_braid1, primary_girl_braid2],
+      [upper_primary_girl_short1, upper_primary_girl_short2],
+      [upper_primary_girl_ponytail1, upper_primary_girl_ponytail2],
+      [upper_primary_girl_loose1, upper_primary_girl_loose2],
+      [upper_primary_girl_braid1, upper_primary_girl_braid2],
     ],
   },
   secondary: {
@@ -120,34 +153,12 @@ const imagesByStage: Record<AvatarStage, Record<Gender, AvatarPool>> = {
   },
 };
 
-const systemAvatarBackgrounds: Partial<Record<string, string>> = {
-  [primary_boy_buzz1]: '#FFE155',
-  [primary_boy_buzz2]: '#74EDCC',
-  [primary_boy_texture1]: '#71DBFE',
-  [primary_boy_texture2]: '#FFA450',
-  [primary_boy_side1]: '#FFAEB4',
-  [primary_boy_side2]: '#8BB0FE',
-  [primary_boy_curl1]: '#CFC4FD',
-  [primary_boy_curl2]: '#C2F168',
-  [primary_girl_short1]: '#74F0C9',
-  [primary_girl_short2]: '#6DDAFD',
-  [primary_girl_ponytail1]: '#FFABB1',
-  [primary_girl_ponytail2]: '#BEF368',
-  [primary_girl_loose1]: '#FFE554',
-  [primary_girl_loose2]: '#CBBBFC',
-  [primary_girl_braid1]: '#FFAC5F',
-  [primary_girl_braid2]: '#8FB4FE',
-};
-
-export function getSystemStudentAvatarBackground(src?: string): string | undefined {
-  return src ? systemAvatarBackgrounds[src] : undefined;
-}
-
 export function getStudentAvatarStage(gradeLevel?: string): AvatarStage {
   const grade = gradeLevel?.normalize('NFKC').replace(/\s/g, '') ?? '';
-  if (/(?:幼儿园|托班|[小中大]班|学前班)/.test(grade)) return 'kindergarten';
+  if (isKindergartenGrade(grade)) return 'kindergarten';
   if (/^(?:初[一二三123]|高[一二三123]|(?:[七八九]|十[一二]?)年级|(?:[7-9]|1[0-2])年级|初中|高中|中学)/.test(grade)) return 'secondary';
-  return 'primary';
+  if (/^(?:小学)?[四五六4-6]年级/.test(grade)) return 'primary-upper';
+  return 'primary-lower';
 }
 
 export function getSystemStudentAvatarGroups(gender: Gender, gradeLevel?: string) {
@@ -165,8 +176,8 @@ export function getSystemStudentAvatarGroups(gender: Gender, gradeLevel?: string
 
 export const studentBoyAvatarGroups = getSystemStudentAvatarGroups('male');
 export const studentGirlAvatarGroups = getSystemStudentAvatarGroups('female');
-export const studentBoyAvatars = imagesByStage.primary.male.flat();
-export const studentGirlAvatars = imagesByStage.primary.female.flat();
+export const studentBoyAvatars = imagesByStage['primary-lower'].male.flat();
+export const studentGirlAvatars = primaryGirlAvatars.flat();
 
 export function getSystemStudentAvatar(gender: Gender, seed: number, gradeLevel?: string) {
   const pool = imagesByStage[getStudentAvatarStage(gradeLevel)][gender].flat();

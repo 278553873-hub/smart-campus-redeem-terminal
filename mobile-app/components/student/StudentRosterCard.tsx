@@ -135,8 +135,6 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
         </span>
       )}
       <span className={`flex w-full flex-col items-center ${contentGapClass}`}>
-        {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
-        {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
         {displaySettings.showFullStudentNo && (
           <span
             aria-hidden="true"
@@ -145,6 +143,8 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             {fullStudentNo}
           </span>
         )}
+        {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
+        {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
         <span className={`relative flex shrink-0 items-center justify-center ${avatarSlotSizeClass}`}>
           <StudentPerformanceAvatar
             compact
@@ -169,7 +169,7 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
           />
         )}
         <span className="w-full shrink-0 whitespace-normal px-1 text-center text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-[var(--tm-student-card-identity-height)] text-[var(--tm-text-primary)] [overflow-wrap:anywhere]">
-          <span className="mr-1 inline-flex align-middle">
+          <span className="mr-1 inline-flex h-[var(--tm-student-card-identity-height)] items-center align-top">
             <StudentRosterNumber studentNo={studentNo} ariaLabel={`学号${studentNo}`} variant="student-card" />
           </span>
           {student.name}

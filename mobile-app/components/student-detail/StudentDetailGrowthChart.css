@@ -58,13 +58,17 @@
     overflow-wrap: anywhere;
 }
 
-.student-detail-growth-total strong {
+.student-detail-growth-total strong,
+.student-detail-growth-indicator-score {
     color: var(--tm-text-primary);
     font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
-    font-size: var(--tm-font-size-metric);
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
+}
+
+.student-detail-growth-total strong {
+    font-size: var(--tm-font-size-metric);
+    font-weight: 700;
     letter-spacing: 0.01em;
     line-height: 1.1;
 }
@@ -126,11 +130,6 @@
     .student-detail-growth-indicator:nth-child(n+5) {
         align-items: start;
     }
-}
-
-.student-detail-growth-indicator-score {
-    color: var(--tm-text-primary);
-    font-variant-numeric: tabular-nums;
 }
 
 .student-detail-growth-indicator[aria-pressed='true'] .student-detail-growth-indicator-pill {

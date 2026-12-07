@@ -1294,16 +1294,65 @@ type PcWorkspaceTab = 'home' | PcPortalApp;
 const SCHOOL_PC_WORKSPACES = getDemoSchoolPcMemberships();
 const DEFAULT_PC_WORKSPACE = SCHOOL_PC_WORKSPACES[0];
 
-const PcWorkspace: React.FC = () => {
+const PcWorkspace: React.FC<{ showUnreleasedStudentCardDisplay: boolean }> = ({ showUnreleasedStudentCardDisplay }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openTabs, setOpenTabs] = useState<PcWorkspaceTab[]>(['home']);
   const [activeTab, setActiveTab] = useState<PcWorkspaceTab>('home');
+  const [classroomFullscreen, setClassroomFullscreen] = useState(false);
+  const classroomBrowserFullscreen = useRef<Promise<void> | null>(null);
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfile>(DEMO_TEACHER_PROFILES[0]);
   const [workspace, setWorkspace] = useState(DEFAULT_PC_WORKSPACE);
   const schoolBasicInfoEditState = useRef<{ dirty: boolean; busy: boolean } | null>(null);
   const updateSchoolBasicInfoEditState = useCallback((state: typeof schoolBasicInfoEditState.current) => {
     schoolBasicInfoEditState.current = state;
   }, []);
+
+  const exitClassroomBrowserFullscreen = useCallback(() => {
+    const request = classroomBrowserFullscreen.current;
+    classroomBrowserFullscreen.current = null;
+    void request?.then(() => {
+      if (!classroomBrowserFullscreen.current && document.fullscreenElement === document.documentElement) {
+        return document.exitFullscreen();
+      }
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'smart-big-screen') {
+      setClassroomFullscreen(false);
+      return;
+    }
+
+    const syncBrowserFullscreen = () => {
+      if (!classroomBrowserFullscreen.current || document.fullscreenElement === document.documentElement) return;
+      classroomBrowserFullscreen.current = null;
+      setClassroomFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', syncBrowserFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncBrowserFullscreen);
+      exitClassroomBrowserFullscreen();
+    };
+  }, [activeTab, exitClassroomBrowserFullscreen]);
+
+  const toggleClassroomFullscreen = () => {
+    if (classroomFullscreen) {
+      setClassroomFullscreen(false);
+      exitClassroomBrowserFullscreen();
+      return;
+    }
+
+    setClassroomFullscreen(true);
+    const root = document.documentElement;
+    if (!document.fullscreenEnabled || document.fullscreenElement || !root.requestFullscreen) return;
+
+    // Keep dialogs mounted in document.body visible while teaching in fullscreen.
+    const request = root.requestFullscreen();
+    classroomBrowserFullscreen.current = request;
+    void request.catch(() => {
+      if (classroomBrowserFullscreen.current === request) classroomBrowserFullscreen.current = null;
+    });
+  };
 
   const tabMeta: Record<PcWorkspaceTab, { label: string; icon: React.ReactNode }> = {
     home: { label: '首页', icon: <LayoutGrid size={15} /> },
@@ -1395,6 +1444,9 @@ const PcWorkspace: React.FC = () => {
             embedded
             schoolId={workspace.id}
             classNames={workspace.classroomClassNames}
+            showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay}
+            fullscreen={classroomFullscreen}
+            onToggleFullscreen={toggleClassroomFullscreen}
             backLabel={openTabs.includes('teacher') ? '返回管理后台' : '返回首页'}
             onBack={() => setActiveTab(openTabs.includes('teacher') ? 'teacher' : 'home')}
           />
@@ -1418,7 +1470,7 @@ const PcWorkspace: React.FC = () => {
 
   return (
     <div className="w-screen h-[100dvh] bg-[#edf3f8] flex flex-col overflow-hidden">
-      <header className="h-14 bg-white border-b border-slate-200 flex items-center shrink-0 shadow-sm">
+      <header className={`${activeTab === 'smart-big-screen' && classroomFullscreen ? 'hidden' : 'flex'} h-14 items-center shrink-0 border-b border-slate-200 bg-white shadow-sm`}>
         <div className="flex items-center gap-3 min-w-0 pl-5 shrink-0">
           <img
             src={letoAiLogo}
@@ -1971,7 +2023,7 @@ const AppSwitcher: React.FC = () => {
         )}
         {currentApp === 'teacher-evaluation' && <TeacherDevelopmentApp />}
         {currentApp === 'all-in-one' && <TerminalApp mode="all-in-one" />}
-        {currentApp === 'pc-workspace' && <PcWorkspace />}
+        {currentApp === 'pc-workspace' && <PcWorkspace showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay} />}
         {currentApp === 'operations-pc' && <OperationsPcAdmin />}
         {currentApp === 'region-pc' && <RegionalPcAdmin onLogout={handleRegionalPcLogout} />}
         {currentApp === 'region-pc-screen' && <RegionalPcAdmin screenOnly />}

@@ -90,6 +90,30 @@ const analyzedFail = model.buildDemoRecordEvents({
 });
 assert.equal(analyzedFail.status, 'failed', '信息不足的无效输入应返回 failed 失败态');
 
+const members = [{ id: 'stu_1', name: '张三' }, { id: 'stu_2', name: '李四' }];
+const sunshineGroup = {
+    id: 'group_1', name: '阳光组', className: '2025级1班',
+    group: { classId: 'class_1', planId: 'plan_1', planName: '数学分组', memberIds: ['stu_1', 'stu_2'] },
+};
+const riverGroup = {
+    ...sunshineGroup, id: 'group_2', name: '小河组', group: { ...sunshineGroup.group, memberIds: ['stu_2'] },
+};
+const groupEvaluation = (text, preferredTargets = [sunshineGroup]) => model.buildDemoRecordEvents({
+    logId: 'group_record', text, scope: 'student', dateStr: '2026-12-04', classes: [], studentPool: members, preferredTargets,
+}).events[0];
+const wholeGroup = groupEvaluation('阳光组积极发言');
+assert.equal(model.getRecordTargetKind(wholeGroup, 'student'), 'group');
+assert.equal(model.formatTargetFullLabel(wholeGroup.targets[0]), '阳光组（2025级1班）');
+assert.deepEqual(model.getRecordTargetStudentIds(wholeGroup.targets), ['stu_1', 'stu_2']);
+const subset = groupEvaluation('阳光组里的张三积极发言');
+assert.equal(model.getRecordTargetKind(subset, 'student'), 'student');
+assert.deepEqual(subset.targets.map(target => target.id), ['stu_1']);
+assert.deepEqual(groupEvaluation('表扬阳光组里未匹配到的王五').targets, []);
+assert.deepEqual(groupEvaluation('阳光组除了张三以外都表现积极').targets.map(target => target.id), ['stu_2']);
+assert.deepEqual(groupEvaluation('张三积极发言', [sunshineGroup, riverGroup]).targets.map(target => target.id), ['stu_1']);
+assert.equal(model.getRecordTargetKind({ targets: [], targetKind: 'group' }, 'student'), 'group');
+assert.equal(model.getRecordTargetKind({ targets: [{ id: 'class_1', name: '2025级1班' }] }, 'class'), 'class');
+
 // 6. 指标路径分隔符兼容与真实目录级联选项
 assert.deepEqual(model.normalizeIndicatorParts('德育 > 文明守纪 > 遵守纪律'), ['德育', '文明守纪', '遵守纪律']);
 assert.deepEqual(model.normalizeIndicatorParts('崇德-责任担当-集体劳动'), ['崇德', '责任担当', '集体劳动']);
@@ -105,17 +129,17 @@ const groupStudents = [
     { id: '2', name: '李四', className: '一班' },
     { id: '3', name: '王五', className: '一班' },
 ];
-const sunshineGroup = {
+const wholeRosterGroup = {
     id: 'sunshine', name: '阳光组', className: '一班',
     group: { classId: 'class-1', planId: 'plan-1', planName: '课堂分组', memberIds: ['1', '2', '3'], members: groupStudents },
 };
 const analyzeGroupSpeech = text => model.buildDemoRecordEvents({
     logId: 'group-review', text, scope: 'student', dateStr: '2026-12-07',
-    classes: [], studentPool: groupStudents, availableGroups: [sunshineGroup],
-    preferredTargets: [sunshineGroup],
+    classes: [], studentPool: groupStudents, availableGroups: [wholeRosterGroup],
+    preferredTargets: [wholeRosterGroup],
 }).events[0];
 const wholeGroupEvent = analyzeGroupSpeech('阳光组积极发言');
-assert.deepEqual(wholeGroupEvent.targets, [sunshineGroup]);
+assert.deepEqual(wholeGroupEvent.targets, [wholeRosterGroup]);
 assert.deepEqual(model.getRecordEventStudents(wholeGroupEvent), groupStudents);
 assert.deepEqual(analyzeGroupSpeech('阳光组的张三积极发言').targets, [groupStudents[0]]);
 assert.deepEqual(analyzeGroupSpeech('阳光组里的张三、李四、王五积极发言').targets, groupStudents);

@@ -10,14 +10,14 @@
     --tm-chart-highlight-bg: var(--student-detail-growth-chart-highlight-bg);
     --tm-chart-highlight-text: var(--student-detail-growth-chart-highlight-text);
     --tm-chart-highlight-halo: var(--student-detail-growth-chart-highlight-halo);
-    --tm-chart-highlight-font-size: 12;
     --tm-chart-highlight-radius: 999;
     --tm-chart-axis-text: var(--student-detail-growth-chart-axis-text);
     --tm-chart-axis-font-weight: 500;
     --tm-chart-grid: var(--student-detail-growth-chart-grid);
     --tm-chart-pointer-line: var(--student-detail-growth-chart-pointer);
     --tm-chart-xaxis-font-size: 10;
-    --tm-chart-yaxis-font-size: 10;
+    --tm-chart-value-font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral));
+    --tm-chart-value-font-size: var(--tm-font-size-meta);
     --tm-text-primary: var(--student-detail-growth-chart-label);
 }
 

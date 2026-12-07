@@ -18,3 +18,36 @@
 .classroom-control-tab[class] {
   border-radius: 8px 0 0 8px;
 }
+
+.classroom-footer {
+  grid-template-areas:
+    'display display'
+    'actions history';
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.classroom-footer-display {
+  grid-area: display;
+  width: 100%;
+  max-width: 426px;
+}
+
+.classroom-footer-actions {
+  grid-area: actions;
+}
+
+.classroom-footer-history {
+  grid-area: history;
+}
+
+@media (min-width: 880px) {
+  .classroom-footer {
+    grid-template-areas: 'display actions history';
+    grid-template-columns: minmax(208px, 1fr) max-content minmax(max-content, 1fr);
+  }
+}
+
+.classroom-footer[data-multiselect='true'] {
+  grid-template-areas: 'actions';
+  grid-template-columns: minmax(0, 1fr);
+}

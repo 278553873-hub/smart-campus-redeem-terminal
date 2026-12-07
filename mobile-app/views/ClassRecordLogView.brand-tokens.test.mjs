@@ -45,9 +45,9 @@ assert.match(actionSheets, /export const RecordEventActionSheet/, '应提供单�
 assert.match(submissionCard, /· \{events\.length\}个事件/);
 assert.match(submissionCard, /AI 正在识别并拆分事件/);
 assert.match(submissionCard, /识别未完成/);
-assert.match(eventCard, /grid-cols-\[30px_minmax\(0,1fr\)\]/, '事件卡应保留左列短标签 + 右列对齐字段块的结构化网格');
+assert.match(eventCard, /grid-cols-\[max-content_minmax\(0,1fr\)\]/, '事件卡左列应容纳对象类型文案，右列保持对齐');
 assert.match(eventCard, />[\s\n]*时间[\s\n]*</, '应显式标出时间字段');
-assert.match(eventCard, />[\s\n]*对象[\s\n]*</, '应显式标出对象字段');
+assert.match(eventCard, /data-record-target-kind=\{kind\}[^>]*>\s*\{targetLabel\}/, '对象字段应按实际类型动态展示');
 assert.match(eventCard, />[\s\n]*分值[\s\n]*</, '应显式标出分值字段');
 assert.match(eventCard, /tm-numeral/, '独立加扣分必须使用 .tm-numeral 原生数字字体');
 assert.match(eventCard, /ArrowLeftRight/, '对象行应保留快捷换人入口');

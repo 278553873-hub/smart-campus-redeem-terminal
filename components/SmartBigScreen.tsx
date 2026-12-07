@@ -4,7 +4,6 @@ import { CLASS_PET_ROSTER_EVENT, readClassPetRoster, saveClassPetRoster, claimCl
 import { getPetGrowth } from './pets/petGrowth';
 import './classroom/classroomControls.css';
 import PreviewSegmentTrack from './PreviewSegmentTrack';
-import { STUDENT_TOTAL_DISPLAY_OPTIONS } from '../mobile-app/domain/studentCardDisplay';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Button, Drawer, Input, Modal, Select, Switch } from '@arco-design/web-react';
@@ -38,6 +37,8 @@ import {
   Eye,
   UserPlus,
   Trophy,
+  Maximize,
+  Minimize,
 } from 'lucide-react';
 import { getSystemStudentAvatar } from '../mobile-app/assets/studentAvatarCatalog';
 import MobileEmptyState from '../mobile-app/components/ui/MobileEmptyState';
@@ -55,7 +56,7 @@ import {
   revertStudentPerformanceEvent,
   type StudentPerformanceSummary,
 } from '../mobile-app/domain/studentPerformance';
-import { getStudentCardDisplaySettings } from '../mobile-app/domain/studentCardDisplay';
+import { getStudentCardDisplaySettings, getVisibleStudentCardDisplaySettings, STUDENT_PREVIEW_DISPLAY_OPTIONS, STUDENT_SCORE_DISPLAY_OPTIONS } from '../mobile-app/domain/studentCardDisplay';
 import {
   HIDDEN_GROUP_CARD_DISPLAY_STATE,
   getMobileGroupCardDisplayState,
@@ -85,6 +86,7 @@ import ClassroomEvaluationOptions from './classroom/ClassroomEvaluationOptions';
 import ClassroomHonorDialog from './classroom/ClassroomHonorDialog';
 import { createHonorClassBoard } from './student-honor-screen/studentHonorModel';
 import { getClassroomPetCardLayout } from './classroom/classroomPetCardLayout';
+import { getClassroomStudentCardLayout } from './classroom/classroomStudentCardLayout';
 import ClassroomStudentSelectCard from './classroom/ClassroomStudentSelectCard';
 import { resolveStudentsBySpokenNumbers } from './classroom/classroomVoiceTargets.mjs';
 import { GROUP_SORT_OPTIONS, useGroupListSort } from '../shared/groupListSort';
@@ -180,6 +182,9 @@ interface SmartBigScreenProps {
   embedded?: boolean;
   schoolId?: string;
   classNames?: readonly string[];
+  showUnreleasedStudentCardDisplay?: boolean;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 const CLASSROOM_ASSISTANT_ICON = '/assets/classroom/quick-action-giraffe.png';
@@ -403,8 +408,8 @@ const GroupCard: React.FC<{
       {hasScores && (
         <span className="flex shrink-0 flex-col items-end justify-center gap-1">
           {showNetScore && (
-            <span className={`whitespace-nowrap font-bold tabular-nums ${performance.netScore < 0 ? 'text-rose-700' : 'text-slate-800'}`} style={{ fontSize: layout.titleFontSize }}>
-              <span className="sr-only">小组总分</span>{formatScore(performance.netScore)}<span className="ml-0.5 font-medium text-slate-500" style={{ fontSize: layout.countFontSize }}>分</span>
+            <span className={`whitespace-nowrap font-bold tabular-nums ${performance.netScore < 0 ? 'text-rose-700' : 'text-slate-800'}`} style={{ fontSize: totalScoreFontSize }}>
+              <span className="sr-only">小组总分</span>{formatScore(performance.netScore)}<span className="ml-0.5 font-medium text-slate-500" style={{ fontSize: totalScoreUnitFontSize }}>分</span>
             </span>
           )}
           <ClassroomPerformanceValues
@@ -436,6 +441,7 @@ const GroupDrawerBody: React.FC<{ children: React.ReactNode; layout?: ClassroomD
 
 const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   onBack, backLabel = '返回管理后台', embedded = false, schoolId = 'school-star', classNames = CLASSROOM_DEMO_CLASSES,
+  showUnreleasedStudentCardDisplay = false, fullscreen = false, onToggleFullscreen,
 }) => {
   const [currentClass, setCurrentClass] = useState(classNames[0]);
   const [viewMode, setViewMode] = useState<'student' | 'group'>('student');
@@ -443,7 +449,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [petSyncVersion, setPetSyncVersion] = useState(0);
   const petSettings = useMemo(() => readSchoolClassPetSettings(schoolId), [schoolId, petSyncVersion]);
   const petRoster = useMemo(() => readClassPetRoster(schoolId, classId), [schoolId, classId, petSyncVersion]);
-  const studentCardView = petSettings.enabled && petRoster?.view === 'pet' ? 'pet' : 'student-info';
+  const canPreviewPets = showUnreleasedStudentCardDisplay && petSettings.enabled;
+  const studentCardView = canPreviewPets && petRoster?.view === 'pet' ? 'pet' : 'student-info';
   const [petClaimOpen, setPetClaimOpen] = useState(false);
   const [petClaimError, setPetClaimError] = useState('');
   useEffect(() => {
@@ -457,9 +464,9 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
       window.removeEventListener('storage', refresh);
     };
   }, []);
-  useEffect(() => { setPetClaimOpen(false); setPetClaimError(''); }, [schoolId, classId, petSettings.enabled, petSettings.claimMethod]);
+  useEffect(() => { setPetClaimOpen(false); setPetClaimError(''); }, [schoolId, classId, canPreviewPets, petSettings.claimMethod]);
   const setStudentCardView = (view: 'pet' | 'student-info') => {
-    if (!petSettings.enabled) { if (view === 'pet') setToastMsg('学校尚未开启AI宠物'); return; }
+    if (!canPreviewPets) return;
     if (view === 'pet' && !petRoster) {
       if (petSettings.claimMethod !== 'teacher') { setToastMsg('请学生先领取宠物'); return; }
       setIsMoreActionsOpen(false);
@@ -486,7 +493,12 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMoreActionsOpen, setIsMoreActionsOpen] = useState(false);
   const [classroomDisplayMode, setClassroomDisplayMode] = useState<ClassroomDisplayMode>('auto');
-  const [studentCardDisplaySettings, setStudentCardDisplaySettings] = useState<StudentCardDisplaySettings>(() => getStudentCardDisplaySettings({ showLevel: false }));
+  const [savedStudentCardDisplaySettings, setStudentCardDisplaySettings] = useState<StudentCardDisplaySettings>(() => getStudentCardDisplaySettings({ showLevel: false, levelForm: 'score', showEvaluation: false }));
+  const studentCardDisplaySettings = getVisibleStudentCardDisplaySettings(savedStudentCardDisplaySettings, showUnreleasedStudentCardDisplay);
+  const studentScoreOptions = showUnreleasedStudentCardDisplay ? STUDENT_PREVIEW_DISPLAY_OPTIONS : STUDENT_SCORE_DISPLAY_OPTIONS;
+  const selectedStudentLevelForm = !showUnreleasedStudentCardDisplay && savedStudentCardDisplaySettings.levelForm === 'icon'
+    ? 'score'
+    : savedStudentCardDisplaySettings.levelForm;
   const [groupCardSettingsByClass, setGroupCardSettingsByClass] = useState<Record<string, GroupCardDisplaySettings>>({});
   const groupCardDisplaySettings = getMobileGroupCardDisplayState(groupCardSettingsByClass[classId]);
   const updateGroupCardDisplaySettings = (patch: Partial<MobileGroupCardDisplayState>) => {
@@ -500,10 +512,6 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
     : studentCardDisplaySettings.showPraise
       ? 'praise'
       : 'criticism';
-  const studentTotalDisplayOptions = STUDENT_TOTAL_DISPLAY_OPTIONS.filter(item => studentCardView !== 'pet' || item.value !== 'icon');
-  const studentTotalDisplayForm = studentCardView === 'pet' && studentCardDisplaySettings.levelForm === 'icon'
-    ? 'score'
-    : studentCardDisplaySettings.levelForm;
   const updateStudentCardDisplaySettings = (updates: Partial<StudentCardDisplaySettings>) => {
     setStudentCardDisplaySettings(current => ({ ...current, ...updates }));
   };
@@ -951,6 +959,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   );
 
   const petCardLayout = getClassroomPetCardLayout(classroomDisplay.studentCard, studentCardDisplaySettings);
+  const { cardHeight: studentCardHeight } = getClassroomStudentCardLayout(classroomDisplay.studentCard, studentCardDisplaySettings);
   const studentDeckWidth = studentCardView === 'pet' ? petCardLayout.width : classroomDisplay.studentCard.width;
   const deckGap = viewMode === 'student' ? classroomDisplay.studentCard.gap : classroomDisplay.groupCard.gap;
   const fixedStudentDeckWidth = getDeckWidth(deckContainerWidth, studentDeckWidth, deckGap);
@@ -970,9 +979,10 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
   const randomStudentSlotWidth = isRandomPetView
     ? Math.max(classroomDisplay.randomPicker.studentSlotWidth, petCardLayout.width + classroomDisplay.randomPicker.slotPadding * 2)
     : classroomDisplay.randomPicker.studentSlotWidth;
-  const randomStudentSlotHeight = isRandomPetView
-    ? Math.max(classroomDisplay.randomPicker.studentSlotHeight, petCardLayout.cardHeight + classroomDisplay.randomPicker.slotPadding * 2)
-    : classroomDisplay.randomPicker.studentSlotHeight;
+  const randomStudentSlotHeight = Math.max(
+    classroomDisplay.randomPicker.studentSlotHeight,
+    (isRandomPetView ? petCardLayout.cardHeight : studentCardHeight) + classroomDisplay.randomPicker.slotPadding * 2,
+  );
   const randomPreferredColumns = randomCount === 1 ? 1 : viewMode === 'group' || randomCount <= 4 ? 2 : 3;
   const randomContentWidth = Math.min(classroomDisplay.randomPicker.modalWidth, Math.max(0, viewportSize.width - 32))
     - classroomDisplay.randomPicker.contentPadding * 2 - 8;
@@ -1973,12 +1983,24 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         onClick={() => setIsMoreActionsOpen(true)}
         aria-label="更多操作"
         aria-expanded={isMoreActionsOpen}
-        title={<span style={{ fontSize: classroomDisplay.moreActions.titleFontSize }}>更多操作</span>}
+        title="更多操作"
         className={`classroom-control flex shrink-0 items-center justify-center border bg-white shadow-sm transition-all active:scale-95 ${isMoreActionsOpen ? 'border-blue-300 text-blue-600' : 'border-slate-200 text-slate-400 hover:border-blue-300 hover:text-blue-600'}`}
         style={{ width: pageControls.toolbar.menuButtonSize, height: pageControls.toolbar.menuButtonSize }}
       >
         <MoreHorizontal size={pageControls.toolbar.iconSize} strokeWidth={2.5} />
       </button>
+      {onToggleFullscreen && (
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={fullscreenActionLabel}
+          title={fullscreenActionLabel}
+          className="classroom-control flex shrink-0 items-center justify-center border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:border-blue-300 hover:text-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          style={{ width: pageControls.toolbar.menuButtonSize, height: pageControls.toolbar.menuButtonSize }}
+        >
+          {fullscreen ? <Minimize aria-hidden="true" size={pageControls.toolbar.iconSize} /> : <Maximize aria-hidden="true" size={pageControls.toolbar.iconSize} />}
+        </button>
+      )}
     </div>
   );
 
@@ -1989,8 +2011,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         index={CLASSROOM_DISPLAY_MODE_OPTIONS.findIndex(option => option.value === classroomDisplayMode)}
         count={CLASSROOM_DISPLAY_MODE_OPTIONS.length}
         gap={4}
-        className="classroom-segment-track flex min-w-0 shrink items-center gap-1 border border-slate-200 bg-slate-100 p-1"
-        style={{ width: 'clamp(260px, 30vw, 400px)', height: pageControls.toolbar.height }}
+        className="classroom-segment-track flex min-w-0 flex-1 items-center gap-1 border border-slate-200 bg-slate-100 p-1"
+        style={{ height: pageControls.toolbar.height }}
         role="group"
         aria-label="显示大小"
       >
@@ -2000,7 +2022,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             type="button"
             aria-pressed={classroomDisplayMode === option.value}
             onClick={() => setClassroomDisplayMode(option.value)}
-            className={`classroom-segment-option min-w-0 flex-1 px-2 font-bold transition-colors ${classroomDisplayMode === option.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`classroom-segment-option min-w-0 flex-1 whitespace-nowrap px-1 font-bold transition-colors ${classroomDisplayMode === option.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
             style={{ height: pageControls.toolbar.height - 8, fontSize: pageControls.toolbar.fontSize }}
           >
             {option.label}
@@ -2293,7 +2315,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
               <div className="mb-3 flex items-center gap-2 font-bold text-slate-600" style={{ fontSize: classroomDisplay.moreActions.sectionTitleFontSize }}>
                 <Eye size={classroomDisplay.moreActions.iconSize} /> {viewMode === 'group' ? '小组卡片展示' : '学生卡片展示'}
               </div>
-              {viewMode === 'student' && petSettings.enabled && (
+              {viewMode === 'student' && canPreviewPets && (
                 <div className="mb-5 border-x border-transparent px-4">
                   <PreviewSegmentTrack count={2} index={studentCardView === 'student-info' ? 0 : 1} className="classroom-segment-track grid grid-cols-2 bg-slate-200/70 p-1" role="group" aria-label="学生卡片展示内容">
                     {[
@@ -2327,27 +2349,30 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     </div>
                   ))}
                 </div>
-              ) : <div className="space-y-5">
+              ) : studentCardView === 'student-info' && <div className="space-y-5">
                 <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
                   <div className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
                     <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>显示总分</span>
                     <Switch
                       checked={studentCardDisplaySettings.showLevel}
-                      onChange={showLevel => updateStudentCardDisplaySettings({ showLevel })}
+                      onChange={showLevel => updateStudentCardDisplaySettings({
+                        showLevel,
+                        levelForm: showLevel ? selectedStudentLevelForm : savedStudentCardDisplaySettings.levelForm,
+                      })}
                       aria-label="显示学生总分"
                     />
                   </div>
                   {studentCardDisplaySettings.showLevel && (
                     <div className="border-t border-slate-200/70 pb-4 pt-3">
                       <div className="mb-2 font-bold text-slate-500" style={{ fontSize: classroomDisplay.moreActions.descriptionFontSize }}>显示方式</div>
-                      <PreviewSegmentTrack count={studentTotalDisplayOptions.length} index={studentTotalDisplayOptions.findIndex(item => item.value === studentTotalDisplayForm)} className={`classroom-segment-track grid ${studentCardView === 'pet' ? 'grid-cols-2' : 'grid-cols-3'} bg-slate-200/70 p-1`} role="group" aria-label="显示方式">
-                        {studentTotalDisplayOptions.map(item => (
+                      <PreviewSegmentTrack count={studentScoreOptions.length} index={studentScoreOptions.findIndex(item => item.value === selectedStudentLevelForm)} className={`classroom-segment-track grid bg-slate-200/70 p-1 ${showUnreleasedStudentCardDisplay ? 'grid-cols-3' : 'grid-cols-2'}`} role="group" aria-label="显示方式">
+                        {studentScoreOptions.map(item => (
                           <button
                             key={item.value}
                             type="button"
-                            aria-pressed={studentTotalDisplayForm === item.value}
+                            aria-pressed={selectedStudentLevelForm === item.value}
                             onClick={() => updateStudentCardDisplaySettings({ levelForm: item.value })}
-                            className={`classroom-segment-option whitespace-nowrap px-3 font-bold transition-colors ${studentTotalDisplayForm === item.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
+                            className={`classroom-segment-option whitespace-nowrap px-2 font-bold transition-colors ${selectedStudentLevelForm === item.value ? 'text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}
                             style={{ height: classroomDisplay.modal.buttonHeight - 8, fontSize: classroomDisplay.moreActions.bodyFontSize }}
                           >
                             {item.label}
@@ -2357,7 +2382,18 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
                     </div>
                   )}
                 </div>
-                {studentCardView === 'student-info' && <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
+                <div className="divide-y divide-slate-200/70 rounded-lg border border-slate-100 bg-slate-50/60 px-4">
+                  {([
+                    ['showFullStudentNo', '显示完整学号'],
+                    ['showGender', '显示性别'],
+                  ] as const).map(([key, label]) => (
+                    <div key={key} className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
+                      <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>{label}</span>
+                      <Switch aria-label={label} checked={studentCardDisplaySettings[key]} onChange={checked => updateStudentCardDisplaySettings({ [key]: checked })} />
+                    </div>
+                  ))}
+                </div>
+                {showUnreleasedStudentCardDisplay && <div className="overflow-hidden rounded-lg border border-slate-100 bg-slate-50/60 px-4">
                   <div className="flex items-center justify-between gap-4" style={{ minHeight: classroomDisplay.moreActions.rowHeight }}>
                     <span className="font-bold text-slate-700" style={{ fontSize: classroomDisplay.moreActions.bodyFontSize }}>显示表扬/待改进</span>
                     <Switch
@@ -2441,7 +2477,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
         <p className="text-slate-700" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>将所选 {clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。</p>
       </Modal>
 
-      <Modal visible={petClaimOpen && petSettings.enabled && petSettings.claimMethod === 'teacher'} title="在本班开启AI宠物" okText="领取初始蛋" cancelText="暂不使用" onCancel={() => setPetClaimOpen(false)} onOk={confirmClassPetClaim} style={{ width: formModalWidth }} unmountOnExit>
+      <Modal visible={petClaimOpen && canPreviewPets && petSettings.claimMethod === 'teacher'} title="在本班开启AI宠物" okText="领取初始蛋" cancelText="暂不使用" onCancel={() => setPetClaimOpen(false)} onOk={confirmClassPetClaim} style={{ width: formModalWidth }} unmountOnExit>
         <p className="leading-relaxed text-slate-600" style={{ fontSize: classroomDisplay.modal.bodyFontSize }}>学校已开启AI宠物。AI将结合每位学生的画像、评价记录等信息，生成专属宠物。领取后，本班所有学生将获得初始蛋；从领取时起，新增评价将影响宠物的成长与进化。是否在本班使用？</p>
         {petClaimError && <p role="alert" className="mt-3 text-rose-700">{petClaimError}</p>}
       </Modal>
@@ -3086,12 +3122,10 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
 
       <ClassroomHonorDialog board={classHonorBoard} onClose={() => setClassHonorOpen(false)} afterClose={() => classHonorTrigger.current?.focus()} />
 
-      <footer className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-slate-100 bg-white px-6 z-50 lg:px-10" style={{ paddingTop: pageControls.layout.footerPadding, paddingBottom: pageControls.layout.footerPadding }}>
-        <div className="min-w-0 justify-self-start">
-          {!isMultiSelect && !isClearingGroupScores && displayModeControl}
-        </div>
+      <footer className="classroom-footer z-50 grid shrink-0 items-center gap-x-4 gap-y-2 border-t border-slate-100 bg-white px-3 sm:px-6 lg:px-10" data-multiselect={isMultiSelect || isClearingGroupScores} style={{ paddingTop: pageControls.layout.footerPadding, paddingBottom: pageControls.layout.footerPadding }}>
+        {!isMultiSelect && !isClearingGroupScores && <div className="classroom-footer-display min-w-0">{displayModeControl}</div>}
         {isClearingGroupScores ? (
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="classroom-footer-actions flex flex-wrap items-center justify-center gap-3">
             <Button className="classroom-control" aria-pressed={allGroupsSelectedForClearing} onClick={() => setClearGroupIds(allGroupsSelectedForClearing ? [] : groups.map(group => group.id))} style={{ height: pageControls.toolbar.height, fontSize: pageControls.toolbar.fontSize }}>
               {allGroupsSelectedForClearing ? '取消全选' : '全选'}
             </Button>
@@ -3101,8 +3135,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </Button>
           </div>
         ) : isMultiSelect ? (
-          <div className="flex min-w-0 items-center justify-self-center gap-4">
-            <div className="classroom-control-panel flex items-center bg-slate-100 p-1 gap-2 shadow-inner">
+          <div className="classroom-footer-actions flex min-w-0 items-center justify-self-center">
+            <div className="classroom-control-panel flex flex-wrap items-center justify-center gap-2 bg-slate-100 p-1 shadow-inner">
               <button
                 onClick={() => { 
                   const pool = viewMode === 'student' ? filteredStudents : groups;
@@ -3142,7 +3176,7 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex min-w-0 items-center justify-self-center gap-2 xl:gap-4">
+          <div className="classroom-footer-actions flex min-w-0 flex-wrap items-center justify-center justify-self-center gap-2 xl:gap-4">
               <button
                 onClick={() => { setIsMultiSelect(true); setSelectedIds([]); }}
                 className="classroom-control flex items-center gap-2.5 px-3 lg:px-5 xl:px-8 py-2 bg-white border-2 border-slate-100 text-slate-600 font-black whitespace-nowrap hover:text-blue-600 hover:border-blue-300 hover:shadow-lg hover:-translate-y-0.5 transition-all active:scale-95"
@@ -3214,8 +3248,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
           </div>
         )}
 
-        <div className="min-w-0 justify-self-end">
-          {!isMultiSelect && !isClearingGroupScores && (
+        {!isMultiSelect && !isClearingGroupScores && (
+          <div className="classroom-footer-history justify-self-end">
             <button
               onClick={() => setHistoryOpen(true)}
               className="group flex flex-col items-center justify-center gap-1 text-slate-600 transition-all hover:text-blue-700 active:scale-95"
@@ -3226,8 +3260,8 @@ const SmartBigScreen: React.FC<SmartBigScreenProps> = ({
               </div>
               <span className="font-bold" style={{ fontSize: pageControls.toolbar.countFontSize }}>点评记录</span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </footer>
 
       <style>{`

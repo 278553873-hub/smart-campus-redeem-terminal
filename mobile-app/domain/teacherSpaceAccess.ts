@@ -1,13 +1,15 @@
-import type { ClassInfo } from '../types';
+import type { ClassInfo, EducationStage } from '../types';
 import type { HeadteacherAssistantScopePreviewMode } from '../../shared/headteacherAssistantScopePreview.ts';
+import { isKindergartenGrade, KINDERGARTEN_GRADES } from './classInfo.ts';
 
 export type TeacherSpaceType = 'personal' | 'collaboration' | 'school';
 
-export type TeacherSchoolType = 'primary' | 'middle' | 'high' | 'nineYear' | 'twelveYear' | 'completeMiddle';
+export type TeacherSchoolType = 'kindergarten' | 'primary' | 'middle' | 'high' | 'nineYear' | 'twelveYear' | 'completeMiddle';
 
-export type TeacherGradeStage = '小学' | '初中' | '高中';
+export type TeacherGradeStage = '幼儿园' | '小学' | '初中' | '高中';
 
 export const TEACHER_SCHOOL_TYPE_LABELS: Record<TeacherSchoolType, string> = {
+    kindergarten: '幼儿园',
     primary: '小学',
     middle: '初中',
     high: '高中',
@@ -40,6 +42,7 @@ const normalizeTeacherClassName = (name: string) => name.replace(
 
 export const getTeacherSchoolGradeOptions = (space: TeacherSpaceOption): string[] | undefined => {
     if (space.type !== 'school' || !space.schoolType) return undefined;
+    if (space.schoolType === 'kindergarten') return [...KINDERGARTEN_GRADES];
     if (space.schoolType === 'primary') return [...PRIMARY_GRADE_LABELS];
     if (space.schoolType === 'middle') return [...MIDDLE_GRADE_LABELS];
     if (space.schoolType === 'high') return [...HIGH_GRADE_LABELS];
@@ -48,15 +51,23 @@ export const getTeacherSchoolGradeOptions = (space: TeacherSpaceOption): string[
     return [...MIDDLE_GRADE_LABELS, ...HIGH_GRADE_LABELS];
 };
 
+export const getTeacherClassGradeOptions = (space: TeacherSpaceOption, classGrades: readonly string[]): string[] => {
+    const grades = getTeacherSchoolGradeOptions(space) ?? classGrades;
+    const allGrades = classGrades.some(isKindergartenGrade) ? [...KINDERGARTEN_GRADES, ...grades] : grades;
+    return [...new Set(allGrades)];
+};
+
 export const getTeacherGradeStage = (grade: string): TeacherGradeStage => {
+    if (isKindergartenGrade(grade)) return '幼儿园';
     if (/^高/.test(grade)) return '高中';
     if (/^[七八九]年级$/.test(grade)) return '初中';
     return '小学';
 };
 
-export const shouldGroupTeacherGrades = (space: TeacherSpaceOption): boolean => (
-    space.type === 'school'
-    && ['nineYear', 'twelveYear', 'completeMiddle'].includes(space.schoolType ?? '')
+export const shouldGroupTeacherGrades = (space: TeacherSpaceOption, grades: readonly string[] = []): boolean => (
+    grades.some(isKindergartenGrade)
+    || (space.type === 'school'
+    && ['kindergarten', 'nineYear', 'twelveYear', 'completeMiddle'].includes(space.schoolType ?? ''))
 );
 
 export type TeacherSpaceRole =
@@ -103,7 +114,7 @@ export const getTeacherClassDisplayName = (classInfo: TeacherClassDisplayInfo, s
     const normalizedName = normalizeTeacherClassName(classInfo.name);
     if (space.type !== 'school' || !space.schoolType) return normalizedName;
 
-    const prefixBySchoolType: Partial<Record<TeacherSchoolType, Record<'primary' | 'middle' | 'high', string>>> = {
+    const prefixBySchoolType: Partial<Record<TeacherSchoolType, Partial<Record<EducationStage, string>>>> = {
         nineYear: { primary: '小', middle: '初', high: '' },
         twelveYear: { primary: '小', middle: '初', high: '高' },
         completeMiddle: { primary: '', middle: '初', high: '高' },

@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { ASSETS } from '../assets/images';
+import { KINDERGARTEN_DEMO_CLASS } from '../data/kindergartenDemo';
 import type { Student } from '../types';
 
 /**
  * 演示用「学生人脸库」。
  *
- * 解决的问题：老师在「更新人脸」页录入人脸后，学生卡片上的形象要跟着变成采集照。
+ * 「更新人脸」页管理采集照，其他学生卡片优先显示老师手动设置的头像。
  * 人脸库是跨页面的共享状态，所以收在这里统一维护，页面不各自存一份。
  *
  * 说明：真实产品里人脸底图和学生头像（avatar）是两份数据；演示为了表达
@@ -40,7 +41,7 @@ const recordFace = (student: Student, classId: string) => {
  * 同一个班级只处理一次；只初始化数据，不通知订阅者，因此可以安全地在渲染期调用。
  */
 export const seedClassFaceLibrary = (classId: string, students: Student[]) => {
-  if (!classId || seededClassIds.has(classId)) return;
+  if (!classId || classId === KINDERGARTEN_DEMO_CLASS.id || seededClassIds.has(classId)) return;
   seededClassIds.add(classId);
   const recordedCount = Math.ceil(students.length * 0.6);
   students.slice(0, recordedCount).forEach(student => {
@@ -67,19 +68,23 @@ export const isStudentFaceRecorded = (studentId: string) => faceByStudentId.has(
 
 export const getStudentFaceSrc = (studentId: string) => faceByStudentId.get(studentId);
 
-/** 学生头像的唯一取值入口：已录入人脸用采集照，否则用学生自己的头像。 */
-export const resolveStudentAvatar = (student: Student) => faceByStudentId.get(student.id) ?? (
+/** 编辑资料时读取原头像，避免把用于列表展示的采集照保存为头像。 */
+export const getStudentStoredAvatar = (student: Student) => (
   avatarBeforeFaceProjection.has(student) ? avatarBeforeFaceProjection.get(student) : student.avatar
 );
+
+/** 手动头像优先，其次是采集照，最后是系统分配的头像。 */
+export const resolveStudentAvatar = (student: Student) => {
+  const avatar = getStudentStoredAvatar(student);
+  return student.avatarCustomized && avatar ? avatar : getStudentFaceSrc(student.id) ?? avatar;
+};
 
 /** 批量把采集照合并进学生列表，供页面直接沿用 student.avatar 的既有写法。 */
 export const applyFaceAvatars = (students: Student[]) => students.map(student => {
   const avatar = resolveStudentAvatar(student);
   if (avatar === student.avatar) return student;
   const projectedStudent = { ...student, avatar };
-  avatarBeforeFaceProjection.set(projectedStudent, avatarBeforeFaceProjection.has(student)
-    ? avatarBeforeFaceProjection.get(student)
-    : student.avatar);
+  avatarBeforeFaceProjection.set(projectedStudent, getStudentStoredAvatar(student));
   return projectedStudent;
 });
 

@@ -13,9 +13,10 @@ export function getClassroomStudentCardLayout(
     : visibleRows === 1
       ? layout.countsHeight
       : layout.identityOnlyHeight;
+  const fullStudentNoHeight = settings.showFullStudentNo ? layout.identityHeight : 0;
   const bodyHeight = layout.avatarSize
     + (settings.showLevel ? layout.levelHeight + layout.levelAvatarGap : 0)
     + (hasVisibleValues ? layout.countHeight + layout.avatarCountGap : 0);
 
-  return { cardHeight, bodyHeight };
+  return { cardHeight: cardHeight + fullStudentNoHeight, bodyHeight: bodyHeight + fullStudentNoHeight, fullStudentNoHeight };
 }

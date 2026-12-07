@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 
 const bundle = await build({
   stdin: {
-    contents: `export * from './mobile-app/domain/groupCardDisplay.ts';`,
+    contents: `export * from './mobile-app/domain/groupCardDisplay.ts'; export * from './mobile-app/services/groupCardDisplayPreferenceStore.ts';`,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -17,6 +17,9 @@ const {
   getGroupCardDisplaySettings,
   getMobileGroupCardDisplayState,
   updateMobileGroupCardDisplaySettings,
+  groupCardDisplayPreferenceKey,
+  readGroupCardDisplayPreference,
+  saveGroupCardDisplayPreference,
 } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 
 // 1. 教师手机端和课堂大屏未配置时仅显示总分
@@ -69,6 +72,27 @@ assert.deepEqual(getMobileGroupCardDisplayState(config), { showNetScore: false, 
 // 4. 兼容旧版配置结构
 assert.equal(getGroupCardDisplaySettings().showLevel, true);
 assert.equal(getGroupCardDisplaySettings().showNetScore, true);
+
+// A teacher's switches are cached independently of other teachers, classes and schools.
+const preferenceStorage = new Map();
+globalThis.window = { localStorage: {
+  getItem: key => preferenceStorage.get(key) ?? null,
+  setItem: (key, value) => preferenceStorage.set(key, value),
+} };
+const firstTeacherKey = groupCardDisplayPreferenceKey('teacher-a', 'school-a', 'class-a');
+const secondTeacherKey = groupCardDisplayPreferenceKey('teacher-b', 'school-a', 'class-a');
+const firstTeacherSettings = { showNetScore: false, showPraise: true, showCriticism: false };
+const secondTeacherSettings = { showNetScore: true, showPraise: false, showCriticism: true };
+saveGroupCardDisplayPreference(firstTeacherKey, updateMobileGroupCardDisplaySettings(undefined, firstTeacherSettings));
+assert.equal(readGroupCardDisplayPreference(secondTeacherKey), undefined);
+saveGroupCardDisplayPreference(secondTeacherKey, updateMobileGroupCardDisplaySettings(undefined, secondTeacherSettings));
+assert.deepEqual(getMobileGroupCardDisplayState(readGroupCardDisplayPreference(firstTeacherKey)), firstTeacherSettings);
+assert.deepEqual(getMobileGroupCardDisplayState(readGroupCardDisplayPreference(secondTeacherKey)), secondTeacherSettings);
+assert.equal(readGroupCardDisplayPreference(groupCardDisplayPreferenceKey('teacher-a', 'school-a', 'class-b')), undefined);
+assert.equal(readGroupCardDisplayPreference(groupCardDisplayPreferenceKey('teacher-a', 'school-b', 'class-a')), undefined);
+preferenceStorage.set(firstTeacherKey, '{');
+assert.equal(readGroupCardDisplayPreference(firstTeacherKey), undefined);
+delete globalThis.window;
 
 // 5. 真实渲染检验小组设置弹窗与右侧数据区
 const renderBundle = await build({

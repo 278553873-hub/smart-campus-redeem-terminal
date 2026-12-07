@@ -1,12 +1,15 @@
 import type React from 'react';
-import MobileInputComposer, { type MobileInputComposerProps, type VoiceController, type VoicePressState } from './ui/MobileInputComposer';
+import MobileInputComposer, { DraftMobileInputComposer, type MobileInputComposerProps, type VoiceController, type VoicePressState } from './ui/MobileInputComposer';
 import './TeacherRecordInputBar.css';
 
 export type TeacherVoicePressState = VoicePressState;
 interface TeacherRecordInputBarProps {
     showKeyboard: boolean;
     showTabBar: boolean;
-    inputText: string;
+    inputText?: string;
+    draftResetKey?: number;
+    onDraftHasTextChange?: (hasText: boolean) => void;
+    onSubmitText?: (text: string) => void;
     hasSelectionTarget: boolean;
     emptySelectionPrompt: string;
     isMultiSelectMode: boolean;
@@ -30,7 +33,7 @@ interface TeacherRecordInputBarProps {
 
 /** 记录页只管理悬浮位置、防粘连底雾及评价对象提示；面板与助理使用同一个输入组件。 */
 export default function TeacherRecordInputBar({
-    showKeyboard, showTabBar, inputText, hasSelectionTarget, emptySelectionPrompt,
+    showKeyboard, showTabBar, inputText = '', draftResetKey, onDraftHasTextChange, onSubmitText, hasSelectionTarget, emptySelectionPrompt,
     isMultiSelectMode, selectedTargetCount, selectedTargetUnit, voicePressState, voice,
     attachments, onRemoveAttachment,
     onInputChange = () => {}, onSubmit = () => {}, onCloseKeyboard, onCameraClick,
@@ -39,6 +42,23 @@ export default function TeacherRecordInputBar({
     const voiceLabel = !hasSelectionTarget ? emptySelectionPrompt
         : isMultiSelectMode ? `按住说话 · ${selectedTargetCount}${selectedTargetUnit}` : '按住说话';
     const hasAttachments = Boolean(attachments?.length);
+    const sharedComposerProps = {
+        shadow: 'floating' as const,
+        attachmentLayout: 'panel' as const,
+        mode: (showKeyboard ? 'text' : 'voice') as 'text' | 'voice',
+        placeholder: '请输入',
+        disabled: !hasSelectionTarget,
+        voice,
+        voiceState: voicePressState,
+        voiceLabel,
+        attachments,
+        onRemoveAttachment,
+        sendLabel: '发送记录',
+        onCameraClick,
+        onModeChange: (mode: 'voice' | 'text') => (mode === 'text' ? onKeyboardClick() : onCloseKeyboard()),
+        onVoicePointerDown,
+        onVoiceKeyboardActivate,
+    };
     return <>
         <div
             aria-hidden="true"
@@ -58,17 +78,21 @@ export default function TeacherRecordInputBar({
                 data-footer-elevated={showScrollShadow}
                 className={`pointer-events-auto rounded-[var(--tm-composer-panel-radius)] transition-shadow [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${showScrollShadow ? '[box-shadow:var(--tm-sheet-footer-scroll-shadow)]' : ''}`}
             >
-                <MobileInputComposer
-                    shadow="floating"
-                    attachmentLayout="panel"
-                    mode={showKeyboard ? 'text' : 'voice'} value={inputText} placeholder="请输入"
-                    disabled={!hasSelectionTarget} voice={voice} voiceState={voicePressState} voiceLabel={voiceLabel}
-                    attachments={attachments} onRemoveAttachment={onRemoveAttachment}
-                    sendLabel="发送记录" onCameraClick={onCameraClick}
-                    onModeChange={mode => mode === 'text' ? onKeyboardClick() : onCloseKeyboard()}
-                    onChange={onInputChange} onSubmit={onSubmit}
-                    onVoicePointerDown={onVoicePointerDown} onVoiceKeyboardActivate={onVoiceKeyboardActivate}
-                />
+                {onSubmitText ? (
+                    <DraftMobileInputComposer
+                        {...sharedComposerProps}
+                        draftResetKey={draftResetKey}
+                        onHasTextChange={onDraftHasTextChange}
+                        onSubmit={onSubmitText}
+                    />
+                ) : (
+                    <MobileInputComposer
+                        {...sharedComposerProps}
+                        value={inputText}
+                        onChange={onInputChange}
+                        onSubmit={onSubmit}
+                    />
+                )}
             </div>
         </div>
     </>;

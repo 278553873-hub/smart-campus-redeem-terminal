@@ -7,6 +7,7 @@ const performanceValuesSource = readFileSync(new URL('./classroom/ClassroomPerfo
 const rosterBadgeSource = readFileSync(new URL('./classroom/ClassroomRosterBadge.tsx', import.meta.url), 'utf8');
 const classroomDisplaySource = readFileSync(new URL('../shared/classroomDisplay.ts', import.meta.url), 'utf8');
 const studentCardSource = readFileSync(new URL('./classroom/ClassroomStudentCard.tsx', import.meta.url), 'utf8');
+const studentCardLayoutSource = readFileSync(new URL('./classroom/classroomStudentCardLayout.ts', import.meta.url), 'utf8');
 
 assert.match(studentCardSource, /getStudentPerformanceLevel\(resolvedLevelNetScore\)/, '卡片等级应由所选统计范围内的净得分实时派生');
 assert.match(screenSource, /createDemoStudentLevelEvaluationRecords\(student, CURRENT_CLASSROOM_TERM\)/, '课堂大屏演示数据应提供本学期与历史评价记录');
@@ -15,10 +16,11 @@ assert.match(screenSource, /levelNetScore=\{getStudentLevelScore\(student, perfo
 assert.match(studentCardSource, /displaySettings\.showLevel && displaySettings\.levelForm === 'icon'/, '图标形式才展示星级图标并保留头像进度环');
 assert.match(studentCardSource, /displaySettings\.showLevel && \(displaySettings\.levelForm === 'score'/, '总分形式在等级行展示加分减扣分');
 assert.match(studentCardSource, /showLevelProgress=\{showLevelIcons\}/, '分值形式下不应展示头像进度环');
-assert.match(studentCardSource, /layout\.fullHeight[\s\S]*layout\.countsHeight[\s\S]*layout\.identityOnlyHeight/, '学生卡片应根据可见信息使用三档高度');
+assert.match(studentCardSource, /getClassroomStudentCardLayout\(layout, displaySettings\)/, '学生卡片应读取共用的卡片高度计算');
+assert.match(studentCardLayoutSource, /layout\.fullHeight[\s\S]*layout\.countsHeight[\s\S]*layout\.identityOnlyHeight/, '学生卡片应根据可见信息使用三档高度');
 assert.match(studentCardSource, /displaySettings\.showEvaluation && displaySettings\.showPraise/, '关闭加扣分总开关后学生卡片不应继续展示加分');
 assert.match(studentCardSource, /displaySettings\.showEvaluation && displaySettings\.showCriticism/, '关闭加扣分总开关后学生卡片不应继续展示扣分');
-assert.match(studentCardSource, /style=\{\{ width: layout\.width, height: cardHeight, paddingTop: layout\.cardPaddingTop \}\}/, '学生卡片宽高与顶部留白应来自统一课堂展示配置');
+assert.match(studentCardSource, /style=\{\{ width: layout\.width, height: fullStudentNoHeight \? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout\.cardPaddingTop \}\}/, '学生卡片使用各档尺寸，长学号换行可撑高卡片');
 assert.match(studentCardSource, /px-1 pb-1/, '学生卡片应使用紧凑外边距，把空间留给身份信息与内容间距');
 assert.match(screenSource, /gap: `\$\{deckGap\}px`/, '学生单元间距应来自当前展示档位');
 assert.match(studentCardSource, /rounded-lg border-2 bg-white/, '学生单元应保留清晰的白色卡片形状');
@@ -41,7 +43,7 @@ assert.match(displaySource, /const size = requestedSize \?\? \(compact \? 68 : 7
 assert.doesNotMatch(displaySource, /shadow-\[/, '头像外投影不应遮挡进度环');
 assert.doesNotMatch(displaySource, /Mars|Venus/, '性别图标不应继续叠放在头像进度环上');
 assert.match(studentCardSource, /isSelectable && \([\s\S]*?<Check/, '批量选择时学生卡片右上角应显示勾选控件');
-assert.doesNotMatch(studentCardSource, /Mars|Venus|student\.gender/, '学生卡片不应展示或朗读性别信息');
+assert.match(studentCardSource, /displaySettings\.showGender \? student\.gender : undefined[\s\S]*getStudentGenderLabel\(gender\)[\s\S]*StudentGenderBadge gender=\{gender\}/, '学生卡片按设置展示并朗读统一性别角标');
 assert.match(studentCardSource, /layout\.nameFontSize[\s\S]*?>\{student\.name\}<\/h3>/, '姓名应作为身份行主体相对卡片居中，并随展示档位放大');
 assert.match(performanceValuesSource, /bg-emerald-50[\s\S]*text-emerald-700/, '加分数据应使用高对比度绿色轻色片');
 assert.match(performanceValuesSource, /bg-rose-50[\s\S]*text-rose-700/, '扣分数据应使用高对比度红色轻色片');
@@ -58,8 +60,8 @@ assert.doesNotMatch(displaySource, /ThumbsUp|ThumbsDown/, '奖惩次数不应增
 assert.match(displaySource, /Array\.from\(\{ length: level\.iconCount \}/, '课堂大屏应按实际等级数量逐个展示等级图标');
 assert.match(displaySource, /level\.iconCount === 0[\s\S]*?src=\{sproutLevelIcon\}/, '课堂大屏未点亮等级图标时应展示一株小豆苗');
 assert.match(displaySource, /style=\{\{ width: iconSize, height: iconSize \}\}/, '紧凑等级图标应随展示档位动态放大');
-assert.match(displaySource, /bg-blue-50 text-blue-700/, '等级总分应使用浅蓝底色与深蓝文字');
-assert.match(displaySource, /ClassroomStudentLevelScore[\s\S]*?\[text-box-trim:trim-both\][\s\S]*?\[text-box-edge:cap_alphabetic\]/, '等级分值色片内的数字应按字面高上下居中，避免字体回退后整体偏上或偏下');
+assert.match(displaySource, /ClassroomStudentLevelScore: React\.FC[\s\S]*?text-rose-700' : 'text-slate-800'[\s\S]*?items-baseline[\s\S]*?>分<\/span>/, '总分应使用与小组一致的正文色，数字和单位基线对齐');
+assert.doesNotMatch(displaySource, /bg-blue-50 text-blue-700/, '总分不使用蓝色色片');
 assert.match(performanceValuesSource, /\[text-box-trim:trim-both\][\s\S]*?\[text-box-edge:cap_alphabetic\]/, '加扣分色片内的数字应与等级分值共用同一套上下居中处理');
 assert.match(rosterBadgeSource, /\[text-box-trim:trim-both\][\s\S]*?\[text-box-edge:cap_alphabetic\]/, '学号色片内的数字应与等级分值共用同一套上下居中处理');
 assert.match(displaySource, /compact \? 'h-5 min-w-20 gap-0'/, '四枚紧凑等级图标应保持居中并与学号留出间隙');
@@ -68,6 +70,7 @@ assert.match(rosterBadgeSource, /trailingDigits\.slice\(-2\)\.padStart\(2, '0'\)
 assert.match(rosterBadgeSource, /bg-slate-100[\s\S]*font-\[NumberFont\][\s\S]*text-slate-800/, '两位学号应使用专用数字字体和高对比度身份样式');
 assert.match(rosterBadgeSource, /font-extrabold/, '学生卡片学号应使用800字重强化定位效率');
 assert.match(studentCardSource, /<ClassroomRosterBadge studentNo=\{student\.studentNo\} fontSize=\{layout\.rosterFontSize\} width=\{layout\.rosterWidth\} height=\{layout\.rosterHeight\}/, '学生卡片编号字号与紧凑色块尺寸应来自统一展示档位');
+assert.match(studentCardSource, /<ClassroomFullStudentNumber studentNo=\{student\.studentNo\} fontSize=\{layout\.nameFontSize\} onCard/, '完整学号随大屏姓名字号等比放大');
 assert.match(screenSource, /<ClassroomFullStudentNumber[\s\S]*studentNo=\{evalStudent\.studentNo\}[\s\S]*fontSize=\{classroomDisplay\.evaluation\.studentNoFontSize\}/, '点评弹窗应完整显示学号并使用统一学生编号组件');
 assert.match(rosterBadgeSource, /\{studentNo\}/, '点评弹窗应显示完整学号');
 assert.doesNotMatch(rosterBadgeSource, /学号\{studentNo\}/, '点评弹窗完整学号不应增加学号前缀');
@@ -102,7 +105,7 @@ for (const layout of studentCardLayouts) {
 for (const expectedScale of [
   ['小档', 'countFontSize: 11', 'rosterFontSize: 15', 'rosterWidth: 24', 'fullHeight: 155'],
   ['标准档', 'countFontSize: 13', 'rosterFontSize: 17', 'rosterWidth: 26', 'fullHeight: 179'],
-  ['大档', 'countFontSize: 15', 'rosterFontSize: 19', 'rosterWidth: 30', 'fullHeight: 204'],
+  ['大档', 'countFontSize: 18', 'nameFontSize: 26', 'rosterFontSize: 23', 'rosterWidth: 36', 'fullHeight: 208'],
 ]) {
   const [label, ...tokens] = expectedScale;
   for (const token of tokens) {

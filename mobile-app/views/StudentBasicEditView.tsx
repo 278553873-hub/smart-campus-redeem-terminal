@@ -11,6 +11,7 @@ import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import { MobileEditableRow } from '../components/ui/MobileEditableRow';
 import MobileToast from '../components/ui/MobileToast';
 import { phoneText } from '../styles/teacherMobileTokens';
+import { getStudentStoredAvatar } from '../domain/studentFaceLibrary';
 import { getTeacherClassDisplayName, getTeacherSchoolGradeOptions, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
 
 interface StudentBasicEditViewProps {
@@ -137,6 +138,7 @@ const formatBirthDate = (birthDate?: string) => {
 const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, classes, currentSpace, onBack, onChange }) => {
   const [draft, setDraft] = useState<Student>({
     ...student,
+    avatar: getStudentStoredAvatar(student),
     status: student.status ?? 'active',
     guardianContacts: getInitialContacts(student),
     reservedPhones: student.reservedPhones?.length ? student.reservedPhones : [''],
@@ -265,6 +267,11 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
     setShowAvatarSheet(true);
   };
 
+  const saveAvatar = (avatar: string) => {
+    updateDraft(prev => ({ ...prev, avatar, avatarCustomized: true }));
+    setShowAvatarSheet(false);
+  };
+
   const readAvatarFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -274,9 +281,10 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        updateDraft(prev => ({ ...prev, avatar: reader.result as string }));
+        saveAvatar(reader.result);
+      } else {
+        setShowAvatarSheet(false);
       }
-      setShowAvatarSheet(false);
     };
     reader.readAsDataURL(file);
     event.target.value = '';
@@ -284,8 +292,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
 
   const confirmSystemAvatar = () => {
     if (!pendingAvatar) return;
-    updateDraft(prev => ({ ...prev, avatar: pendingAvatar }));
-    setShowAvatarSheet(false);
+    saveAvatar(pendingAvatar);
   };
 
   const openAddContact = () => {

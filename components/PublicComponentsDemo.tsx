@@ -10,6 +10,7 @@ import StudentCard, { type StudentCardVariant } from '../mobile-app/components/s
 import { ASSETS } from '../mobile-app/assets/images';
 import { createDemoStudentPerformanceSummary } from '../mobile-app/domain/studentPerformance';
 import { getStudentCardDisplaySettings } from '../mobile-app/domain/studentCardDisplay';
+import { KINDERGARTEN_GRADES } from '../mobile-app/domain/classInfo';
 import { teacherBrandCssVariables } from '../mobile-app/styles/teacherMobileTokens';
 import type { ClassInfo, Student } from '../mobile-app/types';
 import PhoneMockup from './PhoneMockup';
@@ -24,6 +25,7 @@ type PublicComponentId = 'date-picker' | 'grade-picker' | 'class-picker' | 'stud
 type ClassPreviewMode = 'single' | 'multiple';
 
 const gradeOptions: ReadonlyArray<MobileGradePickerOption> = [
+  ...KINDERGARTEN_GRADES.map(grade => ({ value: grade, label: grade, stage: '幼儿园' as const })),
   { value: '一年级', label: '一年级', stage: '小学' },
   { value: '二年级', label: '二年级', stage: '小学' },
   { value: '三年级', label: '三年级', stage: '小学' },

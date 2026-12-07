@@ -208,6 +208,28 @@ await renderPage('记录首页（识别中保留原文、失败恢复与未匹�
   }
 });
 
+for (const scenario of [
+  { scope: 'student', target: { id: 'student', name: '张三', className: '2025级1班' }, label: '记录学生', name: '张三(2025级1班)' },
+  { scope: 'class', target: { id: 'class', name: '2025级1班' }, label: '记录班级', name: '2025级1班' },
+  { scope: 'student', target: { id: 'group', name: '阳光组', className: '2025级1班', group: { classId: 'class', planId: 'plan', planName: '数学分组', memberIds: ['student'], members: [{ id: 'student', name: '张三' }] } }, label: '评价小组', name: '阳光组（2025级1班）', plan: '数学分组', studentLabel: '评价学生', studentName: '张三' },
+]) {
+  await renderPage('记录首页（' + scenario.label + '）', () => import('../mobile-app/views/ClassRecordLogView'), {
+    activeTab: scenario.scope, canRecordClass: true, isMainView: true, onBack: noop, onTabChange: noop, onViewIndicators: noop,
+    logsState: [[{
+      id: 'smoke-target-kind', scope: scenario.scope, type: 'text', status: 'done', time: '2026-12-04 09:30', content: '积极参与',
+      events: [{ id: 'event', occurredDate: '2026-12-04', targets: [scenario.target], scores: [], aiSummary: '积极参与', theme: 'neutral' }],
+    }], noop],
+  }, html => {
+    const output = plainText(html);
+    if (!output.includes('>' + scenario.label + '</span>') || !output.includes(scenario.name) || (scenario.plan && !output.includes(scenario.plan))) {
+      throw new Error('对象字段应按实际对象展示文案、名称和方案');
+    }
+    if (scenario.studentLabel && (!output.includes(scenario.studentLabel) || !output.includes(scenario.studentName))) {
+      throw new Error('整组记录应单独展示计分学生');
+    }
+  });
+}
+
 await renderPage('记录首页（有草稿时隐藏引导箭头）', () => import('../mobile-app/views/ClassRecordLogView'), {
   activeTab: 'student', isMainView: true, showFirstRecordGuide: true, showFirstRecordGuideArrow: false,
   onBack: noop, onTabChange: noop, onViewIndicators: noop,
@@ -787,6 +809,8 @@ await renderPage('科目及部门删除确认', loadFeatureView('DeleteConfirmSh
 });
 
 const { MOCK_CLASSES, GET_MOCK_STUDENTS_FOR_CLASS } = await import('../mobile-app/constants');
+const { getClassDirectoryWithKindergartenPreview, KINDERGARTEN_DEMO_CLASS } = await import('../mobile-app/data/kindergartenDemo');
+const kindergartenRoster = GET_MOCK_STUDENTS_FOR_CLASS(KINDERGARTEN_DEMO_CLASS.id);
 const rosterClass = MOCK_CLASSES[0];
 const rosterStudents = GET_MOCK_STUDENTS_FOR_CLASS(rosterClass.id).slice(0, 6);
 const rosterTeacher = { id: 'roster-teacher', name: '演示老师', teachingAssignments: [{ classId: rosterClass.id, subject: '语文' }], homeroomClassIds: [rosterClass.id], gradeLeaderGrades: [] };
@@ -808,6 +832,34 @@ const classListRenderProps = {
   ...Object.fromEntries(['onCreateClass', 'onJoinClass', 'onSelectClass', 'onRestoreStudentStatus', 'onViewClassReport', 'onViewLeaderboard', 'onViewRewardVerification', 'onViewMedalIssuance', 'onBatchEditStudents', 'onViewFaceUpdate', 'onViewBankPassword', 'onViewHomeworkEntry', 'onEditClassInfo', 'onUpdateParentEvaluationVisibility', 'onListTabChange', 'onCreateStudentTeam', 'onUpdateStudentTeam', 'onSelectStudentTeam', 'onSelectStudentTeamInfo', 'onSelectStudentTeamReport'].map(name => [name, noop])),
 };
 await renderPage('班级列表', () => import('../mobile-app/views/ClassListView'), classListRenderProps);
+const starClassListSpace = TEACHER_SPACE_OPTIONS.find(space => space.id === 'school-star');
+const { INITIAL_TEACHER_PROFILES_BY_SPACE } = await import('../mobile-app/data/teacherProfile');
+const starClassListTeacher = INITIAL_TEACHER_PROFILES_BY_SPACE[starClassListSpace.id];
+const starClassDirectory = getClassDirectoryWithKindergartenPreview(starClassListSpace.id, MOCK_CLASSES);
+const { getTeacherClassGradeOptions } = await import('../mobile-app/domain/teacherSpaceAccess');
+const starClassGradeOptions = getTeacherClassGradeOptions(starClassListSpace, starClassDirectory.map(classInfo => classInfo.gradeLevel));
+if (starClassGradeOptions.slice(0, 3).join('、') !== '小班、中班、大班') {
+  throw new Error('默认学校班级列表的年级选择器缺少幼儿园年级');
+}
+await renderPage('星河实验学校班级列表（幼儿园预览）', () => import('../mobile-app/views/ClassListView'), {
+  ...classListRenderProps, currentSpace: starClassListSpace, classes: starClassDirectory,
+  teacherProfile: starClassListTeacher, currentTeacherId: starClassListTeacher.id,
+  getStudentsForClass: GET_MOCK_STUDENTS_FOR_CLASS,
+}, html => {
+  if (!html.includes(KINDERGARTEN_DEMO_CLASS.name) || !html.includes('aria-label="按年级筛选班级"')) {
+    throw new Error('默认学校班级列表缺少幼儿园预览班或筛选入口');
+  }
+});
+await renderPage('我创建的班级（幼儿园预览）', () => import('../mobile-app/views/ClassListView'), {
+  ...classListRenderProps,
+  classes: [KINDERGARTEN_DEMO_CLASS],
+  currentSpace: { id: 'personal', title: '我创建的班级', type: 'personal', role: 'owner' },
+  classMembershipById: { [KINDERGARTEN_DEMO_CLASS.id]: 'created' },
+  getStudentsForClass: () => kindergartenRoster,
+}, html => {
+  if (!html.includes(KINDERGARTEN_DEMO_CLASS.name)) throw new Error('个人班级列表缺少幼儿园预览班');
+  if (!html.includes('aria-label="按年级筛选班级"')) throw new Error('幼儿园预览班缺少年级选择入口');
+});
 const { defaultClassListLoadingPreview, classListLoadingPreviewSession, createClassListLoadingPreviewSession } = await import('../shared/classListLoadingPreview');
 if (defaultClassListLoadingPreview.durationMs !== 500 || defaultClassListLoadingPreview.mode !== 'timed') throw new Error('演示默认应模拟首次加载0.5秒');
 for (const preview of [
@@ -896,8 +948,13 @@ for (const activeListTab of ['class', 'team']) {
 }
 for (const scenario of [
   { name: '普通教师', students: rosterStudents, isSelectionMode: false, canManage: false },
+  { name: '幼儿园预览', classInfo: KINDERGARTEN_DEMO_CLASS, students: kindergartenRoster, isSelectionMode: false, canManage: true },
   { name: '班主任多选', students: rosterStudents, isSelectionMode: true, canManage: true },
   { name: '空班', students: [], isSelectionMode: false, canManage: true },
+  {
+    name: '旧设置未保存总分开关', students: rosterStudents, isSelectionMode: false, canManage: true,
+    studentCardDisplaySettings: { levelForm: 'scoreWithBase' },
+  },
   {
     name: '只开启完整学号', students: rosterStudents, isSelectionMode: false, canManage: true,
     studentCardDisplaySettings: {
@@ -905,20 +962,40 @@ for (const scenario of [
       showEvaluation: false, showPraise: true, showCriticism: true,
     },
   },
+  ...[
+    { levelForm: 'score', name: '显示净得分', totalLabel: '总分（不含基础分）15分' },
+    { levelForm: 'scoreWithBase', name: '显示净得分 + 基础分', totalLabel: '总分（含基础分）75分' },
+  ].map(({ levelForm, name, totalLabel }) => ({
+    name, totalLabel, students: [{ ...rosterStudents[0], baseScore: 60 }], isSelectionMode: false, canManage: true,
+    studentCardDisplaySettings: {
+      showLevel: true, levelForm, showFullStudentNo: false,
+      showEvaluation: true, showPraise: true, showCriticism: true,
+    },
+  })),
 ]) {
   await renderPage('学生列表（' + scenario.name + '）', () => import('../mobile-app/views/ClassDetailView'), {
-    classInfo: { ...rosterClass, studentCardDisplaySettings: scenario.studentCardDisplaySettings },
+    classInfo: { ...(scenario.classInfo ?? rosterClass), studentCardDisplaySettings: scenario.studentCardDisplaySettings },
     students: scenario.students, currentTeacherName: rosterTeacher.name,
+    levelNetScoreByStudentId: scenario.totalLabel ? { [scenario.students[0].id]: 15 } : undefined,
     isSelectionMode: scenario.isSelectionMode, selectedIds: new Set(),
-    canConfigureCardDisplay: scenario.canManage, canAddStudent: scenario.canManage,
+    canAddStudent: scenario.canManage,
     onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
     onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
   }, html => {
-    if (/总分（|累计表扬|累计待改进/.test(html)) throw new Error('默认学生卡片及只开启学号时都应隐藏总分与评价分值');
+    if (scenario.classInfo === KINDERGARTEN_DEMO_CLASS && !kindergartenRoster.every(student => html.includes(student.avatar))) {
+      throw new Error('幼儿园花名册未显示完整系统头像');
+    }
+    if (/累计表扬|累计待改进/.test(html)) throw new Error('正式模式应隐藏未上线的评价分值');
+    if (scenario.totalLabel ? !html.includes(scenario.totalLabel) : html.includes('总分（')) {
+      throw new Error('学生卡片应按配置展示总分和相应计分口径');
+    }
     if (!scenario.students.length) return;
     const hasVisibleFullStudentNo = html.includes(`>${scenario.students[0].studentNo}</span>`);
     if (hasVisibleFullStudentNo !== Boolean(scenario.studentCardDisplaySettings?.showFullStudentNo)) {
       throw new Error('完整学号默认隐藏，仅开启后显示');
+    }
+    if (!html.includes(`data-gender-icon="${scenario.students[0].gender}"`)) {
+      throw new Error('学生列表默认展示已登记性别的角标');
     }
   });
 }
@@ -932,7 +1009,7 @@ for (const claimed of [false, true]) {
   };
   await renderPage('学生列表（AI宠物' + (claimed ? '已领取' : '未领取') + '）', () => import('../mobile-app/views/ClassDetailView'), {
     schoolId: 'claim-audit', classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name,
-    isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: true, canAddStudent: true,
+    isSelectionMode: false, selectedIds: new Set(), canAddStudent: true,
     showUnreleasedStudentCardDisplay: true,
     onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
     onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
@@ -944,7 +1021,7 @@ for (const claimed of [false, true]) {
   if (claimed) {
     await renderPage('学生列表（关闭未上线学生卡片展示预览）', () => import('../mobile-app/views/ClassDetailView'), {
       schoolId: 'claim-audit', classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name,
-      isSelectionMode: false, selectedIds: new Set(), canConfigureCardDisplay: true, canAddStudent: true,
+      isSelectionMode: false, selectedIds: new Set(), canAddStudent: true,
       showUnreleasedStudentCardDisplay: false,
       onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
       onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
@@ -964,10 +1041,14 @@ for (const state of ['disabled', 'unclaimed', 'claimed']) {
     if (key === `campus-class-pet-roster:v1:screen-audit:${encodeURIComponent(screenClassId)}` && state === 'claimed') return JSON.stringify({ claimedAt: '2026-11-03T00:00:00.000Z', view: 'pet', students: Object.fromEntries(screenStudents.map(student => [student.id, { evaluations: [], highestStage: 0 }])) });
     return screenOriginalGetItem.call(localStorage, key);
   };
-  await renderPage('课堂大屏（AI宠物' + state + '）', () => import('../components/SmartBigScreen'), { onBack: noop, embedded: true, schoolId: 'screen-audit' }, html => {
-    const hasPets = html.includes('classroom-pet-card pet-interaction-target');
-    if (hasPets !== (state === 'claimed')) throw new Error('大屏应按共享领取状态展示学生或宠物');
-  });
+  for (const showUnreleasedStudentCardDisplay of [false, true]) {
+    await renderPage(`课堂大屏（AI宠物 ${state}，预览 ${showUnreleasedStudentCardDisplay}）`, () => import('../components/SmartBigScreen'), {
+      onBack: noop, embedded: true, schoolId: 'screen-audit', showUnreleasedStudentCardDisplay,
+    }, html => {
+      const hasPets = html.includes('classroom-pet-card pet-interaction-target');
+      if (hasPets !== (showUnreleasedStudentCardDisplay && state === 'claimed')) throw new Error('大屏宠物仅在未上线功能预览开启且已领取时展示');
+    });
+  }
 }
 localStorage.getItem = screenOriginalGetItem;
 await renderPage('班级报告', () => import('../mobile-app/views/ClassReportView'), {
@@ -1645,9 +1726,9 @@ for (const medals of [studentMedals, []]) {
   );
 }
 
-const { MOCK_BEHAVIOR_RECORDS } = await import('../mobile-app/constants');
+const { MOCK_BEHAVIOR_RECORDS, MOCK_MULTI_INDICATOR_STUDENT_EVALUATION } = await import('../mobile-app/constants');
 await renderPage('学生详情（实际积分）', () => import('../mobile-app/views/DashboardView'), {
-  student: { ...demoStudents[0], gender: 'male' },
+  student: { ...demoStudents[0], gender: 'male', studentNo: '00301' },
   currentSpace: { id: 'render-smoke-space', name: '示范学校' },
   scores: [
     { category: 'moral', label: '德育', score: 1250 },
@@ -1658,7 +1739,7 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   ],
   growthReports: [],
   collectionHistory: [],
-  evaluationRecords: MOCK_BEHAVIOR_RECORDS,
+  evaluationRecords: [MOCK_MULTI_INDICATOR_STUDENT_EVALUATION, ...MOCK_BEHAVIOR_RECORDS],
   currentTeacherId: 'render-smoke-teacher',
   currentTeacherName: '演示老师',
   canEditOtherTeachersEvaluationRecords: false,
@@ -1693,8 +1774,9 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   if (!frontPath || frontPath !== coveredPath || !/<\/defs><rect\b[^>]+mask="url\(/.test(glass)) {
     throw new Error('资料卡填充和后层遮罩应共用一条连续轮廓');
   }
+  const profileName = plainHtml.match(/<h1\b[^>]*id="student-detail-profile-name"[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? '';
   if (/<header\b[^>]*class="student-detail-header(?:\s|")|>学生详情</.test(plainHtml)
-      || !plainHtml.includes('<h1 id="student-detail-profile-name" tabindex="-1">演示学生1</h1>')
+      || !/<button\b[^>]*aria-label="演示学生1，编辑学生信息"[^>]*>演示学生1<\/button>/.test(profileName)
       || !/<button\b[^>]*class="student-detail-profile-back"[^>]*aria-label="返回"/.test(plainHtml)) {
     throw new Error('学生详情首页应直接显示姓名主标题和资料卡上方的返回按钮');
   }
@@ -1702,13 +1784,18 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   if (!profileToolbar || /<select\b/.test(profileToolbar)) {
     throw new Error('学生详情首页暂不展示学期切换胶囊');
   }
-  const profileGenderBadge = plainHtml.match(/<span role="img" aria-label="男生"[^>]*><svg data-gender-icon="male"[^>]*>/)?.[0] ?? '';
+  const profileAvatar = plainHtml.match(/<button\b[^>]*student-detail-profile-avatar-frame[^>]*aria-label="编辑头像和性别，男生"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+  const profileGenderBadge = profileAvatar.match(/<span aria-hidden="true"[^>]*><svg data-gender-icon="male"[^>]*>/)?.[0] ?? '';
+  const profileMeta = plainHtml.match(/<button\b[^>]*student-detail-profile-meta[^>]*aria-label="三年级1班，学号 00301，编辑学生信息"[^>]*>([\s\S]*?)<\/button>/)?.[1] ?? '';
   if (!profileGenderBadge.includes('h-3.5 w-3.5')
       || !profileGenderBadge.includes('[background-image:var(--tm-student-card-gender-male-bg)]')
       || !profileGenderBadge.includes('h-2.5 w-2.5 text-white')
       || !plainHtml.includes('aria-label="在校，查看学籍状态操作"')
-      || !/<div class="student-detail-profile-meta"><span>[^<]+<\/span><span><span class="sr-only">学号 <\/span>[^<]+<\/span>/.test(plainHtml)) {
-    throw new Error('资料卡应显示头像性别、可操作的在校标签，以及分行的班级和学号');
+      || !profileMeta) {
+    throw new Error('资料卡的头像与性别、班级与学号应可点按编辑，学籍状态保留独立入口');
+  }
+  if (profileMeta !== '<span>三年级<span class="tm-numeral">1</span>班</span><span><span class="tm-numeral">00301</span></span>') {
+    throw new Error('班级及学号的数字应使用统一数字字体，并保留学号前导零');
   }
   for (const text of ['获得奖章', '成长报告', '五育成长曲线', '按周', '按月', '筛选']) {
     if (!plainHtml.includes(text)) throw new Error('学生详情缺少：' + text);
@@ -1719,17 +1806,27 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   const growthHeader = plainHtml.match(/<div class="student-detail-growth-header">([\s\S]*?)<div class="student-detail-growth-indicators"/)?.[1] ?? '';
   if (!growthHeader.includes('<div class="student-detail-growth-title-row">')
       || !growthHeader.includes('aria-label="成长曲线统计周期"')
-      || !growthHeader.includes('<p class="student-detail-growth-total">总分 <strong>1250</strong></p>')) {
+      || !growthHeader.includes('<p class="student-detail-growth-total">总分 <strong>1253</strong></p>')) {
     throw new Error('成长曲线头部应同行展示标题与周期切换，并在下方展示实际总分');
   }
   const indicatorLabels = Array.from(
     plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill">([^<]+)<span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
     ([, name, score]) => `${name.trim()} ${score}`,
   );
-  if (indicatorLabels.join('/') !== '崇德 1250/求知 -25/向阳 0/尚美 10/躬行 15/乐创 0') {
+  if (indicatorLabels.join('/') !== '崇德 1252/求知 -24/向阳 0/尚美 10/躬行 15/乐创 0') {
     throw new Error('成长曲线应按目录顺序展示学校一级指标完整名称和学期累计积分');
   }
-  if (!plainHtml.includes('aria-label="崇德按周累计积分') || !plainHtml.includes('1250 分')) throw new Error('成长曲线应保留历史分类对应的实际分项积分');
+  if (!plainHtml.includes('aria-label="崇德按周累计积分') || !plainHtml.includes('1252 分')) throw new Error('成长曲线应保留历史分类对应的实际分项积分');
+  const multiIndicatorEvents = [...plainHtml.matchAll(/<article class="student-detail-timeline-card is-entry">([\s\S]*?)<\/article>/g)]
+    .map(([, article]) => article)
+    .filter(article => article.includes(MOCK_MULTI_INDICATOR_STUDENT_EVALUATION.description));
+  const [multiIndicatorCard] = multiIndicatorEvents;
+  if (multiIndicatorEvents.length !== 1
+      || (multiIndicatorCard.match(/class="student-detail-timeline-path"/g) ?? []).length !== 2
+      || !/友善交往[\s\S]*?>\+2<span class="sr-only">分<\/span>[\s\S]*?科学学科[\s\S]*?>\+1<span class="sr-only">分<\/span>/.test(multiIndicatorCard)
+      || (multiIndicatorCard.match(/student-detail-timeline-score is-positive/g) ?? []).length !== 2) {
+    throw new Error('同一事件应在一张动态卡片内展示两条独立的、方向一致的指标计分');
+  }
   if (!plainHtml.includes('dateTime="2026-11-03"') || !plainHtml.includes('主动收拾餐桌，认真完成清洁任务。')) throw new Error('首页动态应呈现实际评价记录及日期');
 });
 

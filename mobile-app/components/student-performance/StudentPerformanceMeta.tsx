@@ -102,14 +102,21 @@ export const StudentPerformanceLevelScore: React.FC<StudentPerformanceLevelScore
   className = '',
 }) => {
   const normalizedScore = Number.isFinite(netScore) ? netScore : 0;
-  const isNegative = normalizedScore < 0;
+  const scoreColorClass = normalizedScore < 0
+    ? 'text-[var(--tm-status-negative-strong)]'
+    : normalizedScore === 0
+      ? 'text-[var(--tm-text-tertiary)]'
+      : 'text-[var(--tm-text-primary)]';
 
   return (
     <span
       aria-hidden="true"
-      className={`flex h-[var(--tm-student-card-level-row-height)] min-w-[24px] items-center justify-center rounded-[5px] px-1 tabular-nums text-[length:var(--tm-student-card-level-score-font-size)] font-bold ${isNegative ? 'bg-[var(--tm-student-criticism-soft)] text-[var(--tm-student-criticism)]' : 'bg-[var(--tm-student-level-score-soft)] text-[var(--tm-student-level-score)]'} ${className}`}
+      className={`inline-flex h-[var(--tm-student-card-level-row-height)] items-baseline justify-center whitespace-nowrap ${className}`}
     >
-      {formatScore(normalizedScore)}
+      <span className={`tm-numeral text-[length:var(--tm-student-card-total-score-font-size)] font-bold leading-[var(--tm-student-card-level-row-height)] ${scoreColorClass}`}>
+        {formatScore(normalizedScore)}
+      </span>
+      <span className="ml-0.5 text-[11px] font-medium leading-none text-[var(--tm-text-secondary)]">分</span>
     </span>
   );
 };

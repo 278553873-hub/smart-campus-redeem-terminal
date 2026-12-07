@@ -52,8 +52,12 @@ const ClassroomRosterBadge: React.FC<ClassroomRosterBadgeProps> = ({
 export const ClassroomFullStudentNumber: React.FC<{
   studentNo: string;
   fontSize: number;
-}> = ({ studentNo, fontSize }) => (
-  <span className="mt-1 inline-flex items-center whitespace-nowrap font-[NumberFont] font-semibold tabular-nums text-slate-500" style={{ fontSize, lineHeight: `${Math.round(fontSize * 1.35)}px` }}>
+  onCard?: boolean;
+}> = ({ studentNo, fontSize, onCard = false }) => (
+  <span
+    className={`font-[NumberFont] tabular-nums text-slate-500 ${onCard ? 'w-full min-w-0 text-center [overflow-wrap:anywhere]' : 'mt-1 inline-flex items-center whitespace-nowrap font-semibold'}`}
+    style={{ fontSize, lineHeight: onCard ? 1 : `${Math.round(fontSize * 1.35)}px` }}
+  >
     {studentNo}
   </span>
 );

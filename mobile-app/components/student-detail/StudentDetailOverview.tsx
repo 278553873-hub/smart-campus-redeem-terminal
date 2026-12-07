@@ -5,7 +5,7 @@ import { useGrowthCoinTerms } from '../../../components/GrowthCoinBranding';
 import { ASSETS } from '../../assets/images';
 import type { CampusCoinDetail, Student } from '../../types';
 import { formatCoinAmount } from '../../utils/coinFormat';
-import StudentGenderBadge from '../student/StudentGenderBadge';
+import StudentGenderBadge, { getStudentGenderLabel } from '../student/StudentGenderBadge';
 import './StudentDetailOverview.css';
 import StudentDetailProfileGlass, { studentDetailProfileLayout } from './StudentDetailProfileGlass';
 
@@ -30,6 +30,12 @@ interface StudentDetailOverviewProps {
     onOpenStudentActions: () => void;
 }
 
+function renderProfileNumerals(value: string) {
+    return value.split(/(\p{Nd}+)/u).map((part, index) => (
+        index % 2 === 0 ? part : <span key={index} className="tm-numeral">{part}</span>
+    ));
+}
+
 export default function StudentDetailOverview({
     student,
     titleRef,
@@ -52,6 +58,8 @@ export default function StudentDetailOverview({
 }: StudentDetailOverviewProps) {
     const coinTerms = useGrowthCoinTerms();
     const coinBalance = formatCoinAmount(campusCoinDetail.balance);
+    const genderLabel = getStudentGenderLabel(student.gender);
+    const studentNumber = student.studentNo || student.id;
     const isLeft = student.status === 'left';
     const status = isLeft ? '离校' : '在校';
     const metrics = [
@@ -83,18 +91,32 @@ export default function StudentDetailOverview({
                 </div>
                 <div className="student-detail-profile-surface">
                     <div className="student-detail-profile-identity">
-                        <div className="student-detail-profile-avatar-frame">
+                        <button
+                            type="button"
+                            className="student-detail-profile-avatar-frame student-detail-profile-edit-trigger"
+                            onClick={onEdit}
+                            aria-label={genderLabel ? `编辑头像和性别，${genderLabel}` : '编辑头像和性别'}
+                        >
                             <StudentAvatarImage
                                 className="student-detail-profile-avatar"
                                 src={student.avatar || (student.gender === 'male' ? ASSETS.AVATAR.GENERIC_BOY : ASSETS.AVATAR.STUDENT_GIRL_DEFAULT)}
                                 alt=""
                                 width={60}
                             />
-                            <StudentGenderBadge gender={student.gender} />
-                        </div>
+                            <StudentGenderBadge gender={student.gender} decorative />
+                        </button>
                         <div className="student-detail-profile-info">
                             <div className="student-detail-profile-name-row">
-                                <h1 id="student-detail-profile-name" ref={titleRef} tabIndex={-1}>{student.name}</h1>
+                                <h1 id="student-detail-profile-name" ref={titleRef} tabIndex={-1} aria-label={student.name}>
+                                    <button
+                                        type="button"
+                                        className="student-detail-profile-name-edit student-detail-profile-edit-trigger"
+                                        onClick={onEdit}
+                                        aria-label={`${student.name}，编辑学生信息`}
+                                    >
+                                        {student.name}
+                                    </button>
+                                </h1>
                                 <button
                                     type="button"
                                     className="student-detail-profile-status"
@@ -107,10 +129,15 @@ export default function StudentDetailOverview({
                                     <Triangle size={7} fill="currentColor" aria-hidden="true" />
                                 </button>
                             </div>
-                            <div className="student-detail-profile-meta">
-                                <span>{displayClassName}</span>
-                                <span><span className="sr-only">学号 </span>{student.studentNo || student.id}</span>
-                            </div>
+                            <button
+                                type="button"
+                                className="student-detail-profile-meta student-detail-profile-edit-trigger"
+                                onClick={onEdit}
+                                aria-label={`${displayClassName}，学号 ${studentNumber}，编辑学生信息`}
+                            >
+                                <span>{renderProfileNumerals(displayClassName)}</span>
+                                <span>{renderProfileNumerals(studentNumber)}</span>
+                            </button>
                         </div>
                     </div>
                     <ul className="student-detail-profile-metrics" aria-label="学生成长概况">

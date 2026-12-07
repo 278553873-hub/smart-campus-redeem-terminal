@@ -9,7 +9,7 @@ import TextSelectionControl, { type TextSelectionControlItem } from '../../compo
 import { ASSETS } from '../../assets/images';
 import type { ClassInfo, Student } from '../../types';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../../domain/teacherSpaceAccess';
-import { clearStudentFace, isStudentFaceRecorded, markStudentFaceRecorded, resolveStudentAvatar, seedClassFaceLibrary, useStudentFaceLibrary } from '../../domain/studentFaceLibrary';
+import { clearStudentFace, getStudentFaceSrc, getStudentStoredAvatar, isStudentFaceRecorded, markStudentFaceRecorded, seedClassFaceLibrary, useStudentFaceLibrary } from '../../domain/studentFaceLibrary';
 
 interface FaceUpdateViewProps {
   classInfo: ClassInfo;
@@ -37,7 +37,7 @@ const FaceUpdateView: React.FC<FaceUpdateViewProps> = ({ classInfo, currentSpace
   useStudentFaceLibrary();
   const students: FaceStudent[] = classStudents.map(student => ({
     ...student,
-    avatar: resolveStudentAvatar(student),
+    avatar: getStudentFaceSrc(student.id) ?? getStudentStoredAvatar(student),
     hasFaceData: isStudentFaceRecorded(student.id),
     isUploading: uploadingStudentIds.has(student.id),
   }));

@@ -60,7 +60,8 @@ assert.ok(isCurrent(0));
 assert.equal(timers.size, 0, '学校育人全景不创建自动切页计时器');
 assert.equal(layers()[0].props.children[0].props.theme, 'dark');
 assert.equal(layers()[1].props.children[0].props.theme, 'dark');
-assert.equal(page(0).backgroundMode, 'subtle', '首次打开默认粒子定格图');
+assert.equal(page(0).backgroundMode, 'particles', '首次打开默认开启光效');
+assert.equal(page(1).backgroundMode, 'particles', '德育全景共用默认光效');
 assert.equal(page(0).backgroundActive, true);
 assert.equal(page(1).backgroundActive, false);
 page(0).onBackgroundModeChange('particles'); render();
@@ -119,6 +120,10 @@ page(0).onBackgroundModeChange('subtle'); render();
 assert.equal(page(0).backgroundMode, 'subtle');
 assert.equal(page(1).backgroundMode, 'subtle');
 assert.deepEqual([...preferences.values()], ['subtle'], '关闭粒子后也保存新选择');
+for (const slot of slots) slot?.cleanup?.();
+slots.length = 0;
+render();
+assert.equal(page(0).backgroundMode, 'subtle', '已关闭光效的浏览器刷新后继续显示定格图');
 for (const slot of slots) slot?.cleanup?.();
 
 // 同一个导航在宿主内拦截普通点击，同时保留新窗口和组合键的原生行为。

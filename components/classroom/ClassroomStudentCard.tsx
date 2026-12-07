@@ -2,11 +2,13 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { DEMO_STUDENT_BASE_SCORE, getStudentCardTotalScore, getStudentCardDisplaySettings } from '../../mobile-app/domain/studentCardDisplay';
 import { getStudentPerformanceLevel, type StudentPerformanceSummary } from '../../mobile-app/domain/studentPerformance';
-import type { StudentCardDisplaySettings } from '../../mobile-app/types';
+import type { Student, StudentCardDisplaySettings } from '../../mobile-app/types';
+import StudentGenderBadge, { getStudentGenderLabel } from '../../mobile-app/components/student/StudentGenderBadge';
+import { teacherBrandCssVariables } from '../../mobile-app/styles/teacherMobileTokens';
 import { getClassroomDisplayConfig, type ClassroomDisplayConfig } from '../../shared/classroomDisplay';
 import { ClassroomStudentAvatar, ClassroomStudentLevelIcons, ClassroomStudentLevelScore } from '../student-performance/ClassroomStudentPerformance';
 import ClassroomPerformanceValues from './ClassroomPerformanceValues';
-import ClassroomRosterBadge from './ClassroomRosterBadge';
+import ClassroomRosterBadge, { ClassroomFullStudentNumber } from './ClassroomRosterBadge';
 import { getClassroomStudentCardLayout } from './classroomStudentCardLayout';
 
 /**
@@ -19,7 +21,13 @@ export interface ClassroomStudentCardStudent {
   name: string;
   avatar: string;
   studentNo: string;
+  gender?: Student['gender'];
 }
+
+const genderBadgeVariables = {
+  '--tm-student-card-gender-male-bg': teacherBrandCssVariables['--tm-student-card-gender-male-bg'],
+  '--tm-student-card-gender-female-bg': teacherBrandCssVariables['--tm-student-card-gender-female-bg'],
+} as React.CSSProperties;
 
 interface ClassroomStudentCardProps {
   student: ClassroomStudentCardStudent;
@@ -53,6 +61,7 @@ const ClassroomStudentCard: React.FC<ClassroomStudentCardProps> = ({
   const showCriticism = displaySettings.showEvaluation && displaySettings.showCriticism;
   const showLevelIcons = displaySettings.showLevel && displaySettings.levelForm === 'icon';
   const showLevelScore = displaySettings.showLevel && (displaySettings.levelForm === 'score' || displaySettings.levelForm === 'scoreWithBase');
+  const gender = displaySettings.showGender ? student.gender : undefined;
   const visiblePerformanceLabels = [
     showPraise
       ? `累计表扬${performance.praiseScore}分`
@@ -63,41 +72,52 @@ const ClassroomStudentCard: React.FC<ClassroomStudentCardProps> = ({
   ].filter(Boolean);
   const ariaLabel = [
     `${student.name}，学号${student.studentNo}`,
+    getStudentGenderLabel(gender),
     displaySettings.showLevel ? `总分（${displaySettings.levelForm === 'scoreWithBase' ? '含基础分' : '不含基础分'}）${shownTotalScore}分` : '',
     ...visiblePerformanceLabels,
   ].filter(Boolean).join('，');
   const hasVisibleValues = showPraise || showCriticism;
-  const { cardHeight } = getClassroomStudentCardLayout(layout, displaySettings);
+  const { cardHeight, fullStudentNoHeight } = getClassroomStudentCardLayout(layout, displaySettings);
+  const selectionIndicator = isSelectable && (
+    <div className={`absolute right-0 top-0 z-20 flex items-center justify-center rounded-md border shadow-sm transition-all ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-200 bg-white/90 text-slate-300'}`} style={{ width: Math.max(20, Math.round(layout.rosterFontSize * 2)), height: Math.max(20, Math.round(layout.rosterFontSize * 2)) }}>
+      <Check size={Math.max(12, Math.round(layout.rosterFontSize * 0.9))} strokeWidth={3} />
+    </div>
+  );
 
   return (
     <div
       onClick={onClick}
       aria-label={ariaLabel}
       className={`relative flex h-auto w-auto flex-col items-center justify-center rounded-lg border-2 bg-white px-1 pb-1 shadow-[0_6px_18px_rgba(50,85,120,0.07)] transition-[transform,border-color,background-color,box-shadow] ${isFocused ? 'border-blue-400 bg-blue-50/80 shadow-md' : 'border-white hover:border-blue-300 hover:shadow-[0_10px_24px_rgba(50,85,120,0.12)]'} ${selected ? 'z-10 border-blue-500 bg-blue-50 shadow-md' : ''} ${isRolling ? 'animate-random-card-shuffle' : ''} ${onClick ? 'cursor-pointer active:scale-95' : ''}`}
-      style={{ width: layout.width, height: cardHeight, paddingTop: layout.cardPaddingTop }}
+      style={{ width: layout.width, height: fullStudentNoHeight ? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout.cardPaddingTop }}
     >
-      {isSelectable && (
-        <div className={`absolute right-0 top-0 z-20 flex items-center justify-center rounded-md border shadow-sm transition-all ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-200 bg-white/90 text-slate-300'}`} style={{ width: Math.max(20, Math.round(layout.rosterFontSize * 2)), height: Math.max(20, Math.round(layout.rosterFontSize * 2)) }}>
-          <Check size={Math.max(12, Math.round(layout.rosterFontSize * 0.9))} strokeWidth={3} />
+      {!displaySettings.showFullStudentNo && selectionIndicator}
+      {displaySettings.showFullStudentNo && (
+        <div className="flex w-full shrink-0 items-center justify-center" style={{ minHeight: fullStudentNoHeight }}>
+          <ClassroomFullStudentNumber studentNo={student.studentNo} fontSize={layout.nameFontSize} onCard />
         </div>
       )}
       {displaySettings.showLevel && (
         <div className="flex w-full shrink-0 items-center justify-center" style={{ height: layout.levelHeight }}>
           {showLevelIcons && <ClassroomStudentLevelIcons level={level} compact iconSize={layout.levelIconSize} />}
           {showLevelScore && (
-            <ClassroomStudentLevelScore netScore={shownTotalScore} fontSize={layout.levelScoreFontSize} height={layout.levelHeight} />
+            <ClassroomStudentLevelScore netScore={shownTotalScore} fontSize={layout.levelScoreFontSize} />
           )}
         </div>
       )}
-      <div className="flex w-full shrink-0 items-center justify-center" style={{ height: layout.avatarSize, marginTop: displaySettings.showLevel ? layout.levelAvatarGap : 0 }}>
-        <ClassroomStudentAvatar
-          name={student.name}
-          avatar={student.avatar}
-          level={level}
-          compact
-          size={layout.avatarSize}
-          showLevelProgress={showLevelIcons}
-        />
+      <div className="relative flex w-full shrink-0 items-center justify-center" style={{ height: layout.avatarSize, marginTop: displaySettings.showLevel ? layout.levelAvatarGap : 0 }}>
+        {displaySettings.showFullStudentNo && selectionIndicator}
+        <div className="relative" style={gender ? genderBadgeVariables : undefined}>
+          <ClassroomStudentAvatar
+            name={student.name}
+            avatar={student.avatar}
+            level={level}
+            compact
+            size={layout.avatarSize}
+            showLevelProgress={showLevelIcons}
+          />
+          {gender && <StudentGenderBadge gender={gender} decorative positionClassName="bottom-1.5 right-1.5 z-20" />}
+        </div>
       </div>
       {hasVisibleValues && (
         <div className="flex h-[18px] w-full shrink-0 items-center justify-center" style={{ height: layout.countHeight, marginTop: layout.avatarCountGap }}>

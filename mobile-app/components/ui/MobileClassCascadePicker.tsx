@@ -42,6 +42,7 @@ export type MobileClassCascadePickerProps = MobileClassCascadeMultipleProps | Mo
 
 const optionFocusClass = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]';
 const educationStagePrefix: Record<ReturnType<typeof inferEducationStage>, string> = {
+  kindergarten: '',
   primary: '小',
   middle: '初',
   high: '高',

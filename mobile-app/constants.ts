@@ -9,6 +9,8 @@ import { FIRST_GRADE_CHINESE_GENERATED_REPORT } from './data/firstGradeChineseTe
 import { STUDENT_TEAM_EXACT_SEARCH_DEMO } from './data/studentTeamDemo';
 import { getDemoClassStudent } from './data/demoClassStudents';
 import { getMockStudentNameAt } from './data/studentNamePool';
+import { getKindergartenDemoStudents, KINDERGARTEN_DEMO_CLASS } from './data/kindergartenDemo';
+import type { StudentEvaluationRecord } from './views/student-evaluation/types';
 
 const GENERATE_MOCK_CLASSES = (): ClassInfo[] => {
   const grades = [
@@ -44,6 +46,9 @@ const GENERATE_MOCK_CLASSES = (): ClassInfo[] => {
 export const MOCK_CLASSES: ClassInfo[] = GENERATE_MOCK_CLASSES();
 
 export const GET_MOCK_STUDENTS_FOR_CLASS = (classId: string): Student[] => {
+  if (classId === KINDERGARTEN_DEMO_CLASS.id) {
+    return getKindergartenDemoStudents(createClassStudentAvatarPicker(classId, KINDERGARTEN_DEMO_CLASS.gradeLevel));
+  }
   const cls = MOCK_CLASSES.find(c => c.id === classId);
   if (!cls) return [];
 
@@ -542,6 +547,23 @@ Object.keys(MOCK_GRADE_SUBJECT_REPORT_TEMPLATES).forEach(grade => {
   }
 });
 
+export const MOCK_MULTI_INDICATOR_STUDENT_EVALUATION = {
+  id: 'rec_2026_12_multi_indicator',
+  timestamp: '2026-12-03 15:40:00',
+  evaluation_date: '2026-12-03',
+  sourceType: 'text',
+  indicatorPath: ['崇德', '文明守纪', '友善交往'],
+  scoreChange: 2,
+  additionalIndicatorScores: [
+    { indicatorPath: ['求知', '学科评价', '科学学科'], points: 1 },
+  ],
+  isBad: false,
+  description: '科学课上主动帮助同组同学完成实验，并根据观察结果清楚解释了实验现象。',
+  aiComment: '你能用观察结果解释实验现象，也愿意帮助同学一起完成探究。',
+  teacherId: 'teacher-wang-homeroom',
+  teacherName: '王悦',
+} satisfies StudentEvaluationRecord;
+
 // 行为评价记录 Mock 数据 (2026秋学期：11月 20 条、10月 15 条、9月 2 条；2026春学期保留 3 条)
 export const MOCK_BEHAVIOR_RECORDS = [
   // ---- 2026年11月（共 20 条）----
@@ -552,7 +574,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     indicatorPath: ['德育', '文明守纪', '遵守纪律'], scoreChange: 2, isBad: false,
     description: '周一升旗仪式队列整齐、精神饱满，还主动提醒身边同学保持安静。',
     aiComment: '你在集体仪式中自觉守纪并带动同伴，展现了良好的班级责任感。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_11_19', timestamp: '2026-11-26 15:10:00', evaluation_date: '2026-11-26',
@@ -561,14 +583,14 @@ export const MOCK_BEHAVIOR_RECORDS = [
     indicatorPath: ['智育', '学科评价', '数学达人'], scoreChange: 2, isBad: false,
     description: '数学拓展课上提出两种不同的简便解法，清晰上台讲解给全班同学。',
     aiComment: '你敢于多角度思考并大方表达解题思路，数学思维越来越敏捷。',
-    teacherId: 'teacher-li-math', teacherName: '数学李老师',
+    teacherId: 'teacher-li-math', teacherName: '李明远',
   },
   {
     id: 'rec_2026_11_18', timestamp: '2026-11-23 10:45:00', evaluation_date: '2026-11-23',
     type: 'behavior', sourceType: 'text', indicatorPath: ['体育', '体质健康', '运动达人'], scoreChange: 2, isBad: false,
     description: '一分钟跳绳测试稳定达到 165 次，课后主动帮同学调整绳长和节奏。',
     aiComment: '坚持锻炼让你收获了出色的体能，热心帮助同伴更显阳光风采。',
-    teacherId: 'teacher-zhao-pe', teacherName: '体育赵老师',
+    teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {
     id: 'rec_2026_11_17', timestamp: '2026-11-19 16:05:00', evaluation_date: '2026-11-19',
@@ -578,14 +600,14 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: '校园秋景水彩写生配色和谐，作品入选班级文化墙优秀展示。',
     aiComment: '你的观察细致入微，用明快的色彩留住了校园最美的秋意。',
     images: ['/assets/parent-record-demo/cooperation.png'],
-    teacherId: 'teacher-lin-art', teacherName: '美术林老师',
+    teacherId: 'teacher-lin-art', teacherName: '林峰',
   },
   {
     id: 'rec_2026_11_16', timestamp: '2026-11-13 14:30:00', evaluation_date: '2026-11-13',
     type: 'behavior', sourceType: 'text', indicatorPath: ['智育', '学科评价', '英语达人'], scoreChange: 2, isBad: false,
     description: '英语情景剧展示语音自然流畅，主动带领小组完成课前排练。',
     aiComment: '流利的口语和默契的团队协作，让你们小组的展示格外亮眼。',
-    teacherId: 'teacher-zhou-english', teacherName: '英语周老师',
+    teacherId: 'teacher-zhou-english', teacherName: '周颖',
   },
   {
     id: 'rec_2026_11_15', timestamp: '2026-11-09 11:20:00', evaluation_date: '2026-11-09',
@@ -594,38 +616,38 @@ export const MOCK_BEHAVIOR_RECORDS = [
     indicatorPath: ['德育', '文明守纪', '友善交往'], scoreChange: -1, isBad: true,
     description: '小组讨论意见不一致时情绪略急，经老师引导后已向同学真诚道歉。',
     aiComment: '倾听不同观点会让合作更顺畅，能及时反思道歉也是珍贵的成长。',
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
   {
     id: 'rec_2026_fall_reading', timestamp: '2026-11-04 16:10:00', evaluation_date: '2026-11-04',
     type: 'behavior', sourceType: 'voice', audioDuration: '00:13',
     audioTranscript: '课后服务时间主动拿出课外书静心阅读，还和同桌一起交流读书笔记里的精彩片段，加 2 分。',
-    indicatorPath: ['智育', '学习态度', '自主学习'], scoreChange: 2, isBad: false,
+    indicatorPath: ['智育', '学科评价', '语文学科'], scoreChange: 2, isBad: false,
     description: '主动阅读课外书，并和同学合作分享阅读收获。',
     aiComment: '你主动探索书中的知识，还能与同学分享、合作，让阅读有了更多收获。',
     images: ['/assets/parent-record-demo/reading.png', '/assets/parent-record-demo/cooperation.png'],
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_fall_labor', timestamp: '2026-11-03 17:00:00', evaluation_date: '2026-11-03',
-    type: 'behavior', indicatorPath: ['劳育', '劳动习惯', '主动劳动'], scoreChange: 1, isBad: false,
+    type: 'behavior', indicatorPath: ['劳育', '劳动习惯', '日常劳动'], scoreChange: 1, isBad: false,
     description: '主动收拾餐桌，认真完成清洁任务。',
     aiComment: '你主动承担力所能及的劳动，认真收拾餐桌，表现出了责任心。',
     images: ['/assets/parent-record-demo/housework.png'],
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: "rec_2026_fall_001",
     timestamp: "2026-11-03 16:10:00",
     evaluation_date: "2026-11-03",
     type: "behavior",
-    indicatorPath: ["德育", "品格修养", "诚实守信"],
+    indicatorPath: ["德育", "理想担当", "诚信担当"],
     scoreChange: 2,
     isBad: false,
     description: "在操场捡到同学的校园卡，主动交给老师并帮助寻找失主。",
     aiComment: "你用实际行动做到了诚实守信，主动帮助同学，值得表扬。",
     teacherId: "teacher-wang-homeroom",
-    teacherName: "班主任王老师",
+    teacherName: "王悦",
     auditReason: "拾到校园卡后主动交还，诚实守信。"
   },
   {
@@ -634,62 +656,62 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: '科学实验课用废旧材料搭建简易净水装置，实验记录详实清晰。',
     aiComment: '你敢于动手实践并认真记录每一步现象，小小科学家的潜质正在闪光。',
     images: ['/assets/parent-record-demo/reading.png', '/assets/parent-record-demo/cooperation.png', '/assets/parent-record-demo/housework.png'],
-    teacherId: 'teacher-chen-science', teacherName: '科学陈老师',
+    teacherId: 'teacher-chen-science', teacherName: '陈立',
   },
   {
     id: 'rec_2026_11_13', timestamp: '2026-11-03 10:30:00', evaluation_date: '2026-11-03',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '语文学科'], scoreChange: 1, isBad: false,
     description: '早读课领读声音洪亮、停顿准确，带动全组同学进入朗读状态。',
     aiComment: '自信清亮的领读声，让清晨的教室充满了书香气息。',
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
   {
     id: 'rec_2026_11_12', timestamp: '2026-11-03 08:40:00', evaluation_date: '2026-11-03',
     type: 'behavior', indicatorPath: ['德育', '文明守纪', '文明礼貌'], scoreChange: 1, isBad: false,
     description: '进办公室交作业前主动敲门，离开时向老师礼貌道别。',
     aiComment: '小小的敲门与道别礼仪，展现出你大方得体的文明素养。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_11_11', timestamp: '2026-11-02 16:30:00', evaluation_date: '2026-11-02',
     type: 'behavior', indicatorPath: ['体育', '体质健康', '体育锻炼'], scoreChange: 2, isBad: false,
     description: '大课间跑操步伐一致、口号响亮，全程认真完成拉伸放松。',
     aiComment: '规范认真的锻炼态度，让你在阳光操场上充满活力。',
-    teacherId: 'teacher-zhao-pe', teacherName: '体育赵老师',
+    teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {
     id: 'rec_2026_11_10', timestamp: '2026-11-02 15:05:00', evaluation_date: '2026-11-02',
     type: 'behavior', indicatorPath: ['美育', '学科评价', '音乐学科'], scoreChange: 1, isBad: false,
     description: '合唱排练中准确把握二声部节奏，耐心协助身边同学跟上节拍。',
     aiComment: '你不仅乐感准确，还懂得倾听与配合，是合唱队里可靠的小帮手。',
-    teacherId: 'teacher-lin-art', teacherName: '美术林老师',
+    teacherId: 'teacher-lin-art', teacherName: '林峰',
   },
   {
     id: 'rec_2026_11_09', timestamp: '2026-11-02 13:50:00', evaluation_date: '2026-11-02',
     type: 'behavior', indicatorPath: ['劳育', '劳动习惯', '日常劳动'], scoreChange: 1, isBad: false,
     description: '午休后主动将班级图书角借阅书籍按编号整理归位。',
     aiComment: '随手整理的习惯，让班级图书角一直保持着整洁有序。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_11_08', timestamp: '2026-11-02 11:25:00', evaluation_date: '2026-11-02',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '数学学科'], scoreChange: 2, isBad: false,
     description: '单元错题整理规范细致，能独立总结易错步骤并举一反三。',
     aiComment: '善用错题本复盘思考，你的学习方法越来越成熟高效。',
-    teacherId: 'teacher-li-math', teacherName: '数学李老师',
+    teacherId: 'teacher-li-math', teacherName: '李明远',
   },
   {
     id: "rec_2026_fall_002",
     timestamp: "2026-11-02 09:30:00",
     evaluation_date: "2026-11-02",
     type: "behavior",
-    indicatorPath: ["智育", "学习态度", "课前准备"],
+    indicatorPath: ["智育", "学科评价", "数学学科"],
     scoreChange: -1,
     isBad: true,
     description: "上课后才开始寻找课本和练习本，影响了课堂学习。",
     aiComment: "下次试着在课前把学习用品放好，从容开始每一节课。",
     teacherId: "teacher-li-math",
-    teacherName: "数学李老师",
+    teacherName: "李明远",
     auditReason: "课前学习用品准备不充分。"
   },
   {
@@ -697,7 +719,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     type: 'behavior', indicatorPath: ['德育', '文明守纪', '爱护公物'], scoreChange: 1, isBad: false,
     description: '发现教室门吸螺丝松动后及时向老师报修，避免同学绊倒。',
     aiComment: '细心观察、主动守护班级安全，你是大家贴心的安全小卫士。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_11_06', timestamp: '2026-11-01 16:00:00', evaluation_date: '2026-11-01',
@@ -705,14 +727,14 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: '参与校园种植园周末管护，认真为责任田拔草浇水并做观察笔记。',
     aiComment: '亲手照料幼苗成长的过程，让你体会到了踏实劳动的快乐。',
     images: ['/assets/parent-record-demo/housework.png'],
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_11_05', timestamp: '2026-11-01 10:15:00', evaluation_date: '2026-11-01',
     type: 'behavior', indicatorPath: ['德育', '理想担当', '德育实践'], scoreChange: 2, isBad: false,
     description: '积极参加红领巾讲解员志愿服务，向参观家长流畅介绍校史馆展品。',
     aiComment: '大方自信的讲解传递了校园文化，展现出新时代少先队员的担当。',
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
 
   // ---- 2026年10月（共 15 条）----
@@ -721,7 +743,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     type: 'behavior', indicatorPath: ['德育', '理想担当', '诚信担当'], scoreChange: 2, isBad: false,
     description: '担任值日组长认真履职，放学前仔细检查门窗与电源关闭情况。',
     aiComment: '把每一项班级小事都落到实处，你的责任担当让大家很放心。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_10_14', timestamp: '2026-10-29 14:40:00', evaluation_date: '2026-10-29',
@@ -729,42 +751,42 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: '习作《秋天的校园》描写生动细腻，在班级读书分享会上获选范文朗读。',
     aiComment: '丰富的词汇和真诚的感受，让文字有了打动人心的力量。',
     images: ['/assets/parent-record-demo/reading.png', '/assets/parent-record-demo/cooperation.png'],
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
   {
     id: 'rec_2026_10_13', timestamp: '2026-10-28 11:10:00', evaluation_date: '2026-10-28',
     type: 'behavior', indicatorPath: ['体育', '体质健康', '体质测评'], scoreChange: 2, isBad: false,
     description: '50 米短跑与坐位体前屈两项体质监测均达优秀等级，进步明显。',
     aiComment: '点滴坚持化作了实实在在的体能突破，继续保持运动热情。',
-    teacherId: 'teacher-zhao-pe', teacherName: '体育赵老师',
+    teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {
     id: 'rec_2026_10_12', timestamp: '2026-10-27 15:30:00', evaluation_date: '2026-10-27',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '数学学科'], scoreChange: -1, isBad: true,
     description: '计算练习未按要求验算导致出现两处粗心错误，已指导当堂订正。',
     aiComment: '放慢一步仔细验算，你的计算准确率一定能稳稳提升。',
-    teacherId: 'teacher-li-math', teacherName: '数学李老师',
+    teacherId: 'teacher-li-math', teacherName: '李明远',
   },
   {
     id: 'rec_2026_10_11', timestamp: '2026-10-26 09:50:00', evaluation_date: '2026-10-26',
     type: 'behavior', indicatorPath: ['美育', '学科评价', '美术学科'], scoreChange: 2, isBad: false,
     description: '剪纸手工课构图精巧，完成后主动清理桌面的细碎纸屑。',
     aiComment: '巧手剪出灵动图案，课后整洁收尾更添一份好习惯。',
-    teacherId: 'teacher-lin-art', teacherName: '美术林老师',
+    teacherId: 'teacher-lin-art', teacherName: '林峰',
   },
   {
     id: 'rec_2026_10_10', timestamp: '2026-10-23 16:20:00', evaluation_date: '2026-10-23',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '信息科技学科'], scoreChange: 3, isBad: false,
     description: '编程社团独立完成校园垃圾分类互动小游戏，思路清晰富有创意。',
     aiComment: '把生活环保想法转化为有趣的程序作品，创意与逻辑兼备。',
-    teacherId: 'teacher-chen-science', teacherName: '科学陈老师',
+    teacherId: 'teacher-chen-science', teacherName: '陈立',
   },
   {
     id: 'rec_2026_10_09', timestamp: '2026-10-22 14:05:00', evaluation_date: '2026-10-22',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '英语学科'], scoreChange: 2, isBad: false,
     description: '单元测试拼写工整、全对无误，积极举手参与课堂对话问答。',
     aiComment: '工整的书写与积极的课堂互动，为你打下了扎实的英语基础。',
-    teacherId: 'teacher-zhou-english', teacherName: '英语周老师',
+    teacherId: 'teacher-zhou-english', teacherName: '周颖',
   },
   {
     id: 'rec_2026_10_08', timestamp: '2026-10-20 16:45:00', evaluation_date: '2026-10-20',
@@ -772,56 +794,56 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: '大扫除中主动擦拭窗台与黑板槽，卫生检查获得流动红旗加分。',
     aiComment: '不挑活、肯出力，用勤劳的双手把教室擦得窗明几净。',
     images: ['/assets/parent-record-demo/housework.png'],
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_10_07', timestamp: '2026-10-19 10:25:00', evaluation_date: '2026-10-19',
     type: 'behavior', indicatorPath: ['德育', '文明守纪', '遵守纪律'], scoreChange: -1, isBad: true,
     description: '眼保健操期间有睁眼和交头接耳情况，经提醒后立即端正姿势完成。',
     aiComment: '认真做好每一次眼操是对自己视力的爱护，下次记得专心闭眼哦。',
-    teacherId: 'teacher-li-math', teacherName: '数学李老师',
+    teacherId: 'teacher-li-math', teacherName: '李明远',
   },
   {
     id: 'rec_2026_10_06', timestamp: '2026-10-16 15:15:00', evaluation_date: '2026-10-16',
     type: 'behavior', indicatorPath: ['体育', '学科评价', '体育学科'], scoreChange: 2, isBad: false,
     description: '接力跑比赛中沉着交接棒，跌倒后迅速起身坚持跑完全程。',
     aiComment: '永不言弃的奔跑姿态赢得了全场掌声，真有拼搏精神。',
-    teacherId: 'teacher-zhao-pe', teacherName: '体育赵老师',
+    teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {
     id: 'rec_2026_10_05', timestamp: '2026-10-15 11:30:00', evaluation_date: '2026-10-15',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '科学学科'], scoreChange: 2, isBad: false,
     description: '电路连接实验一次成功，还能准确说出串联与并联的区别。',
     aiComment: '严谨的实验态度让你迅速掌握了科学原理，继续保持这份好奇心。',
-    teacherId: 'teacher-chen-science', teacherName: '科学陈老师',
+    teacherId: 'teacher-chen-science', teacherName: '陈立',
   },
   {
     id: 'rec_2026_10_04', timestamp: '2026-10-14 14:50:00', evaluation_date: '2026-10-14',
     type: 'behavior', indicatorPath: ['美育', '艺术实践', '实践活动'], scoreChange: 2, isBad: false,
     description: '协助设计班级黑板报秋季主题版面，字迹端正、插图生动。',
     aiComment: '你的用心设计和细致绘制，让班级文化窗口焕然一新。',
-    teacherId: 'teacher-lin-art', teacherName: '美术林老师',
+    teacherId: 'teacher-lin-art', teacherName: '林峰',
   },
   {
     id: 'rec_2026_10_03', timestamp: '2026-10-13 09:15:00', evaluation_date: '2026-10-13',
     type: 'behavior', indicatorPath: ['德育', '文明守纪', '尊师孝亲'], scoreChange: 1, isBad: false,
     description: '主动帮抱教具的老师拉门并协助把器材搬进教室。',
     aiComment: '眼中有他人、心中有善意，小小的举动格外温暖人心。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_10_02', timestamp: '2026-10-12 16:00:00', evaluation_date: '2026-10-12',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '语文学科'], scoreChange: 1, isBad: false,
     description: '古诗词背诵默写全篇准确，字迹清秀工整。',
     aiComment: '日积月累的背诵与认真书写，让你的语文功底愈发扎实。',
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
   {
     id: 'rec_2026_10_01', timestamp: '2026-10-09 10:40:00', evaluation_date: '2026-10-09',
     type: 'behavior', indicatorPath: ['劳育', '劳动技能', '劳动学科'], scoreChange: 1, isBad: false,
     description: '劳动课熟练掌握红领巾叠法与书包分区收纳，获评小组示范。',
     aiComment: '井井有条的整理技能，让日常学习生活变得更加从容有序。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
 
   // ---- 2026年9月（共 2 条）----
@@ -830,14 +852,14 @@ export const MOCK_BEHAVIOR_RECORDS = [
     type: 'behavior', indicatorPath: ['德育', '文明守纪', '文明礼貌'], scoreChange: 2, isBad: false,
     description: '主动迎接转学来的新同学，带其熟悉教学楼、图书馆与食堂路线。',
     aiComment: '热情真诚的陪伴帮助新同学很快融入了班级大家庭。',
-    teacherId: 'teacher-wang-homeroom', teacherName: '班主任王老师',
+    teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
     id: 'rec_2026_09_01', timestamp: '2026-09-10 10:15:00', evaluation_date: '2026-09-10',
     type: 'behavior', indicatorPath: ['智育', '学科评价', '语文学科'], scoreChange: 1, isBad: false,
     description: '新学期第一周课堂笔记条理清晰，课后按时高质量完成预习任务。',
     aiComment: '良好的开端是成功的一半，为你踏实专注的新学期状态点赞。',
-    teacherId: 'teacher-zhang-chinese', teacherName: '语文张老师',
+    teacherId: 'teacher-zhang-chinese', teacherName: '张寒',
   },
 
   // ---- 2025-2026下学期留底（共 3 条）----
@@ -852,7 +874,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     description: "本月中英语课上主动用英语主持对话，并帮助同学纠正发音。", // 原始记录
     aiComment: "你在英语课上表现非常积极，主动承担主持任务并耐心帮助同伴，展现了出色的表达能力与互助精神。", // AI评价 (event_summary)
     teacherId: "teacher-zhou-english",
-    teacherName: "英语周老师",
+    teacherName: "周颖",
     auditReason: "[学科评价]+[带动同学]→[+2]分(主动主持对话并纠错)"
   },
   {
@@ -860,13 +882,13 @@ export const MOCK_BEHAVIOR_RECORDS = [
     timestamp: "2026-07-12 09:30:00",
     evaluation_date: "2026-07-12",
     type: "behavior",
-    indicatorPath: ["德育", "品格修养", "诚实守信"],
+    indicatorPath: ["德育", "理想担当", "诚信担当"],
     scoreChange: 1,
     isBad: false,
     description: "拾金不昧，在操场捡到红领巾主动交还给值周老师。",
     aiComment: "诚信是一盏明灯。你拾金不昧的行为值得表扬，这份诚实的小细节让校园更加温暖。",
     teacherId: "teacher-wang-homeroom",
-    teacherName: "班主任王老师",
+    teacherName: "王悦",
     auditReason: "[品格修养]+[影响个人]→[+1]分(拾金不昧)"
   },
   {
@@ -874,13 +896,13 @@ export const MOCK_BEHAVIOR_RECORDS = [
     timestamp: "2026-07-10 14:00:00",
     evaluation_date: "2026-07-10",
     type: "behavior",
-    indicatorPath: ["智育", "学习态度", "课前准备"],
+    indicatorPath: ["智育", "学科评价", "数学学科"],
     scoreChange: -1,
     isBad: true,
     description: "上课铃响后仍在走廊追逐，进教室后课本未准备好。",
     aiComment: "课前的安静是为了更好的思考。希望下次铃响后能迅速回到座位，做好学习准备哦。",
     teacherId: "teacher-li-math",
-    teacherName: "数学李老师",
+    teacherName: "李明远",
     auditReason: "[学习态度]+[影响个人]→[-1]分(课前准备不充分)"
   }
 ];

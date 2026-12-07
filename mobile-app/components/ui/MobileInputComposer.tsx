@@ -7,6 +7,8 @@ import MobileVoiceFeedback from './MobileVoiceFeedback';
 import { DEFAULT_MOBILE_PHOTO_LIMIT } from './mobileInputLimits';
 import './MobileInputComposer.css';
 
+const SUPPORTS_FIELD_SIZING = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+
 export type VoicePressState = 'idle' | 'listening' | 'canceling';
 export interface VoiceController {
     state: VoicePressState;
@@ -91,7 +93,7 @@ export default function MobileInputComposer({
         if (previewIndex < 0) setPreviewPhoto(null);
     }, [previewIndex]);
 
-    // 文本框自动增高（优先使用原生 field-sizing: content，兼容不支持的浏览器通过 scrollHeight 回退，空态严格锁单行）
+    // 文本框自动增高（优先使用原生 field-sizing: content + ResizeObserver 避免每次敲字强制同步重排，旧浏览器回退 scrollHeight）
     useLayoutEffect(() => {
         const el = input.current;
         if (mode !== 'text' || !el) {
@@ -99,19 +101,36 @@ export default function MobileInputComposer({
             return;
         }
         if (value.length === 0) {
-            el.style.height = '44px';
+            if (!SUPPORTS_FIELD_SIZING) el.style.height = '44px';
+            else if (el.style.height) el.style.height = '';
             setIsMultiline(false);
             return;
         }
-        const supportsFieldSizing = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
-        if (!supportsFieldSizing) {
+        if (!SUPPORTS_FIELD_SIZING) {
             el.style.height = 'auto';
-            el.style.height = `${Math.min(110, Math.max(44, el.scrollHeight))}px`;
-        } else {
+            const nextHeight = el.scrollHeight;
+            el.style.height = `${Math.min(110, Math.max(44, nextHeight))}px`;
+            setIsMultiline(nextHeight > 50);
+        } else if (el.style.height) {
             el.style.height = '';
         }
-        setIsMultiline(el.scrollHeight > 50);
     }, [mode, value, showLeftCamera]);
+
+    useEffect(() => {
+        const el = input.current;
+        if (mode !== 'text' || !el || !SUPPORTS_FIELD_SIZING) return;
+        const syncMultiline = () => {
+            const nextMultiline = el.value.length > 0 && el.offsetHeight > 50;
+            setIsMultiline(prev => (prev === nextMultiline ? prev : nextMultiline));
+        };
+        if (typeof ResizeObserver === 'undefined') {
+            syncMultiline();
+            return;
+        }
+        const observer = new ResizeObserver(syncMultiline);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [mode]);
 
     // 新增照片时自动平滑滚到队尾展示最新图与 + 格，并在不支持滚动驱动动画的浏览器维护渐隐边缘提示
     useEffect(() => {
@@ -184,6 +203,7 @@ export default function MobileInputComposer({
             className="mobile-input-composer-shell"
             style={mode === 'voice' && holding ? { opacity: 0 } : undefined}
             onPointerMove={event => {
+                if (event.pointerType !== 'mouse') return;
                 const el = shellRef.current;
                 if (!el) return;
                 const rect = el.getBoundingClientRect();
@@ -319,4 +339,52 @@ export default function MobileInputComposer({
             />
         )}
     </div>;
+}
+
+export interface DraftMobileInputComposerProps extends Omit<MobileInputComposerProps, 'value' | 'onChange' | 'onSubmit'> {
+    /** 每次递增时清空本地草稿（如提交成功或切换账号后）。 */
+    draftResetKey?: number;
+    /** 仅在草稿从空变为非空或从非空变为空时通知外层，避免逐字打字触发大型宿主页面重渲染。 */
+    onHasTextChange?: (hasText: boolean) => void;
+    onSubmit: (text: string) => void;
+}
+
+/** 隔离打字草稿状态的输入面板封装，适用于挂载在大型宿主页面底部的录入控件。 */
+export function DraftMobileInputComposer({
+    draftResetKey = 0,
+    onHasTextChange,
+    onSubmit,
+    ...rest
+}: DraftMobileInputComposerProps) {
+    const [draft, setDraft] = useState('');
+    const hasTextRef = useRef(false);
+    const prevResetKeyRef = useRef(draftResetKey);
+
+    useEffect(() => {
+        if (prevResetKeyRef.current === draftResetKey) return;
+        prevResetKeyRef.current = draftResetKey;
+        setDraft('');
+        if (hasTextRef.current) {
+            hasTextRef.current = false;
+            onHasTextChange?.(false);
+        }
+    }, [draftResetKey, onHasTextChange]);
+
+    const handleChange = (nextValue: string) => {
+        setDraft(nextValue);
+        const nextHasText = nextValue.trim().length > 0;
+        if (nextHasText !== hasTextRef.current) {
+            hasTextRef.current = nextHasText;
+            onHasTextChange?.(nextHasText);
+        }
+    };
+
+    return (
+        <MobileInputComposer
+            {...rest}
+            value={draft}
+            onChange={handleChange}
+            onSubmit={() => onSubmit(draft)}
+        />
+    );
 }

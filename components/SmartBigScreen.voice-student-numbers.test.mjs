@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { resolveGroupMemberSubset } from '../shared/groupEvaluationTargets.ts';
 import {
   extractSpokenStudentNumbers,
   parseSpokenStudentNumber,
@@ -23,5 +24,12 @@ assert.deepEqual(
   ['林燕姿', '王可欣'],
 );
 assert.deepEqual(resolveStudentsBySpokenNumbers('41号积极回答问题', demoStudents), { numbers: [41], students: [] });
+
+assert.equal(resolveGroupMemberSubset('全体成员表现优秀', demoStudents), null);
+assert.deepEqual(resolveGroupMemberSubset('里的王可欣积极发言', demoStudents), [demoStudents[1]]);
+assert.deepEqual(resolveGroupMemberSubset('除了林燕姿以外都认真听讲', demoStudents), [demoStudents[1]]);
+assert.deepEqual(resolveGroupMemberSubset('里的小明主动举手', demoStudents), []);
+const numberedSubset = resolveStudentsBySpokenNumbers('的1号同学积极回答问题', demoStudents);
+assert.deepEqual(resolveGroupMemberSubset('的1号同学积极回答问题', demoStudents, numberedSubset.students.map(student => student.id)), [demoStudents[0]]);
 
 console.log('SmartBigScreen voice student number checks passed.');

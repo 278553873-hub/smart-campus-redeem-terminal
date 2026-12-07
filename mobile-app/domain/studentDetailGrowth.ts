@@ -1,7 +1,7 @@
 import type { StudentTermOption } from '../components/student-detail/StudentTermSelector';
 import type { TeacherIndicatorLevelOne } from '../data/teacherIndicatorCatalog';
 import type { ScoreItem } from '../types';
-import type { StudentEvaluationRecord } from '../views/student-evaluation/types';
+import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../views/student-evaluation/types.ts';
 import { getClassReportRecordRange } from './classReportEvaluationRecords.ts';
 
 export type StudentGrowthPeriod = 'week' | 'month';
@@ -59,10 +59,12 @@ export function getStudentDetailScores({ scores, records, originalRecords, terms
   const sumByLabel = (entries: readonly StudentEvaluationRecord[]) => {
     const sums = new Map<string, number>();
     for (const record of entries) {
-      const label = record.indicatorPath[0]?.trim();
-      if (!label || record.source === 'parent' || getTermValueForEvaluationDate(getStudentEvaluationDate(record), terms) !== selectedTerm) continue;
-      if (!Number.isFinite(record.scoreChange)) continue;
-      sums.set(label, (sums.get(label) ?? 0) + record.scoreChange);
+      if (record.source === 'parent' || getTermValueForEvaluationDate(getStudentEvaluationDate(record), terms) !== selectedTerm) continue;
+      for (const { indicatorPath, scoreChange } of getStudentEvaluationIndicatorScores(record)) {
+        const label = indicatorPath[0]?.trim();
+        if (!label || !Number.isFinite(scoreChange)) continue;
+        sums.set(label, (sums.get(label) ?? 0) + scoreChange);
+      }
     }
     return sums;
   };
@@ -87,9 +89,10 @@ export function getStudentGrowthTrend({ records, indicator, scores, term, period
   if (endDate < term.startDate) return [];
   const changes = records.flatMap(record => {
     const date = getStudentEvaluationDate(record);
-    return record.source !== 'parent' && matchesStudentIndicator(indicator, record.indicatorPath[0])
-      && date >= term.startDate && date <= term.endDate && Number.isFinite(record.scoreChange)
-      ? [{ date, value: record.scoreChange }] : [];
+    if (record.source === 'parent' || date < term.startDate || date > term.endDate) return [];
+    return getStudentEvaluationIndicatorScores(record)
+      .filter(({ indicatorPath, scoreChange }) => matchesStudentIndicator(indicator, indicatorPath[0]) && Number.isFinite(scoreChange))
+      .map(({ scoreChange }) => ({ date, value: scoreChange }));
   });
   const finalScore = getStudentIndicatorTotalScore(scores, indicator);
 

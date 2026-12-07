@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const gradeSource = fs.readFileSync(new URL('./MobileGradePickerSheet.tsx', import.meta.url), 'utf8');
 const pickerSource = fs.readFileSync(new URL('./MobileOptionPickerSheet.tsx', import.meta.url), 'utf8');
@@ -17,7 +19,7 @@ const teacherMobileTokens = fs.readFileSync(new URL('../../styles/teacherMobileT
 
 for (const required of [
   'export interface MobileGradePickerOption',
-  "export type MobileGradeStage = '小学' | '初中' | '高中'",
+  "const gradeStages = ['幼儿园', '小学', '初中', '高中'] as const",
   'stage?: MobileGradeStage',
   'showStageName?: boolean',
   'showClearButton?: boolean',
@@ -68,6 +70,7 @@ assert.match(inventoryDemo, /src="\/demos\/component-reuse-inventory\.html"/);
 assert.doesNotMatch(inventoryDemo, /MobileGradePickerSheet/);
 assert.match(publicComponentsDemo, /MobileGradePickerSheet/);
 assert.match(publicComponentsDemo, /年级选择弹窗/);
+assert.match(publicComponentsDemo, /KINDERGARTEN_GRADES\.map\([^\n]+stage: '幼儿园'/);
 assert.match(publicComponentsDemo, /stage: '小学'/);
 assert.match(publicComponentsDemo, /stage: '初中'/);
 assert.match(publicComponentsDemo, /stage: '高中'/);
@@ -151,5 +154,31 @@ assert.match(bottomSheet, /secondFrame = window\.requestAnimationFrame/, '公共
 assert.match(bottomSheet, /--tm-duration-sheet-enter/, '公共底部弹窗打开动效应使用独立的 350 毫秒令牌。');
 assert.match(teacherMobileTokens, /'--tm-duration-sheet-enter': '350ms'/, '公共底部弹窗打开动效应为 350 毫秒。');
 assert.match(publicComponentsDemo, /!gradeSheetVisible/, '多选年级弹窗关闭后也应保留重新打开入口。');
+
+const { outputFiles } = await build({
+  entryPoints: [fileURLToPath(new URL('./MobileGradePickerSheet.tsx', import.meta.url))],
+  bundle: true,
+  format: 'esm',
+  write: false,
+  plugins: [{
+    name: 'grade-picker-options',
+    setup(builder) {
+      builder.onLoad({ filter: /MobileOptionPickerSheet\.tsx$/ }, () => ({
+        contents: 'export default function MobileOptionPickerSheet() { return null; }',
+      }));
+    },
+  }],
+});
+const { default: GradePicker } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+const kindergarten = ['小班', '中班', '大班'].map(value => ({ value, label: value, stage: '幼儿园' }));
+const primary = { value: '一年级', label: '一年级', stage: '小学' };
+const commonProps = {
+  open: true, showStageName: true, showAllGradesOption: true,
+  value: '中班', onChange: () => {}, onClose: () => {},
+};
+const groups = GradePicker({ ...commonProps, options: [primary, ...kindergarten] }).props.groups;
+assert.deepEqual(groups.map(group => group.label), [undefined, '幼儿园', '小学']);
+assert.deepEqual(groups[1].options.map(option => option.value), ['小班', '中班', '大班']);
+assert.ok(!GradePicker({ ...commonProps, options: [primary] }).props.groups.some(group => group.label === '幼儿园'));
 
 console.log('MobileGradePickerSheet integration assertions passed.');

@@ -1,5 +1,5 @@
 import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
-import type { StudentEvaluationRecord } from '../../views/student-evaluation/types';
+import { getStudentEvaluationIndicatorScores, isNegativeStudentEvaluation, type StudentEvaluationRecord } from '../../views/student-evaluation/types.ts';
 import type { StudentTermOption } from './StudentTermSelector';
 
 export type TimelineTypeFilter = 'all' | 'school' | 'family' | 'milestone';
@@ -181,13 +181,15 @@ export const getSchoolAuthorId = (record: StudentEvaluationRecord): string => (
     `school:${record.teacherId || record.teacherName || 'teacher'}`
 );
 
+export const getSchoolAuthorName = (record: StudentEvaluationRecord): string => (
+    record.teacherName?.trim() || '姓名未记录'
+);
+
 export const getFamilyAuthorId = (record: StudentEvaluationRecord): string => (
     `family:${getFamilyIdentityLabel(record)}`
 );
 
-export const isImproveRecord = (record: StudentEvaluationRecord): boolean => (
-    record.isBad || (Number.isFinite(record.scoreChange) && record.scoreChange < 0)
-);
+export const isImproveRecord = isNegativeStudentEvaluation;
 
 const buildLegacyLevelOneMap = (
     catalogLevels: readonly TeacherIndicatorLevelOne[],
@@ -211,6 +213,16 @@ export const normalizeRecordIndicatorPath = (
     const legacyMap = buildLegacyLevelOneMap(catalogLevels);
     const normalizedFirst = legacyMap.get(cleaned[0]) ?? cleaned[0];
     return [normalizedFirst, ...cleaned.slice(1)];
+};
+
+export const matchesTimelineIndicatorPath = (
+    indicatorPath: readonly string[],
+    filterPath: readonly string[],
+    catalogLevels: readonly TeacherIndicatorLevelOne[] = [],
+): boolean => {
+    const normalizedPath = normalizeRecordIndicatorPath(indicatorPath, catalogLevels);
+    const normalizedFilter = normalizeRecordIndicatorPath(filterPath, catalogLevels);
+    return normalizedFilter.every((segment, index) => normalizedPath[index] === segment);
 };
 
 export const matchesRecordFilter = (
@@ -246,12 +258,9 @@ export const matchesRecordFilter = (
 
     if (filter.indicatorPath.length > 0) {
         if (isFamily) return false;
-        const normalizedRecordPath = normalizeRecordIndicatorPath(record.indicatorPath, catalogLevels);
-        const normalizedFilterPath = normalizeRecordIndicatorPath(filter.indicatorPath, catalogLevels);
-        const matchesPath = normalizedFilterPath.every(
-            (segment, index) => normalizedRecordPath[index] === segment,
+        return getStudentEvaluationIndicatorScores(record).some(({ indicatorPath }) =>
+            matchesTimelineIndicatorPath(indicatorPath, filter.indicatorPath, catalogLevels),
         );
-        if (!matchesPath) return false;
     }
 
     return true;
@@ -433,7 +442,7 @@ export const buildScopedAuthors = (
             map.set(id, { id, name, source: 'family', count: (existing?.count ?? 0) + 1 });
         } else {
             const id = getSchoolAuthorId(record);
-            const name = (record.teacherName || '任课老师').trim();
+            const name = getSchoolAuthorName(record);
             const existing = map.get(id);
             map.set(id, { id, name, source: 'school', count: (existing?.count ?? 0) + 1 });
         }
@@ -490,19 +499,20 @@ export const buildCatalogIndicatorTree = (
 
     records.forEach(record => {
         if (record.source === 'parent') return;
-        const normalizedPath = normalizeRecordIndicatorPath(record.indicatorPath, catalogLevels);
-        if (normalizedPath.length === 0) return;
-
-        let currentLevel = root;
-        normalizedPath.forEach(label => {
-            let node = currentLevel.get(label);
-            if (!node) {
-                node = { label, count: 0, children: new Map() };
-                currentLevel.set(label, node);
+        const countedNodes = new Set<MutableIndicatorNode>();
+        for (const { indicatorPath } of getStudentEvaluationIndicatorScores(record)) {
+            let currentLevel = root;
+            for (const label of normalizeRecordIndicatorPath(indicatorPath, catalogLevels)) {
+                let node = currentLevel.get(label);
+                if (!node) {
+                    node = { label, count: 0, children: new Map() };
+                    currentLevel.set(label, node);
+                }
+                countedNodes.add(node);
+                currentLevel = node.children;
             }
-            node.count += 1;
-            currentLevel = node.children;
-        });
+        }
+        countedNodes.forEach(node => { node.count += 1; });
     });
 
     const serialize = (map: Map<string, MutableIndicatorNode>): TimelineIndicatorOption[] => (

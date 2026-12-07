@@ -1,6 +1,5 @@
 import { CircleHelp } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getStudentCardDisplaySettings } from '../domain/studentCardDisplay';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
 import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
 import { ASSETS } from '../assets/images';
@@ -13,6 +12,8 @@ import {
 import MobileEmptyState from '../components/ui/MobileEmptyState';
 import MobileSearchInput from '../components/ui/MobileSearchInput';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
+import { mobileSheetActionClass } from '../components/ui/mobileSheetActionStyles';
+import '../components/ui/MobilePressHelp.css';
 import { MobileImageSelectionTile } from '../components/ui/MobileImageTile';
 import StudentIdentityDisplaySettings from '../components/student/StudentIdentityDisplaySettings';
 import CardEvaluationDisplaySettings from '../components/student-performance/CardEvaluationDisplaySettings';
@@ -34,6 +35,7 @@ import {
     summarizeGroupPerformance,
     type GroupPerformanceSummary,
 } from '../domain/groupPerformance';
+import { getStudentCardDisplaySettings, getVisibleStudentCardDisplaySettings } from '../domain/studentCardDisplay';
 import {
     getMobileGroupCardDisplayState,
     updateMobileGroupCardDisplaySettings,
@@ -262,14 +264,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             setPetNotice('已为全班学生领取初始蛋');
         } catch (error) { setPetClaimError(error instanceof Error ? error.message : '领取失败，请重试'); }
     };
-    const savedStudentCardDisplaySettings = getStudentCardDisplaySettings(classInfo.studentCardDisplaySettings ?? {
-        showLevel: false,
-        showFullStudentNo: false,
-        showEvaluation: false,
+    const savedStudentCardDisplaySettings = getStudentCardDisplaySettings({
+        ...(classInfo.studentCardDisplaySettings ?? { showEvaluation: false }),
+        showLevel: classInfo.studentCardDisplaySettings?.showLevel ?? false,
     });
-    const studentCardDisplaySettings = showUnreleasedStudentCardDisplay
-        ? savedStudentCardDisplaySettings
-        : { ...savedStudentCardDisplaySettings, showLevel: false, showEvaluation: false };
+    const studentCardDisplaySettings = getVisibleStudentCardDisplaySettings(savedStudentCardDisplaySettings, showUnreleasedStudentCardDisplay);
     const groupCardDisplayState = getMobileGroupCardDisplayState(groupCardDisplaySettings);
     const [activeView, setActiveView] = useState<'student' | 'group'>('student');
     const [searchQuery, setSearchQuery] = useState('');
@@ -305,9 +304,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const [draftSearchQuery, setDraftSearchQuery] = useState('');
     const [moreActionTarget, setMoreActionTarget] = useState<ClassDetailActionTarget | null>(null);
     const [showGroupScoringRules, setShowGroupScoringRules] = useState(false);
+    const [isEnteringClearGroupScores, setIsEnteringClearGroupScores] = useState(false);
     const [isClearingGroupScores, setIsClearingGroupScores] = useState(false);
     const [showClearScoreConfirm, setShowClearScoreConfirm] = useState(false);
     const [clearGroupIds, setClearGroupIds] = useState<string[]>([]);
+    const clearScoreEnterTimerRef = useRef<number | null>(null);
     const [cardDisplayTarget, setCardDisplayTarget] = useState<ClassDetailActionTarget | null>(null);
     const activeStudents = useMemo(() => students.filter(student => (student.status ?? 'active') === 'active'), [students]);
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
@@ -343,8 +344,13 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setStudentSelectionMoveNotice('');
         setDraftSearchQuery('');
         setSearchQuery('');
+        if (clearScoreEnterTimerRef.current !== null) {
+            window.clearTimeout(clearScoreEnterTimerRef.current);
+            clearScoreEnterTimerRef.current = null;
+        }
         setMoreActionTarget(null);
         setShowGroupScoringRules(false);
+        setIsEnteringClearGroupScores(false);
         setIsClearingGroupScores(false);
         setShowClearScoreConfirm(false);
         setClearGroupIds([]);
@@ -363,7 +369,14 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         return () => window.clearTimeout(timer);
     }, [studentSelectionMoveNotice]);
 
-    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget || showGroupScoringRules || isClearingGroupScores);
+    useEffect(() => () => {
+        if (clearScoreEnterTimerRef.current !== null) {
+            window.clearTimeout(clearScoreEnterTimerRef.current);
+            clearScoreEnterTimerRef.current = null;
+        }
+    }, []);
+
+    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget || showGroupScoringRules || isEnteringClearGroupScores || isClearingGroupScores);
 
     useEffect(() => {
         onGroupingEditorChange?.(isGroupingEditorOpen);
@@ -401,7 +414,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const { sort: groupSort, setSort: setGroupSort, displayedGroups } = useGroupListSort(
         activeGroupPlan?.groups ?? [],
         JSON.stringify([classInfo.id, activeGroupPlan?.id]),
-        activeView === 'group' && isGroupSelectionMode,
+        activeView === 'group' && (isGroupSelectionMode || isClearingGroupScores),
         groupId => getDisplayedGroupPerformance(groupId).netScore,
     );
     const groupIndexById = useMemo(() => new Map(
@@ -588,9 +601,41 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     };
 
     const stopClearingGroupScores = () => {
+        if (clearScoreEnterTimerRef.current !== null) {
+            window.clearTimeout(clearScoreEnterTimerRef.current);
+            clearScoreEnterTimerRef.current = null;
+        }
+        setIsEnteringClearGroupScores(false);
         setShowClearScoreConfirm(false);
         setIsClearingGroupScores(false);
         setClearGroupIds([]);
+    };
+
+    const handleStartClearingGroupScores = () => {
+        if (clearScoreEnterTimerRef.current !== null) {
+            window.clearTimeout(clearScoreEnterTimerRef.current);
+            clearScoreEnterTimerRef.current = null;
+        }
+        setMoreActionTarget(null);
+        setClearGroupIds([]);
+        if (!clearableGroupIds.length) {
+            setIsEnteringClearGroupScores(false);
+            setIsClearingGroupScores(false);
+            setGroupingToastMessage('当前分组暂无可清空的小组积分');
+            return;
+        }
+        const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reducedMotion) {
+            setIsEnteringClearGroupScores(false);
+            setIsClearingGroupScores(true);
+            return;
+        }
+        setIsEnteringClearGroupScores(true);
+        clearScoreEnterTimerRef.current = window.setTimeout(() => {
+            clearScoreEnterTimerRef.current = null;
+            setIsEnteringClearGroupScores(false);
+            setIsClearingGroupScores(true);
+        }, 180);
     };
 
     const handleToggleClearGroup = (groupId: string) => {
@@ -1122,51 +1167,66 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         </div>
     );
 
-    const allGroupsSelectedForClearing = Boolean(activeGroupPlan?.groups.length
-        && activeGroupPlan.groups.every(group => clearGroupIds.includes(group.id)));
+    const clearableGroupIds = useMemo(() => (
+        activeGroupPlan?.groups
+            .filter(group => {
+                const summary = groupPerformanceByGroupId[group.id] ?? summarizeGroupPerformance([], group.id);
+                return summary.netScore !== 0 || summary.praiseCount > 0 || summary.criticismCount > 0;
+            })
+            .map(group => group.id) ?? []
+    ), [activeGroupPlan, groupPerformanceByGroupId]);
+
+    const allGroupsSelectedForClearing = Boolean(clearableGroupIds.length
+        && clearableGroupIds.every(groupId => clearGroupIds.includes(groupId)));
 
     const renderGroupToolbar = () => (
-        isClearingGroupScores ? (
+        activeGroupPlan && (hasActiveStudentGroups || orderedGroupPlans.length > 1) ? (
             <ClassDetailTabToolbar rowClassName="justify-between gap-2">
-                <span className="font-semibold text-[var(--tm-text-primary)]">清除小组积分</span>
-                <button
-                    type="button"
-                    aria-pressed={allGroupsSelectedForClearing}
-                    onClick={() => setClearGroupIds(allGroupsSelectedForClearing ? [] : activeGroupPlan?.groups.map(group => group.id) ?? [])}
-                    className="min-h-11 rounded-md px-2 text-sm font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tm-focus-ring)]"
-                >
-                    {allGroupsSelectedForClearing ? '取消全选' : '全选'}
-                </button>
-            </ClassDetailTabToolbar>
-        ) : activeGroupPlan && (hasActiveStudentGroups || orderedGroupPlans.length > 1) ? (
-            <ClassDetailTabToolbar rowClassName="justify-between gap-2">
-                <button
-                    type="button"
-                    onClick={() => setShowGroupPlanSheet(true)}
-                    aria-label="切换分组"
-                    className="flex min-h-11 min-w-0 flex-1 items-center pr-2 text-left"
-                >
-                    <span className="flex max-w-full items-center gap-1">
-                        <span className="truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{activeGroupPlan.name}</span>
-                        <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" />
-                    </span>
-                </button>
+                {isClearingGroupScores ? (
+                    <div className="min-h-11 flex-1" aria-hidden="true" />
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setShowGroupPlanSheet(true)}
+                        aria-label="切换分组"
+                        className="flex min-h-11 min-w-0 flex-1 items-center pr-2 text-left"
+                    >
+                        <span className="flex max-w-full items-center gap-1">
+                            <span className="truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{activeGroupPlan.name}</span>
+                            <ChevronDownIcon className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" />
+                        </span>
+                    </button>
+                )}
                 <div className="flex shrink-0 items-center gap-1">
-                    <ClassDetailMultiSelectButton
-                        active={isGroupSelectionMode}
-                        onClick={() => {
-                            const nextActive = !isGroupSelectionMode;
-                            setIsGroupSelectionMode(nextActive);
-                            setGroupSelectionIds(new Set());
-                            onSelectionChange(new Set());
-                            onGroupSelectionStateChange?.({ active: nextActive, count: 0 });
-                            if (isSelectionMode !== nextActive) onToggleSelectionMode();
-                        }}
-                    />
-                    {!isGroupSelectionMode && hasActiveStudentGroups && (
-                        <button type="button" onClick={() => setMoreActionTarget('group')} aria-label="小组更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
-                            <MenuIcon className="h-5 w-5" />
+                    {isClearingGroupScores ? (
+                        <button
+                            type="button"
+                            disabled={!clearableGroupIds.length}
+                            aria-pressed={allGroupsSelectedForClearing}
+                            onClick={() => setClearGroupIds(allGroupsSelectedForClearing ? [] : clearableGroupIds)}
+                            className={`flex min-h-11 shrink-0 items-center rounded-[var(--tm-radius-control-compact)] px-2.5 text-[13px] font-semibold transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] disabled:cursor-not-allowed disabled:text-[var(--tm-text-disabled)] disabled:active:bg-transparent ${allGroupsSelectedForClearing ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}
+                        >
+                            {allGroupsSelectedForClearing ? '取消全选' : '全选'}
                         </button>
+                    ) : (
+                        <>
+                            <ClassDetailMultiSelectButton
+                                active={isGroupSelectionMode}
+                                onClick={() => {
+                                    const nextActive = !isGroupSelectionMode;
+                                    setIsGroupSelectionMode(nextActive);
+                                    setGroupSelectionIds(new Set());
+                                    onSelectionChange(new Set());
+                                    onGroupSelectionStateChange?.({ active: nextActive, count: 0 });
+                                    if (isSelectionMode !== nextActive) onToggleSelectionMode();
+                                }}
+                            />
+                            {!isGroupSelectionMode && hasActiveStudentGroups && (
+                                <button type="button" onClick={() => setMoreActionTarget('group')} aria-label="小组更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
+                                    <MenuIcon className="h-5 w-5" />
+                                </button>
+                            )}
+                        </>
                     )}
                 </div>
             </ClassDetailTabToolbar>
@@ -1177,26 +1237,40 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         <div key="group" data-record-scroll className={`min-h-0 flex-1 overflow-y-auto bg-[var(--tm-page-plain-content-bg)] px-4 ${isClearingGroupScores ? 'pb-4' : 'pb-40'}`} ref={listScrollRef} onScroll={syncScrollEdges}>
             {activeGroupPlan && hasActiveStudentGroups ? (
                 <>
-                    <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center text-[var(--tm-text-secondary)]">
-                            <span className="text-[length:var(--tm-font-size-meta)]">共{activeGroupPlan.groups.length}个小组</span>
-                            <button type="button" aria-label="分组计分和清零规则" aria-haspopup="dialog" onClick={() => setShowGroupScoringRules(true)} className="flex h-11 w-11 items-center justify-center rounded-full">
-                                <CircleHelp size={17} />
-                            </button>
-                        </div>
+                    <div className={`flex items-center gap-2 ${isClearingGroupScores ? 'justify-end' : 'justify-between'}`}>
+                        {!isClearingGroupScores && (
+                            <div className="flex items-center gap-1 text-[var(--tm-text-secondary)]">
+                                <span className="text-[length:var(--tm-font-size-meta)]">共{activeGroupPlan.groups.length}个小组</span>
+                                <button
+                                    type="button"
+                                    aria-label="分组计分和清零规则"
+                                    aria-haspopup="dialog"
+                                    onClick={() => setShowGroupScoringRules(true)}
+                                    className="tm-help-tooltip-trigger tm-help-tooltip-trigger--icon"
+                                >
+                                    <span>
+                                        <CircleHelp aria-hidden="true" className="h-[15px] w-[15px] shrink-0" strokeWidth={2} />
+                                    </span>
+                                </button>
+                            </div>
+                        )}
                         <MobileGroupSortControl
                             key={activeGroupPlan.id}
                             value={groupSort}
-                            disabled={isGroupSelectionMode}
+                            disabled={isGroupSelectionMode || isClearingGroupScores}
                             onChange={setGroupSort}
                         />
                     </div>
                     <div className="space-y-3" ref={listContentRef}>
                         {displayedGroups.map(group => {
-                            const isSelectable = isGroupSelectionMode || isClearingGroupScores;
-                            const isSelected = isClearingGroupScores ? clearGroupIds.includes(group.id) : groupSelectionIds.has(group.id);
                             const members = group.memberIds.map(id => studentById.get(id)).filter(Boolean) as Student[];
                             const groupPerformance = getDisplayedGroupPerformance(group.id);
+                            const hasClearableScore = groupPerformance.netScore !== 0
+                                || groupPerformance.praiseCount > 0
+                                || groupPerformance.criticismCount > 0;
+                            const isClearDisabled = isClearingGroupScores && !hasClearableScore;
+                            const isSelectable = isGroupSelectionMode || (isClearingGroupScores && hasClearableScore);
+                            const isSelected = isClearingGroupScores ? clearGroupIds.includes(group.id) : groupSelectionIds.has(group.id);
                             const hasGroupMetrics = groupCardDisplayState.showNetScore
                                 || groupCardDisplayState.showPraise
                                 || groupCardDisplayState.showCriticism;
@@ -1204,16 +1278,29 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                 <button
                                     type="button"
                                     key={group.id}
+                                    disabled={isClearDisabled}
                                     onClick={() => {
-                                        if (isClearingGroupScores) handleToggleClearGroup(group.id);
-                                        else if (isGroupSelectionMode) handleToggleGroupSelection(group.id);
-                                        else handleOpenStudentGroupDetail(group.id);
+                                        if (isClearingGroupScores) {
+                                            if (hasClearableScore) handleToggleClearGroup(group.id);
+                                        } else if (isGroupSelectionMode) {
+                                            handleToggleGroupSelection(group.id);
+                                        } else {
+                                            handleOpenStudentGroupDetail(group.id);
+                                        }
                                     }}
                                     aria-pressed={isSelectable ? isSelected : undefined}
-                                    aria-label={isSelectable
-                                        ? `${isSelected ? '取消选择' : '选择'}${group.name}`
-                                        : `查看${group.name}`}
-                                    className="relative flex min-h-[76px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-left [box-shadow:var(--tm-shadow-card)]"
+                                    aria-label={isClearDisabled
+                                        ? `${group.name}，暂无积分可清空`
+                                        : isSelectable
+                                            ? `${isSelected ? '取消选择' : '选择'}${group.name}`
+                                            : `查看${group.name}`}
+                                    className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 py-3 text-left [box-shadow:var(--tm-shadow-card)] transition-[background-color,opacity] [transition-duration:var(--tm-duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                        isClearDisabled
+                                            ? 'cursor-not-allowed opacity-55'
+                                            : isClearingGroupScores
+                                                ? 'active:bg-[var(--tm-brand-primary-soft)]'
+                                                : ''
+                                    }`}
                                 >
                                     <GroupAvatar avatarKey={group.avatarKey} index={groupIndexById.get(group.id)} />
                                     <span className="min-w-0 flex-1">
@@ -1291,39 +1378,52 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                 className="tm-scroll-header-edge relative z-[45] -mt-px shrink-0 bg-[var(--tm-page-plain-header-bg)] pt-px"
             >
                 <div className="class-detail-titlebar-switcher flex h-11 items-center justify-between bg-[var(--tm-page-plain-header-bg)] px-4">
-                    {onBack ? (
+                    {isClearingGroupScores ? (
+                        <button
+                            type="button"
+                            onClick={stopClearingGroupScores}
+                            aria-label="退出清空小组积分"
+                            className="flex h-10 w-10 -ml-2 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            <BackIcon className="h-5 w-5 text-[var(--tm-text-secondary)]" />
+                        </button>
+                    ) : onBack ? (
                         <button onClick={onBack} aria-label="返回班级列表" className="flex h-10 w-10 -ml-2 items-center justify-center rounded-full text-[var(--tm-text-secondary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]">
                             <BackIcon className="h-5 w-5 text-[var(--tm-text-secondary)]" />
                         </button>
                     ) : (
                         <div className="w-10" aria-hidden="true" />
                     )}
-                    <div className="relative grid w-40 grid-cols-2 text-center text-[15px]" role="tablist" aria-label="班级成员视图">
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={activeView === 'student'}
-                            onClick={() => handleSwitchView('student')}
-                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'student' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
-                        >
-                            学生
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={activeView === 'group'}
-                            onClick={() => handleSwitchView('group')}
-                            className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'group' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
-                        >
-                            分组
-                        </button>
-                        <span
-                            aria-hidden="true"
-                            className={`pointer-events-none absolute bottom-0.5 left-0 flex w-1/2 justify-center transition-transform [transition-duration:var(--tm-selection-segment-slide-duration)] [transition-timing-function:var(--tm-selection-segment-slide-easing)] motion-reduce:transition-none ${activeView === 'group' ? 'translate-x-full' : 'translate-x-0'}`}
-                        >
-                            <span className="h-[var(--tm-selection-underline-height)] w-[var(--tm-selection-underline-width)] rounded-full bg-[var(--tm-brand-primary)]" />
-                        </span>
-                    </div>
+                    {isClearingGroupScores ? (
+                        <div className="h-11 w-40" aria-hidden="true" />
+                    ) : (
+                        <div className="relative grid w-40 grid-cols-2 text-center text-[15px]" role="tablist" aria-label="班级成员视图">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeView === 'student'}
+                                onClick={() => handleSwitchView('student')}
+                                className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'student' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
+                            >
+                                学生
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeView === 'group'}
+                                onClick={() => handleSwitchView('group')}
+                                className={`relative h-11 transition-colors [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${activeView === 'group' ? 'font-bold text-[var(--tm-text-primary)]' : 'font-medium text-[var(--tm-text-secondary)]'}`}
+                            >
+                                分组
+                            </button>
+                            <span
+                                aria-hidden="true"
+                                className={`pointer-events-none absolute bottom-0.5 left-0 flex w-1/2 justify-center transition-transform [transition-duration:var(--tm-selection-segment-slide-duration)] [transition-timing-function:var(--tm-selection-segment-slide-easing)] motion-reduce:transition-none ${activeView === 'group' ? 'translate-x-full' : 'translate-x-0'}`}
+                            >
+                                <span className="h-[var(--tm-selection-underline-height)] w-[var(--tm-selection-underline-width)] rounded-full bg-[var(--tm-brand-primary)]" />
+                            </span>
+                        </div>
+                    )}
                     <div className="w-10" aria-hidden="true" />
                 </div>
                 {activeView === 'student' ? renderStudentToolbar() : renderGroupToolbar()}
@@ -1332,13 +1432,19 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             {activeView === 'student' ? renderStudentGrid() : renderGroupList()}
 
             {isClearingGroupScores && (
-                <div className="grid shrink-0 grid-cols-[auto_1fr] gap-3 border-t border-[var(--tm-divider)] bg-[var(--tm-bg-surface)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-                    <button type="button" onClick={stopClearingGroupScores} className="min-h-11 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-5 font-semibold text-[var(--tm-text-primary)]">取消</button>
+                <div className="tm-bottom-action-safe-area relative z-10 grid shrink-0 grid-cols-2 gap-3 border-t border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-4 pt-3 [box-shadow:0_-6px_18px_-14px_rgb(38_45_52_/_16%)]">
+                    <button
+                        type="button"
+                        onClick={stopClearingGroupScores}
+                        className={`${mobileSheetActionClass} inline-flex items-center justify-center bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 font-medium text-[var(--tm-text-primary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                    >
+                        取消
+                    </button>
                     <button
                         type="button"
                         disabled={!clearGroupIds.length}
                         onClick={() => setShowClearScoreConfirm(true)}
-                        className="min-h-11 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-status-negative)] px-4 font-semibold text-[var(--tm-text-inverse)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
+                        className={`${mobileSheetActionClass} inline-flex items-center justify-center bg-[var(--tm-brand-primary)] px-4 font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] disabled:cursor-not-allowed disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] disabled:active:bg-[var(--tm-input-disabled-bg)]`}
                     >
                         清空积分{clearGroupIds.length > 0 && `（${clearGroupIds.length}组）`}
                     </button>
@@ -1367,15 +1473,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     {moreActionTarget === 'group' && Boolean(activeGroupPlan?.groups.length) && (
                         <button
                             type="button"
-                            onClick={() => {
-                                setMoreActionTarget(null);
-                                setClearGroupIds([]);
-                                setIsClearingGroupScores(true);
-                            }}
-                            className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left font-semibold text-[var(--tm-status-negative)]"
+                            onClick={handleStartClearingGroupScores}
+                            className="flex min-h-[52px] w-full items-center gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-status-negative-soft-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                         >
                             <DeleteIcon className="h-5 w-5" />
-                            清除小组积分
+                            清空小组积分
                         </button>
                     )}
                 </div>
@@ -1395,11 +1497,13 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             </MobileBottomSheet>
 
             <MobileConfirmSheet
+                shape="subtle"
                 open={showClearScoreConfirm}
                 title="清空所选小组积分？"
                 description={`将所选 ${clearGroupIds.length} 个小组的积分清零，学生个人积分保持原值。`}
                 confirmLabel="确认清空"
                 tone="danger"
+                header={<MobileSunlitSheetHeader title="清空所选小组积分？" onClose={() => setShowClearScoreConfirm(false)} />}
                 onClose={() => setShowClearScoreConfirm(false)}
                 onConfirm={() => {
                     updateGrouping(current => clearClassGroupScores(current, clearGroupIds));
@@ -1433,13 +1537,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                             )}
                             {!showPets && (
                                 <>
-                                    {showUnreleasedStudentCardDisplay && (
-                                        <CardLevelDisplaySettings
-                                            showLevel={studentCardDisplaySettings.showLevel}
-                                            levelForm={studentCardDisplaySettings.levelForm}
-                                            onChange={({ showLevel, levelForm }) => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, showLevel, levelForm })}
-                                        />
-                                    )}
+                                    <CardLevelDisplaySettings
+                                        showLevel={studentCardDisplaySettings.showLevel}
+                                        levelForm={savedStudentCardDisplaySettings.levelForm}
+                                        allowLevelIcons={showUnreleasedStudentCardDisplay}
+                                        onChange={settings => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, ...settings })}
+                                    />
                                     <StudentIdentityDisplaySettings
                                         settings={savedStudentCardDisplaySettings}
                                         onChange={settings => onUpdateStudentCardDisplaySettings({ ...savedStudentCardDisplaySettings, ...settings })}
@@ -1457,7 +1560,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                         <GroupCardDisplaySettingsPanel
                             value={groupCardDisplayState}
                             onChange={patch => onUpdateGroupCardDisplaySettings(
-                                updateMobileGroupCardDisplaySettings(classInfo.groupCardDisplaySettings, patch),
+                                updateMobileGroupCardDisplaySettings(groupCardDisplaySettings, patch),
                             )}
                         />
                     ) : null}

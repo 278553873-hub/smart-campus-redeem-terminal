@@ -4,6 +4,7 @@ import { parentRecordingSchoolId } from '../shared/parentRecordingSettings';
 import ParentRecordingSettingsView from './views/ParentRecordingSettingsView';
 import { DEFAULT_TEACHER_PROFILE, INITIAL_TEACHER_PROFILES_BY_SPACE, TEACHER_PROFILE_SUBJECTS, TEACHER_PROFILE_DEPARTMENTS } from './data/teacherProfile';
 import { TEACHER_SPACE_OPTIONS } from './data/teacherSpaces';
+import { getClassDirectoryWithKindergartenPreview, KINDERGARTEN_DEMO_CLASS } from './data/kindergartenDemo';
 import { updateClassPetEvaluation } from '../shared/classPetRoster';
 import { canManageSchoolMedals, getTeacherSpaceMenuPolicy } from './domain/teacherSpaceAccess';
 import { canIssueSchoolMedals, getManuallyIssuableMedals, getSchoolMedalCatalog } from './domain/schoolMedals';
@@ -31,7 +32,7 @@ import AddStudentView, { type AddStudentDraft } from './views/AddStudentView';
 import RecordInputView from './views/RecordInputView';
 import ClassRecordLogView, { INITIAL_LOGS, type TeacherRecordLog, type TeacherRecordSubmission } from './views/ClassRecordLogView';
 import { getEventTotalScore, getRecordEvents, getRecordEventStudents, type RecordTarget } from './domain/teacherRecordLogModel';
-import { countsTowardsGroupScore, summarizeGroupPerformance } from './domain/groupPerformance';
+import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGroupPerformance } from './domain/groupPerformance';
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
 import MeView, { ClassSourceSheet, type TeacherSpaceOption } from './views/MeView';
 import WeeklyDutyScheduleView from './views/WeeklyDutyScheduleView';
@@ -89,7 +90,7 @@ import { useTeacherRecordPhotos } from './hooks/useTeacherRecordPhotos';
 import TeacherMobileScreenBackground from './components/TeacherMobileScreenBackground';
 import TeacherBottomNavigation, { type TeacherBottomTab } from './components/TeacherBottomNavigation';
 import TeacherRecordInputBar from './components/TeacherRecordInputBar';
-import MobileInputComposer from './components/ui/MobileInputComposer';
+import { DraftMobileInputComposer } from './components/ui/MobileInputComposer';
 import MobilePhotoCapture from './components/ui/MobilePhotoCapture';
 import MobileGradePickerSheet from './components/ui/MobileGradePickerSheet';
 import MobileConfirmSheet from './components/ui/MobileConfirmSheet';
@@ -159,6 +160,7 @@ import {
     GET_MOCK_STUDENTS_FOR_CLASS,
     GET_MOCK_CAMPUS_COIN_DETAIL,
     MOCK_BEHAVIOR_RECORDS,
+    MOCK_MULTI_INDICATOR_STUDENT_EVALUATION,
 } from './constants';
 import { ClassInfo, Student, TeacherDepartment, TeacherProfile, type CoinIssuanceConfig, type GroupCardDisplaySettings, type GroupPlan, type SchoolStudentTeam, type StudentCardDisplaySettings, type StudentTeamLabel } from './types';
 import { createClassStudentAvatarPicker } from './assets/studentAvatarCatalog';
@@ -267,9 +269,11 @@ const DEFAULT_GRADE_SCOPE = GRADE_SCOPES[0];
 const DEFAULT_SUBJECT_SCOPE = SUBJECT_SCOPES[0];
 const DEFAULT_TEACHER_SPACE_ID = 'school-star';
 const DEFAULT_WEEKLY_ADVICE_CLASS_ID = 'c_2025_4';
+const teacherDemoClasses = [...MOCK_CLASSES, KINDERGARTEN_DEMO_CLASS];
 const CLASS_MEMBERSHIP_BY_SPACE: Record<string, Record<string, 'created' | 'joined'>> = {
     personal: {
         c_2025_1: 'created',
+        [KINDERGARTEN_DEMO_CLASS.id]: 'created',
     },
     'collab-li': {
         c_2025_2: 'joined',
@@ -372,9 +376,10 @@ const DEMO_STUDENT_TEAM_INVITE = {
 };
 
 const createInitialStudentEvaluationRecords = (): StudentEvaluationRecord[] => (
-    (MOCK_BEHAVIOR_RECORDS as StudentEvaluationRecord[]).map(record => ({
+    ([MOCK_MULTI_INDICATOR_STUDENT_EVALUATION, ...MOCK_BEHAVIOR_RECORDS] as StudentEvaluationRecord[]).map(record => ({
         ...record,
         indicatorPath: [...record.indicatorPath],
+        additionalIndicatorScores: record.additionalIndicatorScores?.map(score => ({ ...score, indicatorPath: [...score.indicatorPath] })),
         revisions: [...(record.revisions ?? [])],
     }))
 );
@@ -572,7 +577,7 @@ const App: React.FC<MobileAppProps> = ({
     const [studentOverrides, setStudentOverrides] = useState<Record<string, Student>>({});
     const [studentAdditionsByClassId, setStudentAdditionsByClassId] = useState<Record<string, Student[]>>({});
     const [classOverrides, setClassOverrides] = useState<Record<string, ClassInfo>>(() => (
-        Object.fromEntries(MOCK_CLASSES.map(classInfo => [
+        Object.fromEntries(teacherDemoClasses.map(classInfo => [
             classInfo.id,
             {
                 ...classInfo,
@@ -580,7 +585,7 @@ const App: React.FC<MobileAppProps> = ({
             },
         ]))
     ));
-    const classes = MOCK_CLASSES.map(classInfo => classOverrides[classInfo.id] ?? classInfo);
+    const classes = teacherDemoClasses.map(classInfo => classOverrides[classInfo.id] ?? classInfo);
     const [groupCardDisplayPreferences, setGroupCardDisplayPreferences] = useState<Record<string, GroupCardDisplaySettings>>({});
     const [homeworkRosterVersions] = useState<HomeworkRosterVersion[]>(() => (
         MOCK_CLASSES.map(classInfo => buildRosterVersion({
@@ -851,9 +856,14 @@ const App: React.FC<MobileAppProps> = ({
     const activeTeacherEdition: TeacherCampaignEdition = activeTeacherSpace.type === 'school' ? 'school' : 'personal';
     const isSchoolManager = activeTeacherSpace.type === 'school' && Boolean(teacherProfile.departmentId);
     const activeClassMembershipById = CLASS_MEMBERSHIP_BY_SPACE[activeTeacherSpace.id] ?? {};
-    const activeSpaceClasses = activeTeacherSpace.type === 'school'
-        ? classes
-        : classes.filter(classInfo => activeClassMembershipById[classInfo.id]);
+    const activeSpaceClasses = useMemo(() => (
+        activeTeacherSpace.type === 'school'
+            ? classes.filter(classInfo => classInfo.id !== KINDERGARTEN_DEMO_CLASS.id)
+            : classes.filter(classInfo => activeClassMembershipById[classInfo.id])
+    ), [activeTeacherSpace.type, classes, activeClassMembershipById]);
+    const classDirectoryClasses = getClassDirectoryWithKindergartenPreview(
+        activeTeacherSpace.id, activeSpaceClasses, classOverrides[KINDERGARTEN_DEMO_CLASS.id],
+    );
     const activeSpaceStudentTeams = studentTeams.filter(team => (
         team.spaceId === activeTeacherSpace.id
         && team.status === 'active'
@@ -962,7 +972,7 @@ const App: React.FC<MobileAppProps> = ({
     const [recordContextToast, setRecordContextToast] = useState('');
     const [pendingRecordData, setPendingRecordData] = useState<(TeacherRecordSubmission & { requestId: string; owner: string })[]>([]);
     const recordOwner = JSON.stringify([loginAccount?.phone, activeTeacherId, activeTeacherSpace.id]);
-    const { scoreResetAtByGroupId } = useClassGrouping<GroupPlan>(
+    const { plans: selectedClassGroupPlans, scoreResetAtByGroupId } = useClassGrouping<GroupPlan>(
         getClassGroupingStorageKey('teacher-mobile', activeTeacherSpace.id, selectedClassId),
     );
     const groupPerformanceByGroupId = useMemo(() => {
@@ -975,8 +985,23 @@ const App: React.FC<MobileAppProps> = ({
                 )) : [])
                 : []
         ));
-        return Object.fromEntries([...new Set(evaluations.map(item => item.groupId))].map(id => [id, summarizeGroupPerformance(evaluations, id)]));
-    }, [recordLogsByOwner, activeTeacherSpace.id, scoreResetAtByGroupId]);
+        const allGroupIds = new Set<string>([
+            ...selectedClassGroupPlans.flatMap(plan => plan.groups.map(group => group.id)),
+            ...evaluations.map(item => item.groupId),
+        ]);
+        return Object.fromEntries([...allGroupIds].map(id => {
+            const evaluated = summarizeGroupPerformance(evaluations, id);
+            if (scoreResetAtByGroupId?.[id]) return [id, evaluated];
+            const demo = createDemoGroupPerformanceSummary(id);
+            return [id, {
+                netScore: demo.netScore + evaluated.netScore,
+                praiseCount: demo.praiseCount + evaluated.praiseCount,
+                criticismCount: demo.criticismCount + evaluated.criticismCount,
+                praiseScore: demo.praiseScore + evaluated.praiseScore,
+                criticismScore: demo.criticismScore + evaluated.criticismScore,
+            }];
+        }));
+    }, [recordLogsByOwner, activeTeacherSpace.id, selectedClassGroupPlans, scoreResetAtByGroupId]);
     const nextPendingRecord = pendingRecordData.find(record => record.owner === recordOwner);
     const updateRecordLogs = useCallback((update: React.SetStateAction<TeacherRecordLog[]>) => {
         setRecordLogsByOwner(current => {
@@ -1065,9 +1090,14 @@ const App: React.FC<MobileAppProps> = ({
         }
     }, [campaignPreviewEveryEntry, currentView]);
 
-    // Keyboard States
+    // Keyboard States（打字草稿状态隔离在录入组件内部，避免每次敲字触发主页面整树重渲染）
     const [showKeyboard, setShowKeyboard] = useState(false);
-    const [inputText, setInputText] = useState('');
+    const [hasInputDraft, setHasInputDraft] = useState(false);
+    const [inputDraftResetKey, setInputDraftResetKey] = useState(0);
+    const resetInputDraft = useCallback(() => {
+        setInputDraftResetKey(key => key + 1);
+        setHasInputDraft(false);
+    }, []);
 
     useEffect(() => {
         if (!features.campaigns || !isAuthenticated || activeCampaignModal || campaignOpportunityConsumed) return undefined;
@@ -1202,7 +1232,7 @@ const App: React.FC<MobileAppProps> = ({
         setShowSuccessToast(false);
         setIsOverlayActive(false);
         setShowKeyboard(false);
-        setInputText('');
+        resetInputDraft();
         setActiveCampaignModal(null);
         setCampaignOpportunityConsumed(false);
     };
@@ -1330,10 +1360,10 @@ const App: React.FC<MobileAppProps> = ({
     };
 
     // 订阅共享人脸库：老师录入人脸后，所有展示学生头像的页面一起刷新。
-    useStudentFaceLibrary();
+    const studentFaceLibraryVersion = useStudentFaceLibrary();
 
-    const getMergedStudentsForClass = (classId: string, showRecordedFaces = true) => {
-        const sourceClassInfo = MOCK_CLASSES.find(classInfo => classInfo.id === classId);
+    const getMergedStudentsForClass = useCallback((classId: string, showRecordedFaces = true) => {
+        const sourceClassInfo = teacherDemoClasses.find(classInfo => classInfo.id === classId);
         const currentClassInfo = classes.find(classInfo => classInfo.id === classId) ?? sourceClassInfo;
         const importedRoster = getCurrentRosterVersions(homeworkRosterVersions)
             .find(roster => roster.classId === classId && (roster.version > 1 || !sourceClassInfo));
@@ -1368,7 +1398,7 @@ const App: React.FC<MobileAppProps> = ({
         // 只用原名册预置演示人脸，避免新分配的头像被当成已录入人脸。
         seedClassFaceLibrary(classId, mergedStudents);
         return showRecordedFaces ? applyFaceAvatars(studentsWithAvatars) : studentsWithAvatars;
-    };
+    }, [classes, homeworkRosterVersions, studentAdditionsByClassId, studentOverrides, studentFaceLibraryVersion]);
 
     const coinLedgerToday = useMemo(() => new Date(), []);
 
@@ -1485,7 +1515,10 @@ const App: React.FC<MobileAppProps> = ({
         };
     })();
 
-    const activeSpaceStudents = activeSpaceClasses.flatMap(classInfo => getMergedStudentsForClass(classInfo.id));
+    const activeSpaceStudents = useMemo(
+        () => activeSpaceClasses.flatMap(classInfo => getMergedStudentsForClass(classInfo.id)),
+        [activeSpaceClasses, getMergedStudentsForClass],
+    );
     const searchStudentsByExactName = (query: string): StudentTeamSearchResult[] => {
         const normalizedQuery = query.trim().replace(/\s+/g, '');
         if (!normalizedQuery) return [];
@@ -1517,7 +1550,10 @@ const App: React.FC<MobileAppProps> = ({
     const studentTeamEditableClasses = isSchoolManager
         ? activeSpaceClasses
         : activeSpaceClasses.filter(classInfo => activeTeacherClassIds.has(classInfo.id));
-    const activeSpaceStudentById = new Map(activeSpaceStudents.map(student => [student.id, student]));
+    const activeSpaceStudentById = useMemo(
+        () => new Map(activeSpaceStudents.map(student => [student.id, student])),
+        [activeSpaceStudents],
+    );
     const getGroupRecordTargets = (classInfo: ClassInfo): RecordTarget[] => {
         const members = new Map(getMergedStudentsForClass(classInfo.id)
             .filter(student => (student.status ?? 'active') === 'active')
@@ -1980,10 +2016,10 @@ const App: React.FC<MobileAppProps> = ({
         setRecordGuidePending(current => current[scope] ? { ...current, [scope]: false } : current);
         recordPhotoDraft.clearPhotos();
         groupPhotoTarget.current = null;
-        if (photos.length) setInputText('');
+        if (photos.length) resetInputDraft();
         if (showKeyboard) {
             setShowKeyboard(false);
-            setInputText('');
+            resetInputDraft();
         }
         if (shouldReturnToStudentTeam) {
             if (currentView === 'record_input') {
@@ -2253,7 +2289,8 @@ const App: React.FC<MobileAppProps> = ({
             <TeacherRecordInputBar
                 showKeyboard={showKeyboard}
                 showTabBar={showTabBar}
-                inputText={inputText}
+                draftResetKey={inputDraftResetKey}
+                onDraftHasTextChange={setHasInputDraft}
                 hasSelectionTarget={hasSelectionTarget}
                 emptySelectionPrompt={emptySelectionPrompt}
                 isMultiSelectMode={isMultiSelectMode || isGroupSelectionTarget}
@@ -2263,10 +2300,9 @@ const App: React.FC<MobileAppProps> = ({
                 voice={recordVoice}
                 attachments={recordPhotoDraft.photos}
                 onRemoveAttachment={recordPhotoDraft.removePhoto}
-                onInputChange={setInputText}
-                onSubmit={() => {
-                    if (!inputText.trim() && !recordPhotoDraft.photos.length) return;
-                    handleAnalysisComplete({ type: inputText.trim() ? 'text' : 'camera', text: inputText, mockStudents: targetIds,
+                onSubmitText={text => {
+                    if (!text.trim() && !recordPhotoDraft.photos.length) return;
+                    handleAnalysisComplete({ type: text.trim() ? 'text' : 'camera', text, mockStudents: targetIds,
                         groupTargets: selectedGroups,
                         candidateStudentIds: currentView === 'student_team_detail' ? selectedStudentTeamCandidateIds : [] });
                 }}
@@ -2491,7 +2527,7 @@ const App: React.FC<MobileAppProps> = ({
                                     activeTab={activeLogTab}
                                     onTabChange={setActiveLogTab}
                                     showFirstRecordGuide={recordGuidePending[activeLogTab]}
-                                    showFirstRecordGuideArrow={!inputText.trim() && recordPhotoDraft.photos.length === 0}
+                                    showFirstRecordGuideArrow={!hasInputDraft && recordPhotoDraft.photos.length === 0}
                                     onBack={goBack}
                                     isMainView={true}
                                     onStartRecord={() => handleStartRecord([], 'voice')}
@@ -2534,7 +2570,7 @@ const App: React.FC<MobileAppProps> = ({
                             {currentView === 'class_list' && !features.classManagement && (
                                 <TeacherClassDirectoryView
                                     key={activeTeacherSpace.id}
-                                    classes={activeSpaceClasses}
+                                    classes={classDirectoryClasses}
                                     currentSpace={activeTeacherSpace}
                                     teacherProfile={teacherProfile}
                                     addDemoTopBreathingSpace={!showPhoneShell}
@@ -2545,7 +2581,7 @@ const App: React.FC<MobileAppProps> = ({
                                 <ClassListView
                                     showUnreleasedClassTools={showUnreleasedClassTools}
                                     onClassActionsPreviewVisibilityChange={onClassActionsPreviewVisibilityChange}
-                                    classes={activeSpaceClasses}
+                                    classes={classDirectoryClasses}
                                     hasLoaded={true /* 当前演示数据同步就绪；线上改接当前列表的成功结果标记。 */}
                                     demoLoadDuration={classListLoadingPreview?.mode === 'timed' ? classListLoadingPreview.durationMs : 0}
                                     demoInitialLoad={classListLoadingPreview?.mode === 'timed' && classListLoadingPreview.replayKey === 0}
@@ -2663,11 +2699,12 @@ const App: React.FC<MobileAppProps> = ({
                                         const target = selectedClassInfo && getGroupRecordTargets(selectedClassInfo).find(item => item.id === groupId);
                                         if (!target) return null;
                                         return (
-                                            <MobileInputComposer
+                                            <DraftMobileInputComposer
                                                 shadow="floating"
                                                 attachmentLayout="panel"
                                                 mode={showKeyboard ? 'text' : 'voice'}
-                                                value={inputText}
+                                                draftResetKey={inputDraftResetKey}
+                                                onHasTextChange={setHasInputDraft}
                                                 placeholder={`评价${groupName}`}
                                                 voice={{ ...recordVoice, start: y => {
                                                     groupDetailVoiceTarget.current = target;
@@ -2685,13 +2722,12 @@ const App: React.FC<MobileAppProps> = ({
                                                     recordPhotoDraft.setCameraOpen(true);
                                                 }}
                                                 onModeChange={mode => setShowKeyboard(mode === 'text')}
-                                                onChange={setInputText}
-                                                onSubmit={() => {
-                                                    if (!inputText.trim() && !recordPhotoDraft.photos.length) return;
+                                                onSubmit={text => {
+                                                    if (!text.trim() && !recordPhotoDraft.photos.length) return;
                                                     onCloseDetail();
                                                     handleAnalysisComplete({
-                                                        type: inputText.trim() ? 'text' : 'camera',
-                                                        text: inputText,
+                                                        type: text.trim() ? 'text' : 'camera',
+                                                        text,
                                                         groupTargets: [target],
                                                         candidateStudentIds: [],
                                                     });

@@ -5,14 +5,26 @@ import {
   canViewClassLeaderboard,
   getHeadteacherAssistantScopes,
   getTeacherClassDisplayName,
+  getTeacherClassGradeOptions,
+  getTeacherGradeStage,
   getTeacherSchoolGradeOptions,
   getTeacherClassActionPolicy,
   getTeacherSpaceMenuPolicy,
+  shouldGroupTeacherGrades,
 } from './teacherSpaceAccess.ts';
 
 const schoolClass = (gradeLevel, name, educationStage) => ({ gradeLevel, name, educationStage });
 const twelveYearSchool = { id: 'school-twelve', title: '十二年一贯制学校', type: 'school', role: 'leader', schoolType: 'twelveYear' };
 const primarySchool = { id: 'school-primary', title: '小学', type: 'school', role: 'teacher', schoolType: 'primary' };
+const kindergartenSchool = { id: 'school-preschool', title: '幼儿园', type: 'school', role: 'teacher', schoolType: 'kindergarten' };
+const personal = { id: 'personal', title: '我创建的班级', type: 'personal', role: 'owner' };
+
+assert.deepEqual(getTeacherSchoolGradeOptions(kindergartenSchool), ['小班', '中班', '大班']);
+assert.deepEqual(getTeacherClassGradeOptions(personal, ['二年级', '中班']), ['小班', '中班', '大班', '二年级']);
+assert.deepEqual(getTeacherClassGradeOptions(personal, ['二年级']), ['二年级']);
+assert.ok(['小班', '中班', '大班'].every(grade => getTeacherGradeStage(grade) === '幼儿园'));
+assert.equal(shouldGroupTeacherGrades(kindergartenSchool), true);
+assert.equal(shouldGroupTeacherGrades(personal, ['二年级', '中班']), true);
 
 assert.deepEqual(getTeacherSchoolGradeOptions(twelveYearSchool), [
   '一年级', '二年级', '三年级', '四年级', '五年级', '六年级',

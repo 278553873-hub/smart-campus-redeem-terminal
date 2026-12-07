@@ -9,7 +9,7 @@ export const DEFAULT_STUDENT_CARD_DISPLAY_SETTINGS: StudentCardDisplaySettings =
   showLevel: true,
   levelForm: 'icon',
   showFullStudentNo: false,
-  showGender: false,
+  showGender: true,
   ...DEFAULT_EVALUATION_CARD_DISPLAY_SETTINGS,
 };
 
@@ -23,13 +23,26 @@ export const getStudentCardDisplaySettings = (
   ...getEvaluationCardDisplaySettings(settings),
 });
 
+export const getVisibleStudentCardDisplaySettings = (
+  settings: StudentCardDisplaySettings,
+  showUnreleased: boolean,
+): StudentCardDisplaySettings => showUnreleased ? settings : {
+  ...settings,
+  showLevel: settings.showLevel && settings.levelForm !== 'icon',
+  showEvaluation: false,
+};
+
 // 演示学校基础分；接入学校计分配置时由数据层提供实际值。
 export const DEMO_STUDENT_BASE_SCORE = 100;
 
-export const STUDENT_TOTAL_DISPLAY_OPTIONS = [
+export const STUDENT_SCORE_DISPLAY_OPTIONS = [
+  { value: 'score', label: '净得分' },
+  { value: 'scoreWithBase', label: '净得分 + 基础分' },
+] as const;
+
+export const STUDENT_PREVIEW_DISPLAY_OPTIONS = [
   { value: 'icon', label: '图标' },
-  { value: 'score', label: '总分' },
-  { value: 'scoreWithBase', label: '总分+基础分' },
+  ...STUDENT_SCORE_DISPLAY_OPTIONS,
 ] as const;
 
 export const getStudentCardTotalScore = (

@@ -15,8 +15,8 @@ export default function ScreenPanoramaHost({ initial }: { initial: Panorama }) {
   const [focused, setFocused] = useState(false);
   const [theme, setTheme] = useState<ScreenTheme>('dark');
   const [backgroundMode, setBackgroundMode] = useState<ScreenBackgroundMode>(() => {
-    try { return window.localStorage.getItem(backgroundModeKey) === 'particles' ? 'particles' : 'subtle'; }
-    catch { return 'subtle'; }
+    try { return window.localStorage.getItem(backgroundModeKey) === 'subtle' ? 'subtle' : 'particles'; }
+    catch { return 'particles'; }
   });
   const changeBackgroundMode = (mode: ScreenBackgroundMode) => {
     setBackgroundMode(mode);

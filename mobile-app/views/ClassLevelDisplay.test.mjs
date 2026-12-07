@@ -16,8 +16,8 @@ assert.doesNotMatch(typesSource, /studentLevelDisplayMode\?: StudentLevelDisplay
 assert.doesNotMatch(classInfoSource, /等级展示规则/, '班级详情不应承载等级展示规则。');
 assert.doesNotMatch(classDetailSource, /canConfigureLevelDisplay|onUpdateStudentLevelDisplayMode|LEVEL_DISPLAY_OPTIONS/, '班级详情不应再保留统计范围入口与权限分支。');
 assert.doesNotMatch(classDetailSource, /统计范围|历史累计/, '等级设置不应再提供统计范围选项。');
-assert.match(classDetailSource, /<CardLevelDisplaySettings[\s\S]*levelForm=\{studentCardDisplaySettings\.levelForm\}/, '等级展示形式应通过公共设置组件读写。');
-assert.match(levelSettingsSource, /显示总分[\s\S]*showLevel &&[\s\S]*STUDENT_TOTAL_DISPLAY_OPTIONS/, '显示总分开启后才展示三种互斥内容。');
+assert.match(classDetailSource, /<CardLevelDisplaySettings[\s\S]*levelForm=\{savedStudentCardDisplaySettings\.levelForm\}/, '公共设置组件应读写已保存的计分口径。');
+assert.match(levelSettingsSource, /显示总分[\s\S]*showLevel &&[\s\S]*items=\{isStudent \? studentOptions : LEVEL_FORM_OPTIONS\}/, '显示总分开启后才展示两种计分口径。');
 assert.match(levelSettingsSource, /value: 'icon', label: '图标'[\s\S]*value: 'score', label: '分值'/, '等级形式应为图标与分值二选一。');
 assert.match(rosterCardSource, /levelNetScore \?\? performance\.netScore/, '等级图标与等级分值应使用同一展示分值。');
 assert.match(rosterCardSource, /shownTotalScore[\s\S]*总分（/, '读屏应包含所选总分口径。');

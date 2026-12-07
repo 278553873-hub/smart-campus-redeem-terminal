@@ -31,7 +31,6 @@
     position: relative;
     width: 100%;
     padding-top: var(--tm-gold-header-safe-top, 0px);
-    border-bottom: 1px solid var(--tm-border-subtle, #EAEFF5);
     background: var(--tm-bg-surface, #FFFFFF);
     box-shadow: 0 4px 12px -8px rgb(38 45 52 / 14%);
     color: var(--tm-text-primary);
@@ -130,7 +129,6 @@
 
 .student-detail-timeline-head.has-toolbar {
     margin-bottom: 10px;
-    border-bottom: 1px solid var(--tm-border-subtle, #EAEFF5);
 }
 
 .student-detail-timeline-controls {
@@ -314,7 +312,7 @@
     opacity: 0.72;
 }
 
-/* 晨光书卷连续时间轴骨架（吸顶实时月份 + 跨月分隔线 + 每条清晰展示日与星期） */
+/* 连续时间轴，按月分组并显示每条记录的日期和星期 */
 .student-detail-timeline-months {
     margin-top: 2px;
 }
@@ -328,14 +326,15 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 10px;
+    line-height: 18px;
 }
 
 .student-detail-timeline-month-label {
     flex: none;
+    margin: 0;
     color: var(--tm-text-primary);
     font-size: 13.5px;
     font-weight: 700;
-    line-height: 1.3;
     font-variant-numeric: tabular-nums;
 }
 
@@ -344,14 +343,7 @@
     color: var(--tm-text-tertiary);
     font-size: 11.5px;
     font-weight: 500;
-    line-height: 1.3;
     font-variant-numeric: tabular-nums;
-}
-
-.student-detail-timeline-month-rule {
-    flex: 1;
-    height: 1px;
-    background: var(--tm-border-subtle, #EAEFF5);
 }
 
 .student-detail-timeline-spine {
@@ -444,8 +436,24 @@
 }
 
 .student-detail-timeline-body {
+    position: relative;
     min-width: 0;
-    padding-bottom: 16px;
+    /* 加上记录底部的 4px 内边距，分隔线上下各留 12px。 */
+    padding-bottom: 21px;
+}
+
+.student-detail-timeline-item:not(:last-child) > .student-detail-timeline-body::after {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 12px;
+    height: 1px;
+    background: var(--tm-border-subtle, #EAEFF5);
+    content: '';
+    pointer-events: none;
+}
+
+.student-detail-timeline-month-group[data-current-month] .student-detail-timeline-item:first-child > .student-detail-timeline-body::after {
+    content: none;
 }
 
 .student-detail-timeline-item:last-child .student-detail-timeline-body {
@@ -506,7 +514,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--tm-text-secondary);
+    color: var(--tm-text-tertiary, #697380);
     font-size: 12px;
     font-weight: 600;
     line-height: 1.3;
@@ -536,12 +544,10 @@
 }
 
 .student-detail-timeline-score.is-positive {
-    background: var(--tm-chart-positive-soft);
     color: var(--tm-chart-positive-text);
 }
 
 .student-detail-timeline-score.is-negative {
-    background: var(--tm-chart-negative-soft);
     color: var(--tm-chart-negative-text);
 }
 
@@ -612,7 +618,7 @@
 .student-detail-timeline-gallery {
     display: grid;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 6px;
 }
 
 .student-detail-timeline-gallery.is-single {
@@ -673,37 +679,49 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* 全宽完整三级指标路径（前两级浅灰弱化，末级加粗加深，永不截断） */
-.student-detail-timeline-path {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+/* 完整三级指标路径，长名称允许换行。 */
+.student-detail-timeline-paths {
+    display: grid;
     gap: 4px;
+    margin-top: 6px;
+}
+
+.student-detail-timeline-path {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
     width: 100%;
-    margin-top: 7px;
     padding: 4px 8px;
     border-radius: 6px;
     background: var(--tm-gold-pill-card-inactive-bg, #F3F6FA);
-    color: var(--tm-text-tertiary);
+    color: var(--tm-text-tertiary, #697380);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.45;
     text-align: left;
     transition: opacity var(--tm-duration-fast) ease;
 }
 
-.student-detail-timeline-path:active {
+.student-detail-timeline-path.is-matched {
+    background: var(--tm-brand-primary-soft);
+}
+
+button.student-detail-timeline-path:active {
     opacity: 0.76;
+}
+
+.student-detail-timeline-path-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.student-detail-timeline-path .student-detail-timeline-score {
+    white-space: nowrap;
 }
 
 .student-detail-timeline-path-sep {
     opacity: 0.55;
-}
-
-.student-detail-timeline-path-leaf {
-    color: var(--tm-gold-pill-card-inactive-text, #4D5661);
-    font-size: 11.5px;
-    font-weight: 600;
 }
 
 .student-detail-timeline-foot {

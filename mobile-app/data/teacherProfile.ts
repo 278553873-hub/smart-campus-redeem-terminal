@@ -1,5 +1,6 @@
 import { MOCK_SUBJECTS } from '../constants';
 import { ASSETS } from '../assets/images';
+import { KINDERGARTEN_DEMO_CLASS } from './kindergartenDemo';
 import type { TeacherProfile, TeacherDepartment } from '../types';
 
 export const createTeachingAssignments = (classIds: string[], subject: string) => (
@@ -62,7 +63,10 @@ export const INITIAL_TEACHER_PROFILES_BY_SPACE: Record<string, TeacherProfile> =
         homeroomClassIds: ['c_2025_4'],
         gradeLeaderGrades: [],
     },
-    'school-star': DEFAULT_TEACHER_PROFILE,
+    'school-star': {
+        ...DEFAULT_TEACHER_PROFILE,
+        homeroomClassIds: [...DEFAULT_TEACHER_PROFILE.homeroomClassIds, KINDERGARTEN_DEMO_CLASS.id],
+    },
     'school-qinghe': {
         ...DEFAULT_TEACHER_PROFILE,
         schoolName: '青禾实验小学',

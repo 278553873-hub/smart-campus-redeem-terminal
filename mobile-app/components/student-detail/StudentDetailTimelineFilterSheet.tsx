@@ -4,7 +4,7 @@ import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalo
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { teacherMobileYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
-import type { StudentEvaluationRecord } from '../../views/student-evaluation/types';
+import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
 import {
     buildCatalogIndicatorTree,
     buildSchoolResultCounts,
@@ -112,17 +112,22 @@ export default function StudentDetailTimelineFilterSheet({
     );
 
     // 第 3 层：评价指标基于学校真实学生指标目录，并叠加全局时间 + 评价人 + 评价结果下的实时计数（自动隐藏 0 条项）
-    const scopedIndicatorTree = useMemo<TimelineIndicatorOption[]>(() => {
+    const scopedIndicatorRecords = useMemo(() => {
         if (activeDomain !== 'school') return [];
-        const scopedRecords = records.filter(record => matchesRecordFilter(record, {
+        return records.filter(record => matchesRecordFilter(record, {
             type: 'school',
             time: activeTime,
             authorId: validAuthorId,
             result: draft.result,
             indicatorPath: [],
-        }, indicators, weekRange));
-        return buildCatalogIndicatorTree(scopedRecords, indicators);
+        }, indicators, weekRange) && getStudentEvaluationIndicatorScores(record).some(({ indicatorPath }) =>
+            indicatorPath.some(label => label.trim()),
+        ));
     }, [activeDomain, activeTime, draft.result, indicators, records, validAuthorId, weekRange]);
+    const scopedIndicatorTree = useMemo(
+        () => buildCatalogIndicatorTree(scopedIndicatorRecords, indicators),
+        [scopedIndicatorRecords, indicators],
+    );
 
     const validIndicatorPath = useMemo(
         () => trimIndicatorPathToTree(draft.indicatorPath, scopedIndicatorTree),
@@ -137,10 +142,7 @@ export default function StudentDetailTimelineFilterSheet({
         indicatorPath: activeDomain === 'school' ? validIndicatorPath : [],
     }), [activeDomain, activeTime, draft.result, validAuthorId, validIndicatorPath]);
 
-    const scopedIndicatorTotal = useMemo(
-        () => scopedIndicatorTree.reduce((sum, node) => sum + node.count, 0),
-        [scopedIndicatorTree],
-    );
+    const scopedIndicatorTotal = scopedIndicatorRecords.length;
 
     const selectedLevelOne = effectiveDraft.indicatorPath[0]
         ? scopedIndicatorTree.find(item => item.label === effectiveDraft.indicatorPath[0])

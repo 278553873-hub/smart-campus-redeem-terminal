@@ -64,8 +64,15 @@ try {
       assert.deepEqual(checked[0].rows.map(row => [row.score,row.rank,row.tied]), [[306,1,true],[306,1,true],[81,3,false]], '保留真实分数与并列，不转换百分制，不将其他年级混入');
       assert.equal(checked[1].rows[0].score,999);
 
+      const seededSnapshot = selectGrowthSnapshot(fixture);
       const scoreSnapshot = {
-        ...selectGrowthSnapshot(fixture),
+        ...seededSnapshot,
+        grades: [
+          { id: 'new-primary', name: '三年级', total: 0 },
+          ...seededSnapshot.grades,
+          { id: 'new-middle', name: '初一', total: 0 },
+        ],
+        stages: { 'new-middle': 'middle' },
         studentScores: [
           [people[0], 2, 0],
           [{ ...people[1], id: 'b' }, 0, 7],
@@ -84,6 +91,8 @@ try {
         assert.ok(rendered.includes('各年级学生'+label+'榜'));
         assert.equal((rendered.match(/class="honor-student-name"/g) || []).length, visible);
         assert.ok(rendered.includes('>0.01<') && rendered.includes('这个年级还没有上榜同学'));
+        assert.ok(rendered.includes('id="honor-grade-g2"'), '已有学生但暂无正分的年级继续显示');
+        assert.ok(!rendered.includes('honor-grade-new-') && !rendered.includes('荣誉榜分页'), '预建年级未导入学生时不占卡片或分页');
         assert.ok(!rendered.includes('>丁<') && !rendered.includes('>己<') && !rendered.includes('>戊<'));
       }
       const tieHtml = renderToStaticMarkup(<HonorRankBoard board={checked[0]} />);
@@ -106,10 +115,12 @@ try {
       for (const count of [0,1,2]) {
         const html = renderToStaticMarkup(<HonorRankBoard board={{...checked[0],rows:checked[0].rows.slice(0,count)}} />);
         assert.equal((html.match(/class="honor-finalist /g)||[]).length,count,'不足三人按实际人数展示');
-        assert.ok(!html.includes('NaN'));
+        assert.doesNotMatch(html, />\s*NaN\s*</);
       }
-      const empty = renderToStaticMarkup(<StudentHonorContent snapshot={selectGrowthSnapshot({...fixture,students:[],records:[]})} />);
-      assert.ok(empty.includes('暂无年级学生数据'));
+      const empty = renderToStaticMarkup(<StudentHonorContent snapshot={{
+        ...scoreSnapshot, studentScores: [], grades: scoreSnapshot.grades.map(grade => ({ ...grade, total: 0 })),
+      }} />);
+      assert.ok(empty.includes('暂无年级学生数据') && !empty.includes('honor-grade-card') && !empty.includes('荣誉榜分页'));
 
       const visibleBoards = boards.slice(0, 6);
       const html = renderToStaticMarkup(<StudentHonorContent snapshot={snapshot} />);

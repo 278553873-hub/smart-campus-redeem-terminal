@@ -28,6 +28,7 @@ export interface Student {
   grade: string;
   class: string;
   avatar?: string;
+  avatarCustomized?: boolean;
   studentNo?: string;
   birthDate?: string;
   status?: 'active' | 'left';
@@ -187,7 +188,7 @@ export interface ClassInfo {
   parentEvaluationVisibility?: ParentEvaluationVisibilitySettings;
 }
 
-export type EducationStage = 'primary' | 'middle' | 'high';
+export type EducationStage = 'kindergarten' | 'primary' | 'middle' | 'high';
 
 export interface TeacherTeachingAssignment {
   classId: string;

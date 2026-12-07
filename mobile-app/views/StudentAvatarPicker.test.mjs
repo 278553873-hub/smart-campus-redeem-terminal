@@ -3,21 +3,26 @@ import fs from 'node:fs';
 import { build } from 'esbuild';
 
 const { outputFiles } = await build({
-  entryPoints: ['mobile-app/assets/studentAvatarCatalog.ts'],
+  stdin: {
+    contents: "export * from './mobile-app/assets/studentAvatarCatalog'; export * from './mobile-app/data/kindergartenDemo';",
+    resolveDir: process.cwd(),
+    loader: 'ts',
+  },
   bundle: true,
   write: false,
   format: 'esm',
   plugins: [{
     name: 'avatar-paths',
     setup(buildApi) {
-      buildApi.onLoad({ filter: /\.jpg$/ }, ({ path }) => ({
+      buildApi.onLoad({ filter: /\.(?:jpg|png)$/ }, ({ path }) => ({
         contents: 'export default ' + JSON.stringify(path),
       }));
     },
   }],
 });
 const {
-  createClassStudentAvatarPicker, getSystemStudentAvatarGroups, getStudentAvatarStage, getSystemStudentAvatarBackground,
+  createClassStudentAvatarPicker, getSystemStudentAvatarGroups, getStudentAvatarStage,
+  KINDERGARTEN_DEMO_CLASS, getKindergartenDemoStudents,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
 const groupLabels = {
@@ -25,7 +30,7 @@ const groupLabels = {
   female: ['短发', '马尾', '披发', '编发'],
 };
 const allAvatars = new Set();
-for (const grade of ['小班', '四年级', '初一']) {
+for (const grade of ['小班', '一年级', '四年级', '初一']) {
   for (const gender of ['male', 'female']) {
     const groups = getSystemStudentAvatarGroups(gender, grade);
     assert.deepEqual(groups.map(group => group.label), groupLabels[gender]);
@@ -33,6 +38,7 @@ for (const grade of ['小班', '四年级', '初一']) {
     const pool = groups.flatMap(group => group.avatars.map(avatar => avatar.src));
     for (const src of pool) {
       assert.ok(fs.existsSync(src), '缺少头像资源 ' + src);
+      assert.ok(src.endsWith('.png'), '系统头像应使用已经合成渐变背景的图片');
       allAvatars.add(src);
     }
 
@@ -49,10 +55,13 @@ for (const grade of ['小班', '四年级', '初一']) {
     assert.deepEqual(firstRound.slice(5).map(() => pickForNewStudents(gender)), firstRound.slice(5));
   }
 }
-assert.equal(allAvatars.size, 48);
+assert.equal(allAvatars.size, 64);
 assert.equal(getStudentAvatarStage('幼儿园中班'), 'kindergarten');
 assert.equal(getStudentAvatarStage('大班'), 'kindergarten');
-assert.equal(getStudentAvatarStage('一年级'), 'primary');
+assert.equal(getStudentAvatarStage('一年级'), 'primary-lower');
+assert.equal(getStudentAvatarStage('三年级'), 'primary-lower');
+assert.equal(getStudentAvatarStage('四年级'), 'primary-upper');
+assert.equal(getStudentAvatarStage('小学６年级'), 'primary-upper');
 assert.equal(getStudentAvatarStage('７年级'), 'secondary');
 assert.equal(getStudentAvatarStage('高三'), 'secondary');
 
@@ -64,13 +73,23 @@ assert.match(editSource, /systemAvatarGroups\.map\(group =>/);
 assert.match(editSource, /<section[^>]*className=\"col-span-2[^\"]*\"[^>]*aria-labelledby=/);
 assert.match(editSource, /<h3[^>]*>\{group\.label\}<\/h3>/);
 assert.match(editSource, /grid grid-cols-2 gap-x-3\">\s*\{group\.avatars\.map\(avatar =>/);
-for (const gender of ['male', 'female']) {
-  const backgrounds = getSystemStudentAvatarGroups(gender, '一年级')
-    .flatMap(group => group.avatars.map(avatar => getSystemStudentAvatarBackground(avatar.src)));
-  assert.ok(backgrounds.every(background => /^#[\da-f]{6}$/i.test(background)), '小学头像应有匹配图面留空的同色底');
-  assert.equal(new Set(backgrounds).size, 8, '同一组小学头像使用8种不同的底色');
+const upperGirlGroups = getSystemStudentAvatarGroups('female', '四年级');
+for (const grade of ['五年级', '六年级']) {
+  assert.deepEqual(getSystemStudentAvatarGroups('female', grade), upperGirlGroups);
 }
-assert.equal(getSystemStudentAvatarBackground('/uploads/student/photo.jpg'), undefined);
+for (const gender of ['male', 'female']) {
+  const middleSchool = getSystemStudentAvatarGroups(gender, '初一');
+  for (const grade of ['高一', '高二', '高三', '十年级', '十一年级', '十二年级']) {
+    assert.deepEqual(getSystemStudentAvatarGroups(gender, grade), middleSchool, '高中使用初中的头像');
+  }
+}
+const kindergartenStudents = getKindergartenDemoStudents(
+  createClassStudentAvatarPicker(KINDERGARTEN_DEMO_CLASS.id, KINDERGARTEN_DEMO_CLASS.gradeLevel),
+);
+assert.equal(KINDERGARTEN_DEMO_CLASS.gradeLevel, '中班');
+assert.equal(kindergartenStudents.length, 16);
+assert.equal(new Set(kindergartenStudents.map(student => student.avatar)).size, 16);
+assert.ok(kindergartenStudents.every(student => student.class === KINDERGARTEN_DEMO_CLASS.name && student.grade === '中班'));
 for (const page of [
   'mobile-app/components/student-performance/StudentPerformanceAvatar.tsx',
   'mobile-app/components/student/StudentCompactSelectItem.tsx',

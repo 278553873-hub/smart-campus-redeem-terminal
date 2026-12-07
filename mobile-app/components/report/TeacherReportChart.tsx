@@ -64,6 +64,8 @@ interface TeacherReportChartTheme {
     axisText: string;
     axisFontFamily: string;
     axisFontWeight?: number;
+    valueFontFamily: string;
+    valueFontSize?: number;
     axisPointerColor: string;
     gridLine: string;
     tooltip: string;
@@ -154,6 +156,8 @@ const readChartTheme = (element: HTMLElement): TeacherReportChartTheme => {
         axisText: readToken(style, '--tm-chart-axis-text') || readToken(style, '--tm-text-secondary'),
         axisFontFamily: readToken(style, '--tm-font-family-body'),
         axisFontWeight: Number.parseInt(readToken(style, '--tm-chart-axis-font-weight'), 10) || undefined,
+        valueFontFamily: readToken(style, '--tm-chart-value-font-family'),
+        valueFontSize: Number.parseInt(readToken(style, '--tm-chart-value-font-size'), 10) || undefined,
         axisPointerColor: readToken(style, '--tm-chart-pointer-line') || readToken(style, '--tm-chart-grid'),
         gridLine: readToken(style, '--tm-chart-grid'),
         tooltip: readToken(style, '--tm-chart-tooltip'),
@@ -589,6 +593,8 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             : 3;
         const gridLeft = maxTickChars <= 2 ? 28 : maxTickChars === 3 ? 34 : maxTickChars <= 5 ? 42 : 48;
         const axisFontFamily = theme.axisFontFamily || undefined;
+        const valueFontFamily = theme.valueFontFamily || axisFontFamily;
+        const { valueFontSize } = theme;
         const prefersReducedMotion = typeof window !== 'undefined'
             && typeof window.matchMedia === 'function'
             && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -603,7 +609,7 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             trigger: 'axis',
             backgroundColor: theme.tooltip,
             borderWidth: 0,
-            textStyle: { color: theme.surface, fontSize: 12, fontFamily: axisFontFamily },
+            textStyle: { color: theme.surface, fontSize: valueFontSize ?? 12, fontFamily: valueFontFamily },
             axisPointer: {
                 type: 'line',
                 lineStyle: { color: theme.axisPointerColor, width: 1, type: 'dashed' },
@@ -639,9 +645,9 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
             ...(yAxisInterval ? { interval: yAxisInterval } : { splitNumber: 3 }),
             axisLabel: {
                 color: theme.axisText,
-                fontSize: theme.yAxisFontSize,
+                fontSize: valueFontSize ?? theme.yAxisFontSize,
                 fontWeight: theme.axisFontWeight,
-                fontFamily: axisFontFamily,
+                fontFamily: valueFontFamily,
                 margin: 8,
             },
             axisLine: { show: false },
@@ -688,7 +694,7 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
                 areaStyle: customArea,
                 label: showValueLabels ? {
                     show: true, position: 'top', formatter: `{c}${valueLabelSuffix}`,
-                    color: theme.textPrimary, fontSize: 10, fontFamily: axisFontFamily,
+                    color: theme.textPrimary, fontSize: valueFontSize ?? 10, fontFamily: valueFontFamily,
                 } : undefined,
                 data: highlightLastValue ? item.values.map((value, index) => index === item.values.length - 1 ? {
                     value,
@@ -708,9 +714,9 @@ export const TeacherReportLineChart: React.FC<TeacherReportLineChartProps> = ({
                         color: theme.highlightText || theme.textPrimary,
                         padding: [3, 8],
                         borderRadius: theme.highlightRadius,
-                        fontSize: theme.highlightFontSize,
+                        fontSize: valueFontSize ?? theme.highlightFontSize,
                         fontWeight: 600,
-                        fontFamily: axisFontFamily,
+                        fontFamily: valueFontFamily,
                     },
                 } : value) : item.values,
             };

@@ -15,6 +15,11 @@ export interface StudentEvaluationRecordRevision {
 }
 
 export interface StudentEvaluationRecord extends StudentEvaluationRecordSnapshot {
+  additionalIndicatorScores?: readonly {
+    indicatorPath: string[];
+    /** 分值大小，正负方向由所属事件统一决定。 */
+    points: number;
+  }[];
   source?: 'school' | 'parent';
   sourceType?: 'text' | 'voice';
   audioDuration?: string;
@@ -30,6 +35,21 @@ export interface StudentEvaluationRecord extends StudentEvaluationRecordSnapshot
   auditReason?: string;
   revisions?: StudentEvaluationRecordRevision[];
 }
+
+export const isNegativeStudentEvaluation = (record: StudentEvaluationRecord): boolean => (
+  record.isBad || (Number.isFinite(record.scoreChange) && record.scoreChange < 0)
+);
+
+export const getStudentEvaluationIndicatorScores = (record: StudentEvaluationRecord) => {
+  const direction = isNegativeStudentEvaluation(record) ? -1 : 1;
+  return [
+    { indicatorPath: record.indicatorPath, scoreChange: record.scoreChange },
+    ...(record.additionalIndicatorScores ?? []).map(({ indicatorPath, points }) => ({
+      indicatorPath,
+      scoreChange: Math.abs(points) * direction,
+    })),
+  ];
+};
 
 export interface StudentEvaluationRecordUpdate {
   evaluation_date: string;

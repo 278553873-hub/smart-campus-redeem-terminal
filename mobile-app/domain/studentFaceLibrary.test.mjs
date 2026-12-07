@@ -16,7 +16,7 @@ const bundle = await build({
 });
 const {
   applyFaceAvatars, clearStudentFace, getStudentFaceLibraryVersion, getStudentFaceSrc,
-  isStudentFaceRecorded, markStudentFaceRecorded, resolveStudentAvatar,
+  getStudentStoredAvatar, isStudentFaceRecorded, markStudentFaceRecorded, resolveStudentAvatar,
   seedClassFaceLibrary, subscribeStudentFaceLibrary,
 } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
@@ -29,6 +29,7 @@ const originalStudents = structuredClone(students);
 seedClassFaceLibrary('class-a', students);
 const projectedStudents = applyFaceAvatars(students);
 assert.notEqual(projectedStudents[0].avatar, students[0].avatar);
+assert.equal(getStudentStoredAvatar(projectedStudents[0]), students[0].avatar, '编辑资料读取系统头像原值');
 assert.equal(projectedStudents[2], students[2], '未录入学生继续使用原资料');
 
 let notified = 0;
@@ -65,4 +66,12 @@ clearStudentFace(withoutAvatar.id);
 assert.equal(resolveStudentAvatar(projectedWithoutAvatar), undefined, '无独立头像时清除后显示缺省形象');
 
 unsubscribe();
-console.log('学生人脸清除、跨页通知、头像还原及重新录入检查通过');
+for (const avatar of ['selected-system-avatar.png', 'data:image/png;base64,cGhvdG8=']) {
+  const customized = { ...students[0], avatar, avatarCustomized: true };
+  markStudentFaceRecorded(customized, 'class-a');
+  assert.ok(getStudentFaceSrc(customized.id), '手动设置头像后保留可供人脸管理页读取的采集照');
+  assert.equal(applyFaceAvatars([customized])[0].avatar, avatar, '学生列表优先显示手动设置的头像');
+  clearStudentFace(customized.id);
+  assert.equal(resolveStudentAvatar(customized), avatar, '清除人脸后手动头像仍有效');
+}
+console.log('学生人脸清除、跨页通知、头像还原、手动头像优先及重新录入检查通过');

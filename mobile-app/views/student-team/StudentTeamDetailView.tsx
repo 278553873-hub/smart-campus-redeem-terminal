@@ -6,12 +6,14 @@ import StudentRosterCard from '../../components/student/StudentRosterCard';
 import MobileBottomSheet from '../../components/ui/MobileBottomSheet';
 import MobileEmptyState from '../../components/ui/MobileEmptyState';
 import MobileSearchInput from '../../components/ui/MobileSearchInput';
+import MobileSunlitSheetHeader from '../../components/ui/MobileSunlitSheetHeader';
 import StudentIdentityDisplaySettings from '../../components/student/StudentIdentityDisplaySettings';
 import CardLevelDisplaySettings from '../../components/student-performance/CardLevelDisplaySettings';
 import CardEvaluationDisplaySettings from '../../components/student-performance/CardEvaluationDisplaySettings';
 import { ASSETS } from '../../assets/images';
 import { createDemoStudentPerformanceSummary, type StudentPerformanceSummary } from '../../domain/studentPerformance';
-import { getStudentCardDisplaySettings } from '../../domain/studentCardDisplay';
+import { getStudentCardDisplaySettings, getVisibleStudentCardDisplaySettings } from '../../domain/studentCardDisplay';
+import { classDetailYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 
 interface StudentTeamDetailViewProps {
   team: SchoolStudentTeam;
@@ -52,9 +54,7 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
     showFullStudentNo: false,
     showEvaluation: false,
   }));
-  const effectiveDisplaySettings = showUnreleasedStudentCardDisplay
-    ? displaySettings
-    : { ...displaySettings, showLevel: false, showEvaluation: false };
+  const effectiveDisplaySettings = getVisibleStudentCardDisplaySettings(displaySettings, showUnreleasedStudentCardDisplay);
   useEffect(() => {
     onStudentCardDisplayPreviewVisibilityChange?.(showCardSettings);
     return () => onStudentCardDisplayPreviewVisibilityChange?.(false);
@@ -220,15 +220,23 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
         </div>
       </MobileBottomSheet>
 
-      <MobileBottomSheet open={showCardSettings} title="学生卡片展示" onClose={() => setShowCardSettings(false)}>
-        <div className="space-y-[var(--tm-layout-card-gap)] pb-2">
-          {showUnreleasedStudentCardDisplay && (
-            <CardLevelDisplaySettings
-              showLevel={displaySettings.showLevel}
-              levelForm={displaySettings.levelForm}
-              onChange={({ showLevel, levelForm }) => setDisplaySettings(current => ({ ...current, showLevel, levelForm }))}
-            />
-          )}
+      <MobileBottomSheet
+        open={showCardSettings}
+        title="学生卡片展示"
+        contentInset="none"
+        header={<MobileSunlitSheetHeader title="学生卡片展示" onClose={() => setShowCardSettings(false)} />}
+        onClose={() => setShowCardSettings(false)}
+        sheetClassName="tm-gold-sheet"
+        themeVariables={classDetailYellowSheetVariables as React.CSSProperties}
+        showHandle={false}
+      >
+        <div className="tm-gold-sheet-body space-y-[var(--tm-layout-card-gap)] pb-4">
+          <CardLevelDisplaySettings
+            showLevel={effectiveDisplaySettings.showLevel}
+            levelForm={displaySettings.levelForm}
+            allowLevelIcons={showUnreleasedStudentCardDisplay}
+            onChange={settings => setDisplaySettings(current => ({ ...current, ...settings }))}
+          />
           <StudentIdentityDisplaySettings
             settings={displaySettings}
             onChange={settings => setDisplaySettings(current => ({ ...current, ...settings }))}

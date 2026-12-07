@@ -5,7 +5,8 @@ export interface MobileGradePickerOption extends MobilePickerOption {
   stage?: MobileGradeStage;
 }
 
-export type MobileGradeStage = '小学' | '初中' | '高中';
+const gradeStages = ['幼儿园', '小学', '初中', '高中'] as const;
+export type MobileGradeStage = (typeof gradeStages)[number];
 
 interface MobileGradePickerSheetBaseProps {
   open: boolean;
@@ -62,7 +63,7 @@ const MobileGradePickerSheet: React.FC<MobileGradePickerSheetProps> = props => {
     ? [
         { id: 'all-grades', stage: undefined, options: allGradeOptions },
         { id: 'other', stage: undefined, options: concreteOptions.filter(option => !option.stage) },
-        ...(['小学', '初中', '高中'] as MobileGradeStage[]).map(stage => ({
+        ...gradeStages.map(stage => ({
           id: stage,
           stage,
           options: concreteOptions.filter(option => option.stage === stage),

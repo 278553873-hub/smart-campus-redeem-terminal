@@ -45,7 +45,7 @@ requireText('text-[length:var(--tm-student-card-name-font-size)] [font-weight:va
 if (!rosterNumberSource.includes("variant === 'student-card'")) throw new Error('学号组件应提供学生卡片专用变体。');
 if (!rosterNumberSource.includes('h-[var(--tm-student-card-roster-height-strong)] w-[var(--tm-student-card-roster-width-strong)] text-[length:var(--tm-student-card-roster-font-size-strong)] [font-weight:var(--tm-student-card-roster-font-weight-strong)]')) throw new Error('学生卡片学号应使用16像素宽、14像素高、11像素字号和700字重的强化规格。');
 if (!rosterNumberSource.includes('h-[var(--tm-student-card-roster-height)] w-4 text-[length:var(--tm-student-card-roster-font-size)]')) throw new Error('非学生卡片场景应保留16像素宽、14像素高和9像素字号的默认规格。');
-requireText('mr-1 inline-flex align-middle', '班内学号应在姓名首行内联显示并保留间距。');
+requireText('mr-1 inline-flex h-[var(--tm-student-card-identity-height)] items-center align-top', '班内号容器应与姓名首行等高，色块在行内垂直居中。');
 if (!rosterNumberSource.includes('shrink-0 items-center justify-center rounded-[4px]') || !rosterNumberSource.includes('font-bold')) throw new Error('班内学号应保持稳定宽度并使用700字重。');
 if (!rosterNumberSource.includes('text-[var(--tm-student-roster-number-text)]')) throw new Error('班内学号应统一使用公共文字色 Token。');
 if (!tokenSource.includes("'--tm-student-roster-number-bg': teacherStudentRosterNumberSemantic.background")

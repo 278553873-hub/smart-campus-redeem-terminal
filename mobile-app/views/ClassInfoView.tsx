@@ -289,7 +289,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
     if (!canCompleteEdit) return;
     onSave({
       ...classInfo,
-      name: buildClassName(draft.admissionYear, classNumber),
+      name: buildClassName(draft.admissionYear, classNumber, draft.educationStage),
       gradeLevel: getGradeLevel(draft.educationStage, draft.admissionYear),
       educationStage: draft.educationStage,
       admissionYear: draft.admissionYear,
@@ -668,7 +668,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
         <div className="space-y-[var(--tm-space-5)] pb-[var(--tm-space-2)]">
           <fieldset>
             <legend className={`${phoneText.label} text-[var(--tm-text-tertiary)]`}>学段</legend>
-            <div className="mt-[var(--tm-space-2)] grid min-h-[var(--tm-size-touch)] grid-cols-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-1)]">
+            <div className="mt-[var(--tm-space-2)] grid min-h-[var(--tm-size-touch)] grid-cols-4 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-1)]">
               {EDUCATION_STAGE_OPTIONS.map(option => (
                 <button
                   key={option.value}

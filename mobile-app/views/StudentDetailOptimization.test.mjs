@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { formatGrowthAwardDetail, getGrowthCoinFlowDetail, toGrowthCoinExpenseFlow } from '../../shared/growthCoinFlow.ts';
 import { getStudentGrowthTrend } from '../domain/studentDetailGrowth.ts';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms.ts';
+import { getStudentEvaluationIndicatorScores } from './student-evaluation/types.ts';
 import {
   buildCatalogIndicatorTree,
   buildGlobalTimelineTimeOptions,
@@ -151,6 +152,9 @@ requireText(dashboardSource, 'min-h-0 flex-1 overflow-y-auto pb-safe no-scrollba
 requireText(dashboardSource, '<StudentDetailOverview', '学生详情首页应通过独立组件展示资料和快捷入口。');
 requireText(overviewSource, '编辑信息', '资料卡右上角应展示编辑信息入口。');
 requireText(overviewSource, 'onClick={onEdit} className="student-detail-profile-edit"', '编辑信息应打开现有资料编辑页。');
+const profileEditTriggers = overviewSource.match(/<button\b[^>]*student-detail-profile-edit-trigger[^>]*onClick=\{onEdit\}/g) ?? [];
+assert.equal(profileEditTriggers.length, 3, '头像与性别、姓名、班级与学号都应复用编辑信息入口。');
+assert.doesNotMatch(overviewStyles, /\.student-detail-profile-(?:edit-trigger|name-edit|meta)\s*\{[^}]*min-height:/, '资料编辑按钮的热区不得撑高姓名、班级和学号。');
 requireText(overviewSource, '<StudentDetailProfileGlass />', '资料卡应使用独立的连续轮廓。');
 assert.doesNotMatch(overviewStyles, /\.student-detail-profile-surface::(?:before|after)/, '前层卡面不应由两块底色拼接。');
 assert.match(overviewStyles, /\.student-detail-profile-avatar-frame\s*\{[^}]*width:/, '头像应有独立的尺寸限制。');
@@ -400,7 +404,7 @@ assert.ok(
 requireText(timelineFilterSheetSource, '{author.count}', '评价人应直观展示对应评价条数。');
 requireText(timelineFilterSheetSource, 'buildScopedAuthors(records, activeDomain, activeTime, weekRange)', '评价人列表与条数应实时跟随左侧所选全局时间范围联动。');
 requireText(timelineFilterSheetSource, 'buildSchoolResultCounts(records, validAuthorId, activeTime, weekRange)', '评价结果条数应随左侧全局时间与所选评价人实时联动计算。');
-requireText(timelineFilterSheetSource, 'buildCatalogIndicatorTree(scopedRecords, indicators)', '评价指标应基于项目真实学生指标目录构建并实时统计条数。');
+requireText(timelineFilterSheetSource, 'buildCatalogIndicatorTree(scopedIndicatorRecords, indicators)', '评价指标应基于项目真实学生指标目录构建并实时统计条数。');
 requireText(timelineFilterSheetSource, '{scopedIndicatorTotal}', '评价指标一级中的“全部”按钮应与其他筛选组的“全部”按钮保持一致，统一展示统计数字。');
 requireText(timelineFilterSheetSource, 'grid-cols-[112px_minmax(0,1fr)]', '选中一级指标后应展示紧凑“左二级 / 右三级”双栏级联区。');
 requireText(timelineFilterSheetSource, '查看结果（{matchedCount} 条）', '全局筛选抽屉底部主按钮应实时显示命中动态条数。');
@@ -547,6 +551,19 @@ if (dashboardSource.includes('onViewAll')) {
     buildSchoolResultCounts(sampleRecords, 'all'),
     { all: 3, praise: 2, improve: 1 },
     '未限定评价人时应统计全部学校记录的表扬与待改进数量。',
+  );
+  const multiIndicatorEvent = {
+    ...sampleRecords[0],
+    additionalIndicatorScores: [{ indicatorPath: ['崇德', '文明守纪', '遵守纪律'], points: 1 }],
+  };
+  const feedback = { ...DEFAULT_TIMELINE_FILTER, indicatorPath: ['崇德', '文明守纪', '遵守纪律'] };
+  assert.equal(matchesRecordFilter(multiIndicatorEvent, { ...feedback, result: 'praise' }, mockCatalog), true);
+  assert.equal(matchesRecordFilter(multiIndicatorEvent, { ...feedback, result: 'improve' }, mockCatalog), false);
+  assert.deepEqual(buildSchoolResultCounts([multiIndicatorEvent], 'all'), { all: 1, praise: 1, improve: 0 });
+  assert.deepEqual(buildCatalogIndicatorTree([multiIndicatorEvent], mockCatalog).map(node => [node.label, node.count]), [['崇德', 1], ['求知', 1]]);
+  assert.deepEqual(
+    getStudentEvaluationIndicatorScores({ ...multiIndicatorEvent, isBad: true, scoreChange: -2 }).map(score => score.scoreChange),
+    [-2, -1],
   );
   assert.deepEqual(
     buildSchoolResultCounts(sampleRecords, summary.schoolTeachers[0].id),

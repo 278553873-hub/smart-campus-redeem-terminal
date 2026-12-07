@@ -15,8 +15,9 @@ export const HONOR_RANK_SIZE = 10;
 export interface HonorGradeBoard { id: string; name: string; rows: GrowthRankingRow[] }
 const HONOR_BOARDS_PER_PAGE = 6;
 
-/** 从完整名册按当前分数筛选正分、排名并截取每个年级的前十名。 */
+/** 只为已有学生的年级建榜，按当前分数筛选正分并排名。 */
 export function createHonorGradeBoards(snapshot: HonorSnapshot, scoreMode: HonorScoreMode = 'total'): HonorGradeBoard[] {
+  const gradesWithStudents = new Set(snapshot.studentScores.map(({ student }) => student.gradeId));
   const rankingInput = {
     dimensions: snapshot.dimensions,
     studentScores: snapshot.studentScores.map(item => {
@@ -25,10 +26,12 @@ export function createHonorGradeBoards(snapshot: HonorSnapshot, scoreMode: Honor
       return { ...item, total: Math.round(score * 100) / 100 };
     }),
   };
-  return snapshot.grades.map(grade => ({
-    id: grade.id, name: grade.name,
-    rows: selectGrowthRanking(rankingInput, 'total', grade.id, HONOR_RANK_SIZE),
-  }));
+  return snapshot.grades
+    .filter(grade => gradesWithStudents.has(grade.id))
+    .map(grade => ({
+      id: grade.id, name: grade.name,
+      rows: selectGrowthRanking(rankingInput, 'total', grade.id, HONOR_RANK_SIZE),
+    }));
 }
 
 export const formatHonorRank = (rank: number) => String(rank).padStart(2, '0');

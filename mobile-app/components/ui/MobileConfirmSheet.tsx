@@ -65,7 +65,7 @@ const MobileConfirmSheet: React.FC<MobileConfirmSheetProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} font-semibold disabled:opacity-60 ${tone === 'danger' ? 'bg-[var(--tm-status-negative)] text-[var(--tm-text-inverse)]' : 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))] active:bg-[var(--tm-brand-primary-pressed)]'}`}
+            className={`${buttonBase} ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} font-semibold transition-colors [transition-duration:var(--tm-duration-fast)] disabled:opacity-60 ${tone === 'danger' ? 'bg-[var(--tm-status-negative)] text-[var(--tm-text-inverse)] active:bg-[var(--tm-status-negative-pressed)]' : 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))] active:bg-[var(--tm-brand-primary-pressed)]'}`}
           >
             {confirmLabel}
           </button>

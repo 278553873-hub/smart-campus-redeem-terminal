@@ -7,7 +7,7 @@ import {
     type TeacherIndicatorLevelOne,
 } from '../../data/teacherIndicatorCatalog';
 import { getStudentEvaluationDate } from '../../domain/studentDetailGrowth';
-import type { StudentEvaluationRecord } from '../../views/student-evaluation/types';
+import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
 import { teacherMobileYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import MobileDatePickerSheet, {
     type MobileDateRange,
@@ -23,10 +23,13 @@ import {
     formatTimelineMonthHeading,
     formatTimelineRangeLabel,
     getFamilyIdentityLabel,
+    getSchoolAuthorName,
     getTodayChinaDate,
     isImproveRecord,
     matchesMilestoneFilter,
     matchesRecordFilter,
+    matchesTimelineIndicatorPath,
+    normalizeRecordIndicatorPath,
     parseTimelineRangeFilter,
     resolveTimelineWeekRange,
     type StudentTimelineFilterState,
@@ -90,7 +93,8 @@ const weekdayLabel = (isoDate: string): string => {
 
 const formatTimelineDelta = (delta: number) => {
     const clean = Number(delta.toFixed(10));
-    return clean > 0 ? `+${clean}` : String(clean);
+    if (clean < 0) return `−${Math.abs(clean)}`;
+    return clean > 0 ? `+${clean}` : '0';
 };
 
 const extractTimeLabel = (timestamp?: string, fallbackTime?: string) => {
@@ -738,6 +742,7 @@ export default function StudentDetailTimeline({
                                 <section
                                     key={group.monthKey}
                                     data-timeline-month={group.monthKey}
+                                    data-current-month={group.monthKey === today.slice(0, 7) || undefined}
                                     className="student-detail-timeline-month-group"
                                     aria-label={`${group.label}动态`}
                                 >
@@ -745,7 +750,6 @@ export default function StudentDetailTimeline({
                                         <div className="student-detail-timeline-month-header">
                                             <h3 className="student-detail-timeline-month-label">{group.label}</h3>
                                             <span className="student-detail-timeline-month-count">{group.totalCount}条</span>
-                                            <span className="student-detail-timeline-month-rule" aria-hidden="true" />
                                         </div>
                                     )}
 
@@ -809,16 +813,22 @@ export default function StudentDetailTimeline({
                                             const { record } = item;
                                             const isFamily = item.source === 'family';
                                             const scoreDelta = Number.isFinite(record.scoreChange) ? record.scoreChange : 0;
-                                            const hasScoreDelta = !isFamily && scoreDelta !== 0;
                                             const isNegative = !isFamily && isImproveRecord(record);
                                             const nodeTone = isFamily ? 'is-family' : isNegative ? 'is-negative' : 'is-positive';
                                             const timeLabel = extractTimeLabel(record.timestamp);
                                             const authorLabel = isFamily
                                                 ? getFamilyIdentityLabel(record)
-                                                : (record.teacherName || '任课老师');
-                                            const indicatorLevels = !isFamily
-                                                ? record.indicatorPath.filter(Boolean)
+                                                : getSchoolAuthorName(record);
+                                            const indicatorScores = !isFamily
+                                                ? getStudentEvaluationIndicatorScores(record)
+                                                    .map(score => ({
+                                                        ...score,
+                                                        indicatorPath: normalizeRecordIndicatorPath(score.indicatorPath, indicators),
+                                                    }))
+                                                    .filter(score => score.indicatorPath.length > 0)
                                                 : [];
+                                            const hasUnassignedScore = !isFamily && indicatorScores.length === 0 && scoreDelta !== 0;
+                                            const IndicatorRow = indicatorScores.length === 1 ? 'button' : 'div';
                                             const recordText = record.description || record.aiComment;
 
                                             return (
@@ -845,7 +855,7 @@ export default function StudentDetailTimeline({
                                                                     </span>
                                                                     {isFamily ? (
                                                                         <span className="student-detail-timeline-family-pill">家庭</span>
-                                                                    ) : hasScoreDelta ? (
+                                                                    ) : hasUnassignedScore ? (
                                                                         <span
                                                                             className={`student-detail-timeline-score ${scoreDelta > 0 ? 'is-positive' : 'is-negative'}`}
                                                                             aria-label={`${scoreDelta > 0 ? '加' : '扣'}${Math.abs(scoreDelta)}分`}
@@ -865,27 +875,39 @@ export default function StudentDetailTimeline({
                                                                 openImagePreview,
                                                             )}
 
-                                                            {indicatorLevels.length > 0 && (
-                                                                <button
-                                                                    type="button"
-                                                                    className="student-detail-timeline-path"
-                                                                    aria-label={`对应三级指标：${indicatorLevels.join('，')}`}
-                                                                    onClick={() => onOpenRecord(record)}
-                                                                >
-                                                                    {indicatorLevels.map((segment, index) => {
-                                                                        const isLeaf = index === indicatorLevels.length - 1;
+                                                            {indicatorScores.length > 0 && (
+                                                                <div className="student-detail-timeline-paths">
+                                                                    {indicatorScores.map(({ indicatorPath, scoreChange }) => {
+                                                                        const matched = effectiveFilter.indicatorPath.length > 0
+                                                                            && matchesTimelineIndicatorPath(indicatorPath, effectiveFilter.indicatorPath, indicators);
+                                                                        const hasScore = Number.isFinite(scoreChange) && scoreChange !== 0;
+                                                                        const interaction = IndicatorRow === 'button'
+                                                                            ? { type: 'button' as const, onClick: () => onOpenRecord(record) }
+                                                                            : {};
                                                                         return (
-                                                                            <React.Fragment key={`${segment}-${index}`}>
-                                                                                {index > 0 && (
-                                                                                    <span className="student-detail-timeline-path-sep" aria-hidden="true">/</span>
-                                                                                )}
-                                                                                <span className={isLeaf ? 'student-detail-timeline-path-leaf' : undefined}>
-                                                                                    {segment}
+                                                                            <IndicatorRow
+                                                                                key={indicatorPath.join('/')}
+                                                                                className={`student-detail-timeline-path${matched ? ' is-matched' : ''}`}
+                                                                                {...interaction}
+                                                                            >
+                                                                                <span className="student-detail-timeline-path-text">
+                                                                                    {indicatorPath.map((segment, index) => (
+                                                                                        <React.Fragment key={index}>
+                                                                                            {index > 0 && <span className="student-detail-timeline-path-sep"> / </span>}
+                                                                                            {segment}
+                                                                                        </React.Fragment>
+                                                                                    ))}
                                                                                 </span>
-                                                                            </React.Fragment>
+                                                                                {hasScore && (
+                                                                                    <span className={`student-detail-timeline-score ${scoreChange > 0 ? 'is-positive' : 'is-negative'}`}>
+                                                                                        {formatTimelineDelta(scoreChange)}
+                                                                                        <span className="sr-only">分</span>
+                                                                                    </span>
+                                                                                )}
+                                                                            </IndicatorRow>
                                                                         );
                                                                     })}
-                                                                </button>
+                                                                </div>
                                                             )}
                                                         </article>
                                                     </div>
