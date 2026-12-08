@@ -1071,13 +1071,47 @@
 }
 
 /* =========================
- * 成长光芒图（晨光星穹 · 丰盈日冕与实时光学粒子版）
+ * 成长光芒图（Lightfall 灵感 · WebGL2 双主题光瀑版）
  * ========================= */
 .tm-sr-radiance {
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
+}
+
+.tm-sr-radiance__theme-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  border: 1px solid var(--tm-border-subtle, #EAEFF5);
+}
+
+.tm-sr-radiance__theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: transparent;
+  color: var(--tm-text-secondary, #646E7A);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 140ms) ease, color var(--tm-duration-fast, 140ms) ease, box-shadow var(--tm-duration-fast, 140ms) ease;
+}
+
+.tm-sr-radiance__theme-pill--active {
+  background: var(--tm-bg-surface, #FFFFFF);
+  color: var(--tm-brand-primary-strong, #9E5D00);
+  box-shadow: 0 1px 3px rgba(38, 45, 52, 0.08);
 }
 
 .tm-sr-radiance__stage {
@@ -1088,8 +1122,17 @@
   margin: 0 auto;
   overflow: hidden;
   border-radius: var(--tm-radius-card-compact, 12px);
+  transition: background var(--tm-duration-base, 220ms) ease, box-shadow var(--tm-duration-base, 220ms) ease;
+}
+
+.tm-sr-radiance__stage--cosmic {
   background: radial-gradient(circle at 50% 50%, #4F3009 0%, #331F09 42%, #21160E 78%, #18110C 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 224, 130, 0.22), 0 8px 22px -14px rgba(56, 32, 4, 0.42);
+}
+
+.tm-sr-radiance__stage--morning {
+  background: #FFFFFF;
+  box-shadow: none;
 }
 
 .tm-sr-radiance__fallback-svg,
@@ -1101,8 +1144,14 @@
   height: 100%;
 }
 
-.tm-sr-radiance__live-canvas {
+.tm-sr-radiance__fallback-svg {
   pointer-events: none;
+}
+
+.tm-sr-radiance__live-canvas {
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: pointer;
 }
 
 .tm-sr-radiance__labels {
@@ -1130,7 +1179,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform var(--tm-duration-fast, 140ms) ease, opacity var(--tm-duration-fast, 140ms) ease, background-color var(--tm-duration-fast, 140ms) ease, border-color var(--tm-duration-fast, 140ms) ease;
+  transition: transform var(--tm-duration-fast, 140ms) ease, opacity var(--tm-duration-fast, 140ms) ease, background-color var(--tm-duration-fast, 140ms) ease, border-color var(--tm-duration-fast, 140ms) ease, color var(--tm-duration-fast, 140ms) ease;
 }
 
 .tm-sr-radiance__stage--print .tm-sr-radiance__chip {
@@ -1147,7 +1196,27 @@
   box-shadow: 0 2px 10px rgba(255, 206, 38, 0.26);
 }
 
-.tm-sr-radiance__chip--selected {
+/* 方案 B（晨曦浅底）下的明快精炼胶囊样式，严格遵循晨光晴金可读性规范 */
+.tm-sr-radiance__chip--morning {
+  border-color: var(--tm-border-subtle, #EAEFF5);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--tm-text-primary, #262D34);
+  box-shadow: 0 2px 8px rgba(38, 45, 52, 0.06);
+}
+
+.tm-sr-radiance__chip--morning.tm-sr-radiance__chip--core {
+  border-color: rgba(242, 184, 7, 0.56);
+  background: rgba(255, 249, 224, 0.94);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+  box-shadow: 0 3px 10px rgba(242, 184, 7, 0.18);
+}
+
+.tm-sr-radiance__chip--morning .tm-sr-radiance__chip-star {
+  color: var(--tm-brand-primary-strong, #9E5D00);
+}
+
+.tm-sr-radiance__chip--selected,
+.tm-sr-radiance__chip--morning.tm-sr-radiance__chip--selected {
   border-color: #FFCE26;
   background: #FFCE26;
   color: #4A2B04;
@@ -1160,13 +1229,21 @@
 }
 
 .tm-sr-radiance__chip--dimmed {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 .tm-sr-radiance__chip-star {
   font-size: 10px;
   line-height: 1;
   color: #FFCE26;
+}
+
+.tm-sr-radiance__gesture-hint {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--tm-text-tertiary, #8792A0);
+  text-align: center;
 }
 
 .tm-sr-radiance__legend {
@@ -1297,7 +1374,9 @@
 }
 
 @media print {
-  .tm-sr-radiance__live-canvas {
+  .tm-sr-radiance__live-canvas,
+  .tm-sr-radiance__theme-bar,
+  .tm-sr-radiance__gesture-hint {
     display: none !important;
   }
 
