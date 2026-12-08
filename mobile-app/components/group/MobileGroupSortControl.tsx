@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { GROUP_SORT_LABELS, GROUP_SORT_OPTIONS, type GroupSort } from '../../../shared/groupListSort';
-import { classDetailYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 
@@ -37,7 +36,6 @@ const MobileGroupSortControl: React.FC<MobileGroupSortControlProps> = ({ value, 
         contentInset="none"
         sheetClassName="tm-gold-sheet"
         showHandle={false}
-        themeVariables={classDetailYellowSheetVariables as React.CSSProperties}
       >
         <div role="group" aria-label="排序方式" className="tm-gold-sheet-body space-y-1 pb-4">
           {GROUP_SORT_OPTIONS.map(option => (

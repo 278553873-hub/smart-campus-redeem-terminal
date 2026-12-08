@@ -20,8 +20,8 @@ assert.match(studentCardSource, /getClassroomStudentCardLayout\(layout, displayS
 assert.match(studentCardLayoutSource, /layout\.fullHeight[\s\S]*layout\.countsHeight[\s\S]*layout\.identityOnlyHeight/, '学生卡片应根据可见信息使用三档高度');
 assert.match(studentCardSource, /displaySettings\.showEvaluation && displaySettings\.showPraise/, '关闭加扣分总开关后学生卡片不应继续展示加分');
 assert.match(studentCardSource, /displaySettings\.showEvaluation && displaySettings\.showCriticism/, '关闭加扣分总开关后学生卡片不应继续展示扣分');
-assert.match(studentCardSource, /style=\{\{ width: layout\.width, height: fullStudentNoHeight \? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout\.cardPaddingTop \}\}/, '学生卡片使用各档尺寸，长学号换行可撑高卡片');
-assert.match(studentCardSource, /px-1 pb-1/, '学生卡片应使用紧凑外边距，把空间留给身份信息与内容间距');
+assert.match(studentCardSource, /style=\{\{ width: layout\.width, height: fullStudentNoHeight \? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout\.cardPaddingTop, paddingBottom: layout\.cardPaddingTop \+ 2 \}\}/, '学生卡片使用各档尺寸并保持上下留白均衡，长学号换行可撑高卡片');
+assert.match(studentCardSource, /px-2 pb-2\.5/, '学生卡片应保留均衡的左右与底部留白，避免姓名和学号贴近底边');
 assert.match(screenSource, /gap: `\$\{deckGap\}px`/, '学生单元间距应来自当前展示档位');
 assert.match(studentCardSource, /rounded-lg border-2 bg-white/, '学生单元应保留清晰的白色卡片形状');
 assert.match(screenSource, /updateStudentPerformance\(targetStudentIds, scoreChange\)/, '点选评价应立即更新目标学生表现');
@@ -103,9 +103,9 @@ for (const layout of studentCardLayouts) {
 }
 
 for (const expectedScale of [
-  ['小档', 'countFontSize: 11', 'rosterFontSize: 15', 'rosterWidth: 24', 'fullHeight: 155'],
-  ['标准档', 'countFontSize: 13', 'rosterFontSize: 17', 'rosterWidth: 26', 'fullHeight: 179'],
-  ['大档', 'countFontSize: 18', 'nameFontSize: 26', 'rosterFontSize: 23', 'rosterWidth: 36', 'fullHeight: 208'],
+  ['小档', 'countFontSize: 11', 'rosterFontSize: 15', 'rosterWidth: 24', 'fullHeight: 170'],
+  ['标准档', 'countFontSize: 13', 'rosterFontSize: 17', 'rosterWidth: 26', 'fullHeight: 198'],
+  ['大档', 'countFontSize: 18', 'nameFontSize: 26', 'rosterFontSize: 23', 'rosterWidth: 36', 'fullHeight: 232'],
 ]) {
   const [label, ...tokens] = expectedScale;
   for (const token of tokens) {

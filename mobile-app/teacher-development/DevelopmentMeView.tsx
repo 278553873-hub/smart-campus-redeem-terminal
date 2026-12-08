@@ -33,7 +33,7 @@ export default function DevelopmentMeView({ teacher, avatar, onOpen }: Props) {
             <div className="h-20 w-20 rounded-full bg-[linear-gradient(145deg,var(--tm-bg-surface),var(--tm-brand-primary-soft-strong),var(--tm-brand-secondary-soft))] p-[3px] [box-shadow:var(--tm-shadow-avatar)] ring-1 ring-white/90">
               <img src={avatar || ASSETS.AVATAR.TEACHER_DEFAULT} alt="" className="h-full w-full rounded-full bg-white object-cover" />
             </div>
-            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-icon)]" aria-hidden="true"><Camera className="h-4 w-4" strokeWidth={2.3} /></span>
+            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-icon)]" aria-hidden="true"><Camera className="h-4 w-4" strokeWidth={2.3} /></span>
           </button>
           <div className="min-w-0 flex-1 pr-8 pt-3">
             <button type="button" onClick={() => onOpen('profile')} className="flex min-h-11 max-w-full items-center text-left" aria-label="个人信息设置"><h2 className="truncate text-[22px] font-extrabold leading-tight tracking-tight">{teacher.name}</h2></button>

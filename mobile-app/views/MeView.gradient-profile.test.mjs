@@ -40,7 +40,7 @@ requireText(screenBackgroundSource, 'radial-gradient(ellipse 84% 50% at -8% 24%'
 requireText(screenBackgroundSource, 'linear-gradient(180deg, transparent 52%, var(--tm-me-gradient-tail-field) 100%)', '我的页面下半屏应延续当前辅助色的极浅续色，避免白卡落在纯白背景上。');
 requireText(source, 'flex min-h-[132px] items-center', '教师信息区应保留适度高度，并将内容垂直居中。');
 requireText(source, 'Camera', '教师头像右下角应使用相机图标。');
-requireText(source, 'border border-white bg-white text-[var(--tm-brand-primary)]', '我的页头像相机图标应使用白色实底和品牌红图标。');
+requireText(source, 'border border-white bg-white text-[var(--tm-brand-primary-strong)]', '我的页头像相机图标应使用白色实底和深金品牌图标。');
 requireText(source, "const settingsButtonClass = 'flex h-11 w-11 shrink-0 items-center justify-end text-[var(--tm-text-secondary)]';", '设置图标应在姓名行内占据独立触控区域，右侧与卡片对齐，并与教师姓名视觉居中。');
 requireText(source, 'aria-label="设置"', '我的页应保留设置入口的无障碍名称。');
 requireText(source, 'Settings className="h-[22px] w-[22px]"', '设置图标应在原 20px 基础上放大 10%。');
@@ -51,7 +51,7 @@ requireText(source, 'secondaryIconClass', '更多工具的图标容器与图标�
 requireText(source, 'variant="secondary"', '更多工具应使用 secondary 样式，和管理工具拉开层级。');
 requireText(source, 'h-[38px] w-[38px] items-center justify-center rounded-full', '更多工具图标容器应缩小到原尺寸约 80%。');
 requireText(source, 'h-[19px] w-[19px]', '更多工具图标线条应同步缩小到原尺寸约 80%。');
-requireText(source, "const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]';", '更多工具应统一使用无描边的浅红底和品牌红图标。');
+requireText(source, "const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]';", '更多工具应统一使用无描边的浅金底和深金品牌图标。');
 requireText(source, '<ToolGrid items={primaryTools} columns={4} />', '管理工具应显式保持每行 4 个入口。');
 requireText(source, '<ToolGrid items={moreTools} columns={4} variant="secondary" />', '更多工具应显式保持每行 4 个入口。');
 requireText(source, "title: '作业录入'", '作业录入入口应保留完整的无障碍名称。');
@@ -60,7 +60,7 @@ requireText(source, "labelLines: ['作业录入']", '更多工具中的作业入
 requireText(source, "gap-x-3 ${variant === 'secondary' ? 'gap-y-3' : 'gap-y-4'} mb-[var(--tm-space-1)]", '管理工具应使用 16px 原始行距，更多工具保持 12px，并统一增加 4px 底部留白。');
 requireText(source, "isSecondary ? 'min-h-[72px]' : 'min-h-[82px]'", '更多工具和管理工具入口应分别保留 72px 与 82px 稳定高度。');
 requireText(source, 'rounded-[var(--tm-radius-control-compact)] py-1 text-center', '工具入口应增加上下各 4px 的内部留白。');
-requireText(source, 'text-[12px] [font-weight:var(--tm-font-weight-minimum)] leading-[18px]', '管理工具和更多工具标签应统一使用公共最小字重令牌（450）。');
+requireText(source, 'text-[12px] font-medium leading-[18px]', '管理工具和更多工具标签应统一使用 500 标准基准字重。');
 requireText(source, '学生评价报表', '管理工具应包含学生评价报表。');
 requireText(source, "labelLines: ['学评报表']", '学生评价报表入口应使用四字单行文案。');
 requireText(source, "labelLines: ['班评报表']", '班级评价报表入口应使用四字单行文案。');

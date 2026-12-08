@@ -191,7 +191,7 @@ const StudentTeamCreateView: React.FC<StudentTeamCreateViewProps> = ({
                   <span className="block text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{selectedAvatar.label}</span>
                   <span className="mt-1 block text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">选择系统头像</span>
                 </span>
-                <span className="shrink-0 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">更换</span>
+                <span className="shrink-0 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">更换</span>
               </button>
             </fieldset>
 
@@ -269,7 +269,7 @@ const StudentTeamCreateView: React.FC<StudentTeamCreateViewProps> = ({
               {memberScope === 'other' && (
                 <div className="mt-[var(--tm-space-2)] flex items-center gap-[var(--tm-space-2)]" data-teacher-demo-context="student-team-other-search">
                   <MobileSearchInput value={exactName} onChange={event => { setExactName(event.target.value); setSubmittedExactName(''); setExactSearchResults([]); }} onKeyDown={event => { if (event.key === 'Enter') handleExactSearch(); }} placeholder="输入完整姓名" aria-label="输入其他班级学生完整姓名" className="min-w-0 flex-1" containerClassName="flex min-h-11 min-w-0 flex-1 items-center" density="compact" appearance="filled" fillTone="soft" />
-                  <button type="button" disabled={!exactName.trim()} onClick={handleExactSearch} className="min-h-11 shrink-0 px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] disabled:text-[var(--tm-text-disabled)]">查找</button>
+                  <button type="button" disabled={!exactName.trim()} onClick={handleExactSearch} className="min-h-11 shrink-0 px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] disabled:text-[var(--tm-text-disabled)]">查找</button>
                 </div>
               )}
             </div>
@@ -312,7 +312,7 @@ const StudentTeamCreateView: React.FC<StudentTeamCreateViewProps> = ({
                 {studentTeamAvatarOptions.filter(option => option.category === category).map(option => (
                   <button key={option.key} type="button" role="radio" aria-checked={avatarKey === option.key} aria-label={`选择${option.label}头像`} onClick={() => { setAvatarKey(option.key); setAvatarPickerOpen(false); }} className="relative flex min-h-20 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]">
                     <img src={option.src} alt={option.label} className="h-16 w-16 rounded-full object-cover" />
-                    {avatarKey === option.key && <span className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>}
+                    {avatarKey === option.key && <span className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>}
                   </button>
                 ))}
               </div>

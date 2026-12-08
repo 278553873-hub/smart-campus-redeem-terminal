@@ -5,6 +5,8 @@ interface StudentGenderBadgeProps {
   gender?: Student['gender'];
   decorative?: boolean;
   positionClassName?: string;
+  size?: number;
+  style?: React.CSSProperties;
 }
 
 export function getStudentGenderLabel(gender?: Student['gender']) {
@@ -17,6 +19,8 @@ export default function StudentGenderBadge({
   gender,
   decorative = false,
   positionClassName = 'bottom-0.5 right-0.5',
+  size,
+  style,
 }: StudentGenderBadgeProps) {
   const label = getStudentGenderLabel(gender);
   if (!label) return null;
@@ -25,17 +29,20 @@ export default function StudentGenderBadge({
   const backgroundClass = isMale
     ? '[background-image:var(--tm-student-card-gender-male-bg)]'
     : '[background-image:var(--tm-student-card-gender-female-bg)]';
+  const iconSize = size ? Math.max(10, Math.round(size * 0.68)) : undefined;
 
   return (
     <span
       aria-hidden={decorative || undefined}
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : label}
-      className={`pointer-events-none absolute ${positionClassName} grid h-3.5 w-3.5 place-items-center rounded-full ${backgroundClass}`}
+      className={`pointer-events-none absolute ${positionClassName} grid place-items-center rounded-full ${size ? '' : 'h-3.5 w-3.5'} ${backgroundClass}`}
+      style={size ? { width: size, height: size, ...style } : style}
     >
       <svg
         data-gender-icon={gender}
-        className="h-2.5 w-2.5 text-white"
+        className={`${iconSize ? '' : 'h-2.5 w-2.5'} text-white`}
+        style={iconSize ? { width: iconSize, height: iconSize } : undefined}
         viewBox="0 0 16 16"
         fill="none"
         stroke="currentColor"

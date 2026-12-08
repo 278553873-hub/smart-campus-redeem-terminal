@@ -7,18 +7,14 @@ const headteacher = fs.readFileSync('mobile-app/views/AiHeadteacherAssistantV2Vi
 const principal = fs.readFileSync('mobile-app/views/AiPrincipalAssistantView.tsx', 'utf8');
 const guidelines = fs.readFileSync('design-system/teacher-mobile/TEACHER_MOBILE_UI_GUIDELINES.md', 'utf8');
 
-assert.match(tokens, /export const teacherAssistantRoleSemantic = \{/);
-assert.match(tokens, /headteacher: \{/);
-assert.match(tokens, /primary: '#1F9E84'/);
-assert.match(tokens, /strong: '#126B5B'/);
-assert.match(tokens, /soft: '#EFFAF7'/);
-assert.match(tokens, /border: '#B7E7DB'/);
-assert.match(tokens, /highlight: '#86E0CC'/);
-assert.match(tokens, /principal: \{/);
-assert.match(tokens, /accent: teacherBrandPalette\.gold\[500\]/);
-assert.match(tokens, /highlight: teacherBrandPalette\.gold\[300\]/);
-assert.match(tokens, /'--tm-role-principal-highlight': teacherAssistantRoleSemantic\.principal\.highlight/);
-assert.match(tokens, /student: \{\s+primary: teacherBrandPalette\.jade\[500\]/);
+assert.match(tokens, /'--tm-role-headteacher-primary': '#1F9E84'/);
+assert.match(tokens, /'--tm-role-headteacher-strong': '#126B5B'/);
+assert.match(tokens, /'--tm-role-headteacher-soft': '#EFFAF7'/);
+assert.match(tokens, /'--tm-role-headteacher-border': '#B7E7DB'/);
+assert.match(tokens, /'--tm-role-headteacher-highlight': '#86E0CC'/);
+assert.match(tokens, /'--tm-role-principal-primary': sunlitGold\[600\]/);
+assert.match(tokens, /'--tm-role-principal-highlight': sunlitGold\[300\]/);
+assert.match(tokens, /'--tm-audience-student-primary': sunlitTeal\[600\]/);
 assert.doesNotMatch(tokens, /teacherAiAssistantVisual|--tm-ai-assistant-/);
 
 const assistantCssStart = css.indexOf('@keyframes ai-assistant-shine');
@@ -43,7 +39,7 @@ assert.match(headteacher, /ai-assistant-theme-headteacher/);
 assert.match(principal, /ai-assistant-theme-principal relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent/);
 assert.match(css, /\.principal-agent-gradient-page/);
 
-assert.match(guidelines, /班主任助理使用鲜活翡翠青角色 Token/);
-assert.match(guidelines, /校长助理使用品牌红与奖励金角色 Token/);
+assert.match(guidelines, /青岚玉翠（`teal`）/);
+assert.match(guidelines, /晨光晴金/);
 
 console.log('AI assistant intro special color assertions passed');

@@ -3,7 +3,6 @@ import { Check, Trash2 } from 'lucide-react';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { mobileSheetActionClass } from '../ui/mobileSheetActionStyles';
-import { classDetailYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import {
   clonePortraitContent,
   COMPANION_FRAME_PREFIX,
@@ -545,7 +544,6 @@ const InitialPortraitEditorSheet: React.FC<InitialPortraitEditorSheetProps> = ({
   };
 
   const sheetTitle = getEditorTitle(target);
-  const sunlitSheetTheme = classDetailYellowSheetVariables as React.CSSProperties;
 
   return (
     <MobileBottomSheet
@@ -556,7 +554,6 @@ const InitialPortraitEditorSheet: React.FC<InitialPortraitEditorSheetProps> = ({
       footerDivider={false}
       contentInset="none"
       sheetClassName="tm-gold-sheet tm-portrait-editor-sheet"
-      themeVariables={sunlitSheetTheme}
       header={<MobileSunlitSheetHeader title={sheetTitle} onClose={onClose} />}
       footer={(
         <div className="grid grid-cols-2 gap-[var(--tm-layout-card-gap)]">

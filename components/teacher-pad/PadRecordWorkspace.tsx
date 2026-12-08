@@ -5,7 +5,7 @@ import TeacherRecordInputBar from '../../mobile-app/components/TeacherRecordInpu
 import MobilePhotoCapture from '../../mobile-app/components/ui/MobilePhotoCapture';
 import { useHoldToTalk } from '../../mobile-app/hooks/useHoldToTalk';
 import { useTeacherRecordPhotos } from '../../mobile-app/hooks/useTeacherRecordPhotos';
-import { recordHomeYellowVariables } from '../../mobile-app/styles/teacherMobileYellowTheme';
+import { recordHomePageVariables, teacherBrandCssVariables } from '../../mobile-app/styles/teacherMobileTokens';
 import { MOCK_CLASSES } from '../../mobile-app/constants';
 import type { TeacherSpaceOption } from '../../mobile-app/domain/teacherSpaceAccess';
 
@@ -76,7 +76,7 @@ export default function PadRecordWorkspace({
                 onCloseKeyboard={() => setShowKeyboard(false)}
                 onCameraClick={() => { voice.cancel(); photoDraft.setCameraOpen(true); }}
                 onKeyboardClick={() => setShowKeyboard(true)}
-                themeStyle={recordHomeYellowVariables as React.CSSProperties} />
+                themeStyle={{ ...teacherBrandCssVariables, ...recordHomePageVariables } as React.CSSProperties} />
         </div>
         </div>
         {photoDraft.cameraOpen && overlayRoot && createPortal(

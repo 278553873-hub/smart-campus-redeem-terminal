@@ -145,7 +145,7 @@ export default function TeacherDemoAccountSwitch({ children, className, onSwitch
                         type="submit"
                         form={`${phoneId}-form`}
                         disabled={submitting || phone.length !== PHONE_LENGTH || (needsCode && !code)}
-                        className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-text-inverse)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]`}
+                        className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]`}
                     >
                         {submitting ? '正在校验…' : needsCode ? '验证并登录' : '切换并登录'}
                     </button>

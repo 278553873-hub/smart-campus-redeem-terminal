@@ -28,7 +28,7 @@ const statusTone: Record<HomeworkStatus, { soft: string; selected: string }> = {
   },
   pending_pass: {
     soft: 'border border-[var(--tm-brand-primary)]/20 bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]',
-    selected: 'border-0 bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]',
+    selected: 'border-0 bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]',
   },
   missing: {
     soft: 'border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]',

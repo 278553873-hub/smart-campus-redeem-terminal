@@ -43,7 +43,7 @@ export default function RecordView({ records, indicators, teacherNames, actorId,
           {record.inputType === 'image' ? <button type="button" aria-label="查看原始图片" className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tm-brand-primary)]" onClick={() => onOpen(record)}><RecordInputContent record={record} reserveActions={hasActions} /></button> : <RecordInputContent record={record} reserveActions={hasActions} />}
           <RecordRecognitionCards record={record} indicator={indicator} teacherName={teacherNames[record.teacherId]} actorId={actorId} onEdit={onEdit ? field => onEdit(record, field) : undefined} />
           {record.note && <p className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-[1.55] text-[var(--tm-status-negative-strong)]">未通过原因：{record.note}</p>}
-          {(reviewable || editable) && <button type="button" onClick={() => onOpen(record)} className="mt-3 flex min-h-[var(--tm-size-touch)] w-full items-center justify-end text-[13px] font-semibold text-[var(--tm-brand-primary)]">{reviewable ? '审核' : '修改重提'}</button>}
+          {(reviewable || editable) && <button type="button" onClick={() => onOpen(record)} className="mt-3 flex min-h-[var(--tm-size-touch)] w-full items-center justify-end text-[13px] font-semibold text-[var(--tm-brand-primary-strong)]">{reviewable ? '审核' : '修改重提'}</button>}
         </div>
       </MobileCard>;
     })}

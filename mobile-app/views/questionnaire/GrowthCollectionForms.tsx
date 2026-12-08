@@ -134,7 +134,7 @@ export const SemesterGoalCollectionForm: React.FC<SemesterGoalCollectionFormProp
           </h2>
           <div className="mt-4 space-y-4">
             <label>
-              <span className={labelClass}>校训维度{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary)]">*</span>}</span>
+              <span className={labelClass}>校训维度{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary-strong)]">*</span>}</span>
               <select
                 disabled={!editable}
                 value={answerText(answers[dimensionId])}
@@ -146,15 +146,15 @@ export const SemesterGoalCollectionForm: React.FC<SemesterGoalCollectionFormProp
               </select>
             </label>
             <label>
-              <span className={labelClass}>因为{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary)]">*</span>}</span>
+              <span className={labelClass}>因为{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary-strong)]">*</span>}</span>
               <textarea disabled={!editable} value={answerText(answers[reasonId])} onChange={event => onAnswerChange(reasonId, event.target.value)} className={`${inputClass} min-h-[76px] resize-none py-3 leading-6`} placeholder="写下原因" />
             </label>
             <label>
-              <span className={labelClass}>我想要{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary)]">*</span>}</span>
+              <span className={labelClass}>我想要{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary-strong)]">*</span>}</span>
               <textarea disabled={!editable} value={answerText(answers[actionId])} onChange={event => onAnswerChange(actionId, event.target.value)} className={`${inputClass} min-h-[76px] resize-none py-3 leading-6`} placeholder="写下可以做到的具体行动" />
             </label>
             <div>
-              <span className={labelClass}>我的自评{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary)]">*</span>}</span>
+              <span className={labelClass}>我的自评{index < 2 && <span className="ml-0.5 text-[var(--tm-brand-primary-strong)]">*</span>}</span>
               <div className="grid grid-cols-3 gap-2">
                 {selfAssessments.map(option => {
                   const selected = answerText(answers[assessmentId]) === option;
@@ -193,7 +193,7 @@ export const SemesterGoalCollectionForm: React.FC<SemesterGoalCollectionFormProp
 
     <section className={surfaceClass}>
       <label>
-        <span className={labelClass}>我们的约定<span className="ml-0.5 text-[var(--tm-brand-primary)]">*</span></span>
+        <span className={labelClass}>我们的约定<span className="ml-0.5 text-[var(--tm-brand-primary-strong)]">*</span></span>
         <textarea disabled={!editable} value={answerText(answers[GOAL_FIELD_IDS.agreement])} onChange={event => onAnswerChange(GOAL_FIELD_IDS.agreement, event.target.value)} className={`${inputClass} min-h-[92px] resize-none py-3 leading-6`} placeholder="写下共同约定" />
       </label>
     </section>

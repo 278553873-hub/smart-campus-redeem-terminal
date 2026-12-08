@@ -2,8 +2,12 @@ import { questionnaireThemeOptions } from '../../shared/questionnaireThemeTokens
 import {
   teacherBrandPalette,
   teacherBrandSemantic,
+  teacherMobileSunlitGoldPalette,
   teacherReportChartPalette,
 } from './teacherMobileTokens';
+
+const legacyPreviewCoral = teacherMobileSunlitGoldPalette.negative.fill;
+const legacyPreviewCoralSoft = teacherMobileSunlitGoldPalette.negative.soft;
 
 const questionnaireThemeSwatch = (id: 'growth-green' | 'learning-blue') => (
   questionnaireThemeOptions.find(option => option.id === id)?.swatch ?? teacherBrandSemantic.primary
@@ -12,17 +16,17 @@ const questionnaireThemeSwatch = (id: 'growth-green' | 'learning-blue') => (
 const learningBlue = questionnaireThemeSwatch('learning-blue');
 
 const teacherGradientSchemes = [
-  { id: 'scheme-1', label: '方案一 · 青蓝平衡', toneA: learningBlue, toneB: teacherBrandPalette.jade[500], toneC: teacherBrandPalette.red[500], baseTop: teacherReportChartPalette.sky.soft },
-  { id: 'scheme-2', label: '方案二 · 蓝金晨光', toneA: teacherReportChartPalette.sky.fill, toneB: teacherBrandPalette.gold[500], toneC: teacherBrandPalette.red[500], baseTop: teacherBrandPalette.gold[50] },
-  { id: 'scheme-3', label: '方案三 · 翡翠成长', toneA: teacherBrandPalette.jade[500], toneB: teacherBrandPalette.green[500], toneC: teacherBrandPalette.red[500], baseTop: teacherBrandPalette.jade[50] },
-  { id: 'scheme-4', label: '方案四 · 金青清风', toneA: teacherBrandPalette.gold[500], toneB: teacherReportChartPalette.cyan.fill, toneC: teacherBrandPalette.red[500], baseTop: teacherBrandPalette.gold[50] },
-  { id: 'scheme-5', label: '方案五 · 蓝绿清晨', toneA: teacherReportChartPalette.sky.fill, toneB: teacherBrandPalette.green[500], toneC: teacherBrandPalette.red[500], baseTop: teacherBrandPalette.green[50] },
-  { id: 'scheme-6', label: '方案六 · 红青平衡', toneA: teacherBrandPalette.red[500], toneB: teacherReportChartPalette.cyan.fill, toneC: teacherBrandPalette.gold[500], baseTop: teacherBrandPalette.red[50] },
-  { id: 'scheme-7', label: '方案七 · 红金暖阳', toneA: teacherBrandPalette.red[500], toneB: teacherBrandPalette.gold[500], toneC: teacherBrandPalette.orange[500], baseTop: teacherBrandPalette.red[50] },
-  { id: 'scheme-8', label: '方案八 · 红蓝清晖', toneA: teacherBrandPalette.red[500], toneB: teacherReportChartPalette.sky.fill, toneC: teacherBrandPalette.jade[500], baseTop: teacherBrandPalette.red[50] },
-  { id: 'scheme-9', label: '方案九 · 红绿朝气', toneA: teacherBrandPalette.red[500], toneB: teacherBrandPalette.green[500], toneC: teacherReportChartPalette.coral.fill, baseTop: teacherReportChartPalette.coral.soft },
-  { id: 'scheme-10', label: '方案十 · 橙绿活力', toneA: teacherBrandPalette.orange[500], toneB: teacherBrandPalette.green[500], toneC: teacherBrandPalette.red[500], baseTop: teacherBrandPalette.orange[50] },
-  { id: 'scheme-11', label: '方案十一 · 红蓝清透', toneA: teacherBrandPalette.red[500], toneB: teacherReportChartPalette.sky.fill, toneC: teacherBrandPalette.red[500], baseTop: teacherBrandSemantic.surface, cleanDiffuse: true },
+  { id: 'scheme-1', label: '方案一 · 青蓝平衡', toneA: learningBlue, toneB: teacherBrandPalette.jade[500], toneC: legacyPreviewCoral, baseTop: teacherReportChartPalette.sky.soft },
+  { id: 'scheme-2', label: '方案二 · 蓝金晨光', toneA: teacherReportChartPalette.sky.fill, toneB: teacherBrandPalette.gold[400], toneC: teacherBrandPalette.gold[300], baseTop: teacherBrandPalette.gold[50] },
+  { id: 'scheme-3', label: '方案三 · 翡翠成长', toneA: teacherBrandPalette.jade[500], toneB: teacherBrandPalette.green[500], toneC: legacyPreviewCoral, baseTop: teacherBrandPalette.jade[50] },
+  { id: 'scheme-4', label: '方案四 · 金青清风', toneA: teacherBrandPalette.gold[400], toneB: teacherReportChartPalette.cyan.fill, toneC: teacherBrandPalette.gold[300], baseTop: teacherBrandPalette.gold[50] },
+  { id: 'scheme-5', label: '方案五 · 蓝绿清晨', toneA: teacherReportChartPalette.sky.fill, toneB: teacherBrandPalette.green[500], toneC: legacyPreviewCoral, baseTop: teacherBrandPalette.green[50] },
+  { id: 'scheme-6', label: '方案六 · 晨光青蓝', toneA: teacherBrandPalette.gold[400], toneB: teacherReportChartPalette.cyan.fill, toneC: teacherBrandPalette.gold[500], baseTop: teacherBrandPalette.gold[50] },
+  { id: 'scheme-7', label: '方案七 · 暖杏晴金', toneA: teacherBrandPalette.orange[400], toneB: teacherBrandPalette.gold[400], toneC: teacherBrandPalette.orange[500], baseTop: teacherBrandPalette.gold[50] },
+  { id: 'scheme-8', label: '方案八 · 珊蓝清晖', toneA: legacyPreviewCoral, toneB: teacherReportChartPalette.sky.fill, toneC: teacherBrandPalette.jade[500], baseTop: legacyPreviewCoralSoft },
+  { id: 'scheme-9', label: '方案九 · 朝气暖光', toneA: legacyPreviewCoral, toneB: teacherBrandPalette.green[500], toneC: teacherReportChartPalette.coral.fill, baseTop: teacherReportChartPalette.coral.soft },
+  { id: 'scheme-10', label: '方案十 · 橙绿活力', toneA: teacherBrandPalette.orange[500], toneB: teacherBrandPalette.green[500], toneC: legacyPreviewCoral, baseTop: teacherBrandPalette.orange[50] },
+  { id: 'scheme-11', label: '方案十一 · 金蓝清透', toneA: teacherBrandPalette.gold[400], toneB: teacherReportChartPalette.sky.fill, toneC: teacherBrandPalette.gold[300], baseTop: teacherBrandSemantic.surface, cleanDiffuse: true },
   { id: 'scheme-exclusive', label: '小班化专属', toneA: teacherBrandSemantic.surface, toneB: teacherBrandSemantic.surface, toneC: teacherBrandSemantic.surface, baseTop: teacherBrandSemantic.surface, imageUrl: '/assets/teacher-style-exclusive.png' },
 ] as const;
 

@@ -144,7 +144,7 @@ const ParentEvaluationVisibilitySettings: React.FC<ParentEvaluationVisibilitySet
           role="status"
           className="mb-[var(--tm-layout-card-gap)] flex items-start gap-[var(--tm-space-2)] rounded-[var(--tm-radius-card-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]"
         >
-          <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" aria-hidden="true" />
+          <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />
           <div className="leading-snug">
             {readOnlyNotice || '学校已开启全校统一管控，当前展示规则由学校统一设置，班主任仅可查看效果。'}
           </div>

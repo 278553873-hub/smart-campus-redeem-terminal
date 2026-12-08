@@ -2,8 +2,6 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
     Camera,
     Check,
-    Copy,
-    Flag,
     ImagePlus,
     Minus,
     Plus,
@@ -18,7 +16,7 @@ import EvaluationIndicatorCascadePicker from '../evaluation/EvaluationIndicatorC
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { mobileSheetActionClass } from '../ui/mobileSheetActionStyles';
-import { recordHomeYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
+import { recordHomePageVariables } from '../../styles/teacherMobileTokens';
 import {
     formatIndicatorPath,
     formatScoreValue,
@@ -37,12 +35,12 @@ import {
 } from '../../domain/teacherRecordLogModel';
 import RecordIndicatorPath from './RecordIndicatorPath';
 
-const sunlitSheetTheme = recordHomeYellowSheetVariables as React.CSSProperties;
+const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 const MAX_EVENT_PHOTOS = 6;
 const SCORE_PRESETS = [-5, -3, -2, -1, 1, 2, 3, 5] as const;
 
 /* ============================================================================
- * 1. 父级「评价操作」抽屉（5 项能力完整保留，中性图标 + 危险红删除）
+ * 1. 父级「原始录入操作」抽屉（严格收敛为 3 项：修改文案并重新分析 / 直接重新分析 / 删除本次录入）
  * ========================================================================== */
 
 interface RecordParentActionSheetProps {
@@ -51,8 +49,6 @@ interface RecordParentActionSheetProps {
     onClose: () => void;
     onEditRawAndReanalyze: (log: TeacherRecordLog) => void;
     onReanalyze: (log: TeacherRecordLog) => void;
-    onCopyContent: (log: TeacherRecordLog) => void;
-    onReport: (log: TeacherRecordLog) => void;
     onDeleteSubmission: (log: TeacherRecordLog) => void;
 }
 
@@ -62,8 +58,6 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
     onClose,
     onEditRawAndReanalyze,
     onReanalyze,
-    onCopyContent,
-    onReport,
     onDeleteSubmission,
 }) => {
     const canAnalyze = Boolean(log && log.type !== 'file');
@@ -73,14 +67,14 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
                 ? [
                     {
                         id: 'edit-reanalyze',
-                        label: '编辑内容并重新分析',
+                        label: '修改文案并重新分析',
                         icon: SquarePen,
                         danger: false,
                         onSelect: () => onEditRawAndReanalyze(log),
                     },
                     {
                         id: 'reanalyze',
-                        label: '重新分析本次评价',
+                        label: '直接重新分析',
                         icon: RefreshCw,
                         danger: false,
                         onSelect: () => onReanalyze(log),
@@ -88,22 +82,8 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
                 ]
                 : []),
             {
-                id: 'copy',
-                label: '复制评价内容',
-                icon: Copy,
-                danger: false,
-                onSelect: () => onCopyContent(log),
-            },
-            {
-                id: 'report',
-                label: '举报',
-                icon: Flag,
-                danger: false,
-                onSelect: () => onReport(log),
-            },
-            {
                 id: 'delete',
-                label: '删除本次评价',
+                label: '删除本次录入',
                 icon: Trash2,
                 danger: true,
                 onSelect: () => onDeleteSubmission(log),
@@ -114,18 +94,18 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
     return (
         <MobileBottomSheet
             open={Boolean(log)}
-            title="评价操作"
+            title="原始录入操作"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="评价操作"
+                    title="原始录入操作"
                     subtitle={
                         eventCount > 1
-                            ? `对本次评价提交及拆分的 ${eventCount} 个事件执行操作`
-                            : '对本次评价提交执行的操作'
+                            ? `针对整段原始录入执行操作（共包含 ${eventCount} 个拆分事件）`
+                            : '仅针对原始录入重新识别或整条删除'
                     }
                     onClose={onClose}
                 />
@@ -175,7 +155,7 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
 };
 
 /* ============================================================================
- * 2. 「编辑内容并重新分析」抽屉
+ * 2. 父级「修改文案并重新分析」抽屉
  * ========================================================================== */
 
 interface RecordRawContentEditSheetProps {
@@ -201,15 +181,15 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
     return (
         <MobileBottomSheet
             open={Boolean(log)}
-            title="编辑评价内容"
+            title="修改文案并重新分析"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="编辑内容并重新分析"
-                    subtitle="修改原文后将重新识别对象、事件与分值"
+                    title="修改文案并重新分析"
+                    subtitle="修改原始录入后将重新拆分事件并识别对象、评语与指标分值"
                     onClose={onClose}
                 />
             )}
@@ -239,7 +219,7 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
                     htmlFor={textareaId}
                     className="mb-2 block text-[length:var(--tm-font-size-form-group-label)] font-semibold text-[var(--tm-text-primary)]"
                 >
-                    原始记录内容
+                    原始录入文案
                 </label>
                 <textarea
                     id={textareaId}
@@ -247,10 +227,10 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
                     value={draft}
                     onChange={event => setDraft(event.target.value)}
                     placeholder="请输入评价描述，例如：赵小美积极帮助同学，值得表扬"
-                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-record-raw-bg)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)]"
+                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
                 />
                 <p className="mt-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                    支持一句同时描述多名学生或多种表现，AI 会自动拆分为独立事件。
+                    支持一段话同时描述多名学生或多种表现，AI 会自动纠偏并拆分为独立事件。
                 </p>
             </div>
         </MobileBottomSheet>
@@ -258,46 +238,47 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
 };
 
 /* ============================================================================
- * 3. 「举报」轻量反馈抽屉
+ * 3. 子事件「修改事件描述并重分析」抽屉（编辑 AI 纠偏拆分后的本事件描述，仅重跑该事件）
  * ========================================================================== */
 
-const REPORT_REASONS = [
-    'AI 识别对象或事件有误',
-    '匹配指标或加扣分不合理',
-    'AI 评语表述不当',
-    '其他内容异常',
-] as const;
-
-interface RecordReportSheetProps {
-    log: TeacherRecordLog | null;
+interface RecordEventDescriptionEditSheetProps {
+    open: boolean;
+    event: TeacherRecordEvent | null;
+    fallbackContent?: string;
     onClose: () => void;
-    onSubmit: (log: TeacherRecordLog, reason: string, note: string) => void;
+    onConfirm: (nextDescription: string) => void;
 }
 
-export const RecordReportSheet: React.FC<RecordReportSheetProps> = ({ log, onClose, onSubmit }) => {
-    const [selectedReason, setSelectedReason] = useState<string>(REPORT_REASONS[0]);
-    const [note, setNote] = useState('');
-    const noteId = useId();
+export const RecordEventDescriptionEditSheet: React.FC<RecordEventDescriptionEditSheetProps> = ({
+    open,
+    event,
+    fallbackContent = '',
+    onClose,
+    onConfirm,
+}) => {
+    const [draft, setDraft] = useState('');
+    const textareaId = useId();
 
     useEffect(() => {
-        if (log) {
-            setSelectedReason(REPORT_REASONS[0]);
-            setNote('');
+        if (open && event) {
+            setDraft(event.eventDescription || fallbackContent || event.aiSummary);
         }
-    }, [log]);
+    }, [open, event, fallbackContent]);
+
+    const trimmed = draft.trim();
 
     return (
         <MobileBottomSheet
-            open={Boolean(log)}
-            title="举报异常内容"
+            open={open && Boolean(event)}
+            title="修改事件描述"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="举报异常内容"
-                    subtitle="你的反馈将用于持续优化 AI 识别准确性"
+                    title="修改事件描述"
+                    subtitle="当前为 AI 纠偏并拆分出的单事件描述，保存后仅重新分析本事件"
                     onClose={onClose}
                 />
             )}
@@ -312,61 +293,34 @@ export const RecordReportSheet: React.FC<RecordReportSheetProps> = ({ log, onClo
                     </button>
                     <button
                         type="button"
-                        disabled={!log}
-                        onClick={() => log && onSubmit(log, selectedReason, note.trim())}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                        disabled={!trimmed}
+                        onClick={() => trimmed && onConfirm(trimmed)}
+                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        提交反馈
+                        保存并重分析
                     </button>
                 </div>
             )}
             onClose={onClose}
         >
-            <div className="tm-gold-sheet-body space-y-3 pb-2">
-                <div role="radiogroup" aria-label="举报原因" className="space-y-2">
-                    {REPORT_REASONS.map(reason => {
-                        const checked = selectedReason === reason;
-                        return (
-                            <button
-                                key={reason}
-                                type="button"
-                                role="radio"
-                                aria-checked={checked}
-                                onClick={() => setSelectedReason(reason)}
-                                className={`flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] border px-3.5 py-2.5 text-left text-[length:var(--tm-font-size-body)] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                    checked
-                                        ? 'border-[var(--tm-gold-sheet-option-active-border,#F2B807)] bg-[var(--tm-gold-sheet-option-active-bg,#FFFDF2)] text-[var(--tm-text-primary)]'
-                                        : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)]'
-                                }`}
-                            >
-                                <span>{reason}</span>
-                                <span
-                                    aria-hidden="true"
-                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                                        checked
-                                            ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
-                                            : 'border border-[var(--tm-border-control)] bg-white'
-                                    }`}
-                                >
-                                    {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-                <div>
-                    <label htmlFor={noteId} className="mb-1.5 block text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                        补充说明（选填）
-                    </label>
-                    <textarea
-                        id={noteId}
-                        rows={2}
-                        value={note}
-                        onChange={event => setNote(event.target.value)}
-                        placeholder="可补充具体问题，方便进一步排查"
-                        className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-record-raw-bg)] px-3 py-2 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)]"
-                    />
-                </div>
+            <div className="tm-gold-sheet-body pb-2">
+                <label
+                    htmlFor={textareaId}
+                    className="mb-2 block text-[length:var(--tm-font-size-form-group-label)] font-semibold text-[var(--tm-text-primary)]"
+                >
+                    本事件描述
+                </label>
+                <textarea
+                    id={textareaId}
+                    rows={4}
+                    value={draft}
+                    onChange={e => setDraft(e.target.value)}
+                    placeholder="请输入该子事件的事实描述，例如：张子轩在科学课独立改良电路并向同学演示"
+                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
+                />
+                <p className="mt-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
+                    修改后将单独重新识别本事件的对象、AI 评语与多维指标分值，不影响同次录入的其他事件。
+                </p>
             </div>
         </MobileBottomSheet>
     );
@@ -702,12 +656,17 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
     };
 
     const handleAddIndicator = () => {
-        const defaultPath = indicatorTreePaths[0];
+        const usedLevelOnes = new Set(draftScores.map(item => normalizeIndicatorParts(item.label)[0]));
+        const distinctLevelPath = indicatorTreePaths.find(path => !usedLevelOnes.has(path[0]));
+        const existingLabels = new Set(draftScores.map(item => formatIndicatorPath(normalizeIndicatorParts(item.label))));
+        const unusedPath = indicatorTreePaths.find(path => !existingLabels.has(formatIndicatorPath(path)));
+        const defaultPath = distinctLevelPath ?? unusedPath ?? indicatorTreePaths[0];
         if (!defaultPath) return;
+        const referenceSign = draftScores[0]?.value !== undefined && draftScores[0].value < 0 ? -1 : 1;
         const newItem: RecordScoreItem = {
             id: `score_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             label: formatIndicatorPath(defaultPath),
-            value: 1,
+            value: referenceSign,
         };
         setDraftScores(prev => {
             const next = [...prev, newItem];
@@ -866,6 +825,15 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
                         </div>
                     );
                 })}
+
+                <button
+                    type="button"
+                    onClick={handleAddIndicator}
+                    className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-card-compact)] border border-dashed border-[var(--tm-border-control)] bg-white py-2.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>添加另一条评价指标</span>
+                </button>
             </div>
         </MobileBottomSheet>
     );
@@ -940,7 +908,7 @@ export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
                     value={draft}
                     onChange={e => setDraft(e.target.value)}
                     placeholder="请输入评价评语"
-                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-record-raw-bg)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)]"
+                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
                 />
                 <p className="mt-2 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
                     {editedByTeacher ? '内容由AI生成，已由教师修改' : '内容由AI生成，保存修改后将标注“已由教师修改”'}
@@ -1175,7 +1143,7 @@ export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
 };
 
 /* ============================================================================
- * 8. 单条拆分事件「事件操作 ⋮」轻量抽屉（补充图片证明 / 删除该事件）
+ * 8. 单条拆分事件「子事件操作 ⋮」抽屉（修改事件描述并重分析 / 单独重分析 / 补充图片 / 删除本事件）
  * ========================================================================== */
 
 interface RecordEventActionSheetProps {
@@ -1183,6 +1151,8 @@ interface RecordEventActionSheetProps {
     event: TeacherRecordEvent | null;
     isOnlyEvent: boolean;
     onClose: () => void;
+    onEditDescriptionAndReanalyze: () => void;
+    onReanalyzeEvent: () => void;
     onEditPhotos: () => void;
     onDeleteEvent: () => void;
 }
@@ -1192,22 +1162,55 @@ export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
     event,
     isOnlyEvent,
     onClose,
+    onEditDescriptionAndReanalyze,
+    onReanalyzeEvent,
     onEditPhotos,
     onDeleteEvent,
 }) => {
     const photoCount = event?.photos?.length ?? 0;
+    const actions = [
+        {
+            id: 'edit-desc-reanalyze',
+            label: '修改事件描述并重分析',
+            icon: SquarePen,
+            danger: false,
+            onSelect: onEditDescriptionAndReanalyze,
+        },
+        {
+            id: 'reanalyze-event',
+            label: '单独重新分析本事件',
+            icon: RefreshCw,
+            danger: false,
+            onSelect: onReanalyzeEvent,
+        },
+        {
+            id: 'photos',
+            label: photoCount > 0 ? `管理事件图片（已传 ${photoCount} 张）` : '补充事件图片',
+            icon: Camera,
+            danger: false,
+            onSelect: onEditPhotos,
+        },
+        {
+            id: 'delete-event',
+            label: isOnlyEvent ? '删除本事件（同步删除本次录入）' : '删除本事件',
+            icon: Trash2,
+            danger: true,
+            onSelect: onDeleteEvent,
+        },
+    ];
+
     return (
         <MobileBottomSheet
             open={open && Boolean(event)}
-            title="事件操作"
+            title="子事件操作"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="事件操作"
-                    subtitle="直接点击卡片内的评语、时间、对象或分值即可单独修改"
+                    title="子事件操作"
+                    subtitle="也可直接点击卡片内的评语、时间、对象或详细分数单独修改"
                     onClose={onClose}
                 />
             )}
@@ -1215,43 +1218,40 @@ export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
         >
             <div className="tm-gold-sheet-body pb-4">
                 <div className="divide-y divide-[var(--tm-border-subtle)]">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onClose();
-                            onEditPhotos();
-                        }}
-                        className="flex min-h-[54px] w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                        <span
-                            aria-hidden="true"
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-action-icon-neutral)]"
-                        >
-                            <Camera className="h-[18px] w-[18px]" strokeWidth={2} />
-                        </span>
-                        <span className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">
-                            {photoCount > 0 ? `管理图片证明（已传 ${photoCount} 张）` : '补充图片证明'}
-                        </span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            onClose();
-                            onDeleteEvent();
-                        }}
-                        className="flex min-h-[54px] w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                        <span
-                            aria-hidden="true"
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--tm-status-negative-soft)] text-[var(--tm-action-icon-danger)]"
-                        >
-                            <Trash2 className="h-[18px] w-[18px]" strokeWidth={2} />
-                        </span>
-                        <span className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-status-negative)]">
-                            {isOnlyEvent ? '删除这条评价记录' : '删除该拆分事件'}
-                        </span>
-                    </button>
+                    {actions.map(action => {
+                        const Icon = action.icon;
+                        return (
+                            <button
+                                key={action.id}
+                                type="button"
+                                onClick={() => {
+                                    onClose();
+                                    action.onSelect();
+                                }}
+                                className="flex min-h-[54px] w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+                                        action.danger
+                                            ? 'bg-[var(--tm-status-negative-soft)] text-[var(--tm-action-icon-danger)]'
+                                            : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-action-icon-neutral)]'
+                                    }`}
+                                >
+                                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+                                </span>
+                                <span
+                                    className={`text-[length:var(--tm-font-size-card-title)] font-semibold ${
+                                        action.danger
+                                            ? 'text-[var(--tm-status-negative)]'
+                                            : 'text-[var(--tm-text-primary)]'
+                                    }`}
+                                >
+                                    {action.label}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
         </MobileBottomSheet>

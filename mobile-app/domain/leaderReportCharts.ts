@@ -1,4 +1,4 @@
-import { leaderReportSunlitChartPalette } from '../styles/teacherMobileYellowTheme';
+import { leaderReportSunlitChartPalette } from '../styles/teacherMobileTokens';
 
 export const MAX_DONUT_COLORED_SLICES = 8;
 export const MAX_DONUT_DIRECT_SLICES = 8;

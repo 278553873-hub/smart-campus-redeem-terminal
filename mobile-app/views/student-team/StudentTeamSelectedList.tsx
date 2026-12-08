@@ -33,8 +33,8 @@ const StudentTeamSelectedList: React.FC<StudentTeamSelectedListProps> = ({ selec
         aria-label="查看已选学生"
         className={'flex w-full items-center justify-between gap-[var(--tm-space-2)] text-left ' + className}
       >
-        <span className="text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">已选 {selectedIds.size} 人</span>
-        <ChevronRight className="h-4 w-4 text-[var(--tm-brand-primary)]" />
+        <span className="text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">已选 {selectedIds.size} 人</span>
+        <ChevronRight className="h-4 w-4 text-[var(--tm-brand-primary-strong)]" />
       </button>
 
       <MobileBottomSheet open={open} title="已选名单" onClose={() => setOpen(false)}>

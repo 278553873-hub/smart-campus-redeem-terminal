@@ -44,7 +44,7 @@ const categoryOptionsByFilter: Record<FlowFilter, FlowCategory[]> = {
 };
 
 const getFlowIcon = (category: FlowCategory, type: FlowFilter) => {
-  const toneClass = type === 'income' ? 'text-[var(--tm-brand-reward)]' : 'text-[var(--tm-brand-primary)]';
+  const toneClass = type === 'income' ? 'text-[var(--tm-brand-reward)]' : 'text-[var(--tm-brand-primary-strong)]';
   switch (category) {
     case 'vending_exchange':
     case 'class_exchange':

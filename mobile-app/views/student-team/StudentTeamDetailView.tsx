@@ -3,6 +3,9 @@ import { Eye } from 'lucide-react';
 import type { SchoolStudentTeam, Student, StudentCardDisplaySettings, StudentTeamLabel } from '../../types';
 import { BackIcon, FemaleIcon, MaleIcon, MenuIcon, SearchIcon } from '../../components/Icons';
 import StudentRosterCard from '../../components/student/StudentRosterCard';
+import StudentRosterLoadingCards from '../../components/student/StudentRosterLoadingCards';
+import MobileSkeletonList, { skeletonBlock } from '../../components/ui/MobileSkeletonList';
+import { useStudentListFirstLoad } from '../../hooks/useStudentListFirstLoad';
 import MobileBottomSheet from '../../components/ui/MobileBottomSheet';
 import MobileEmptyState from '../../components/ui/MobileEmptyState';
 import MobileSearchInput from '../../components/ui/MobileSearchInput';
@@ -13,11 +16,18 @@ import CardEvaluationDisplaySettings from '../../components/student-performance/
 import { ASSETS } from '../../assets/images';
 import { createDemoStudentPerformanceSummary, type StudentPerformanceSummary } from '../../domain/studentPerformance';
 import { getStudentCardDisplaySettings, getVisibleStudentCardDisplaySettings } from '../../domain/studentCardDisplay';
-import { classDetailYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 
 interface StudentTeamDetailViewProps {
+  schoolId?: string;
+  currentTeacherId?: string;
   team: SchoolStudentTeam;
   students: Student[];
+  loading?: boolean;
+  hasLoaded?: boolean;
+  demoLoadDuration?: number;
+  demoLoadKey?: number;
+  demoHoldLoading?: boolean;
+  onStudentListViewChange?: (active: boolean) => void;
   onBack: () => void;
   onSelectStudent: (student: Student) => void;
   isSelectionMode: boolean;
@@ -32,8 +42,16 @@ interface StudentTeamDetailViewProps {
 }
 
 const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
+  schoolId = '',
+  currentTeacherId = '',
   team,
   students,
+  loading = false,
+  hasLoaded,
+  demoLoadDuration = 0,
+  demoLoadKey = 0,
+  demoHoldLoading = false,
+  onStudentListViewChange,
   onBack,
   onSelectStudent,
   isSelectionMode,
@@ -55,6 +73,24 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
     showEvaluation: false,
   }));
   const effectiveDisplaySettings = getVisibleStudentCardDisplaySettings(displaySettings, showUnreleasedStudentCardDisplay);
+  const studentListSessionKey = `${currentTeacherId || 'teacher'}:${schoolId || 'school'}:team:${team.id}`;
+  const {
+    loadKey: studentListLoadKey,
+    listLoading: studentListLoading,
+    showPlaceholderCards: showStudentSkeletonCards,
+  } = useStudentListFirstLoad({
+    loading,
+    hasLoaded,
+    hasItems: students.length > 0,
+    demoLoadDuration,
+    demoLoadKey,
+    demoHoldLoading,
+    sessionKey: studentListSessionKey,
+  });
+  useEffect(() => {
+    onStudentListViewChange?.(true);
+    return () => onStudentListViewChange?.(false);
+  }, [onStudentListViewChange]);
   useEffect(() => {
     onStudentCardDisplayPreviewVisibilityChange?.(showCardSettings);
     return () => onStudentCardDisplayPreviewVisibilityChange?.(false);
@@ -142,7 +178,7 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
               <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--tm-border-subtle)] bg-white [box-shadow:var(--tm-shadow-control)]"><SearchIcon className="h-4 w-4 text-[var(--tm-text-disabled)]" /></span>
             </button>
           ) : (
-            <MobileSearchInput value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索姓名、学号" aria-label="搜索团队学生" density="compact" appearance="filled" containerClassName="flex min-h-11 items-center" />
+            <MobileSearchInput value={query} disabled={studentListLoading} onChange={event => setQuery(event.target.value)} placeholder="搜索姓名、学号" aria-label="搜索团队学生" density="compact" appearance="filled" containerClassName="flex min-h-11 items-center" />
           )}
         </div>
 
@@ -155,61 +191,67 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
               <button type="button" onClick={() => toggleGender('female')} aria-label={isFemaleQuickSelectionActive ? '取消全选女生' : '全选女生'} aria-pressed={isFemaleQuickSelectionActive} className="flex h-11 w-11 shrink-0 items-center justify-center"><span className={`flex h-8 w-10 items-center justify-center rounded-full border transition-colors [transition-duration:var(--tm-duration-standard)] [box-shadow:var(--tm-shadow-control)] ${isFemaleQuickSelectionActive ? 'border-[var(--tm-gender-female-selection-bg)] bg-[var(--tm-gender-female-selection-bg)] text-white' : 'border-[var(--tm-border-subtle)] bg-white text-[var(--tm-gender-female)]'}`}><FemaleIcon className="h-4 w-4" /></span></button>
             </>
           )}
-          <button type="button" onClick={() => { if (!isSelectionMode) setQuery(''); onToggleSelectionMode(); }} className={`min-h-11 shrink-0 rounded-[var(--tm-radius-control-compact)] px-2.5 text-[13px] font-semibold ${isSelectionMode ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}>{isSelectionMode ? '取消' : '多选'}</button>
+          <button type="button" disabled={studentListLoading} onClick={() => { if (!isSelectionMode) setQuery(''); onToggleSelectionMode(); }} className={`min-h-11 shrink-0 rounded-[var(--tm-radius-control-compact)] px-2.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:text-[var(--tm-text-disabled)] ${isSelectionMode ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}>{isSelectionMode ? '取消' : '多选'}</button>
           {!isSelectionMode && students.length > 0 && (
-            <button type="button" onClick={() => setShowMore(true)} aria-label="学生更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] active:text-[var(--tm-text-primary)]">
+            <button type="button" disabled={studentListLoading} onClick={() => setShowMore(true)} aria-label="学生更多操作" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] active:text-[var(--tm-text-primary)] disabled:cursor-not-allowed disabled:opacity-40">
               <MenuIcon className="h-5 w-5" />
             </button>
           )}
         </div>
       </div>
 
-      <main data-record-scroll className="min-h-0 flex-1 overflow-y-auto px-3 pb-40 pt-3 no-scrollbar">
-        {shouldGroupByClass ? (
-          <div className="space-y-[var(--tm-layout-card-gap)]">
-            {visibleClassSections.map((section, index) => (
-              <section key={section.label} aria-labelledby={`team-class-section-${index}`}>
-                <div className="flex min-h-10 items-center justify-between px-1">
-                  <h2 id={`team-class-section-${index}`} className="truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">{section.label}</h2>
-                  <span className="shrink-0 pl-3 text-[12px] font-medium tabular-nums text-[var(--tm-text-tertiary)]">{section.entries.length}人</span>
-                </div>
-                <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
-                  {section.entries.map(({ student, index }) => (
-                    <StudentRosterCard
-                      shape="subtle"
-                      key={student.id}
-                      student={student}
-                      index={index}
-                      performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
-                      displaySettings={effectiveDisplaySettings}
-                      showSelection={isSelectionMode}
-                      selected={selectedIds.has(student.id)}
-                      onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
-            {visibleStudents.map((student, index) => (
-              <StudentRosterCard
-                shape="subtle"
-                key={student.id}
-                student={student}
-                index={index}
-                performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
-                displaySettings={effectiveDisplaySettings}
-                showSelection={isSelectionMode}
-                selected={selectedIds.has(student.id)}
-                onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
-              />
-            ))}
-          </div>
-        )}
+      <main data-record-scroll data-teacher-demo-context="student-roster-loading" className="min-h-0 flex-1 overflow-y-auto px-3 pb-40 pt-3 no-scrollbar">
+        <MobileSkeletonList key={studentListLoadKey} loading={studentListLoading} label="社团与团队学生列表">
+          {showStudentSkeletonCards ? (
+            <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
+              <StudentRosterLoadingCards displaySettings={effectiveDisplaySettings} />
+            </div>
+          ) : shouldGroupByClass ? (
+            <div className="space-y-[var(--tm-layout-card-gap)]">
+              {visibleClassSections.map((section, index) => (
+                <section key={section.label} aria-labelledby={`team-class-section-${index}`}>
+                  <div className="flex min-h-10 items-center justify-between px-1">
+                    <h2 id={`team-class-section-${index}`} {...skeletonBlock(0, 'line', 0.45, 14)} className="truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">{section.label}</h2>
+                    <span {...skeletonBlock(0, 'line', 1, 12)} data-skeleton-motion="fade" className="shrink-0 pl-3 text-[12px] font-medium tabular-nums text-[var(--tm-text-tertiary)]">{section.entries.length}人</span>
+                  </div>
+                  <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
+                    {section.entries.map(({ student, index }) => (
+                      <StudentRosterCard
+                        shape="subtle"
+                        key={student.id}
+                        student={student}
+                        index={index}
+                        performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
+                        displaySettings={effectiveDisplaySettings}
+                        showSelection={isSelectionMode}
+                        selected={selectedIds.has(student.id)}
+                        onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3">
+              {visibleStudents.map((student, index) => (
+                <StudentRosterCard
+                  shape="subtle"
+                  key={student.id}
+                  student={student}
+                  index={index}
+                  performance={performanceByStudentId[student.id] ?? createDemoStudentPerformanceSummary(student)}
+                  displaySettings={effectiveDisplaySettings}
+                  showSelection={isSelectionMode}
+                  selected={selectedIds.has(student.id)}
+                  onClick={() => isSelectionMode ? toggleStudent(student.id) : onSelectStudent(student)}
+                />
+              ))}
+            </div>
+          )}
+        </MobileSkeletonList>
 
-        {visibleStudents.length === 0 && (normalizedQuery || !canManage) && (
+        {!studentListLoading && visibleStudents.length === 0 && (normalizedQuery || !canManage) && (
           <MobileEmptyState imageSrc={normalizedQuery ? ASSETS.DEFAULT_STATE.MAGNIFIER : ASSETS.DEFAULT_STATE.CHAIR} title={normalizedQuery ? '没有匹配的学生' : '暂无成员'} className="min-h-[420px]" />
         )}
       </main>
@@ -227,7 +269,6 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
         header={<MobileSunlitSheetHeader title="学生卡片展示" onClose={() => setShowCardSettings(false)} />}
         onClose={() => setShowCardSettings(false)}
         sheetClassName="tm-gold-sheet"
-        themeVariables={classDetailYellowSheetVariables as React.CSSProperties}
         showHandle={false}
       >
         <div className="tm-gold-sheet-body space-y-[var(--tm-layout-card-gap)] pb-4">

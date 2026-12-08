@@ -44,7 +44,7 @@ const ClassroomRosterBadge: React.FC<ClassroomRosterBadgeProps> = ({
       }}
       aria-hidden={ariaHidden || undefined}
     >
-      <span className="block w-fit [text-box-trim:trim-both] [text-box-edge:cap_alphabetic]">{formatClassroomRosterNumber(studentNo)}</span>
+      <span className="block w-fit -translate-y-[0.05em] leading-none [text-box-trim:trim-both] [text-box-edge:cap_alphabetic]">{formatClassroomRosterNumber(studentNo)}</span>
     </span>
   );
 };

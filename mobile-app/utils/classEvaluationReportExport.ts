@@ -1,5 +1,6 @@
 import {
   buildClassReportExportFileBaseName,
+  buildClassReportPdfHtml,
   buildClassReportXlsxBytes,
   collectClassReportExportImageUrls,
   type ClassReportExportPayload,
@@ -7,33 +8,45 @@ import {
 import {
   buildPdfFromJpegPages,
   jpegDataUrlToBytes,
+  type PdfJpegPage,
 } from "../domain/pdfBinaryBuilder";
 import {
   renderClassReportPdfPagesCanvas,
   type CanvasExportImageAsset,
   type CanvasExportImageMap,
 } from "./classEvaluationReportPdfCanvas";
+import { downloadReportFile } from "./reportFileDownload";
 
 const MAX_EXPORT_IMAGE_EDGE_PX = 420;
 const IMAGE_FETCH_CONCURRENCY = 6;
 
-export interface ClassReportExportOptions {
-  onProgress?: (statusText: string) => void;
+export type ClassReportExportFormat = "excel" | "pdf";
+
+export type ClassReportExportPreview =
+  | { format: "pdf"; pages: PdfJpegPage[] }
+  | { format: "excel"; getHtml: () => string };
+
+export interface ClassReportExportDocument {
+  file: File;
+  preview: ClassReportExportPreview;
+}
+
+export interface ClassReportExportProgress {
+  label: string;
+  percent?: number;
+}
+
+interface ClassReportExportOptions {
+  signal: AbortSignal;
+  onProgress: (progress: ClassReportExportProgress) => void;
 }
 
 function yieldToMainThread(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0));
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+export function downloadClassReportFile(file: File) {
+  downloadReportFile(file);
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -49,12 +62,13 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 async function resolveSingleExportImage(
   url: string,
   includeJpegBytes: boolean,
+  signal: AbortSignal,
 ): Promise<CanvasExportImageAsset | null> {
   let objectUrl: string | null = null;
   try {
     let loadSrc = url;
     if (!url.startsWith("data:")) {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal });
       if (!response.ok) return null;
       const blob = await response.blob();
       objectUrl = URL.createObjectURL(blob);
@@ -62,6 +76,7 @@ async function resolveSingleExportImage(
     }
 
     const img = await loadImageElement(loadSrc);
+    if (signal.aborted) return null;
     const naturalW = img.naturalWidth || img.width || 320;
     const naturalH = img.naturalHeight || img.height || 240;
     const scale = Math.min(
@@ -110,7 +125,7 @@ async function resolveSingleExportImage(
 async function resolveExportImageMap(
   payload: ClassReportExportPayload,
   includeJpegBytes: boolean,
-  onProgress?: (statusText: string) => void,
+  { signal, onProgress }: ClassReportExportOptions,
 ): Promise<CanvasExportImageMap> {
   const urls = collectClassReportExportImageUrls(payload);
   if (!urls.length) return {};
@@ -119,22 +134,25 @@ async function resolveExportImageMap(
   let nextIndex = 0;
   let completed = 0;
   const workerCount = Math.min(IMAGE_FETCH_CONCURRENCY, urls.length);
+  onProgress({ label: "正在加载现场照片", percent: 0 });
 
   const runWorker = async () => {
-    while (nextIndex < urls.length) {
+    while (!signal.aborted && nextIndex < urls.length) {
       const currentIndex = nextIndex;
       nextIndex += 1;
       const url = urls[currentIndex];
-      const resolved = await resolveSingleExportImage(url, includeJpegBytes);
+      const resolved = await resolveSingleExportImage(url, includeJpegBytes, signal);
       if (resolved) map[url] = resolved;
       completed += 1;
-      if (urls.length > 8 && (completed % 4 === 0 || completed === urls.length)) {
-        onProgress?.(`加载图片 ${completed}/${urls.length}`);
+      if (!signal.aborted) {
+        onProgress({ label: "正在加载现场照片", percent: Math.floor((completed / urls.length) * 100) });
       }
     }
   };
 
   await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  if (signal.aborted) releaseDrawableAssets(map);
+  signal.throwIfAborted();
   return map;
 }
 
@@ -147,60 +165,56 @@ function releaseDrawableAssets(imageAssets: CanvasExportImageMap) {
   }
 }
 
-/**
- * 导出标准 `.xlsx` 电子表格（按一级/二级指标分层展示明细，并真实嵌入现场照片）。
- */
-export async function exportClassReportExcel(
+export async function generateClassReportFile(
   payload: ClassReportExportPayload,
-  options?: ClassReportExportOptions,
-) {
+  format: ClassReportExportFormat,
+  options: ClassReportExportOptions,
+): Promise<ClassReportExportDocument> {
+  const { signal, onProgress } = options;
+  signal.throwIfAborted();
+  const fileBaseName = buildClassReportExportFileBaseName(payload);
   const imageAssets = await resolveExportImageMap(
     payload,
-    true,
-    options?.onProgress,
-  );
-  options?.onProgress?.("生成表格...");
-  await yieldToMainThread();
-
-  const xlsxBytes = buildClassReportXlsxBytes(payload, imageAssets);
-  const fileName = `${buildClassReportExportFileBaseName(payload)}.xlsx`;
-  const blob = new Blob([xlsxBytes], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  downloadBlob(blob, fileName);
-  return { fileName };
-}
-
-/**
- * 直接在前端生成并下载标准多页 A4 `.pdf` 文件，不弹窗调用浏览器打印对话框；
- * 采用直绘 Canvas 2D 分页引擎（恒定显存 + 主线程分段让出），全校整学期上千条记录亦流畅无卡顿。
- */
-export async function exportClassReportPdf(
-  payload: ClassReportExportPayload,
-  options?: ClassReportExportOptions,
-) {
-  const fileName = `${buildClassReportExportFileBaseName(payload)}.pdf`;
-  const imageAssets = await resolveExportImageMap(
-    payload,
-    false,
-    options?.onProgress,
+    format === "excel",
+    options,
   );
 
   try {
+    onProgress({ label: format === "excel" ? "正在生成表格" : "正在排版" });
+    await yieldToMainThread();
+    signal.throwIfAborted();
+
+    if (format === "excel") {
+      const bytes = buildClassReportXlsxBytes(payload, imageAssets);
+      const file = new File([bytes], `${fileBaseName}.xlsx`, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      return {
+        file,
+        preview: { format, getHtml: () => buildClassReportPdfHtml(payload, imageAssets) },
+      };
+    }
+
     const pdfPages = await renderClassReportPdfPagesCanvas(
       payload,
       imageAssets,
-      (progress) => {
-        if (progress.phase === "render" && progress.totalPages > 6) {
-          options?.onProgress?.(`生成中 ${progress.percent}%`);
-        }
+      signal,
+      (completedPages, totalPages) => {
+        onProgress({
+          label: "正在生成 PDF 页面",
+          percent: totalPages > 0 ? Math.floor((completedPages / totalPages) * 100) : undefined,
+        });
       },
     );
 
+    onProgress({ label: "正在整理 PDF 文件" });
+    await yieldToMainThread();
+    signal.throwIfAborted();
     const pdfBytes = buildPdfFromJpegPages(pdfPages);
-    const pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
-    downloadBlob(pdfBlob, fileName);
-    return { fileName, pageCount: pdfPages.length };
+    return {
+      file: new File([pdfBytes], `${fileBaseName}.pdf`, { type: "application/pdf" }),
+      preview: { format, pages: pdfPages },
+    };
   } finally {
     releaseDrawableAssets(imageAssets);
   }

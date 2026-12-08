@@ -1,0 +1,78 @@
+.tm-report-sort-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.tm-report-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  padding: 0 2px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--tm-duration-fast) ease;
+}
+
+.tm-report-sort-btn--label {
+  padding-inline: 2px 0;
+}
+
+.tm-report-sort-btn--arrows-only {
+  padding-inline: 0 2px;
+}
+
+.tm-report-sort-btn--right {
+  justify-content: flex-end;
+}
+
+.tm-report-sort-btn--left {
+  justify-content: flex-start;
+}
+
+.tm-report-sort-btn--center {
+  justify-content: center;
+}
+
+.tm-report-sort-btn:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring, var(--tm-focus-ring));
+  outline-offset: 1px;
+}
+
+.tm-report-sort-btn[data-sort-direction="ascending"],
+.tm-report-sort-btn[data-sort-direction="descending"] {
+  color: var(--tm-gold-period-contrast-text, var(--tm-brand-primary-strong));
+  font-weight: 600;
+}
+
+.tm-report-sort-arrows .sort-arrow-up,
+.tm-report-sort-arrows .sort-arrow-down {
+  fill: var(--tm-gold-sort-arrow-inactive, #c3ccd6);
+  transition: fill var(--tm-duration-fast) ease;
+}
+
+.tm-report-sort-arrows[data-sort-direction="ascending"] .sort-arrow-up,
+.tm-report-sort-btn[data-sort-direction="ascending"] .sort-arrow-up {
+  fill: var(--tm-gold-period-contrast-text, var(--tm-brand-primary-strong));
+}
+
+.tm-report-sort-arrows[data-sort-direction="descending"] .sort-arrow-down,
+.tm-report-sort-btn[data-sort-direction="descending"] .sort-arrow-down {
+  fill: var(--tm-gold-period-contrast-text, var(--tm-brand-primary-strong));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-report-sort-btn,
+  .tm-report-sort-arrows .sort-arrow-up,
+  .tm-report-sort-arrows .sort-arrow-down {
+    transition: none;
+  }
+}

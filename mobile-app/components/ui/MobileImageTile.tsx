@@ -14,7 +14,7 @@ interface MobileImageUploadTileProps {
 export function MobileImageUploadTile({ ariaLabel, label = '上传图片', disabled, onClick }: MobileImageUploadTileProps) {
   return (
     <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={onClick}
-      className={`${tileClass} flex-col gap-[var(--tm-space-2)] border border-dashed border-[var(--tm-brand-primary-soft-strong)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}>
+      className={`${tileClass} flex-col gap-[var(--tm-space-2)] border border-dashed border-[var(--tm-brand-primary-soft-strong)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}>
       <ImagePlus aria-hidden="true" className="h-[var(--tm-space-5)] w-[var(--tm-space-5)]" />
       {label}
     </button>

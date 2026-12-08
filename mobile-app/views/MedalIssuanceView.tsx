@@ -234,7 +234,7 @@ const MedalIssuanceView: React.FC<MedalIssuanceViewProps> = ({ classInfo, studen
           onToggle: toggleAllStudents,
         }}
         footer={(
-          <button type="button" disabled={selectedStudentIds.size === 0} onClick={() => setSheetMode('confirm')} className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] px-4 font-bold text-[var(--tm-text-inverse)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>
+          <button type="button" disabled={selectedStudentIds.size === 0} onClick={() => setSheetMode('confirm')} className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] px-4 font-bold text-[var(--tm-brand-primary-foreground)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>
             {selectedStudentIds.size > 0 ? `发放奖章（${selectedStudentIds.size}人）` : '发放奖章'}
           </button>
         )}
@@ -243,7 +243,7 @@ const MedalIssuanceView: React.FC<MedalIssuanceViewProps> = ({ classInfo, studen
       <MobileBottomSheet open={sheetMode === 'confirm'} title="确认发放" onClose={() => { if (!isIssuing) setSheetMode(null); }} footer={(
         <div className="grid grid-cols-2 gap-[var(--tm-space-3)]">
           <button type="button" disabled={isIssuing} onClick={() => { setIssueError(''); setSheetMode('students'); }} className={`${mobileSheetActionClass} flex items-center justify-center border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] px-3 font-semibold text-[var(--tm-text-secondary)] enabled:active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:opacity-50`}>返回修改</button>
-          <button type="button" disabled={isIssuing || !selectedMedals.length || !selectedStudents.length} onClick={issueMedals} className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] px-3 font-bold text-[var(--tm-text-inverse)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:opacity-50`}>{isIssuing ? '发放中…' : '确认发放'}</button>
+          <button type="button" disabled={isIssuing || !selectedMedals.length || !selectedStudents.length} onClick={issueMedals} className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] px-3 font-bold text-[var(--tm-brand-primary-foreground)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:opacity-50`}>{isIssuing ? '发放中…' : '确认发放'}</button>
         </div>
       )}>
         <div className="space-y-[var(--tm-space-5)] pb-[var(--tm-space-2)]">
@@ -285,7 +285,7 @@ const MedalIssuanceView: React.FC<MedalIssuanceViewProps> = ({ classInfo, studen
       </MobileBottomSheet>
 
       <MobileBottomSheet open={showCreateMedal} title="新增班级奖章" onClose={() => setShowCreateMedal(false)} footer={(
-        <button type="button" disabled={!newMedalName.trim()} onClick={createClassMedal} className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-text-inverse)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>保存奖章</button>
+        <button type="button" disabled={!newMedalName.trim()} onClick={createClassMedal} className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-brand-primary-foreground)] enabled:active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>保存奖章</button>
       )}>
         <div className="space-y-[var(--tm-form-section-gap)]">
           <label className="block space-y-2">

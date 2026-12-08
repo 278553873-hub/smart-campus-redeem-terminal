@@ -114,7 +114,7 @@ const MobileOptionPickerSheet: React.FC<MobileOptionPickerSheetProps> = props =>
             <button
               type="button"
               onClick={handleConfirm}
-              className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-text-inverse)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+              className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
             >
               {multipleProps.confirmLabel ?? '完成'}
             </button>

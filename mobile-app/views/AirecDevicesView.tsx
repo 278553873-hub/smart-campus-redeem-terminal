@@ -33,7 +33,7 @@ export default function AirecDevicesView({ controller, onAddDevice }: { controll
             {state.error && <p role="alert" className="mt-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] leading-6 text-[var(--tm-status-negative-strong)]">{state.error}</p>}
         </div>
         <footer className="shrink-0 bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] pb-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] pt-[var(--tm-space-3)]">
-            <button type="button" onClick={onAddDevice} className={`${mobileSheetActionClass} flex w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-text-inverse)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}><Plus className="h-5 w-5" aria-hidden="true" />添加设备</button>
+            <button type="button" onClick={onAddDevice} className={`${mobileSheetActionClass} flex w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}><Plus className="h-5 w-5" aria-hidden="true" />添加设备</button>
         </footer>
     </div>;
 }

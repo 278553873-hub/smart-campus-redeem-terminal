@@ -7,11 +7,7 @@ import type { MedalSummary, StudentMedalTerm } from '../domain/medal';
 import { getStudentDetailScores, getStudentIndicatorScores } from '../domain/studentDetailGrowth';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms';
 import { teacherIndicatorCatalogs } from '../data/teacherIndicatorCatalog';
-import {
-    studentDetailSubpageVariables,
-    studentDetailYellowVariables,
-    teacherMobileYellowSheetVariables,
-} from '../styles/teacherMobileYellowTheme';
+import { studentDetailPageVariables } from '../styles/teacherMobileTokens';
 import '../styles/teacherMobileGoldHeader.css';
 import './DashboardView.css';
 import '../components/student-detail/StudentDetailYellowTheme.css';
@@ -304,8 +300,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const isReportSection = section === 'report';
     const usesSunlitTheme = isOverview || isReportSection;
     const pageThemeVariables = isOverview
-        ? studentDetailYellowVariables
-        : (isReportSection ? studentDetailSubpageVariables : undefined);
+        ? studentDetailPageVariables
+        : undefined;
 
     return (
         <div
@@ -416,6 +412,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className={isReportSection ? 'px-[var(--tm-space-4)] pb-5 pt-[var(--tm-layout-first-card-gap)]' : 'px-4 pb-5 pt-4'}>
                         {section === 'report' && (
                             <StudentGrowthReportSection
+                                spaceId={currentSpace.id}
+                                studentId={student.id}
                                 selectedTerm={selectedTerm}
                                 selectedTermOption={selectedTermOption}
                                 termOptions={STUDENT_TERM_OPTIONS}
@@ -443,7 +441,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 open={Boolean(activeEvaluationRecord)}
                 title="评价详情"
                 sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
-                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                themeVariables={undefined}
                 showHandle={!isOverview}
                 contentInset={isOverview ? 'none' : 'standard'}
                 onClose={closeEvaluationRecordSheet}
@@ -531,7 +529,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 open={showMoreActionsSheet}
                 title="学籍状态"
                 sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
-                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                themeVariables={undefined}
                 showHandle={!isOverview}
                 contentInset={isOverview ? 'none' : 'standard'}
                 header={isOverview ? (
@@ -580,7 +578,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 confirmLabel="确认离校"
                 tone="danger"
                 sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
-                themeVariables={isOverview ? teacherMobileYellowSheetVariables as React.CSSProperties : undefined}
+                themeVariables={undefined}
                 showHandle={!isOverview}
                 header={isOverview ? (
                     <MobileSunlitSheetHeader

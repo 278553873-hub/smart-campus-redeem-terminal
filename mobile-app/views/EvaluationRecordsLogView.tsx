@@ -465,7 +465,7 @@ const EvaluationRecordsLogView: React.FC<EvaluationRecordsLogViewProps> = ({ cla
                         type="button"
                         onClick={openClassFilter}
                         aria-label={`筛选班级，当前${selectedScopeLabel}`}
-                        className="-ml-2 flex min-h-[var(--tm-size-touch)] min-w-0 items-center gap-1 px-2 text-left transition-colors active:text-[var(--tm-brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        className="-ml-2 flex min-h-[var(--tm-size-touch)] min-w-0 items-center gap-1 px-2 text-left transition-colors active:text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                     >
                         <span className="truncate text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{selectedScopeLabel}</span>
                         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" />
@@ -555,7 +555,7 @@ const EvaluationRecordsLogView: React.FC<EvaluationRecordsLogViewProps> = ({ cla
                             type="button"
                             disabled={recordDraftInvalid}
                             onClick={saveRecordChanges}
-                            className="flex min-h-12 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] active:bg-[var(--tm-brand-primary-pressed)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]"
+                            className="flex min-h-12 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-pressed)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]"
                         >
                             <Check aria-hidden="true" className="h-4 w-4" />保存
                         </button>
@@ -742,7 +742,7 @@ const EvaluationRecordsLogView: React.FC<EvaluationRecordsLogViewProps> = ({ cla
                     <button
                         type="button"
                         onClick={applyClassFilter}
-                        className="flex h-12 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] transition active:bg-[var(--tm-brand-primary-pressed)]"
+                        className="flex h-12 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] transition active:bg-[var(--tm-brand-primary-pressed)]"
                     >
                         应用筛选
                     </button>

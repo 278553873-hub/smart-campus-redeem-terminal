@@ -5,7 +5,7 @@ import { mobileSheetActionClass } from '../components/ui/mobileSheetActionStyles
 import RecordLevelBadge from './RecordLevelBadge';
 import { STATUS_LABELS, type DevelopmentRecord } from './data';
 
-export const primaryAction = `${mobileSheetActionClass} flex w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] px-4 font-semibold text-white disabled:opacity-40 active:bg-[var(--tm-brand-primary-pressed)]`;
+export const primaryAction = `${mobileSheetActionClass} flex w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] px-4 font-semibold text-[var(--tm-brand-primary-foreground)] disabled:opacity-40 active:bg-[var(--tm-brand-primary-pressed)]`;
 export const secondaryAction = `${mobileSheetActionClass} flex w-full items-center justify-center gap-2 bg-[var(--tm-bg-surface-soft)] px-4 font-semibold text-[var(--tm-text-primary)]`;
 export const fieldClass = 'min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3 py-3 text-[length:var(--tm-font-size-body)] text-[var(--tm-input-text)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-0';
 export const metaClass = 'text-[length:var(--tm-font-size-meta)] leading-5 text-[var(--tm-text-secondary)]';

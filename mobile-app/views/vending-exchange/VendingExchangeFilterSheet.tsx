@@ -95,11 +95,11 @@ export default function VendingExchangeFilterSheet({ open, value, terminals, cla
   )} footer={page === 'filters' ? (
     <div className="grid grid-cols-[1fr_2fr] gap-[var(--tm-space-3)]">
       <button type="button" onClick={() => { onConfirm(moreFilterDraft({ ...EMPTY_VENDING_MORE_FILTER, terminalDeviceId: terminals[0]?.value ?? '' })); onClose(); }} className={`${mobileSheetActionClass} bg-[var(--tm-bg-surface-soft)] tm-font-regular text-[var(--tm-text-secondary)]`}>重置</button>
-      <button type="button" onClick={() => { onConfirm(moreFilterDraft(draft)); onClose(); }} className={`${mobileSheetActionClass} bg-[var(--tm-brand-primary)] [font-weight:var(--tm-font-weight-semibold)] text-[var(--tm-text-inverse)]`}>查看结果</button>
+      <button type="button" onClick={() => { onConfirm(moreFilterDraft(draft)); onClose(); }} className={`${mobileSheetActionClass} bg-[var(--tm-brand-primary)] [font-weight:var(--tm-font-weight-semibold)] text-[var(--tm-brand-primary-foreground)]`}>查看结果</button>
     </div>
   ) : page === 'class' || page === 'product' ? <button type="button" onClick={() => page === 'class'
     ? select({ gradeName: '', classId: '', classIds: classes.filter(item => classSelection.has(item.id)).map(item => item.id) })
-    : select({ categoryId: '', productId: '', productIds: products.filter(item => productSelection.has(item.value)).map(item => item.value) })} className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-text-inverse)]`}>完成</button> : undefined}>
+    : select({ categoryId: '', productId: '', productIds: products.filter(item => productSelection.has(item.value)).map(item => item.value) })} className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)]`}>完成</button> : undefined}>
     {page === 'filters' ? <div className="px-[var(--tm-space-4)]">
       <FilterEntry label="货柜机" value={terminals.find(item => item.value === draft.terminalDeviceId)?.label ?? '暂无货柜机'} disabled={!terminals.length} buttonRef={element => { entryRefs.current.terminal = element; }} onClick={() => setPage('terminal')} />
       <div className="border-b border-[var(--tm-border-subtle)] py-[var(--tm-space-3)]">

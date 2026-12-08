@@ -560,7 +560,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
           <button type="button" onClick={() => setSheetMode('manage')} className="flex min-h-[var(--tm-size-touch)] shrink-0 items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-reward-soft)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-reward-strong)] active:bg-[var(--tm-bg-surface-muted)]">
             <Gift className="h-[18px] w-[18px]" />设置奖励
           </button>
-          <button type="button" disabled={selectedStudentIds.size === 0} onClick={openRedeemSheet} className="flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-inverse)] active:bg-[var(--tm-brand-primary-strong)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">去兑换{selectedStudentIds.size > 0 ? `（${selectedStudentIds.size}人）` : ''}</button>
+          <button type="button" disabled={selectedStudentIds.size === 0} onClick={openRedeemSheet} className="flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-strong)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">去兑换{selectedStudentIds.size > 0 ? `（${selectedStudentIds.size}人）` : ''}</button>
         </footer>
       )}
 
@@ -599,7 +599,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
                 <div key={good.id} className="flex min-h-[68px] items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)]">
                   <RewardIconAvatar icon={good.icon} />
                   <span className="min-w-0 flex-1"><strong className="block truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{good.name}</strong><RewardPrice amount={good.price} perPerson /></span>
-                  <button type="button" disabled={!canAfford} onClick={() => redeemGood(good)} className="min-h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-inverse)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">{canAfford ? '兑换' : '余额不足'}</button>
+                  <button type="button" disabled={!canAfford} onClick={() => redeemGood(good)} className="min-h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">{canAfford ? '兑换' : '余额不足'}</button>
                 </div>
               );
             })}
@@ -611,13 +611,13 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
             <div className="space-y-[var(--tm-layout-list-gap-compact)]">
               {goods.map(good => <div key={good.id} className="flex items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)]"><RewardIconAvatar icon={good.icon} /><span className="min-w-0 flex-1"><strong className="block truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{good.name}</strong><RewardPrice amount={good.price} /></span></div>)}
             </div>
-            <button type="button" onClick={startEditing} className="mt-[var(--tm-form-section-gap)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]"><Pencil className="h-[18px] w-[18px]" />批量编辑奖品</button>
+            <button type="button" onClick={startEditing} className="mt-[var(--tm-form-section-gap)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><Pencil className="h-[18px] w-[18px]" />批量编辑奖品</button>
           </div>
         )}
 
         {sheetMode === 'edit' && (
           <div>
-            <button type="button" onClick={addDraft} className="mb-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] border border-dashed border-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]"><Plus className="h-[18px] w-[18px]" />新增奖品</button>
+            <button type="button" onClick={addDraft} className="mb-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] border border-dashed border-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><Plus className="h-[18px] w-[18px]" />新增奖品</button>
             <div className="space-y-[var(--tm-form-section-gap)]">
               {draftGoods.map(good => (
                 <div key={good.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)]">
@@ -639,7 +639,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
                           className={`relative h-11 w-11 shrink-0 overflow-hidden rounded-[var(--tm-radius-control-compact)] ${selected ? 'ring-2 ring-inset ring-[var(--tm-brand-primary)]' : 'opacity-65 active:opacity-100'}`}
                         >
                           <img src={option.src} alt="" aria-hidden="true" className="h-full w-full object-cover" />
-                          {selected && <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[10px] text-[var(--tm-text-inverse)]"><Check className="h-3 w-3" /></span>}
+                          {selected && <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[10px] text-[var(--tm-brand-primary-foreground)]"><Check className="h-3 w-3" /></span>}
                         </button>
                       );
                     })}
@@ -648,7 +648,7 @@ const RewardVerificationView: React.FC<RewardVerificationViewProps> = ({
                 </div>
               ))}
             </div>
-            <button type="button" onClick={saveGoods} className="mt-[var(--tm-form-section-gap)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-inverse)]">完成</button>
+            <button type="button" onClick={saveGoods} className="mt-[var(--tm-form-section-gap)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)]">完成</button>
           </div>
         )}
       </MobileBottomSheet>

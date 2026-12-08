@@ -119,7 +119,7 @@ export const ClassSourceSheet: React.FC<{
                             </span>
                         </span>
                         <span className="ml-3 flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
-                            {isActive && <Check className="h-5 w-5 text-[var(--tm-brand-primary)]" strokeWidth={2.5} />}
+                            {isActive && <Check className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" strokeWidth={2.5} />}
                         </span>
                     </button>
                 );
@@ -347,7 +347,7 @@ const MeView: React.FC<MeViewProps> = ({
                                     />
                                 </span>
                             </div>
-                            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-icon)]" aria-hidden="true">
+                            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-icon)]" aria-hidden="true">
                                 <Camera className="h-4 w-4" strokeWidth={2.3} />
                             </span>
                         </button>
@@ -390,7 +390,7 @@ const MeView: React.FC<MeViewProps> = ({
                         onClick={onOpenAssignedCollections}
                         className={`flex min-h-12 w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-4 text-left ${toolCardSurfaceClass}`}
                     >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]"><ClipboardList className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><ClipboardList className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">待填写采集</span>
                         <span className="flex shrink-0 items-center gap-1.5">
                             <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--tm-status-negative)] px-1.5 text-[11px] font-bold tabular-nums text-white">{pendingCollectionCount}</span>

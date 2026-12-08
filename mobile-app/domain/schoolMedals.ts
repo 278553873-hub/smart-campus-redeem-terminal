@@ -9,6 +9,7 @@ export interface MedalCompositionRule {
 export interface SchoolMedalSettings {
   enabled: boolean;
   homeroomCanIssue: boolean;
+  // 平台奖章的发放名单，旧版数据也可能含有学校特色奖章编号。
   availableMedalIds: string[];
   customMedals: MedalDefinition[];
   archivedCustomMedals?: MedalDefinition[];
@@ -45,15 +46,23 @@ export const getSchoolMedalCatalog = (settings: SchoolMedalSettings) => [
   ...(settings.archivedCustomMedals ?? []),
 ];
 
-export const getSchoolManualMedalCatalog = (settings: SchoolMedalSettings) => {
+const getManualPlatformMedalCatalog = (settings: SchoolMedalSettings) => {
   const composed = new Set(settings.rules.map(rule => rule.resultMedalId));
-  return getActiveSchoolMedalCatalog(settings).filter(medal => !composed.has(medal.id));
+  return PLATFORM_MEDALS.filter(medal => !composed.has(medal.id));
 };
+
+const getAvailableSchoolMedalIds = (settings: SchoolMedalSettings) => new Set([
+  ...settings.availableMedalIds,
+  ...settings.customMedals.map(medal => medal.id),
+]);
 
 export const getManuallyIssuableMedals = (settings: SchoolMedalSettings) => {
   if (!settings.enabled) return [];
   const available = new Set(settings.availableMedalIds);
-  return getSchoolManualMedalCatalog(settings).filter(medal => available.has(medal.id));
+  return [
+    ...getManualPlatformMedalCatalog(settings).filter(medal => available.has(medal.id)),
+    ...settings.customMedals,
+  ];
 };
 
 export type SchoolMedalAvailabilityChange = 'add' | 'remove';
@@ -64,7 +73,6 @@ export interface SchoolCustomMedalInput {
   id?: string;
   name: string;
   icon: MedalIcon;
-  available?: boolean;
 }
 
 export function changeSchoolMedalAvailability(
@@ -72,7 +80,7 @@ export function changeSchoolMedalAvailability(
   change: SchoolMedalAvailabilityChange,
   medalIds: readonly string[],
 ): SchoolMedalSettings {
-  const manualIds = new Set(getSchoolManualMedalCatalog(settings).map(medal => medal.id));
+  const manualIds = new Set(getManualPlatformMedalCatalog(settings).map(medal => medal.id));
   const available = new Set(settings.enabled ? settings.availableMedalIds : []);
   let changed = false;
   for (const id of medalIds) {
@@ -102,15 +110,12 @@ export function changeSchoolCustomMedal(
   }
 
   const medal: MedalDefinition = { id: existing?.id ?? newId(), name, scope: 'school', icon: input.icon, quantity: 1 };
-  const next = {
+  return {
     ...settings,
     customMedals: existing
       ? settings.customMedals.map(item => item.id === existing.id ? medal : item)
       : [...settings.customMedals, medal],
   };
-  if (!existing) return changeSchoolMedalAvailability(next, 'add', [medal.id]);
-  if (input.available === undefined) return next;
-  return changeSchoolMedalAvailability(next, input.available ? 'add' : 'remove', [medal.id]);
 }
 
 export function removeSchoolCustomMedal(settings: SchoolMedalSettings, medalId: string): SchoolMedalSettings {
@@ -144,7 +149,7 @@ export function validateMedalCompositionRule(
   previousResultId?: string,
 ): string {
   if (!rule.resultMedalId || new Set(rule.requiredMedalIds).size < 2) return '请选择至少两枚所需奖章和一枚合成奖章';
-  const available = new Set(settings.availableMedalIds);
+  const available = getAvailableSchoolMedalIds(settings);
   if (!isCompositionRuleAvailable(rule, available)) return '请选择已启用的奖章';
   const recipes = new Map(settings.rules
     .filter(recipe => recipe.resultMedalId !== previousResultId)
@@ -176,7 +181,7 @@ export function createSchoolMedalAwards(
     batchId: string;
   },
 ): SchoolMedalAward[] {
-  const available = new Set(settings.availableMedalIds);
+  const available = getAvailableSchoolMedalIds(settings);
   const manualMedalIds = [...new Set(medalIds)];
   const issuable = new Set(getManuallyIssuableMedals(settings).map(medal => medal.id));
   if (!settings.enabled || !manualMedalIds.length || !studentIds.length || manualMedalIds.some(id => !issuable.has(id))) return [];

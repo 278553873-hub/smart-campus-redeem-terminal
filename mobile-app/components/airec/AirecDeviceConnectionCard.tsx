@@ -37,7 +37,7 @@ export default function AirecDeviceConnectionCard({ device, controller }: { devi
             <span aria-hidden="true" className={`airec-status-dot ${dotColor} ${!waitingNetwork && !failed ? 'is-breathing' : ''}`} />
             <span role="status" className="min-w-0 flex-1 tabular-nums">{status}</span>
             {failed && <button type="button" onClick={() => void controller.sync()} aria-label={`${device.name}，重试同步`}
-                className={`min-h-11 min-w-11 shrink-0 text-[var(--tm-brand-primary)] ${focusClass}`}>重试</button>}
+                className={`min-h-11 min-w-11 shrink-0 text-[var(--tm-brand-primary-strong)] ${focusClass}`}>重试</button>}
         </div>
         {syncing && <div role="progressbar" aria-label={`${device.name}录音同步总体进度`} aria-valuetext={`已接收 ${progress.received}/${progress.total} 段，已保存 ${progress.saved}/${progress.total} 段`}
             aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="airec-sync-progress">

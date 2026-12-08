@@ -536,7 +536,7 @@ const CanvasTextButton = ({
     type="button"
     onClick={onClick}
     disabled={disabled}
-    className="h-[var(--tm-size-touch)] whitespace-nowrap px-[var(--tm-space-3)] text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary)] active:bg-[var(--tm-bg-surface-soft)] disabled:text-[var(--tm-text-disabled)]"
+    className="h-[var(--tm-size-touch)] whitespace-nowrap px-[var(--tm-space-3)] text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-bg-surface-soft)] disabled:text-[var(--tm-text-disabled)]"
   >
     {label}
   </button>

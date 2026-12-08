@@ -51,8 +51,7 @@ const renderBundle = await build({
       import MobileCard from './mobile-app/components/student/StudentRosterCard';
       import IdentitySettings from './mobile-app/components/student/StudentIdentityDisplaySettings';
       import DesktopCard from './components/classroom/ClassroomStudentCard';
-      export { teacherBrandCssVariables } from './mobile-app/styles/teacherMobileTokens';
-      export { classReportV2YellowVariables, leaderReportSkyVariables } from './mobile-app/styles/teacherMobileYellowTheme';
+      export { teacherBrandCssVariables, leaderReportSkyVariables } from './mobile-app/styles/teacherMobileTokens';
       export { getClassroomDisplayConfig } from './shared/classroomDisplay';
       export const render = (name, props) => renderToStaticMarkup(React.createElement({Settings, MobileCard, IdentitySettings, DesktopCard}[name], props));
       export const toggleStudentScore = (props) => {
@@ -68,7 +67,7 @@ const renderBundle = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
   loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl', '.webp': 'dataurl', '.css': 'empty' },
 });
-const { render, toggleStudentScore, teacherBrandCssVariables, classReportV2YellowVariables, leaderReportSkyVariables, getClassroomDisplayConfig } =
+const { render, toggleStudentScore, teacherBrandCssVariables, leaderReportSkyVariables, getClassroomDisplayConfig } =
   await import(`data:text/javascript;base64,${Buffer.from(renderBundle.outputFiles[0].text).toString('base64')}`);
 assert.equal(
   teacherBrandCssVariables['--tm-student-card-gender-male-bg'],
@@ -77,7 +76,7 @@ assert.equal(
 );
 assert.equal(
   teacherBrandCssVariables['--tm-student-card-gender-female-bg'],
-  `linear-gradient(145deg, ${classReportV2YellowVariables['--tm-chart-negative']}, ${classReportV2YellowVariables['--tm-chart-negative-text']})`,
+  `linear-gradient(145deg, ${teacherBrandCssVariables['--tm-chart-negative']}, ${teacherBrandCssVariables['--tm-chart-negative-text']})`,
   '女生角标使用班级评价报表的两档红色渐变',
 );
 const onChange = () => {};

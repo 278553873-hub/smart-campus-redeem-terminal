@@ -34,6 +34,7 @@ import ClassRecordLogView, { INITIAL_LOGS, type TeacherRecordLog, type TeacherRe
 import { getEventTotalScore, getRecordEvents, getRecordEventStudents, type RecordTarget } from './domain/teacherRecordLogModel';
 import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGroupPerformance } from './domain/groupPerformance';
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
+import { DEFAULT_STUDENT_LIST_DEMO_LOAD_MS } from '../shared/studentListLoadingSession';
 import MeView, { ClassSourceSheet, type TeacherSpaceOption } from './views/MeView';
 import WeeklyDutyScheduleView from './views/WeeklyDutyScheduleView';
 import MyFilesView from './views/MyFilesView';
@@ -94,8 +95,7 @@ import { DraftMobileInputComposer } from './components/ui/MobileInputComposer';
 import MobilePhotoCapture from './components/ui/MobilePhotoCapture';
 import MobileGradePickerSheet from './components/ui/MobileGradePickerSheet';
 import MobileConfirmSheet from './components/ui/MobileConfirmSheet';
-import { teacherBrandCssVariables } from './styles/teacherMobileTokens';
-import { classDetailYellowVariables, recordHomeYellowVariables } from './styles/teacherMobileYellowTheme';
+import { recordHomePageVariables, teacherBrandCssVariables } from './styles/teacherMobileTokens';
 import type { TeacherGradientPreviewConfig } from './styles/teacherGradientPreview';
 import { DeviceWrapper } from '../components/DeviceWrapper';
 import PhoneMockup, { type DevicePreviewBounds } from '../components/PhoneMockup';
@@ -456,6 +456,9 @@ interface MobileAppProps {
     onSupportAccessPreviewChange?: (preview: { enabled: boolean; simulated: boolean; verified: boolean; hasMultipleAccounts: boolean; onChange: (enabled: boolean) => void } | null) => void;
     onAirecPreviewVisibilityChange?: (visible: boolean) => void;
     classListLoadingPreview?: import('../shared/classListLoadingPreview').ClassListLoadingPreview;
+    studentListLoadingPreview?: import('../shared/classListLoadingPreview').ClassListLoadingPreview;
+    /** 当前是否处于班级/社团学生列表页，供外侧演示面板按页面显示加载控制 */
+    onStudentListViewChange?: (active: boolean) => void;
     classReportOutline?: ClassReportOutlineItem[];
     onClassReportViewChange?: (active: boolean) => void;
     showPhoneShell?: boolean;
@@ -491,6 +494,8 @@ interface MobileAppProps {
 const App: React.FC<MobileAppProps> = ({
     edition = 'full',
     classListLoadingPreview,
+    studentListLoadingPreview,
+    onStudentListViewChange,
     classReportOutline,
     onClassReportViewChange,
     onGradientPreviewVisibilityChange,
@@ -573,6 +578,17 @@ const App: React.FC<MobileAppProps> = ({
     const [selectedStudent, setSelectedStudent] = useState<Student>(MOCK_STUDENTS_CLASS_1[0]);
     const [studentDetailInitialSection, setStudentDetailInitialSection] = useState<'evaluation' | 'report' | 'collection'>('evaluation');
     const [studentDetailTerm, setStudentDetailTerm] = useState<string>(CURRENT_STUDENT_TERM.value);
+    const [activeTermReportMeta, setActiveTermReportMeta] = useState<{
+        reportId: string;
+        reportTitle: string;
+        kind: 'term' | 'monthly';
+        generatedAt?: string;
+    }>({
+        reportId: 'term-report',
+        reportTitle: '期末综合素质报告',
+        kind: 'term',
+        generatedAt: '2026-11-30',
+    });
     const [activeStudentCollectionRecord, setActiveStudentCollectionRecord] = useState<StudentCollectionHistoryItem | null>(null);
     const [studentOverrides, setStudentOverrides] = useState<Record<string, Student>>({});
     const [studentAdditionsByClassId, setStudentAdditionsByClassId] = useState<Record<string, Student[]>>({});
@@ -1719,8 +1735,23 @@ const App: React.FC<MobileAppProps> = ({
         });
     };
 
-    const handleViewTermReport = () => {
+    const handleViewTermReport = (growthReport?: { id: string; title: string; date: string; generatedAt?: string }) => {
         setStudentDetailInitialSection('report');
+        if (growthReport) {
+            setActiveTermReportMeta({
+                reportId: `monthly-${growthReport.id}`,
+                reportTitle: growthReport.title.replace(/月\s*-\s*成长报告$/, '月成长报告'),
+                kind: 'monthly',
+                generatedAt: growthReport.generatedAt ?? growthReport.date,
+            });
+        } else {
+            setActiveTermReportMeta({
+                reportId: 'term-report',
+                reportTitle: '期末综合素质报告',
+                kind: 'term',
+                generatedAt: '2026-11-30',
+            });
+        }
         navigateTo('term_report');
     };
 
@@ -2315,10 +2346,8 @@ const App: React.FC<MobileAppProps> = ({
                 surfaceRef={currentView === 'class_detail' ? setClassDetailScrollFooter : undefined}
                 showScrollShadow={currentView === 'class_detail' && classDetailHasOverflowBelow}
                 themeStyle={currentView === 'home_log'
-                    ? (recordHomeYellowVariables as React.CSSProperties)
-                    : currentView === 'class_detail'
-                        ? (classDetailYellowVariables as React.CSSProperties)
-                        : undefined}
+                    ? (recordHomePageVariables as React.CSSProperties)
+                    : undefined}
             />
         );
     };
@@ -2339,7 +2368,7 @@ const App: React.FC<MobileAppProps> = ({
     // 避免透明标题栏与滚动正文互相压盖；滚动记忆与恢复通过 [data-view-scroll-root] 识别该容器。
     const isClassEvaluationReport = currentView === 'moral_education_cockpit';
     const isLeaderReportView = currentView === 'leader_report';
-    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
+    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'term_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
     const hasPlainBackground = PLAIN_BACKGROUND_VIEWS.includes(currentView) || isStudentTeamFullPage;
     const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || isLeaderReportView || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
     const hasStudentDetailBackground = currentView === 'student_detail';
@@ -2486,7 +2515,7 @@ const App: React.FC<MobileAppProps> = ({
                     <div
                         className={`flex-1 flex flex-col relative overflow-hidden ${hasStudentDetailBackground ? 'bg-transparent' : hasPlainBackground ? 'bg-[var(--tm-page-plain-content-bg)]' : hasScreenLevelBackground ? 'bg-transparent' : 'bg-white'}`}
                         data-color-theme={currentView === 'class_detail' ? 'yellow' : undefined}
-                        style={currentView === 'class_detail' ? classDetailYellowVariables as React.CSSProperties : undefined}
+                        style={undefined}
                     >
                         {hasPlainBackground && !hasStudentDetailBackground && !hasPlainPageOwnHeader && (
                             <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-11 bg-[var(--tm-page-plain-header-bg)]" aria-hidden="true" />
@@ -2644,6 +2673,11 @@ const App: React.FC<MobileAppProps> = ({
                                     schoolId={activeTeacherSpace.id}
                                     classInfo={classes.find(c => c.id === selectedClassId)!}
                                     students={getMergedStudentsForClass(selectedClassId)}
+                                    hasLoaded={true /* 当前演示数据同步就绪；正式接入改传该班学生列表请求的成功标记。 */}
+                                    demoLoadDuration={studentListLoadingPreview ? (studentListLoadingPreview.mode === 'timed' ? studentListLoadingPreview.durationMs : 0) : DEFAULT_STUDENT_LIST_DEMO_LOAD_MS}
+                                    demoLoadKey={studentListLoadingPreview?.replayKey}
+                                    demoHoldLoading={studentListLoadingPreview?.mode === 'hold'}
+                                    onStudentListViewChange={onStudentListViewChange}
                                     currentTeacherName={teacherProfile.name}
                                     onSelectStudent={handleSelectStudent}
                                     // Use lifted props
@@ -2748,8 +2782,15 @@ const App: React.FC<MobileAppProps> = ({
 
                             {currentView === 'student_team_detail' && selectedStudentTeam && (
                                 <StudentTeamDetailView
+                                    schoolId={activeTeacherSpace.id}
+                                    currentTeacherId={activeTeacherId}
                                     team={selectedStudentTeam}
                                     students={selectedStudentTeamStudents}
+                                    hasLoaded={true /* 当前演示数据同步就绪；正式接入改传该团队学生请求的成功标记。 */}
+                                    demoLoadDuration={studentListLoadingPreview ? (studentListLoadingPreview.mode === 'timed' ? studentListLoadingPreview.durationMs : 0) : DEFAULT_STUDENT_LIST_DEMO_LOAD_MS}
+                                    demoLoadKey={studentListLoadingPreview?.replayKey}
+                                    demoHoldLoading={studentListLoadingPreview?.mode === 'hold'}
+                                    onStudentListViewChange={onStudentListViewChange}
                                     onBack={goBack}
                                     onSelectStudent={handleSelectStudent}
                                     isSelectionMode={isMultiSelectMode}
@@ -2947,12 +2988,12 @@ const App: React.FC<MobileAppProps> = ({
                                         homeroomClassIds: teacherProfile.homeroomClassIds,
                                         getStudentsForClass: getMergedStudentsForClass,
                                     }), activeStudent.id).length}
-                                    onViewTermReport={handleViewTermReport}
+                                    onViewTermReport={() => handleViewTermReport()}
                                     onViewInitialImagingReport={() => {
                                         setStudentDetailInitialSection('report');
                                         navigateTo('student_initial_imaging_report');
                                     }}
-                                    onViewGrowthReport={() => handleViewTermReport()}
+                                    onViewGrowthReport={report => handleViewTermReport(report)}
                                     onBack={goBack}
                                     onEditBasicInfo={() => navigateTo('student_basic_edit')}
                                     onUpdateStudentStatus={handleUpdateStudentStatus}
@@ -3051,31 +3092,53 @@ const App: React.FC<MobileAppProps> = ({
                             )}
 
 
-                            {currentView === 'student_initial_imaging_report' && (
-                                <StudentInitialImagingReportView
-                                    key={`${activeTeacherSpace.id}:${activeStudent.id}`}
-                                    spaceId={activeTeacherSpace.id}
-                                    studentId={activeStudent.id}
-                                    student={activeStudent}
-                                    classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
-                                    currentSpace={activeTeacherSpace}
-                                    onBack={goBack}
-                                />
-                            )}
+                            {(currentView === 'student_initial_imaging_report' || currentView === 'term_report') && (() => {
+                                const reportClassStudents = getMergedStudentsForClass(activeStudentClassId).filter(item => (item.status ?? 'active') === 'active');
+                                const currentStudentIdx = Math.max(0, reportClassStudents.findIndex(item => item.id === activeStudent.id));
+                                const reportStudentSwitcher = reportClassStudents.length > 1
+                                    ? {
+                                        currentIndex: currentStudentIdx,
+                                        totalCount: reportClassStudents.length,
+                                        onPrev: currentStudentIdx > 0
+                                            ? () => setSelectedStudent(reportClassStudents[currentStudentIdx - 1])
+                                            : undefined,
+                                        onNext: currentStudentIdx < reportClassStudents.length - 1
+                                            ? () => setSelectedStudent(reportClassStudents[currentStudentIdx + 1])
+                                            : undefined,
+                                    }
+                                    : undefined;
 
-                            {currentView === 'term_report' && (
-                                <div className="flex-1 overflow-y-auto no-scrollbar">
-                                    <TermReportView
-                                        student={activeStudent}
-                                        classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
-                                        currentSpace={activeTeacherSpace}
-                                        onBack={goBack}
-                                        hiddenSections={activeSchoolTermReportProfile?.hiddenSections}
-                                        radarDimensions={activeStudentReportContent?.dimensions ?? activeSchoolTermReportProfile?.radarDimensions}
-                                        studentReportContent={activeStudentReportContent}
-                                    />
-                                </div>
-                            )}
+                                if (currentView === 'student_initial_imaging_report') {
+                                    return (
+                                        <StudentInitialImagingReportView
+                                            key={`${activeTeacherSpace.id}:${activeStudent.id}`}
+                                            spaceId={activeTeacherSpace.id}
+                                            studentId={activeStudent.id}
+                                            student={activeStudent}
+                                            classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
+                                            currentSpace={activeTeacherSpace}
+                                            studentSwitcher={reportStudentSwitcher}
+                                            onBack={goBack}
+                                        />
+                                    );
+                                }
+
+                                return (
+                                    <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
+                                        <TermReportView
+                                            student={activeStudent}
+                                            classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
+                                            currentSpace={activeTeacherSpace}
+                                            onBack={goBack}
+                                            hiddenSections={activeSchoolTermReportProfile?.hiddenSections}
+                                            radarDimensions={activeStudentReportContent?.dimensions ?? activeSchoolTermReportProfile?.radarDimensions}
+                                            studentReportContent={activeStudentReportContent}
+                                            reportVisibilityMeta={activeTermReportMeta}
+                                            studentSwitcher={reportStudentSwitcher}
+                                        />
+                                    </div>
+                                );
+                            })()}
 
                             {currentView === 'me' && (
                                 <MeView
@@ -3570,7 +3633,7 @@ const App: React.FC<MobileAppProps> = ({
                                                             setSelectedTerm(term);
                                                             setShowTermSelect(false);
                                                         }}
-                                                        className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium active:bg-[var(--tm-bg-surface-soft)] ${term === selectedTerm ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
+                                                        className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium active:bg-[var(--tm-bg-surface-soft)] ${term === selectedTerm ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-secondary)]'}`}
                                                     >
                                                         {term}
                                                         {term === selectedTerm && <div className="h-2 w-2 rounded-full bg-[var(--tm-brand-primary)]"></div>}
@@ -3613,7 +3676,7 @@ const App: React.FC<MobileAppProps> = ({
                                                                 setSelectedSubjectScope(subject);
                                                                 setShowSubjectScopeSelect(false);
                                                             }}
-                                                            className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium active:bg-[var(--tm-bg-surface-soft)] ${subject === selectedSubjectScope ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
+                                                            className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium active:bg-[var(--tm-bg-surface-soft)] ${subject === selectedSubjectScope ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-secondary)]'}`}
                                                         >
                                                             {subject}
                                                             {subject === selectedSubjectScope && <div className="h-2 w-2 rounded-full bg-[var(--tm-brand-primary)]"></div>}
@@ -3643,7 +3706,7 @@ const App: React.FC<MobileAppProps> = ({
                                         </button>
                                         <button
                                             onClick={handleConfirmGenerate}
-                                            className="flex-1 rounded-xl bg-[var(--tm-brand-primary)] py-3.5 text-sm font-bold text-white [box-shadow:var(--tm-shadow-control)] transition-all active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)]"
+                                            className="flex-1 rounded-xl bg-[var(--tm-brand-primary)] py-3.5 text-sm font-bold text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-control)] transition-all active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)]"
                                         >
                                             立即生成
                                         </button>

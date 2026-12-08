@@ -151,11 +151,11 @@ export const ClassroomStudentLevelScore: React.FC<ClassroomStudentLevelScoreProp
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex items-baseline gap-0.5 whitespace-nowrap tabular-nums ${compact ? 'font-medium' : 'font-bold'} ${scoreColor}`}
+      className={`inline-flex items-baseline gap-0.5 whitespace-nowrap font-[NumberFont] tabular-nums ${compact ? 'font-bold' : 'font-extrabold'} ${scoreColor}`}
       style={{ fontSize, lineHeight: 1 }}
     >
       <span>{formatScore(normalizedScore)}</span>
-      <span className="font-medium text-slate-500" style={{ fontSize: Math.max(8, Math.round(fontSize * 0.75)) }}>分</span>
+      <span className="font-sans font-semibold text-slate-500" style={{ fontSize: Math.max(10, Math.round(fontSize * 0.56)) }}>分</span>
     </span>
   );
 };

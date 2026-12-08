@@ -2,26 +2,31 @@ import React from 'react';
 import MobilePageHeader from '../ui/MobilePageHeader';
 import MobileFloatingExportButton from '../ui/MobileFloatingExportButton';
 import MobileToast from '../ui/MobileToast';
-import { classDetailYellowVariables } from '../../styles/teacherMobileYellowTheme';
 import './studentReport.css';
 
 export interface StudentReportShellProps {
   title: string;
   onBack: () => void;
+  /** 顶栏正下方的次级工具栏（如通用学生切换条） */
+  subHeader?: React.ReactNode;
   onExportPdf?: () => void;
   exportingPdf?: boolean;
+  /** 底部悬浮操作栏（传入后替代单独悬浮导出按钮，底部自动预留不遮挡滚动区） */
+  bottomBar?: React.ReactNode;
   toastMessage?: string;
   themeVariables?: React.CSSProperties;
   dataAttribute?: Record<string, string>;
   children: React.ReactNode;
 }
 
-/** 通用学生成长报告页面骨架：默认注入「晨光晴金」设计令牌，纯白顶栏 + 单列卡片流 + 全局统一右下角悬浮导出按钮。 */
+/** 通用学生成长报告页面骨架：默认注入「晨光晴金」设计令牌，纯白顶栏 + 轻切人条 + 单列卡片流 + 底部不贴底悬浮胶囊。 */
 export const StudentReportShell: React.FC<StudentReportShellProps> = ({
   title,
   onBack,
+  subHeader,
   onExportPdf,
   exportingPdf = false,
+  bottomBar,
   toastMessage = '',
   themeVariables,
   dataAttribute,
@@ -30,14 +35,15 @@ export const StudentReportShell: React.FC<StudentReportShellProps> = ({
   <div
     className="tm-sr-page"
     data-color-theme="yellow"
-    style={{ ...(classDetailYellowVariables as React.CSSProperties), ...themeVariables }}
+    style={themeVariables}
     {...dataAttribute}
   >
     <MobilePageHeader title={title} onBack={onBack} />
-    <main className={`tm-sr-scroll no-scrollbar ${onExportPdf ? 'tm-sr-scroll--with-fab' : ''}`}>
+    {subHeader}
+    <main className={`tm-sr-scroll no-scrollbar ${bottomBar || onExportPdf ? 'tm-sr-scroll--with-fab' : ''}`}>
       <div className="tm-sr-stack">{children}</div>
     </main>
-    {onExportPdf && (
+    {bottomBar ?? (onExportPdf && (
       <MobileFloatingExportButton
         onClick={onExportPdf}
         busy={exportingPdf}
@@ -45,7 +51,7 @@ export const StudentReportShell: React.FC<StudentReportShellProps> = ({
         label="导出"
         busyLabel="导出中"
       />
-    )}
+    ))}
     <MobileToast message={toastMessage} />
   </div>
 );

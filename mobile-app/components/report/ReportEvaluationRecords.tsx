@@ -40,7 +40,7 @@ export function ReportEvaluationRecordsPage({ records, selected, onSelect }: {
       <p className="mb-2 text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共 {records.length} 条成长记录</p>
       <div className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)]">
         <ReportEvaluationRecordList records={records.slice(0, limit)} onSelect={onSelect} />
-        {limit < records.length && <button type="button" onClick={() => setLimit(current => current + 30)} className="min-h-[var(--tm-size-touch)] w-full text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-brand-primary)]">加载更多</button>}
+        {limit < records.length && <button type="button" onClick={() => setLimit(current => current + 30)} className="min-h-[var(--tm-size-touch)] w-full text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-brand-primary-strong)]">加载更多</button>}
       </div>
     </>}
   </div>;

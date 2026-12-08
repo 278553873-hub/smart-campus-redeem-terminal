@@ -138,7 +138,7 @@ export const FeaturePanel: React.FC<{ children: React.ReactNode; className?: str
     </section>
 );
 
-const featurePrimaryButtonBaseClass = 'flex h-12 w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] text-[14px] font-bold text-white shadow-[0_16px_30px_-24px_var(--tm-shadow-brand-color)]';
+const featurePrimaryButtonBaseClass = 'flex h-12 w-full items-center justify-center gap-2 bg-[var(--tm-brand-primary)] text-[14px] font-bold text-[var(--tm-brand-primary-foreground)] shadow-[0_16px_30px_-24px_var(--tm-shadow-brand-color)]';
 export const featurePrimaryButtonClass = `${featurePrimaryButtonBaseClass} rounded-[20px]`;
 export const featureFormPrimaryButtonClass = `${featurePrimaryButtonBaseClass} rounded-[var(--tm-form-control-radius)]`;
 export const featureListRowClass = 'flex min-h-[60px] items-center gap-1 rounded-[var(--tm-form-card-radius)] bg-[var(--tm-bg-surface)] px-3 [box-shadow:var(--tm-shadow-control)]';
@@ -236,14 +236,14 @@ const TeacherStyleSheet: React.FC<TeacherStyleSheetProps> = ({ open, value, onCl
                                     aria-hidden="true"
                                 />
                                 {option.exclusive && (
-                                    <span className="absolute right-2 top-2 rounded-[6px] bg-[var(--tm-brand-primary)] px-2 py-1 text-[11px] font-semibold text-white shadow-sm" aria-hidden="true">
+                                    <span className="absolute right-2 top-2 rounded-[6px] bg-[var(--tm-brand-primary)] px-2 py-1 text-[11px] font-semibold text-[var(--tm-brand-primary-foreground)] shadow-sm" aria-hidden="true">
                                         专属
                                     </span>
                                 )}
                             </div>
                             <div className="flex min-h-12 items-center gap-2 px-3">
                                 <span className="min-w-0 flex-1 whitespace-nowrap text-[14px] font-semibold text-[var(--tm-text-primary)]">{option.label}</span>
-                                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-white' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-transparent'}`} aria-hidden="true">
+                                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-transparent'}`} aria-hidden="true">
                                     <Check className="h-3.5 w-3.5" strokeWidth={3} />
                                 </span>
                             </div>
@@ -678,7 +678,7 @@ export const CoinIssuanceView: React.FC<CoinIssuanceViewProps> = ({ config: save
                         <label className="block">
                         <div className="flex items-center justify-between text-[14px] font-bold text-[var(--tm-text-primary)]">
                             <span>阳光保底比例</span>
-                            <span className="tabular-nums text-[var(--tm-brand-primary)]">{config.sunshineRatio}%</span>
+                            <span className="tabular-nums text-[var(--tm-brand-primary-strong)]">{config.sunshineRatio}%</span>
                         </div>
                         <div className="relative mt-1 h-8 w-full">
                             <div className="pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-[var(--tm-brand-primary-soft-strong)]" aria-hidden="true">
@@ -796,7 +796,7 @@ export const TextEditSheet: React.FC<EditSheetProps> = ({ title, value, placehol
             <div className="mb-4 flex items-center justify-between">
                 <button type="button" onClick={onCancel} className="h-9 px-2 text-[13px] font-semibold text-[var(--tm-text-secondary)]">取消</button>
                 <div className="text-[16px] font-bold text-[var(--tm-text-primary)]">{title}</div>
-                <button type="button" onClick={onConfirm} className="flex h-9 items-center gap-1 rounded-[var(--tm-form-control-radius)] bg-[var(--tm-brand-primary-soft)] px-3 text-[13px] font-bold text-[var(--tm-brand-primary)]">
+                <button type="button" onClick={onConfirm} className="flex h-9 items-center gap-1 rounded-[var(--tm-form-control-radius)] bg-[var(--tm-brand-primary-soft)] px-3 text-[13px] font-bold text-[var(--tm-brand-primary-strong)]">
                     <Check className="h-3.5 w-3.5" />
                     完成
                 </button>

@@ -6,6 +6,48 @@
   border-radius: 8px;
 }
 
+.classroom-control.arco-btn {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-weight: 500;
+}
+
+.classroom-control.arco-btn-primary {
+  font-weight: 600;
+}
+
+.classroom-sort-select.arco-select {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.classroom-sort-select .arco-select-view {
+  height: var(--classroom-sort-height, 36px);
+  line-height: var(--classroom-sort-height, 36px);
+  font-size: var(--classroom-sort-font-size, 15px);
+  font-weight: 600;
+  color: #334155;
+  padding-left: 10px;
+  padding-right: 8px;
+}
+
+.classroom-sort-select .arco-select-view-value {
+  font-size: var(--classroom-sort-font-size, 15px);
+  font-weight: 600;
+}
+
+.classroom-sort-select .arco-select-arrow-icon {
+  font-size: var(--classroom-sort-font-size, 15px);
+  color: #64748b;
+}
+
+.classroom-sort-select-popup .arco-select-option {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: var(--classroom-sort-font-size, 15px);
+  font-weight: 500;
+  line-height: 1.4;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
 .classroom-segment-option[class],
 .classroom-segment-track > span[aria-hidden='true'] {
   border-radius: 4px;
@@ -50,4 +92,82 @@
 .classroom-footer[data-multiselect='true'] {
   grid-template-areas: 'actions';
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* 课堂大屏字体与小组抽屉/弹窗局部规范：显式类名隔离，不影响后台其他 Arco 抽屉弹窗 */
+.classroom-screen-root {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.classroom-drawer.arco-drawer {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  border-radius: 16px 0 0 16px;
+  overflow: hidden;
+  box-shadow: -12px 0 36px rgba(15, 23, 42, 0.12);
+}
+
+.classroom-drawer .arco-drawer-header {
+  height: auto;
+  min-height: 60px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #eef2f6;
+  background: #ffffff;
+}
+
+.classroom-drawer .arco-drawer-header-title {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.classroom-drawer .arco-drawer-close-icon {
+  top: 50%;
+  right: 20px;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.classroom-drawer .arco-drawer-close-icon:hover {
+  background-color: #f1f5f9;
+  color: #1e293b;
+}
+
+.classroom-drawer .arco-drawer-footer {
+  padding: 14px 24px;
+  border-top: 1px solid #eef2f6;
+  background: #ffffff;
+}
+
+.classroom-modal.arco-modal {
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+}
+
+.classroom-modal .arco-modal-header {
+  height: auto;
+  padding: 20px 24px 12px;
+  border-bottom: none;
+}
+
+.classroom-modal .arco-modal-title {
+  text-align: left;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.classroom-modal .arco-modal-content {
+  padding: 8px 24px 20px;
+}
+
+.classroom-modal .arco-modal-footer {
+  padding: 12px 24px 20px;
+  border-top: none;
 }

@@ -12,14 +12,9 @@ import MobileSunlitDatePickerSheet from "../components/ui/MobileSunlitDatePicker
 import { localToday } from "../components/ui/mobileDatePickerModel";
 import MobileBottomSheet from "../components/ui/MobileBottomSheet";
 import MobileSunlitSheetHeader from "../components/ui/MobileSunlitSheetHeader";
-import MobileToast from "../components/ui/MobileToast";
 import PillSelectionControl from "../components/ui/PillSelectionControl";
 import CompactSegmentedControl from "../components/ui/CompactSegmentedControl";
 import { ImagePreview } from "../../components/media/ImageGallery";
-import {
-  classReportV2YellowVariables,
-  teacherMobileYellowSheetVariables,
-} from "../styles/teacherMobileYellowTheme";
 import "../styles/teacherMobileGoldHeader.css";
 import { teacherBrandCssVariables } from "../styles/teacherMobileTokens";
 import type { TeacherSpaceOption } from "../domain/teacherSpaceAccess";
@@ -39,16 +34,10 @@ import {
   type ClassReportPeriodType,
   type ClassReportTrendMetric,
 } from "../domain/classEvaluationReport";
-import {
-  DEFAULT_CLASS_REPORT_EXPORT_SECTIONS,
-  type ClassReportExportPayload,
-  type ClassReportExportSectionKey,
-  type ClassReportExportSections,
+import type {
+  ClassReportExportPayload,
+  ClassReportExportSections,
 } from "../domain/classEvaluationReportExport";
-import {
-  exportClassReportExcel,
-  exportClassReportPdf,
-} from "../utils/classEvaluationReportExport";
 import ClassEvaluationOverviewCard from "../components/report/ClassEvaluationOverviewCard";
 import ClassEvaluationRankingCard, {
   ClassEvaluationRankingModeToggle,
@@ -129,14 +118,6 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   const [rankingOpen, setRankingOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<
-    "excel" | "pdf" | null
-  >(null);
-  const [exportProgressText, setExportProgressText] = useState("");
-  const [exportSections, setExportSections] =
-    useState<ClassReportExportSections>(DEFAULT_CLASS_REPORT_EXPORT_SECTIONS);
-  const [toastMessage, setToastMessage] = useState("");
-  const toastTimerRef = useRef<number | null>(null);
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [recordPath, setRecordPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
@@ -407,30 +388,7 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     setPreview(null);
   }, [currentSpace.id, assessmentCycle]);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage("");
-      toastTimerRef.current = null;
-    }, 2000);
-  };
-
-  const toggleExportSection = (key: ClassReportExportSectionKey) => {
-    setExportSections((current) => ({ ...current, [key]: !current[key] }));
-  };
-
-  const buildExportPayload = (): ClassReportExportPayload => ({
+  const buildExportPayload = (sections: ClassReportExportSections): ClassReportExportPayload => ({
     schoolName: currentSpace.title,
     period,
     periodLabel,
@@ -449,46 +407,8 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
     records,
     classes: data.classes,
     dimensions: data.rules.map((rule) => rule.dimension),
-    sections: exportSections,
+    sections,
   });
-
-  const handleExportExcel = async () => {
-    if (exportingFormat !== null) return;
-    setExportingFormat("excel");
-    setExportProgressText("");
-    try {
-      await exportClassReportExcel(buildExportPayload(), {
-        onProgress: setExportProgressText,
-      });
-      setExportOpen(false);
-      showToast("已导出 Excel 报表");
-    } catch (error) {
-      console.error("[班级评价报表] Excel 导出失败:", error);
-      showToast("Excel 导出失败，请稍后重试");
-    } finally {
-      setExportingFormat(null);
-      setExportProgressText("");
-    }
-  };
-
-  const handleExportPdf = async () => {
-    if (exportingFormat !== null) return;
-    setExportingFormat("pdf");
-    setExportProgressText("");
-    try {
-      await exportClassReportPdf(buildExportPayload(), {
-        onProgress: setExportProgressText,
-      });
-      setExportOpen(false);
-      showToast("已导出 PDF 报表");
-    } catch (error) {
-      console.error("[班级评价报表] PDF 导出失败:", error);
-      showToast("PDF 导出失败，请稍后重试");
-    } finally {
-      setExportingFormat(null);
-      setExportProgressText("");
-    }
-  };
 
   // 切换周期、日期、年级、表扬/待改进、一级指标或排序后，在浏览器绘制前按真实（未缩放）坐标同步锁定吸顶与视觉锚点，杜绝解除吸顶与跳动。
   // 注：真实安卓/iOS 微信小程序落地时，底层同步保留“明细面板常驻整屏保底高度”；
@@ -596,12 +516,7 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
   return (
     <div
       className="tm-gold-header-screen class-report-v2-screen relative flex h-full min-h-0 flex-col overflow-hidden text-[var(--tm-text-primary)]"
-      style={
-        {
-          ...teacherBrandCssVariables,
-          ...classReportV2YellowVariables,
-        } as React.CSSProperties
-      }
+      style={teacherBrandCssVariables as React.CSSProperties}
     >
       <div
         className="class-report-v2-gradient tm-gold-header-surface"
@@ -784,9 +699,6 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
 
       <MobileBottomSheet
         sheetClassName="class-report-v2-sheet tm-gold-sheet"
-        themeVariables={
-          teacherMobileYellowSheetVariables as React.CSSProperties
-        }
         showHandle={false}
         contentLayout="fill"
         contentInset="none"
@@ -851,21 +763,13 @@ const MoralEducationCockpitView: React.FC<MoralEducationCockpitViewProps> = ({
       />
 
       <ClassEvaluationExportSheet
+        key={`${currentSpace.id}-${assessmentCycle}`}
         open={exportOpen}
         periodLabel={periodLabel}
         scopeLabel={scopeLabel ?? "全校"}
-        sections={exportSections}
-        exportingFormat={exportingFormat}
-        exportProgressText={exportProgressText}
-        onToggleSection={toggleExportSection}
-        onExportExcel={handleExportExcel}
-        onExportPdf={handleExportPdf}
-        onClose={() => {
-          if (exportingFormat === null) setExportOpen(false);
-        }}
+        buildPayload={buildExportPayload}
+        onClose={() => setExportOpen(false)}
       />
-
-      <MobileToast message={toastMessage} />
 
       {preview && (
         <ImagePreview

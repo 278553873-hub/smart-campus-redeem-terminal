@@ -26,6 +26,9 @@ import MobileGroupSortControl from '../components/group/MobileGroupSortControl';
 import StudentCompactSelectGrid, { type StudentCompactSelectSection } from '../components/student/StudentCompactSelectGrid';
 import MobileStudentPickerSheet from '../components/student/MobileStudentPickerSheet';
 import StudentRosterCard, { StudentRosterAddCard } from '../components/student/StudentRosterCard';
+import StudentRosterLoadingCards from '../components/student/StudentRosterLoadingCards';
+import MobileSkeletonList from '../components/ui/MobileSkeletonList';
+import { useStudentListFirstLoad } from '../hooks/useStudentListFirstLoad';
 import {
     createDemoStudentPerformanceSummary,
     type StudentPerformanceSummary,
@@ -43,7 +46,6 @@ import {
 
 import CompactSegmentedControl from '../components/ui/CompactSegmentedControl';
 import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
-import { classDetailYellowSheetVariables, classDetailYellowVariables } from '../styles/teacherMobileYellowTheme';
 import { readSchoolClassPetSettings } from '../../shared/classPetSettings';
 import { CLASS_PET_ROSTER_EVENT, readClassPetRoster, saveClassPetRoster, claimClassPetEggs, getClaimedPetGrowth } from '../../shared/classPetRoster';
 import { useGroupListSort } from '../../shared/groupListSort';
@@ -56,6 +58,12 @@ interface ClassDetailViewProps {
     schoolId?: string;
     classInfo: ClassInfo;
     students: Student[];
+    loading?: boolean;
+    hasLoaded?: boolean;
+    demoLoadDuration?: number;
+    demoLoadKey?: number;
+    demoHoldLoading?: boolean;
+    onStudentListViewChange?: (active: boolean) => void;
     currentTeacherName: string;
     onSelectStudent: (student: Student) => void;
     // Lifted selection props
@@ -140,14 +148,16 @@ const ClassDetailTabToolbar: React.FC<ClassDetailTabToolbarProps> = ({ children,
 
 interface ClassDetailMultiSelectButtonProps {
     active: boolean;
+    disabled?: boolean;
     onClick: () => void;
 }
 
-const ClassDetailMultiSelectButton: React.FC<ClassDetailMultiSelectButtonProps> = ({ active, onClick }) => (
+const ClassDetailMultiSelectButton: React.FC<ClassDetailMultiSelectButtonProps> = ({ active, disabled = false, onClick }) => (
     <button
         type="button"
+        disabled={disabled}
         onClick={onClick}
-        className={`min-h-11 shrink-0 rounded-[var(--tm-radius-control-compact)] px-2.5 text-[13px] font-semibold ${active ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}
+        className={`min-h-11 shrink-0 rounded-[var(--tm-radius-control-compact)] px-2.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:text-[var(--tm-text-disabled)] ${active ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}
     >
         {active ? '取消' : '多选'}
     </button>
@@ -192,6 +202,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     schoolId = '',
     classInfo,
     students,
+    loading = false,
+    hasLoaded,
+    demoLoadDuration = 0,
+    demoLoadKey = 0,
+    demoHoldLoading = false,
+    onStudentListViewChange,
     currentTeacherName,
     onSelectStudent,
     isSelectionMode,
@@ -311,6 +327,24 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const clearScoreEnterTimerRef = useRef<number | null>(null);
     const [cardDisplayTarget, setCardDisplayTarget] = useState<ClassDetailActionTarget | null>(null);
     const activeStudents = useMemo(() => students.filter(student => (student.status ?? 'active') === 'active'), [students]);
+    const studentListSessionKey = `${currentTeacherName}:${schoolId || 'personal'}:class:${classInfo.id}`;
+    const {
+        loadKey: studentListLoadKey,
+        listLoading: studentListLoading,
+        showPlaceholderCards: showStudentSkeletonCards,
+    } = useStudentListFirstLoad({
+        loading,
+        hasLoaded,
+        hasItems: activeStudents.length > 0,
+        demoLoadDuration,
+        demoLoadKey,
+        demoHoldLoading,
+        sessionKey: studentListSessionKey,
+    });
+    useEffect(() => {
+        onStudentListViewChange?.(activeView === 'student');
+        return () => onStudentListViewChange?.(false);
+    }, [activeView, onStudentListViewChange]);
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
     const studentsByGender = useMemo(() => ({
         male: activeStudents.filter(student => student.gender === 'male'),
@@ -1050,6 +1084,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     ) : (
                         <MobileSearchInput
                             value={searchQuery}
+                            disabled={studentListLoading}
                             onChange={(event) => setSearchQuery(event.target.value)}
                             placeholder="搜索姓名、学号"
                             aria-label="搜索学生"
@@ -1106,6 +1141,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
                     <ClassDetailMultiSelectButton
                         active={isSelectionMode}
+                        disabled={studentListLoading}
                         onClick={() => {
                             if (!isSelectionMode) {
                                 setSearchQuery('');
@@ -1115,7 +1151,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                         }}
                     />
                     {!isSelectionMode && (
-                        <button type="button" onClick={() => setMoreActionTarget('student')} aria-label="学生更多操作" aria-haspopup="dialog" aria-expanded={moreActionTarget === 'student'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)]">
+                        <button type="button" disabled={studentListLoading} onClick={() => setMoreActionTarget('student')} aria-label="学生更多操作" aria-haspopup="dialog" aria-expanded={moreActionTarget === 'student'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] disabled:cursor-not-allowed disabled:opacity-40">
                             <MenuIcon className="h-5 w-5" />
                         </button>
                     )}
@@ -1124,38 +1160,49 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     );
 
     const renderStudentGrid = () => (
-        <div key="student" data-record-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3" ref={listScrollRef} onScroll={syncScrollEdges}>
-            <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3" ref={listContentRef}>
-                {visibleStudents.map((student, index) => {
-                    const isSelected = activeStudentSelectionIds.has(student.id);
-                    const performance = getDisplayedStudentPerformance(student);
-                    return (
-                        <StudentRosterCard
-                            shape="subtle"
-                            key={student.id}
-                            student={student}
-                            index={index}
-                            performance={performance}
-                            levelNetScore={levelNetScoreByStudentId[student.id]}
+        <div key="student" data-record-scroll data-teacher-demo-context="student-roster-loading" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3" ref={listScrollRef} onScroll={syncScrollEdges}>
+            <MobileSkeletonList key={studentListLoadKey} loading={studentListLoading} label="学生列表">
+                <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3" ref={listContentRef}>
+                    {showStudentSkeletonCards ? (
+                        <StudentRosterLoadingCards
                             displaySettings={studentCardDisplaySettings}
-                            pet={showPets ? (petRoster?.students[student.id] ? getClaimedPetGrowth(petRoster.students[student.id].evaluations, petSettings, petRoster.students[student.id].highestStage) : 'unclaimed') : undefined}
-                            showSelection={isStudentSelectionActive}
-                            selected={isSelected}
-                            onClick={() => handleStudentClick(student)}
+                            petView={Boolean(showPets)}
                         />
-                    );
-                })}
-                {canAddStudent && !isStudentSelectionActive && !hasSearchQuery && (
-                    <StudentRosterAddCard
-                        petView={Boolean(showPets)}
-                        shape="subtle"
-                        displaySettings={studentCardDisplaySettings}
-                        onClick={onAddStudent}
-                    />
-                )}
-            </div>
+                    ) : (
+                        <>
+                            {visibleStudents.map((student, index) => {
+                                const isSelected = activeStudentSelectionIds.has(student.id);
+                                const performance = getDisplayedStudentPerformance(student);
+                                return (
+                                    <StudentRosterCard
+                                        shape="subtle"
+                                        key={student.id}
+                                        student={student}
+                                        index={index}
+                                        performance={performance}
+                                        levelNetScore={levelNetScoreByStudentId[student.id]}
+                                        displaySettings={studentCardDisplaySettings}
+                                        pet={showPets ? (petRoster?.students[student.id] ? getClaimedPetGrowth(petRoster.students[student.id].evaluations, petSettings, petRoster.students[student.id].highestStage) : 'unclaimed') : undefined}
+                                        showSelection={isStudentSelectionActive}
+                                        selected={isSelected}
+                                        onClick={() => handleStudentClick(student)}
+                                    />
+                                );
+                            })}
+                            {canAddStudent && !isStudentSelectionActive && !hasSearchQuery && (
+                                <StudentRosterAddCard
+                                    petView={Boolean(showPets)}
+                                    shape="subtle"
+                                    displaySettings={studentCardDisplaySettings}
+                                    onClick={onAddStudent}
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
+            </MobileSkeletonList>
 
-            {visibleStudents.length === 0 && (hasSearchQuery || !canAddStudent) && (
+            {!studentListLoading && visibleStudents.length === 0 && (hasSearchQuery || !canAddStudent) && (
                 <MobileEmptyState
                     imageSrc={hasSearchQuery ? ASSETS.DEFAULT_STATE.MAGNIFIER : ASSETS.DEFAULT_STATE.CHAIR}
                     title={hasSearchQuery ? '没有匹配的学生' : '暂无学生'}
@@ -1362,7 +1409,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
     const sunlitSheetProps = {
         sheetClassName: 'tm-gold-sheet',
-        themeVariables: classDetailYellowSheetVariables as React.CSSProperties,
         showHandle: false,
     } as const;
     const sunlitPrimaryActionClass = 'flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]';
@@ -1371,7 +1417,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         <div
             className="relative flex h-full flex-col bg-[var(--tm-page-plain-content-bg)]"
             data-color-theme="yellow"
-            style={classDetailYellowVariables as React.CSSProperties}
         >
             <div
                 data-header-elevated={hasOverflowAbove}

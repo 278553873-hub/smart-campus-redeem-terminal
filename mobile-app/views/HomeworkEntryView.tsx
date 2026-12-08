@@ -246,7 +246,7 @@ const HomeworkEntryView: React.FC<HomeworkEntryViewProps> = ({
               <strong className="min-w-[104px] text-center text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{calendarMonth.getFullYear()}年{calendarMonth.getMonth() + 1}月</strong>
               <button type="button" onClick={() => setCalendarMonth(current => addMonths(current, 1))} className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]" aria-label="下个月"><ChevronRight className="h-[18px] w-[18px]" /></button>
             </div>
-            <button type="button" onClick={jumpToToday} className="min-h-[var(--tm-size-touch)] rounded-[var(--tm-radius-control-compact)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] active:bg-[var(--tm-brand-primary-soft)]">今天</button>
+            <button type="button" onClick={jumpToToday} className="min-h-[var(--tm-size-touch)] rounded-[var(--tm-radius-control-compact)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]">今天</button>
           </div>
           <div className="grid grid-cols-7 text-center text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-tertiary)]">{weekDays.map(day => <span key={day} className="flex h-9 items-center justify-center">{day}</span>)}</div>
           <div className="grid grid-cols-7">
@@ -264,15 +264,15 @@ const HomeworkEntryView: React.FC<HomeworkEntryViewProps> = ({
                   aria-label={`${formatDateLabel(dateText)}${assignmentCount > 0 ? `，${assignmentCount}次作业` : '，无作业'}`}
                   aria-pressed={selected}
                 >
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[length:var(--tm-font-size-compact)] font-medium ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]' : dateText === todayText ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-primary)]'}`}>{dateText === todayText && !selected ? '今' : date.getDate()}</span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full text-[length:var(--tm-font-size-compact)] font-medium ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : dateText === todayText ? 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-primary)]'}`}>{dateText === todayText && !selected ? '今' : date.getDate()}</span>
                   {assignmentCount > 0 && (
-                    <span className={`absolute bottom-0 flex h-3 min-w-4 items-center justify-center rounded-[4px] px-1 text-[9px] font-semibold leading-3 ${selected ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)]' : 'bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]'}`} aria-hidden="true">{assignmentCount}</span>
+                    <span className={`absolute bottom-0 flex h-3 min-w-4 items-center justify-center rounded-[4px] px-1 text-[9px] font-semibold leading-3 ${selected ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)]' : 'bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]'}`} aria-hidden="true">{assignmentCount}</span>
                   )}
                 </button>
               );
             })}
           </div>
-          <button type="button" onClick={startCreate} className="mt-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] active:bg-[var(--tm-brand-primary-soft)]" aria-label={`新建${formatDateLabel(selectedDate)}作业`}><Plus className="h-[18px] w-[18px]" /><span>新增作业</span></button>
+          <button type="button" onClick={startCreate} className="mt-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]" aria-label={`新建${formatDateLabel(selectedDate)}作业`}><Plus className="h-[18px] w-[18px]" /><span>新增作业</span></button>
         </section>
 
         {selectedDateAssignments.length > 0 && (
@@ -306,7 +306,7 @@ const HomeworkEntryView: React.FC<HomeworkEntryViewProps> = ({
         contentTone="plain"
         contentInset="compact"
         footer={(
-          <button type="button" onClick={saveDraftAssignment} className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] active:bg-[var(--tm-brand-primary-pressed)]">
+          <button type="button" onClick={saveDraftAssignment} className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-pressed)]">
             完成
           </button>
         )}

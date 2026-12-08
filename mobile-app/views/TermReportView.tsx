@@ -17,8 +17,22 @@ import { ASSETS } from '../assets/images';
 import PageCover from '../components/term-report/TermReportCover';
 import { useReportAppearance } from '../hooks/useReportAppearance';
 import TermReportTagEditor from '../components/term-report/TermReportTagEditor';
+import ReportParentVisibilityBar from '../components/student-report/ReportParentVisibilityBar';
+import ReportStudentSwitcherBar, { type ReportStudentSwitcherProps } from '../components/student-report/ReportStudentSwitcherBar';
+import {
+    ReportCategory,
+    ReportSectionCard,
+} from '../components/student-report';
+import { parseStructuredReportHtml } from '../domain/termReportStructuredContent';
+import { TERM_REPORT_CATEGORY_MAP } from '../../shared/termReportStructure';
+import {
+    readTermReportPortraitChartStyle,
+    subscribeTermReportPortraitChartStyle,
+    type TermReportPortraitChartStyle,
+} from '../../shared/termReportChartStyleStore';
 import MobileToast from '../components/ui/MobileToast';
 import TextSelectionControl from '../components/ui/TextSelectionControl';
+import type { StudentReportKind } from '../domain/studentReportVisibility';
 import { TERM_REPORT_PERIOD } from '../domain/termReportTags';
 import { termReportTagKey } from '../services/termReportTagStore';
 import { useTermReportTags } from '../hooks/useTermReportTags';
@@ -28,6 +42,7 @@ import type { SchoolReportRadarDimension, StudentTermReportContent } from '../da
 import SubjectRadarChart from '../components/SubjectRadarChart';
 import SubjectGradesChart from '../components/SubjectGradesChart';
 import FiveEducationRadarSimple from '../components/FiveEducationRadarSimple';
+import GrowthRadianceChart from '../components/GrowthRadianceChart';
 import {
     CornerDownLeft,
     BookOpen, Calendar, TrendingUp, Home, Palmtree,
@@ -71,6 +86,8 @@ export type TermReportSectionId =
 
 const DEFAULT_TERM_REPORT_DIMENSION_LABELS = ['崇德', '求知', '向阳', '尚美', '躬行'] as const;
 const EMPTY_TERM_REPORT_SECTIONS: readonly TermReportSectionId[] = [];
+/** 暂时隐藏男生旧版全功能扩展板块，使男、女生期末报告板块保持一致；后续如需开放可直接改回 true */
+const SHOW_MALE_EXTENDED_TERM_REPORT_SECTIONS = false;
 
 interface TermReportViewProps {
     student: Student;
@@ -97,6 +114,17 @@ interface TermReportViewProps {
     studentReportContent?: StudentTermReportContent;
     /** 学校自定义的五育雷达维度，不传则使用平台默认五维 */
     radarDimensions?: readonly SchoolReportRadarDimension[];
+    /** 当前报告的可见性控制元信息（用于区分期末报告与具体月度报告的单份推送开关） */
+    reportVisibilityMeta?: {
+        reportId: string;
+        reportTitle: string;
+        kind: StudentReportKind;
+        generatedAt?: string;
+    };
+    /** 通用班级学生切换控制（期末 / 月度报告通用） */
+    studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
+    /** 五育发展画像图表样式：默认 'radiance'（成长光芒图），可在 PC 后台切换为 'radar'（雷达图） */
+    portraitChartStyle?: TermReportPortraitChartStyle;
 }
 
 // --- 1. DESIGN SYSTEM (TYPOGRAPHY & LAYOUT) ---
@@ -114,35 +142,35 @@ export const ReportPageContainer = ({ children, className = "", mode = 'mobile',
     <div
         id={id}
         className={`
-            report-page-container relative w-full bg-white scroll-mt-[100px]
+            report-page-container relative w-full bg-[var(--tm-bg-surface,#FFFFFF)] scroll-mt-[100px]
             ${mode === 'a4'
                 ? 'w-[210mm] min-h-[297mm] mx-auto p-[15mm] mb-8 shadow-xl print:shadow-none print:mb-0 print:p-[15mm] page-break'
-                : `w-full ${fullHeightMobile ? 'min-h-screen' : 'min-h-0'} ${SPACING.pagePad} border-b-8 border-[#F2F4F8] last:border-0`
+                : `w-full ${fullHeightMobile ? 'min-h-screen' : 'min-h-0'} ${SPACING.pagePad} border-b border-[var(--tm-border-subtle,#EAEFF5)] last:border-0`
             }
             ${className}
         `}
     >
         {children}
         {mode === 'a4' && (
-            <div className="hidden print:flex absolute bottom-[10mm] left-[15mm] right-[15mm] justify-between border-t border-slate-100 pt-2">
-                {!hideFooterLabel && <span className="text-[9px] text-slate-300 font-bold tracking-widest uppercase">Student Growth Pulse</span>}
-                <span className="text-[9px] text-slate-300 page-number"></span>
+            <div className="hidden print:flex absolute bottom-[10mm] left-[15mm] right-[15mm] justify-between border-t border-[var(--tm-border-subtle,#EAEFF5)] pt-2">
+                {!hideFooterLabel && <span className="text-[9px] text-[var(--tm-text-disabled,#A6B0BC)] font-bold tracking-widest uppercase">Student Growth Pulse</span>}
+                <span className="text-[9px] text-[var(--tm-text-disabled,#A6B0BC)] page-number"></span>
             </div>
         )}
     </div>
 );
 
 // B. Section Header (Standardized Title Block)
-// B. Section Header (Standardized Title Block)
 export const ReportSectionHeader = ({ title, subTitle, icon: Icon, className = "", badge, rightElement }: { title: string, subTitle: string, icon: any, className?: string, badge?: string, rightElement?: React.ReactNode }) => (
     <div className={`report-section-header flex items-center justify-between mb-5 ${className}`}>
-        <div className="flex items-center gap-2">
-            <Icon className="w-5 h-5 text-blue-600" />
-            <h2 className="text-base font-bold text-slate-900 leading-none">{title}</h2>
+        <div className="flex items-center gap-2 min-w-0">
+            <span className="tm-sr-term-accent-bar" aria-hidden="true" />
+            <Icon className="w-[18px] h-[18px] shrink-0 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+            <h2 className="text-base font-bold text-[var(--tm-text-primary,#262D34)] leading-none">{title}</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
             {badge && (
-                <span className="px-2 py-1 rounded bg-blue-50 text-blue-600 text-[10px] font-black tracking-wider uppercase border border-blue-100">
+                <span className="px-2 py-1 rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-brand-primary-soft,#FFFDF2)] text-[var(--tm-brand-primary-strong,#9E5D00)] text-[10px] font-bold tracking-wider uppercase border border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]">
                     {badge}
                 </span>
             )}
@@ -154,10 +182,10 @@ export const ReportSectionHeader = ({ title, subTitle, icon: Icon, className = "
 // C. Standard Card (White Box)
 export const ReportCard = ({ children, className = "", noPadding = false, highlight = false }: { children: React.ReactNode, className?: string, noPadding?: boolean, highlight?: boolean, key?: any }) => (
     <div className={`
-        report-card rounded-2xl border transition-all duration-300
+        report-card rounded-[var(--tm-radius-card-compact,12px)] border transition-all duration-300
         ${highlight
-            ? 'bg-gradient-to-br from-blue-50/50 to-white border-blue-100 shadow-sm'
-            : 'bg-white border-slate-100 shadow-sm'
+            ? 'bg-gradient-to-br from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] border-[var(--tm-brand-primary-soft-strong,#FFF5C8)] [box-shadow:var(--tm-shadow-card)]'
+            : 'bg-[var(--tm-bg-surface,#FFFFFF)] border-[var(--tm-border-subtle,#EAEFF5)] [box-shadow:var(--tm-shadow-card)]'
         }
         ${noPadding ? '' : SPACING.cardPad}
         ${className}
@@ -168,42 +196,62 @@ export const ReportCard = ({ children, className = "", noPadding = false, highli
 
 // D. Typography Components
 const ReportCardTitle = ({ children, className = "" }: { children: React.ReactNode, className?: string }) => (
-    <h3 className={`text-[15px] font-bold text-slate-800 mb-2 leading-tight ${className}`}>
+    <h3 className={`text-[15px] font-bold text-[var(--tm-text-primary,#262D34)] mb-2 leading-tight ${className}`}>
         {children}
     </h3>
 );
 
 export const ReportBodyText = ({ children, className = "" }: { children: React.ReactNode, className?: string }) => (
-    <div className={`text-[13px] text-slate-600 leading-7 text-justify ${className}`}>
+    <div className={`text-[13px] text-[var(--tm-text-secondary,#646E7A)] leading-7 text-justify ${className}`}>
         {children}
     </div>
 );
 
 export const ReportCaption = ({ children, className = "" }: { children: React.ReactNode, className?: string }) => (
-    <p className={`text-[11px] text-slate-400 leading-normal ${className}`}>
+    <p className={`text-[11px] text-[var(--tm-text-tertiary,#697380)] leading-normal ${className}`}>
         {children}
     </p>
 );
 
-export const ReportTag = ({ children, color = "blue" }: { children: React.ReactNode, color?: 'blue' | 'green' | 'orange' | 'purple' }) => {
+export const ReportTag = ({ children, color = "gold" }: { children: React.ReactNode, color?: 'gold' | 'blue' | 'green' | 'orange' | 'purple' }) => {
     const styles = {
-        blue: "bg-blue-50 text-blue-600",
-        green: "bg-emerald-50 text-emerald-600",
-        orange: "bg-orange-50 text-orange-600",
-        purple: "bg-purple-50 text-purple-600",
+        gold: "bg-[var(--tm-brand-primary-soft,#FFFDF2)] text-[var(--tm-brand-primary-strong,#9E5D00)] border border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]",
+        blue: "bg-[var(--tm-accent-sky-soft,#F2F8FF)] text-[var(--tm-accent-sky-strong,#145AB0)] border border-[var(--tm-accent-sky-soft-strong,#E1F0FF)]",
+        green: "bg-[var(--tm-chart-positive-soft,#F3FFF6)] text-[var(--tm-chart-positive-text,#16984A)] border border-[#D8F5DF]",
+        orange: "bg-[var(--tm-accent-apricot-soft,#FFF7F0)] text-[var(--tm-accent-apricot-strong,#A64600)] border border-[var(--tm-accent-apricot-soft-strong,#FFEBD9)]",
+        purple: "bg-[var(--tm-accent-teal-soft,#EFFBF8)] text-[var(--tm-accent-teal-strong,#0F6858)] border border-[var(--tm-accent-teal-soft-strong,#D7F4EC)]",
     };
     return (
-        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${styles[color] || styles.blue}`}>
+        <span className={`inline-block px-2 py-0.5 rounded-[var(--tm-radius-control-compact,8px)] text-[10px] font-bold ${styles[color] || styles.gold}`}>
             {children}
         </span>
     );
 };
+
+const REPORT_EDIT_BTN_NEUTRAL_CLASS = 'flex items-center gap-1.5 rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] px-3 py-1.5 text-[var(--tm-text-primary,#262D34)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]';
+const REPORT_EDIT_BTN_ACTIVE_CLASS = 'flex items-center gap-1.5 rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-brand-primary,#FFCE26)] px-3 py-1.5 text-[var(--tm-brand-primary-foreground,#4A2B04)] transition-colors active:bg-[var(--tm-brand-primary-pressed,#F2B807)]';
 
 export const ConfiguredSectionCard = ({ title, icon: Icon, children, rightElement, className = "" }: { title: string, icon: any, children: React.ReactNode, rightElement?: React.ReactNode, className?: string }) => (
     <ReportCard className={`configured-section-card ${className}`}>
         <ReportSectionHeader title={title} subTitle="" icon={Icon} rightElement={rightElement} />
         {children}
     </ReportCard>
+);
+
+const A4CategoryHeader = ({
+    orderLabel,
+    title,
+}: {
+    orderLabel: string;
+    title: string;
+}) => (
+    <header className="tm-sr-a4-category-header" data-a4-category-header={title}>
+        <div className="tm-sr-a4-category-header__main">
+            <span className="tm-sr-a4-category-header__num tm-numeral">{orderLabel}</span>
+            <span className="tm-sr-term-accent-bar" aria-hidden="true" />
+            <h2 className="tm-sr-a4-category-header__title">{title}</h2>
+        </div>
+    </header>
 );
 
 // --- 2. HELPER COMPONENTS ---
@@ -273,7 +321,7 @@ const PageSchoolProfile = ({ mode = 'mobile', id }: { mode?: 'a4' | 'mobile', id
             </div>
             <div className="p-5">
                 <ReportBodyText>
-                    <span className="font-bold text-slate-800">未来实验小学</span> 创办于1998年，始终秉持“让每一个生命都精彩绽放”的办学理念。学校致力于构建“无边界学习空间”，将科技与人文深度融合。本学期，学校新建成的<span className="font-bold text-blue-600">“全息阅读中心”</span>正式投入使用，藏书量突破10万册。
+                    <span className="font-bold text-[var(--tm-text-primary,#262D34)]">未来实验小学</span> 创办于1998年，始终秉持“让每一个生命都精彩绽放”的办学理念。学校致力于构建“无边界学习空间”，将科技与人文深度融合。本学期，学校新建成的<span className="font-bold text-[var(--tm-brand-primary-strong,#9E5D00)]">“全息阅读中心”</span>正式投入使用，藏书量突破10万册。
                 </ReportBodyText>
             </div>
         </ReportCard>
@@ -319,26 +367,26 @@ const PageTeacherAttention = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?
                         <div className="flex gap-4">
                             {/* Avatar Column */}
                             <div className="flex flex-col items-center gap-2 shrink-0 pt-1">
-                                <div className="w-10 h-10 rounded-full overflow-hidden border border-slate-100 shadow-sm">
+                                <div className="w-10 h-10 rounded-full overflow-hidden border border-[var(--tm-border-subtle,#EAEFF5)] shadow-sm">
                                     <img src={t.icon} className="w-full h-full object-cover" alt={t.name} />
                                 </div>
                                 <div className="text-center">
-                                    <div className="text-xs font-bold text-slate-800">{t.name}</div>
-                                    <div className="text-[9px] text-slate-400 font-medium bg-slate-50 px-1.5 py-0.5 rounded mt-0.5">{t.role}</div>
+                                    <div className="text-xs font-bold text-[var(--tm-text-primary,#262D34)]">{t.name}</div>
+                                    <div className="text-[9px] text-[var(--tm-text-secondary,#646E7A)] font-medium bg-[var(--tm-bg-surface-soft,#F3F6FA)] px-1.5 py-0.5 rounded mt-0.5">{t.role}</div>
                                 </div>
                             </div>
 
                             {/* Content Column */}
                             <div className="flex-1 min-w-0">
                                 {/* Tag */}
-                                <div className="mb-2 text-[13px] font-bold text-blue-600">
+                                <div className="mb-2 text-[13px] font-bold text-[var(--tm-brand-primary-strong,#9E5D00)]">
                                     {t.tag}
                                 </div>
 
                                 {/* Quote */}
-                                <div className="bg-slate-50/50 rounded-lg p-3 relative border border-slate-100/50">
-                                    <Quote className="absolute top-2 left-2 w-3 h-3 text-slate-300 -scale-x-100 opacity-50" />
-                                    <div className="pl-3 relative z-10 text-xs text-slate-600 leading-relaxed text-justify">
+                                <div className="bg-[var(--tm-brand-primary-soft,#FFFDF2)] rounded-[var(--tm-radius-control-compact,8px)] p-3 relative border border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]">
+                                    <Quote className="absolute top-2 left-2 w-3 h-3 text-[var(--tm-brand-primary-strong,#9E5D00)] -scale-x-100 opacity-35" />
+                                    <div className="pl-3 relative z-10 text-xs text-[var(--tm-text-secondary,#646E7A)] leading-relaxed text-justify">
                                         {t.quote}
                                     </div>
                                 </div>
@@ -356,7 +404,7 @@ const PageTeacherAttention = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?
 };
 
 // 4. Growth Overview (EDITABLE)
-const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], key?: any }) => {
+const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radiance' }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, key?: any }) => {
     // 五维度数据（崇德、求知、向阳、尚美、躬行）
     // 基础分60分，其余维度根据学期表现调整
     const fiveDimensions = [
@@ -368,11 +416,11 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     ];
 
     const highlights = [
-        { label: dimensionLabels[1] ?? "求知", color: "bg-blue-100 text-blue-700", text: "语文口头表达自如，朗读清晰，但写作需建立信心。数学思维灵活，能提出多种解题策略。科学实验严谨，英语口语有勇气突破。" },
-        { label: dimensionLabels[0] ?? "崇德", color: "bg-orange-100 text-orange-700", text: "诚信意识成长明显，从外在约束向内在认同转变。文明礼貌成习惯，但物品管理需加强。实践活动积极，理论课程参与度待提升。" },
-        { label: dimensionLabels[3] ?? "尚美", color: "bg-pink-100 text-pink-700", text: "音乐天赋突出，合唱掌握多声部，社团担任领唱。文化传承兴趣有选择性，节气课程表现优秀，但有时完成度不够。" },
-        { label: dimensionLabels[4] ?? "向阳", color: "bg-yellow-100 text-yellow-700", text: "坚持晨跑锻炼，冬季测试进步明显。篮球课展现团队协作和领导力。对抗项目中情绪管理需提升，从场景依赖向主动调节发展。" },
-        { label: dimensionLabels[2] ?? "躬行", color: "bg-green-100 text-green-700", text: "每天主动整理花圃和教室，劳动意识强。但劳动实践记录不够系统，擅长做而非记，需培养边做边想的习惯。" },
+        { label: dimensionLabels[1] ?? "求知", color: "bg-[var(--tm-accent-sky-soft,#F2F8FF)] text-[var(--tm-accent-sky-strong,#145AB0)]", text: "语文口头表达自如，朗读清晰，但写作需建立信心。数学思维灵活，能提出多种解题策略。科学实验严谨，英语口语有勇气突破。" },
+        { label: dimensionLabels[0] ?? "崇德", color: "bg-[var(--tm-brand-primary-soft,#FFFDF2)] text-[var(--tm-brand-primary-strong,#9E5D00)]", text: "诚信意识成长明显，从外在约束向内在认同转变。文明礼貌成习惯，但物品管理需加强。实践活动积极，理论课程参与度待提升。" },
+        { label: dimensionLabels[3] ?? "尚美", color: "bg-[var(--tm-accent-teal-soft,#EFFBF8)] text-[var(--tm-accent-teal-strong,#0F6858)]", text: "音乐天赋突出，合唱掌握多声部，社团担任领唱。文化传承兴趣有选择性，节气课程表现优秀，但有时完成度不够。" },
+        { label: dimensionLabels[4] ?? "向阳", color: "bg-[var(--tm-accent-apricot-soft,#FFF7F0)] text-[var(--tm-accent-apricot-strong,#A64600)]", text: "坚持晨跑锻炼，冬季测试进步明显。篮球课展现团队协作和领导力。对抗项目中情绪管理需提升，从场景依赖向主动调节发展。" },
+        { label: dimensionLabels[2] ?? "躬行", color: "bg-[var(--tm-chart-positive-soft,#F3FFF6)] text-[var(--tm-chart-positive-text,#16984A)]", text: "每天主动整理花圃和教室，劳动意识强。但劳动实践记录不够系统，擅长做而非记，需培养边做边想的习惯。" },
     ];
 
     // 生成总分总结构的总体评价（包含五育数据分析和学科成绩分析）
@@ -405,26 +453,49 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
         classAverageDimensions: radarDimensions.map(item => ({ label: item.label, score: item.classAverageScore })),
     } : null;
 
+    const resolvedDimensions = schoolRadar
+        ? schoolRadar.dimensions
+        : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.dimensionScores : MOCK_TERM_REPORT_AI_DATA.dimensionScores);
+    const resolvedStartDimensions = schoolRadar
+        ? schoolRadar.startDimensions
+        : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.startDimensionScores : MOCK_TERM_REPORT_AI_DATA.startDimensionScores);
+    const resolvedClassAverageDimensions = schoolRadar
+        ? schoolRadar.classAverageDimensions
+        : withDimensionLabels([
+            { label: '崇德', score: 82 },
+            { label: '求知', score: 78 },
+            { label: '向阳', score: 85 },
+            { label: '尚美', score: 75 },
+            { label: '躬行', score: 80 }
+        ]);
+    const useRadianceChart = portraitChartStyle === 'radiance' && !configuredOverviewHeader;
+    const portraitCardTitle = useRadianceChart
+        ? '成长光芒图'
+        : (schoolRadar ? '五育发展对比图' : '5维度发展对比图');
+
     const radarBody = (
-        <div className="flex flex-col items-center">
-            <FiveEducationRadarSimple
-                dimensions={schoolRadar ? schoolRadar.dimensions : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.dimensionScores : MOCK_TERM_REPORT_AI_DATA.dimensionScores)}
-                startDimensions={schoolRadar ? schoolRadar.startDimensions : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.startDimensionScores : MOCK_TERM_REPORT_AI_DATA.startDimensionScores)}
-                classAverageDimensions={schoolRadar ? schoolRadar.classAverageDimensions : withDimensionLabels([
-                    { label: '崇德', score: 82 },
-                    { label: '求知', score: 78 },
-                    { label: '向阳', score: 85 },
-                    { label: '尚美', score: 75 },
-                    { label: '躬行', score: 80 }
-                ])}
-            />
+        <div className="flex flex-col items-center w-full">
+            {useRadianceChart ? (
+                <GrowthRadianceChart
+                    dimensions={resolvedDimensions}
+                    startDimensions={resolvedStartDimensions}
+                    studentName={student.name}
+                    interactive={mode === 'mobile'}
+                />
+            ) : (
+                <FiveEducationRadarSimple
+                    dimensions={resolvedDimensions}
+                    startDimensions={resolvedStartDimensions}
+                    classAverageDimensions={resolvedClassAverageDimensions}
+                />
+            )}
         </div>
     );
     const radarCard = configuredOverviewHeader ? (
         <ConfiguredSectionCard title="五育雷达图" icon={TrendingUp}>{radarBody}</ConfiguredSectionCard>
     ) : (
-        <ReportCard className="bg-white pb-6">
-            <div className="text-[13px] font-black text-slate-700 mb-6 text-center tracking-tight">{schoolRadar ? '五育发展对比图' : '5维度发展对比图'}</div>
+        <ReportCard className="bg-gradient-to-b from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] pb-6">
+            <div className="text-[14px] font-bold text-[var(--tm-text-primary,#262D34)] mb-5 text-center tracking-tight">{portraitCardTitle}</div>
             {radarBody}
         </ReportCard>
     );
@@ -434,7 +505,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     const subjectResultsCard = configuredOverviewHeader ? (
         <ConfiguredSectionCard title="学科成绩分布" icon={BookOpen}>{subjectBody}</ConfiguredSectionCard>
     ) : (
-        <ReportCard className="bg-gradient-to-br from-slate-50/30 to-white">{subjectBody}</ReportCard>
+        <ReportCard>{subjectBody}</ReportCard>
     );
     function renderOrderedGrowthContent() {
         return sectionOrder ? (
@@ -461,13 +532,13 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 icon={Star}
                 className="mt-4"
                 rightElement={
-                    <button className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg active:scale-95 transition-all ${neutralEditAction ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-200'}`}>
-                        <PenLine className="w-3.5 h-3.5" />
-                        <span className="text-[12px] font-bold">编辑</span>
+                    <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
+                        <PenLine className="w-3.5 h-3.5 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+                        <span className="text-[12px] font-semibold">编辑</span>
                     </button>
                 }
             />
-            <ReportCard className="mb-4 bg-white border-slate-100">
+            <ReportCard className="mb-4">
                 <RichTextDisplay
                     html={(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment : MOCK_TERM_REPORT_AI_DATA.overallAssessment)
                         .replace(/{name}/g, student.name.length > 2 ? student.name.substring(student.name.length - 2) : student.name)}
@@ -482,13 +553,13 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 icon={Star}
                 className="mt-4"
                 rightElement={
-                    <button className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg active:scale-95 transition-all ${neutralEditAction ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-200'}`}>
-                        <PenLine className="w-3.5 h-3.5" />
-                        <span className="text-[12px] font-bold">编辑</span>
+                    <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
+                        <PenLine className="w-3.5 h-3.5 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+                        <span className="text-[12px] font-semibold">编辑</span>
                     </button>
                 }
             />
-            <ReportCard className="mb-4 bg-white border-slate-100">
+            <ReportCard className="mb-4">
                 <RichTextDisplay
                     html={(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment : MOCK_TERM_REPORT_AI_DATA.overallAssessment)
                         .replace(/{name}/g, student.name.length > 2 ? student.name.substring(student.name.length - 2) : student.name)}
@@ -502,9 +573,9 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 title="总体评价"
                 icon={Star}
                 rightElement={(
-                    <button className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-slate-700 transition-all hover:bg-slate-200 active:scale-95">
+                    <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
                         <PenLine className="h-3.5 w-3.5" />
-                        <span className="text-[12px] font-bold">编辑</span>
+                        <span className="text-[12px] font-semibold">编辑</span>
                     </button>
                 )}
             >
@@ -515,6 +586,61 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             </ConfiguredSectionCard>
         </div>
     ) : null;
+    const isFlatMobileReport = mode === 'mobile' && !configuredOverviewHeader && !sectionFilteringEnabled;
+    if (isFlatMobileReport) {
+        return (
+            <ReportCategory
+                id={id}
+                title={TERM_REPORT_CATEGORY_MAP.overview.title}
+            >
+                {showRadar && (
+                    <ReportSectionCard title={portraitCardTitle}>
+                        {radarBody}
+                    </ReportSectionCard>
+                )}
+                {showSubjectResults && (
+                    <ReportSectionCard title="学科成绩分布">
+                        <SubjectGradesChart
+                            subjects={MOCK_SUBJECTS}
+                            onSubjectClick={onSubjectClick}
+                            showClickHint={showSubjectClickHint}
+                            hideTitle
+                        />
+                    </ReportSectionCard>
+                )}
+            </ReportCategory>
+        );
+    }
+
+    const isFixedA4Overview = mode === 'a4' && !configuredOverviewHeader && !sectionFilteringEnabled && !showFullContent;
+    if (isFixedA4Overview) {
+        return (
+            <ReportPageContainer mode="a4" id={id}>
+                <A4CategoryHeader
+                    orderLabel={TERM_REPORT_CATEGORY_MAP.overview.orderLabel}
+                    title={TERM_REPORT_CATEGORY_MAP.overview.title}
+                />
+                <div className="tm-sr-a4-card-stack">
+                    {showRadar && (
+                        <ReportSectionCard title={portraitCardTitle}>
+                            {radarBody}
+                        </ReportSectionCard>
+                    )}
+                    {showSubjectResults && (
+                        <ReportSectionCard title="学科成绩分布">
+                            <SubjectGradesChart
+                                subjects={MOCK_SUBJECTS}
+                                onSubjectClick={onSubjectClick}
+                                showClickHint={false}
+                                hideTitle
+                            />
+                        </ReportSectionCard>
+                    )}
+                </div>
+            </ReportPageContainer>
+        );
+    }
+
     return (
         <ReportPageContainer mode={mode} id={id} className={configuredOverviewHeader ? 'configured-section-host configured-overview-host' : ''}>
             {configuredOverviewHeader ? (
@@ -552,8 +678,8 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             {/* 五育亮点（仅男生版显示，学校可隐藏） */}
             {showFullContent && showFiveEducationHighlights && (
                 <ReportCard className="mb-4">
-                    <div className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-blue-500" />
+                    <div className="text-sm font-bold text-[var(--tm-text-primary,#262D34)] mb-3 flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
                         五育发展亮点
                     </div>
                     <div className="space-y-2.5">
@@ -562,7 +688,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${h.color} mt-0.5`}>
                                     {h.label}
                                 </span>
-                                <div className="flex-1 text-xs text-slate-600 leading-relaxed">
+                                <div className="flex-1 text-xs text-[var(--tm-text-secondary,#646E7A)] leading-relaxed">
                                     {h.text}
                                 </div>
                             </div>
@@ -575,11 +701,11 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
 
             {/* 教师寄语（仅男生版显示） */}
             {showFullContent && (
-                <div className="relative pt-4 border-t border-slate-100">
-                    <div className="text-sm font-bold text-orange-500 mb-2 flex items-center gap-2">
+                <div className="relative pt-4 border-t border-[var(--tm-border-subtle,#EAEFF5)]">
+                    <div className="text-sm font-bold text-[var(--tm-brand-primary-strong,#9E5D00)] mb-2 flex items-center gap-2">
                         <Star className="w-4 h-4" /> 教师寄语
                     </div>
-                    <div className="px-4 text-base font-serif font-medium text-slate-800 text-center leading-relaxed italic">
+                    <div className="px-4 text-base font-serif font-medium text-[var(--tm-text-primary,#262D34)] text-center leading-relaxed italic">
                         {oneSentence}
                     </div>
                 </div>
@@ -588,8 +714,79 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     );
 };
 
+// 综合评价单卡（供手机端与 A4 固定页数版式的「综合评价与建议」分类复用）
+const TermOverallEvaluationCard = ({ student, id = 'section-overall', showEdit = true }: { student: Student; id?: string; showEdit?: boolean }) => {
+    const overallHtml = (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment : MOCK_TERM_REPORT_AI_DATA.overallAssessment)
+        .replace(/{name}/g, student.name.length > 2 ? student.name.substring(student.name.length - 2) : student.name);
+    return (
+        <article id={id} className="tm-sr-letter-card scroll-mt-[100px]" data-term-card="overall">
+            <header className="tm-sr-card__header" style={{ marginBottom: 0 }}>
+                <h3 className="tm-sr-card__title">总体评价</h3>
+                {showEdit && (
+                    <button
+                        type="button"
+                        onClick={() => {}}
+                        aria-label="编辑总体评价"
+                        className="tm-sr-edit-btn"
+                    >
+                        <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>编辑</span>
+                    </button>
+                )}
+            </header>
+            <RichTextDisplay html={overallHtml} className="tm-sr-rich-prose" />
+        </article>
+    );
+};
+
+// A4 固定页数版式第 3 页：02 成长印记（高光时刻单卡一页自适应排布）
+const PageA4Imprints = ({
+    student,
+    orderLabel = TERM_REPORT_CATEGORY_MAP.imprints.orderLabel,
+}: {
+    student: Student;
+    orderLabel?: string;
+    key?: any;
+}) => (
+    <ReportPageContainer mode="a4">
+        <A4CategoryHeader
+            orderLabel={orderLabel}
+            title={TERM_REPORT_CATEGORY_MAP.imprints.title}
+        />
+        <HighbrightMomentsContent student={student} flatMobile a4Compact />
+    </ReportPageContainer>
+);
+
+// A4 固定页数版式末页：综合评价与建议（总体评价 + 成长建议 + 亲子活动指南合排 1 页，锁死同校统一页数）
+const PageA4GuidanceSummary = ({
+    student,
+    orderLabel = TERM_REPORT_CATEGORY_MAP.guidance.orderLabel,
+    growthAdvice,
+    parentActivityGuide,
+}: {
+    student: Student;
+    orderLabel?: string;
+    growthAdvice?: string;
+    parentActivityGuide?: string;
+    key?: any;
+}) => (
+    <ReportPageContainer mode="a4">
+        <A4CategoryHeader
+            orderLabel={orderLabel}
+            title={TERM_REPORT_CATEGORY_MAP.guidance.title}
+        />
+        <div className="tm-sr-a4-card-stack">
+            <TermOverallEvaluationCard student={student} showEdit={false} />
+            <div className="tm-sr-a4-guidance-grid">
+                <PageComprehensiveGrowthAdvice student={student} mode="mobile" growthAdvice={growthAdvice} hideEdit />
+                <PageSimpleParentChildActivities student={student} mode="mobile" parentActivityGuide={parentActivityGuide} hideEdit />
+            </div>
+        </div>
+    </ReportPageContainer>
+);
+
 // 新增：合并的成长建议板块（包含优势拔高、差项补足）
-const PageComprehensiveGrowthAdvice = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, growthAdvice }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, growthAdvice?: string, key?: any }) => {
+const PageComprehensiveGrowthAdvice = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, growthAdvice, hideEdit = false }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, growthAdvice?: string, hideEdit?: boolean, key?: any }) => {
     // 成长建议内容（约800字，包含优势拔高和差项补足）
     const advice = `亲爱的家长，根据${student.name}同学本学期的综合表现，我们为您提供以下成长建议：
 
@@ -622,15 +819,48 @@ ${student.name}在数学逻辑思维方面表现突出，建议寒假期间可�
 
 以上建议希望能为孩子的成长提供参考。每个孩子都是独特的个体，成长需要时间和耐心。让我们携手努力，陪伴孩子健康快乐地成长。`;
 
+    const resolvedHtml = growthAdvice ?? (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.growthAdvice : MOCK_TERM_REPORT_AI_DATA.growthAdvice);
+    const parsed = useMemo(() => parseStructuredReportHtml(resolvedHtml), [resolvedHtml]);
+
+    if (mode === 'mobile' && !neutralEditAction) {
+        return (
+            <ReportSectionCard
+                id={id}
+                title="成长建议"
+                onEdit={hideEdit ? undefined : () => {}}
+                className="scroll-mt-[100px]"
+            >
+                {parsed.items.length > 0 ? (
+                    <>
+                        {parsed.intro && <p className="tm-sr-card-intro">{parsed.intro}</p>}
+                        <div className={`tm-sr-inline-list ${parsed.intro ? '' : 'tm-sr-inline-list--no-intro'}`.trim()}>
+                            {parsed.items.map((item, idx) => (
+                                <div key={`${idx}-${item.title}`} className="tm-sr-inline-item">
+                                    <span className="tm-sr-inline-item__index">{String(idx + 1).padStart(2, '0')}</span>
+                                    <div className="tm-sr-inline-item__content">
+                                        <h4 className="tm-sr-inline-item__title">{item.title}</h4>
+                                        <p className="tm-sr-inline-item__text">{item.text}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </>
+                ) : (
+                    <RichTextDisplay html={resolvedHtml} className="tm-sr-rich-prose" neutralStrong={neutralStrong} />
+                )}
+            </ReportSectionCard>
+        );
+    }
+
     const editAction = (
-        <button className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all active:scale-95 ${neutralEditAction ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-100'}`}>
-            <PenLine className="h-3.5 w-3.5" />
-            <span className="text-[12px] font-bold">编辑</span>
+        <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
+            <PenLine className="h-3.5 w-3.5 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+            <span className="text-[12px] font-semibold">编辑</span>
         </button>
     );
     const body = (
         <RichTextDisplay
-            html={growthAdvice ?? (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.growthAdvice : MOCK_TERM_REPORT_AI_DATA.growthAdvice)}
+            html={resolvedHtml}
             className="space-y-4"
             neutralStrong={neutralStrong}
         />
@@ -644,7 +874,6 @@ ${student.name}在数学逻辑思维方面表现突出，建议寒假期间可�
                 title="成长建议"
                 subTitle="Advice"
                 icon={Layers}
-                className="text-[#10B981]"
                 rightElement={editAction}
             />
             <ReportCard className="mb-4">{body}</ReportCard>
@@ -654,7 +883,7 @@ ${student.name}在数学逻辑思维方面表现突出，建议寒假期间可�
 };
 
 // 新增：简化的亲子活动板块（纯文本）
-const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, parentActivityGuide }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, parentActivityGuide?: string, key?: any }) => {
+const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, parentActivityGuide, hideEdit = false }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, parentActivityGuide?: string, hideEdit?: boolean, key?: any }) => {
     const activities = `为促进孩子全面发展，建议家长在寒假期间安排以下高质量的亲子活动：
 
 一、学习成长类活动
@@ -694,15 +923,53 @@ const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStro
 - 重在过程中的陪伴和互动，而非结果的完美
 - 鼓励孩子表达想法，尊重孩子的选择
 - 适当记录活动过程，留下美好回忆`;
+    const resolvedHtml = parentActivityGuide ?? (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.parentActivityGuide : MOCK_TERM_REPORT_AI_DATA.parentActivityGuide);
+    const parsed = useMemo(() => parseStructuredReportHtml(resolvedHtml), [resolvedHtml]);
+    const activityTones: Array<'sky' | 'gold' | 'teal' | 'apricot'> = ['sky', 'gold', 'teal', 'apricot'];
+
+    if (mode === 'mobile' && !neutralEditAction) {
+        return (
+            <ReportSectionCard
+                id={id}
+                title="亲子活动指南"
+                onEdit={hideEdit ? undefined : () => {}}
+                className="scroll-mt-[100px]"
+            >
+                {parsed.items.length > 0 ? (
+                    <>
+                        {parsed.intro && <p className="tm-sr-card-intro">{parsed.intro}</p>}
+                        <div className={`tm-sr-inline-list ${parsed.intro ? '' : 'tm-sr-inline-list--no-intro'}`.trim()}>
+                            {parsed.items.map((item, idx) => (
+                                <div key={`${idx}-${item.title}`} className="tm-sr-inline-item">
+                                    <span
+                                        className="tm-sr-inline-item__dot"
+                                        data-tone={activityTones[idx % activityTones.length]}
+                                        aria-hidden="true"
+                                    />
+                                    <div className="tm-sr-inline-item__content">
+                                        <h4 className="tm-sr-inline-item__title">{item.title}</h4>
+                                        <p className="tm-sr-inline-item__text">{item.text}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </>
+                ) : (
+                    <RichTextDisplay html={resolvedHtml} className="tm-sr-rich-prose" neutralStrong={neutralStrong} />
+                )}
+            </ReportSectionCard>
+        );
+    }
+
     const editAction = (
-        <button className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all active:scale-95 ${neutralEditAction ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-200'}`}>
-            <PenLine className="h-3.5 w-3.5" />
-            <span className="text-[12px] font-bold">编辑</span>
+        <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
+            <PenLine className="h-3.5 w-3.5 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+            <span className="text-[12px] font-semibold">编辑</span>
         </button>
     );
     const body = (
         <RichTextDisplay
-            html={parentActivityGuide ?? (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.parentActivityGuide : MOCK_TERM_REPORT_AI_DATA.parentActivityGuide)}
+            html={resolvedHtml}
             className="space-y-4"
             neutralStrong={neutralStrong}
         />
@@ -830,7 +1097,7 @@ const HighlightImagePreview = ({ image, onClose }: { image: string; onClose: () 
     );
 };
 
-const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, key?: any }) => {
+const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, key?: any }) => {
     const data = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
     const [highlights, setHighlights] = useState<HighlightMoment[]>(normalizeHighlightMoments(data));
     const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -920,6 +1187,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
             <div
                 className="fixed flex items-end justify-center bg-[var(--tm-mask)] p-4 backdrop-blur-sm"
                 style={{
+                    ...(teacherBrandCssVariables as React.CSSProperties),
                     left: sheetBounds.left,
                     top: sheetBounds.top,
                     width: sheetBounds.width,
@@ -934,43 +1202,27 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
         );
     };
 
-    return (
-        <div id={id} className={`scroll-mt-[100px] ${className}`}>
-            <ReportSectionHeader
-                title="高光时刻"
-                subTitle="Highlights"
-                icon={Star}
-                className="text-amber-500"
-                rightElement={
-                    <button
-                        onClick={() => setIsEditing(!isEditing)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-lg active:scale-95 transition-all ${neutralEditAction ? (isEditing ? 'bg-slate-900 text-white shadow-slate-200' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 shadow-none') : (isEditing ? 'bg-amber-500 text-white shadow-amber-200' : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-blue-200')}`}
-                    >
-                        <PenLine className="w-3.5 h-3.5" />
-                        <span className="text-[12px] font-bold">{isEditing ? '完成' : '编辑'}</span>
-                    </button>
-                }
-            />
-
-            <div className="grid grid-cols-1 gap-5">
+    const highlightCards = (
+        <>
+            <div className={flatMobile ? (a4Compact && highlights.length > 1 ? 'tm-sr-a4-highlight-grid' : 'tm-sr-highlight-list') : 'grid grid-cols-1 gap-4'}>
                 {highlights.map((item, idx) => {
                     const resolvedImage = getHighlightImage(item);
                     const canPreview = Boolean(item.imageUrl);
-                    return (
-                        <ReportCard key={idx} className="overflow-visible p-0 border-none shadow-xl shadow-slate-200/40 relative group/card rounded-3xl bg-white ring-1 ring-slate-100">
+                    const cardContent = (
+                        <>
                             {isEditing && (
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(idx)}
-                                    className="absolute right-2 top-2 z-30 flex h-8 w-8 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-red-500 text-white shadow-md shadow-red-100 active:scale-95"
+                                    className="absolute right-2 top-2 z-30 flex h-8 w-8 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-[var(--tm-status-negative,#E03A3A)] text-white shadow-md active:scale-95"
                                     aria-label="删除这条高光时刻"
                                 >
                                     <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                 </button>
                             )}
-                            <div className="flex flex-col h-full">
+                            <div className={flatMobile ? '' : 'flex flex-col h-full overflow-hidden rounded-[var(--tm-radius-card-compact,12px)]'}>
                                 <div
-                                    className={`w-full h-48 bg-slate-100 relative overflow-hidden transition-transform ${!isEditing && canPreview ? 'cursor-pointer active:scale-[0.99]' : ''}`}
+                                    className={`${flatMobile ? 'tm-sr-highlight-item__media' : 'w-full h-48 bg-[var(--tm-bg-surface-soft,#F3F6FA)] relative overflow-hidden'} transition-transform ${!isEditing && canPreview ? 'cursor-pointer active:scale-[0.99]' : ''}`}
                                     onClick={() => !isEditing && canPreview && setPreviewImage(resolvedImage)}
                                 >
                                     <img
@@ -988,7 +1240,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                                                     event.stopPropagation();
                                                     setImagePickerIndex(idx);
                                                 }}
-                                                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-base font-black text-slate-800 shadow-xl active:scale-95"
+                                                className="inline-flex items-center gap-2 rounded-full bg-[var(--tm-brand-primary,#FFCE26)] px-5 py-3 text-base font-bold text-[var(--tm-brand-primary-foreground,#4A2B04)] shadow-xl active:bg-[var(--tm-brand-primary-pressed,#F2B807)]"
                                             >
                                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                                 更换图片
@@ -1002,24 +1254,36 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                                     ) : null}
                                 </div>
 
-                                <div className="p-5 relative bg-white flex-1">
-                                    <div className="absolute top-2 left-4 text-4xl font-serif opacity-30 text-amber-500 pointer-events-none">"</div>
+                                <div className={flatMobile ? 'tm-sr-highlight-item__body' : 'p-5 relative bg-[var(--tm-bg-surface,#FFFFFF)] flex-1'}>
+                                    {!flatMobile && (
+                                        <div className="absolute top-2 left-4 text-4xl font-serif opacity-30 text-[var(--tm-brand-primary-strong,#9E5D00)] pointer-events-none">"</div>
+                                    )}
                                     {isEditing ? (
                                         <div className="space-y-4">
                                             <textarea
-                                                className="relative z-10 min-h-[120px] w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] p-3 pt-1 text-[15px] leading-[1.8] text-[var(--tm-input-text)] shadow-inner outline-none"
+                                                className="relative z-10 min-h-[120px] w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] p-3 pt-2 text-[14px] leading-[1.7] text-[var(--tm-input-text)] outline-none focus-visible:border-[var(--tm-input-focus-border)] focus-visible:ring-2 focus-visible:ring-[var(--tm-input-focus-ring)]"
                                                 value={item.description}
                                                 onChange={(e) => handleChange(idx, 'description', e.target.value)}
                                                 placeholder="请输入真实、具体、适合展示给学生和家长的高光时刻..."
                                             />
                                         </div>
                                     ) : (
-                                        <div className="text-[15px] leading-[1.8] relative z-10 pt-1 text-slate-700 text-justify tracking-wide">
+                                        <div className={flatMobile ? 'text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]' : 'text-[15px] leading-[1.8] relative z-10 pt-1 text-[var(--tm-text-primary,#262D34)] text-justify tracking-wide'}>
                                             {item.description}
                                         </div>
                                     )}
                                 </div>
                             </div>
+                        </>
+                    );
+
+                    return flatMobile ? (
+                        <div key={idx} className="tm-sr-highlight-item">
+                            {cardContent}
+                        </div>
+                    ) : (
+                        <ReportCard key={idx} className="overflow-visible p-0 border border-[var(--tm-border-subtle,#EAEFF5)] [box-shadow:var(--tm-shadow-card)] relative group/card rounded-[var(--tm-radius-card-compact,12px)] bg-[var(--tm-bg-surface,#FFFFFF)]">
+                            {cardContent}
                         </ReportCard>
                     );
                 })}
@@ -1027,24 +1291,32 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
 
             {(isEditing || highlights.length === 0) && (
                 <button
+                    type="button"
                     onClick={handleAdd}
-                    className="w-full mt-[var(--tm-layout-card-gap)] py-4 border-2 border-dashed border-slate-300 rounded-[var(--tm-radius-control-compact)] flex items-center justify-center gap-2 text-slate-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 transition-all active:scale-[0.98]"
+                    className={flatMobile
+                        ? 'tm-sr-add-card-btn tm-sr-highlight-card__add-btn'
+                        : 'w-full mt-[var(--tm-layout-card-gap)] py-4 border-2 border-dashed border-[var(--tm-border-control,#C3CCD6)] rounded-[var(--tm-radius-control-compact)] flex items-center justify-center gap-2 text-[var(--tm-text-secondary,#646E7A)] hover:text-[var(--tm-brand-primary-strong,#9E5D00)] hover:border-[var(--tm-brand-primary-pressed,#F2B807)] hover:bg-[var(--tm-brand-primary-soft,#FFFDF2)] transition-colors active:bg-[var(--tm-brand-primary-soft,#FFFDF2)]'
+                    }
                 >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                    <span className="font-bold text-sm">新增一条高光时刻</span>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                    <span className={flatMobile ? 'font-semibold text-[13px]' : 'font-bold text-sm'}>新增一条高光时刻</span>
                 </button>
             )}
+        </>
+    );
 
+    const highlightModals = (
+        <>
             {imagePickerIndex !== null && renderPhoneSheet(
                     <div
-                        className="w-full max-w-[360px] rounded-3xl bg-white p-4 shadow-2xl"
+                        className="w-full max-w-[360px] rounded-[22px] bg-[var(--tm-bg-surface,#FFFFFF)] p-4 [box-shadow:var(--tm-shadow-sheet)]"
                         onClick={(event) => event.stopPropagation()}
                     >
                         <div className="mb-3 flex items-center justify-between">
-                            <div className="text-sm font-black text-slate-800">更换图片</div>
+                            <div className="text-[16px] font-semibold text-[var(--tm-text-primary,#262D34)]">更换图片</div>
                             <button
                                 type="button"
-                                className="rounded-full bg-slate-100 p-1.5 text-slate-500 active:scale-95"
+                                className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] text-[var(--tm-text-secondary,#646E7A)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]"
                                 onClick={() => setImagePickerIndex(null)}
                                 aria-label="关闭图片选择"
                             >
@@ -1054,7 +1326,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                         <button
                             type="button"
                             onClick={() => setUploadSheetIndex(imagePickerIndex)}
-                            className="mb-[var(--tm-layout-card-gap)] flex w-full items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-slate-900 px-4 py-3 text-sm font-bold text-white active:scale-[0.98]"
+                            className="mb-[var(--tm-layout-card-gap)] flex h-11 w-full items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary,#FFCE26)] px-4 text-sm font-semibold text-[var(--tm-brand-primary-foreground,#4A2B04)] active:bg-[var(--tm-brand-primary-pressed,#F2B807)]"
                         >
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16" /></svg>
                             上传图片
@@ -1066,7 +1338,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                                     type="button"
                                     onClick={() => handleDefaultImageSelect(imagePickerIndex, option.key)}
                                     aria-label="选择内置高光图片"
-                                    className={`overflow-hidden rounded-[var(--tm-radius-card-compact)] border bg-white shadow-sm active:scale-95 transition-all ${highlights[imagePickerIndex]?.defaultImageKey === option.key && !highlights[imagePickerIndex]?.imageUrl ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-100'}`}
+                                    className={`overflow-hidden rounded-[var(--tm-radius-card-compact)] border bg-[var(--tm-bg-surface,#FFFFFF)] shadow-sm transition-all ${highlights[imagePickerIndex]?.defaultImageKey === option.key && !highlights[imagePickerIndex]?.imageUrl ? 'border-[var(--tm-gold-sheet-option-active-border,#F2B807)] ring-2 ring-[var(--tm-brand-primary-soft-strong,#FFF5C8)]' : 'border-[var(--tm-border-subtle,#EAEFF5)]'}`}
                                 >
                                     <img src={(ASSETS.HIGHLIGHT_DEFAULTS as Record<string, string>)[option.key]} alt="内置高光图片" className="h-14 w-full object-cover" />
                                 </button>
@@ -1079,10 +1351,10 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
 
             {uploadSheetIndex !== null && renderPhoneSheet(
                     <div
-                        className="w-full max-w-[360px] rounded-3xl bg-white p-4 shadow-2xl"
+                        className="w-full max-w-[360px] rounded-[22px] bg-[var(--tm-bg-surface,#FFFFFF)] p-4 [box-shadow:var(--tm-shadow-sheet)]"
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <div className="mb-3 text-center text-sm font-black text-slate-800">上传图片</div>
+                        <div className="mb-3 text-center text-[16px] font-semibold text-[var(--tm-text-primary,#262D34)]">上传图片</div>
                         <div className="grid grid-cols-2 gap-[var(--tm-layout-card-gap)]">
                             <div>
                                 <input
@@ -1095,9 +1367,9 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                                 />
                                 <label
                                     htmlFor={`highlight-camera-${uploadSheetIndex}`}
-                                    className="flex flex-col items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-slate-50 px-4 py-5 text-sm font-bold text-slate-700 ring-1 ring-slate-100 active:scale-95"
+                                    className="flex flex-col items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] px-4 py-5 text-sm font-semibold text-[var(--tm-text-primary,#262D34)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]"
                                 >
-                                    <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                    <svg className="h-6 w-6 text-[var(--tm-brand-primary-strong,#9E5D00)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                     拍照
                                 </label>
                             </div>
@@ -1111,9 +1383,9 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                                 />
                                 <label
                                     htmlFor={`highlight-upload-${uploadSheetIndex}`}
-                                    className="flex flex-col items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-slate-50 px-4 py-5 text-sm font-bold text-slate-700 ring-1 ring-slate-100 active:scale-95"
+                                    className="flex flex-col items-center justify-center gap-2 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] px-4 py-5 text-sm font-semibold text-[var(--tm-text-primary,#262D34)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]"
                                 >
-                                    <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                    <svg className="h-6 w-6 text-[var(--tm-brand-primary-strong,#9E5D00)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                                     相册选择
                                 </label>
                             </div>
@@ -1121,7 +1393,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                         <button
                             type="button"
                             onClick={() => setUploadSheetIndex(null)}
-                            className="mt-[var(--tm-layout-card-gap)] w-full rounded-[var(--tm-radius-control-compact)] bg-slate-100 px-4 py-3 text-sm font-bold text-slate-600 active:scale-[0.98]"
+                            className="mt-[var(--tm-layout-card-gap)] h-11 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] px-4 text-sm font-medium text-[var(--tm-text-primary,#262D34)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]"
                         >
                             取消
                         </button>
@@ -1133,6 +1405,43 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
             {previewImage && (
                 <HighlightImagePreview image={previewImage} onClose={() => setPreviewImage(null)} />
             )}
+        </>
+    );
+
+    if (flatMobile) {
+        return (
+            <ReportSectionCard
+                id={id}
+                title="高光时刻"
+                onEdit={a4Compact ? undefined : () => setIsEditing(!isEditing)}
+                editLabel={isEditing ? '完成' : '编辑'}
+                editActive={isEditing}
+                className="scroll-mt-[100px]"
+            >
+                {highlightCards}
+                {highlightModals}
+            </ReportSectionCard>
+        );
+    }
+
+    return (
+        <div id={id} className={`scroll-mt-[100px] ${className}`}>
+            <ReportSectionHeader
+                title="高光时刻"
+                subTitle="Highlights"
+                icon={Star}
+                rightElement={
+                    <button
+                        onClick={() => setIsEditing(!isEditing)}
+                        className={isEditing ? REPORT_EDIT_BTN_ACTIVE_CLASS : REPORT_EDIT_BTN_NEUTRAL_CLASS}
+                    >
+                        <PenLine className={`w-3.5 h-3.5 ${isEditing ? 'text-[var(--tm-brand-primary-foreground,#4A2B04)]' : 'text-[var(--tm-brand-primary-strong,#9E5D00)]'}`} />
+                        <span className="text-[12px] font-semibold">{isEditing ? '完成' : '编辑'}</span>
+                    </button>
+                }
+            />
+            {highlightCards}
+            {highlightModals}
         </div>
     );
 };
@@ -1269,38 +1578,38 @@ const PageSubjectDetail = ({ subject, grade, details, student, mode = 'a4', id }
 
             <div className="flex justify-between items-end mb-6 px-2">
                 <div>
-                    <div className="text-[10px] text-slate-400 font-bold mb-1">{usesFirstGradeChineseRubric ? '期末总评' : '学期等级'}</div>
-                    <div className="text-4xl font-black text-slate-900 tracking-tight">{calculatedGrade}</div>
+                    <div className="text-[10px] text-[var(--tm-text-tertiary,#697380)] font-bold mb-1">{usesFirstGradeChineseRubric ? '期末总评' : '学期等级'}</div>
+                    <div className="text-4xl font-black text-[var(--tm-text-primary,#262D34)] tracking-tight tm-numeral">{calculatedGrade}</div>
                 </div>
                 <div className="flex gap-2">
-                    <ReportTag color="blue">2025-2026下</ReportTag>
-                    <ReportTag color="green">期末综合</ReportTag>
+                    <ReportTag color="gold">2025-2026下</ReportTag>
+                    <ReportTag color="blue">期末综合</ReportTag>
                 </div>
             </div>
 
             {/* 雷达图区域 */}
             {parsedDimensions.length > 0 && (
-                <ReportCard className="mb-4 bg-gradient-to-br from-slate-50 to-white">
+                <ReportCard className="mb-4 bg-gradient-to-b from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)]">
                     <SubjectRadarChart dimensions={parsedDimensions} scale={usesFirstGradeChineseRubric ? 'stars' : 'score'} />
 
                     {/* 图例 */}
                     <div className="mt-4 px-2">
                         <div className="flex justify-center items-center gap-4 text-xs flex-wrap">
                             <div className="flex items-center gap-1.5">
-                                <span className="text-green-600 font-bold">●</span>
-                                <span className="text-slate-700">优秀</span>
+                                <span className="text-[var(--tm-chart-positive-text,#16984A)] font-bold">●</span>
+                                <span className="text-[var(--tm-text-secondary,#646E7A)]">优秀</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <span className="text-blue-600 font-bold">●</span>
-                                <span className="text-slate-700">良好</span>
+                                <span className="text-[var(--tm-accent-sky-strong,#145AB0)] font-bold">●</span>
+                                <span className="text-[var(--tm-text-secondary,#646E7A)]">良好</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <span className="text-orange-600 font-bold">▲</span>
-                                <span className="text-slate-700">待提升</span>
+                                <span className="text-[var(--tm-brand-primary-strong,#9E5D00)] font-bold">▲</span>
+                                <span className="text-[var(--tm-text-secondary,#646E7A)]">待提升</span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                                <span className="text-red-600 font-bold">▼</span>
-                                <span className="text-slate-700">需加强</span>
+                                <span className="text-[var(--tm-chart-negative-text,#EE4743)] font-bold">▼</span>
+                                <span className="text-[var(--tm-text-secondary,#646E7A)]">需加强</span>
                             </div>
                         </div>
                     </div>
@@ -1477,67 +1786,72 @@ const PageSubjectReportDetail = ({ student, activeSubject }: { student: Student,
     }, [parsedDimensions, usesFirstGradeChineseRubric]);
 
     return (
-        <ReportPageContainer mode="mobile">
-            {/* 学科报告内容 */}
-            <div>
-                {/* 等级显示 */}
-                <div className="flex justify-between items-end mb-6 px-2">
+        <div className="tm-sr-subject-canvas">
+            {/* 学科等级与雷达图独立白卡 */}
+            <ReportSectionCard>
+                <div className="flex justify-between items-end pb-4 border-b border-[var(--tm-border-subtle,#EAEFF5)]">
                     <div>
-                        <div className="text-[10px] text-slate-400 font-bold mb-1">{usesFirstGradeChineseRubric ? '期末总评' : '学期等级'}</div>
-                        <div className="text-4xl font-black text-slate-900 tracking-tight">{calculatedGrade}</div>
+                        <div className="text-[11px] text-[var(--tm-text-tertiary,#697380)] font-semibold mb-1">{usesFirstGradeChineseRubric ? '期末总评' : '学期等级'}</div>
+                        <div className="text-[32px] font-bold leading-none text-[var(--tm-text-primary,#262D34)] tracking-tight tm-numeral">{calculatedGrade}</div>
                     </div>
                     <div className="flex gap-2">
-                        <ReportTag color="blue">2025-2026下</ReportTag>
-                        <ReportTag color="green">期末综合</ReportTag>
+                        <ReportTag color="gold">2025-2026下</ReportTag>
+                        <ReportTag color="blue">期末综合</ReportTag>
                     </div>
                 </div>
 
-                {/* 雷达图 */}
                 {parsedDimensions.length > 0 && (
-                    <ReportCard className="mb-4 bg-gradient-to-br from-slate-50 to-white">
+                    <div className="pt-4">
                         <SubjectRadarChart dimensions={parsedDimensions} scale={usesFirstGradeChineseRubric ? 'stars' : 'score'} />
                         <div className="mt-4 px-2">
                             <div className="flex justify-center items-center gap-4 text-xs flex-wrap">
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-green-600 font-bold">●</span>
-                                    <span className="text-slate-700">优秀</span>
+                                    <span className="text-[var(--tm-chart-positive-text,#16984A)] font-bold">●</span>
+                                    <span className="text-[var(--tm-text-secondary,#646E7A)]">优秀</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-blue-600 font-bold">●</span>
-                                    <span className="text-slate-700">良好</span>
+                                    <span className="text-[var(--tm-accent-sky-strong,#145AB0)] font-bold">●</span>
+                                    <span className="text-[var(--tm-text-secondary,#646E7A)]">良好</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-orange-600 font-bold">▲</span>
-                                    <span className="text-slate-700">待提升</span>
+                                    <span className="text-[var(--tm-brand-primary-strong,#9E5D00)] font-bold">▲</span>
+                                    <span className="text-[var(--tm-text-secondary,#646E7A)]">待提升</span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-red-600 font-bold">▼</span>
-                                    <span className="text-slate-700">需加强</span>
+                                    <span className="text-[var(--tm-chart-negative-text,#EE4743)] font-bold">▼</span>
+                                    <span className="text-[var(--tm-text-secondary,#646E7A)]">需加强</span>
                                 </div>
                             </div>
                         </div>
-                    </ReportCard>
+                    </div>
                 )}
+            </ReportSectionCard>
 
-                {/* 文字报告 */}
-                <div className="space-y-4">
-                    <ReportCard highlight>
-                        <ReportCardTitle>学科评价</ReportCardTitle>
-                        <ReportBodyText>{getContent('学科评价') || getContent('总体评价')}</ReportBodyText>
-                    </ReportCard>
+            {/* 学科分析分类（单层卡片，零白卡套娃） */}
+            <ReportCategory title="学科分析">
+                <article className="tm-sr-letter-card">
+                    <h3 className="tm-sr-card__title">学科评价</h3>
+                    <p className="m-0 text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]">
+                        {getContent('学科评价') || getContent('总体评价')}
+                    </p>
+                </article>
 
-                    <ReportCard>
-                        <ReportCardTitle>表现亮点</ReportCardTitle>
-                        <ReportBodyText>{getContent('表现亮点')}</ReportBodyText>
-                    </ReportCard>
+                <ReportSectionCard title="表现亮点">
+                    <p className="m-0 text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]">
+                        {getContent('表现亮点')}
+                    </p>
+                </ReportSectionCard>
 
-                    <ReportCard>
-                        <ReportCardTitle>提升建议</ReportCardTitle>
-                        <ReportBodyText>{getContent('提升建议') || getContent('发展与提升')}</ReportBodyText>
-                    </ReportCard>
-                </div>
-            </div>
-        </ReportPageContainer>
+                <article className="tm-sr-callout-card">
+                    <header className="tm-sr-inline-head tm-sr-callout-card__head">
+                        <h3 className="tm-sr-callout-card__title">提升建议</h3>
+                    </header>
+                    <p className="tm-sr-callout-card__body">
+                        {getContent('提升建议') || getContent('发展与提升')}
+                    </p>
+                </article>
+            </ReportCategory>
+        </div>
     );
 };
 
@@ -1549,21 +1863,21 @@ const PageFuturePotential = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?:
             title: "秩序统筹力",
             content: "你对“哪里该整理”有天然敏感度。建议在班级提出“整洁守望表”，安排值日与公共角维护。",
             direction: "未来方向：做项目管理、活动策划的底层素养。",
-            style: { bg: "bg-indigo-50/50", border: "border-indigo-100", icon: Layout, color: "text-indigo-600" }
+            style: { bg: "bg-[var(--tm-brand-primary-soft,#FFFDF2)]", border: "border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]", icon: Layout, color: "text-[var(--tm-brand-primary-strong,#9E5D00)]" }
         },
         {
             id: 2,
             title: "温柔表达力",
             content: "手账和随笔里已经有很多真诚的观察。每月挑一段在班会上朗读，让文字通过声音传出去。",
             direction: "未来方向：教育、传媒、公共服务等行业。",
-            style: { bg: "bg-pink-50/50", border: "border-pink-100", icon: Megaphone, color: "text-pink-600" }
+            style: { bg: "bg-[var(--tm-accent-sky-soft,#F2F8FF)]", border: "border-[var(--tm-accent-sky-soft-strong,#E1F0FF)]", icon: Megaphone, color: "text-[var(--tm-accent-sky-strong,#145AB0)]" }
         },
         {
             id: 3,
             title: "同理支持力",
             content: "同伴遇到烦恼喜欢找你，说明你有天然的情绪共情力。可以参与班级心理小站维护。",
             direction: "未来方向：从事教育、心理、护理等助人职业。",
-            style: { bg: "bg-orange-50/50", border: "border-orange-100", icon: HeartHandshake, color: "text-orange-600" }
+            style: { bg: "bg-[var(--tm-accent-teal-soft,#EFFBF8)]", border: "border-[var(--tm-accent-teal-soft-strong,#D7F4EC)]", icon: HeartHandshake, color: "text-[var(--tm-accent-teal-strong,#0F6858)]" }
         }
     ]);
 
@@ -1665,10 +1979,10 @@ const PageFutureGrowthSuggestions = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobil
             <div className="space-y-4">
                 {suggestions.map((s) => {
                     const colorStyles = {
-                        blue: { bg: 'bg-blue-50/50', border: 'border-blue-100', text: 'text-blue-600' },
-                        green: { bg: 'bg-green-50/50', border: 'border-green-100', text: 'text-green-600' },
-                        purple: { bg: 'bg-purple-50/50', border: 'border-purple-100', text: 'text-purple-600' },
-                        orange: { bg: 'bg-orange-50/50', border: 'border-orange-100', text: 'text-orange-600' }
+                        blue: { bg: 'bg-[var(--tm-accent-sky-soft,#F2F8FF)]', border: 'border-[var(--tm-accent-sky-soft-strong,#E1F0FF)]', text: 'text-[var(--tm-accent-sky-strong,#145AB0)]' },
+                        green: { bg: 'bg-[var(--tm-accent-teal-soft,#EFFBF8)]', border: 'border-[var(--tm-accent-teal-soft-strong,#D7F4EC)]', text: 'text-[var(--tm-accent-teal-strong,#0F6858)]' },
+                        purple: { bg: 'bg-[var(--tm-brand-primary-soft,#FFFDF2)]', border: 'border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]', text: 'text-[var(--tm-brand-primary-strong,#9E5D00)]' },
+                        orange: { bg: 'bg-[var(--tm-accent-apricot-soft,#FFF7F0)]', border: 'border-[var(--tm-accent-apricot-soft-strong,#FFEBD9)]', text: 'text-[var(--tm-accent-apricot-strong,#A64600)]' }
                     };
                     const style = colorStyles[s.color as keyof typeof colorStyles] || colorStyles.blue;
 
@@ -1755,17 +2069,17 @@ const PageStrengthsEnhancement = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile',
             <div className="space-y-4">
                 {strengths.map((s, index) => {
                     const colorStyles = {
-                        indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', badge: 'bg-indigo-600' },
-                        pink: { bg: 'bg-pink-50', border: 'border-pink-200', badge: 'bg-pink-600' },
-                        emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-600' },
-                        amber: { bg: 'bg-amber-50', border: 'border-amber-200', badge: 'bg-amber-600' }
+                        indigo: { bg: 'bg-[var(--tm-brand-primary-soft,#FFFDF2)]', border: 'border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]', badge: 'bg-[var(--tm-brand-primary,#FFCE26)] text-[var(--tm-brand-primary-foreground,#4A2B04)]' },
+                        pink: { bg: 'bg-[var(--tm-accent-sky-soft,#F2F8FF)]', border: 'border-[var(--tm-accent-sky-soft-strong,#E1F0FF)]', badge: 'bg-[var(--tm-accent-sky,#176ED1)] text-white' },
+                        emerald: { bg: 'bg-[var(--tm-accent-teal-soft,#EFFBF8)]', border: 'border-[var(--tm-accent-teal-soft-strong,#D7F4EC)]', badge: 'bg-[var(--tm-accent-teal,#12806C)] text-white' },
+                        amber: { bg: 'bg-[var(--tm-accent-apricot-soft,#FFF7F0)]', border: 'border-[var(--tm-accent-apricot-soft-strong,#FFEBD9)]', badge: 'bg-[var(--tm-accent-apricot,#BF5306)] text-white' }
                     };
                     const style = colorStyles[s.color as keyof typeof colorStyles] || colorStyles.indigo;
 
                     return (
                         <ReportCard key={s.id} className={`${style.bg} ${style.border}`}>
                             <div className="flex items-center gap-3 mb-3 border-b border-white/50 pb-2">
-                                <div className={`w-6 h-6 rounded ${style.badge} text-white flex items-center justify-center font-bold text-xs shadow-sm`}>
+                                <div className={`w-6 h-6 rounded ${style.badge} flex items-center justify-center font-bold text-xs shadow-sm`}>
                                     {index + 1}
                                 </div>
                                 <s.icon className="w-4 h-4 text-slate-600" />
@@ -1856,9 +2170,9 @@ const PageWeaknessImprovement = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', 
             <div className="space-y-4">
                 {weaknesses.map((w) => {
                     const priorityStyles = {
-                        '高': { bg: 'bg-red-50', border: 'border-red-200', badge: 'bg-red-600', text: 'text-red-600' },
-                        '中': { bg: 'bg-orange-50', border: 'border-orange-200', badge: 'bg-orange-600', text: 'text-orange-600' },
-                        '低': { bg: 'bg-yellow-50', border: 'border-yellow-200', badge: 'bg-yellow-600', text: 'text-yellow-600' }
+                        '高': { bg: 'bg-[var(--tm-chart-negative-soft,#FFF4F2)]', border: 'border-[var(--tm-status-negative-border,#FFC5BF)]', badge: 'bg-[var(--tm-status-negative,#E03A3A)] text-white', text: 'text-[var(--tm-chart-negative-text,#EE4743)]' },
+                        '中': { bg: 'bg-[var(--tm-accent-apricot-soft,#FFF7F0)]', border: 'border-[var(--tm-accent-apricot-soft-strong,#FFEBD9)]', badge: 'bg-[var(--tm-accent-apricot,#BF5306)] text-white', text: 'text-[var(--tm-accent-apricot-strong,#A64600)]' },
+                        '低': { bg: 'bg-[var(--tm-brand-primary-soft,#FFFDF2)]', border: 'border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]', badge: 'bg-[var(--tm-brand-primary,#FFCE26)] text-[var(--tm-brand-primary-foreground,#4A2B04)]', text: 'text-[var(--tm-brand-primary-strong,#9E5D00)]' }
                     };
                     const style = priorityStyles[w.priority as keyof typeof priorityStyles] || priorityStyles['中'];
 
@@ -1873,9 +2187,9 @@ const PageWeaknessImprovement = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', 
                                         <EditableArea
                                             value={w.area}
                                             onChange={(v) => updateWeakness(w.id, 'area', v)}
-                                            className="text-[15px] font-bold text-slate-800"
+                                            className="text-[15px] font-bold text-[var(--tm-text-primary,#262D34)]"
                                         />
-                                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${style.badge} text-white`}>
+                                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
                                             {w.priority}优先级
                                         </span>
                                     </div>
@@ -1982,17 +2296,17 @@ const PageParentChildActivities = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile'
             <div className="space-y-4">
                 {activities.map((a, index) => {
                     const typeStyles = {
-                        '学习类': { bg: 'bg-blue-50/50', border: 'border-blue-100', badge: 'bg-blue-600' },
-                        '运动类': { bg: 'bg-green-50/50', border: 'border-green-100', badge: 'bg-green-600' },
-                        '艺术类': { bg: 'bg-purple-50/50', border: 'border-purple-100', badge: 'bg-purple-600' },
-                        '实践类': { bg: 'bg-orange-50/50', border: 'border-orange-100', badge: 'bg-orange-600' }
+                        '学习类': { bg: 'bg-[var(--tm-accent-sky-soft,#F2F8FF)]', border: 'border-[var(--tm-accent-sky-soft-strong,#E1F0FF)]', badge: 'bg-[var(--tm-accent-sky,#176ED1)] text-white' },
+                        '运动类': { bg: 'bg-[var(--tm-accent-teal-soft,#EFFBF8)]', border: 'border-[var(--tm-accent-teal-soft-strong,#D7F4EC)]', badge: 'bg-[var(--tm-accent-teal,#12806C)] text-white' },
+                        '艺术类': { bg: 'bg-[var(--tm-brand-primary-soft,#FFFDF2)]', border: 'border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]', badge: 'bg-[var(--tm-brand-primary,#FFCE26)] text-[var(--tm-brand-primary-foreground,#4A2B04)]' },
+                        '实践类': { bg: 'bg-[var(--tm-accent-apricot-soft,#FFF7F0)]', border: 'border-[var(--tm-accent-apricot-soft-strong,#FFEBD9)]', badge: 'bg-[var(--tm-accent-apricot,#BF5306)] text-white' }
                     };
                     const style = typeStyles[a.type as keyof typeof typeStyles] || typeStyles['学习类'];
 
                     return (
                         <ReportCard key={a.id} className={`${style.bg} ${style.border}`}>
                             <div className="flex items-start gap-3 mb-3">
-                                <div className={`w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm text-slate-600`}>
+                                <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0 shadow-sm text-[var(--tm-text-secondary,#646E7A)]">
                                     <a.icon className="w-4 h-4" />
                                 </div>
                                 <div className="flex-1">
@@ -2000,9 +2314,9 @@ const PageParentChildActivities = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile'
                                         <EditableArea
                                             value={a.name}
                                             onChange={(v) => updateActivity(a.id, 'name', v)}
-                                            className="text-[15px] font-bold text-slate-800"
+                                            className="text-[15px] font-bold text-[var(--tm-text-primary,#262D34)]"
                                         />
-                                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${style.badge} text-white`}>
+                                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold ${style.badge}`}>
                                             {a.type}
                                         </span>
                                     </div>
@@ -2058,12 +2372,12 @@ const PageParentChildActivities = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile'
                 })}
             </div>
 
-            <ReportCard className="mt-6 bg-gradient-to-br from-amber-50 to-white border-amber-100">
+            <ReportCard className="mt-6 bg-gradient-to-br from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]">
                 <div className="flex items-center gap-2 mb-2">
-                    <Sparkles className="w-4 h-4 text-amber-500" />
-                    <h4 className="text-sm font-bold text-slate-800">温馨提示</h4>
+                    <Sparkles className="w-4 h-4 text-[var(--tm-brand-primary-strong,#9E5D00)]" />
+                    <h4 className="text-sm font-bold text-[var(--tm-text-primary,#262D34)]">温馨提示</h4>
                 </div>
-                <div className="text-xs text-slate-600 leading-relaxed space-y-1">
+                <div className="text-xs text-[var(--tm-text-secondary,#646E7A)] leading-relaxed space-y-1">
                     <p>• 活动重在过程而非结果,关注孩子的参与感和体验感</p>
                     <p>• 根据孩子兴趣和家庭实际情况灵活调整活动内容</p>
                     <p>• 建议为每次活动拍照或记录,制作成长相册</p>
@@ -2097,11 +2411,11 @@ const PageParentGuide = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?: str
             <div className="space-y-4">
                 {items.map((item, i) => (
                     <ReportCard key={i}>
-                        <div className="flex items-center gap-3 mb-3 border-b border-slate-50 pb-2">
-                            <div className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">
+                        <div className="flex items-center gap-3 mb-3 border-b border-[var(--tm-border-subtle,#EAEFF5)] pb-2">
+                            <div className="w-5 h-5 rounded bg-[var(--tm-brand-primary,#FFCE26)] text-[var(--tm-brand-primary-foreground,#4A2B04)] flex items-center justify-center font-bold text-[10px]">
                                 {i + 1}
                             </div>
-                            <h4 className="text-sm font-bold text-slate-800">{item.activity}</h4>
+                            <h4 className="text-sm font-bold text-[var(--tm-text-primary,#262D34)]">{item.activity}</h4>
                         </div>
 
                         <div className="space-y-2">
@@ -2140,8 +2454,8 @@ const PageHolidayNotice = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?: s
     <ReportPageContainer mode={mode} id={id}>
         <ReportSectionHeader title="假期安排" subTitle="Holiday Notice" icon={Calendar} />
 
-        <ReportCard className="bg-gradient-to-br from-orange-50 to-white border-orange-100 relative overflow-hidden">
-            <Sun className="absolute -top-4 -right-4 w-24 h-24 text-orange-100/50" />
+        <ReportCard className="bg-gradient-to-br from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] border-[var(--tm-brand-primary-soft-strong,#FFF5C8)] relative overflow-hidden">
+            <Sun className="absolute -top-4 -right-4 w-24 h-24 text-[var(--tm-brand-primary-soft-strong,#FFF5C8)]" />
 
             <div className="relative z-10 space-y-6 py-2">
                 {[
@@ -2149,20 +2463,20 @@ const PageHolidayNotice = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?: s
                     { m: "Feb", d: "16", t: "新学期报到", c: "上午 8:30 - 10:30 错峰报到。" }
                 ].map((d, i) => (
                     <div key={i} className="flex gap-4 items-start">
-                        <div className="w-12 h-12 rounded-xl bg-white border border-orange-100 flex flex-col items-center justify-center shadow-sm shrink-0 text-orange-600">
-                            <span className="text-[9px] font-bold uppercase tracking-wider opacity-60">{d.m}</span>
-                            <span className="text-lg font-black leading-none">{d.d}</span>
+                        <div className="w-12 h-12 rounded-[var(--tm-radius-card-compact,12px)] bg-[var(--tm-bg-surface,#FFFFFF)] border border-[var(--tm-brand-primary-soft-strong,#FFF5C8)] flex flex-col items-center justify-center shadow-sm shrink-0 text-[var(--tm-brand-primary-strong,#9E5D00)]">
+                            <span className="text-[9px] font-bold uppercase tracking-wider opacity-70">{d.m}</span>
+                            <span className="text-lg font-black leading-none tm-numeral">{d.d}</span>
                         </div>
                         <div>
-                            <h4 className="text-sm font-bold text-slate-800">{d.t}</h4>
-                            <p className="text-xs text-slate-500 mt-1">{d.c}</p>
+                            <h4 className="text-sm font-bold text-[var(--tm-text-primary,#262D34)]">{d.t}</h4>
+                            <p className="text-xs text-[var(--tm-text-secondary,#646E7A)] mt-1">{d.c}</p>
                         </div>
                     </div>
                 ))}
             </div>
 
-            <div className="mt-6 pt-4 border-t border-orange-100/50">
-                <div className="text-[11px] text-slate-600 leading-relaxed italic text-justify opacity-80">
+            <div className="mt-6 pt-4 border-t border-[var(--tm-brand-primary-soft-strong,#FFF5C8)]">
+                <div className="text-[11px] text-[var(--tm-text-secondary,#646E7A)] leading-relaxed italic text-justify">
                     “亲爱的同学们，假期是休整的港湾，也是弯道超车的机会。希望你们在享受春节团圆喜悦的同时，不忘阅读与运动。祝大家新年快乐！”
                 </div>
             </div>
@@ -2234,9 +2548,9 @@ const PageActivity = ({ activity, mode = 'a4', id }: { activity: any, mode?: 'a4
             <span className="text-[10px] text-slate-400 font-mono">{activity.time}</span>
         </div>
 
-        <ReportCard className="bg-blue-50/30 border-blue-50 mb-4">
-            <div className="text-[10px] font-bold text-blue-500 uppercase mb-1">Value</div>
-            <ReportBodyText className="text-blue-900/80">{activity.purpose}</ReportBodyText>
+        <ReportCard className="bg-[var(--tm-brand-primary-soft,#FFFDF2)] border-[var(--tm-brand-primary-soft-strong,#FFF5C8)] mb-4">
+            <div className="text-[10px] font-bold text-[var(--tm-brand-primary-strong,#9E5D00)] uppercase mb-1">Value</div>
+            <ReportBodyText className="text-[var(--tm-text-primary,#262D34)]">{activity.purpose}</ReportBodyText>
         </ReportCard>
 
         <ReportCard>
@@ -2250,7 +2564,7 @@ const PageActivity = ({ activity, mode = 'a4', id }: { activity: any, mode?: 'a4
 
 const MobileAnchorBar = ({ activeSection, onNavigate, items }: { activeSection: string, onNavigate: (id: string) => void, items: { id: string, label: string }[] }) => {
     return (
-        <div className="sticky top-[44px] z-30 bg-white/95 backdrop-blur print:hidden overflow-x-auto no-scrollbar py-2 pl-4 pr-4">
+        <div className="sticky top-[44px] z-30 bg-[var(--tm-bg-surface,#FFFFFF)]/95 backdrop-blur print:hidden overflow-x-auto no-scrollbar py-2 pl-4 pr-4">
             <div className="flex gap-2">
                 {items.map((item) => {
                     const isActive = activeSection === item.id;
@@ -2258,9 +2572,9 @@ const MobileAnchorBar = ({ activeSection, onNavigate, items }: { activeSection: 
                         <button
                             key={item.id}
                             onClick={() => onNavigate(item.id)}
-                            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all whitespace-nowrap ${isActive
-                                ? 'bg-blue-600 text-white shadow-md shadow-blue-200'
-                                : 'bg-slate-50 text-slate-500 '
+                            className={`flex-shrink-0 px-3 h-[var(--tm-gold-pill-height,28px)] rounded-[var(--tm-gold-pill-radius,999px)] text-[12px] font-semibold transition-colors whitespace-nowrap ${isActive
+                                ? 'bg-[var(--tm-gold-pill-active-bg,#FFCE26)] text-[var(--tm-gold-pill-active-text,#4A2B04)]'
+                                : 'bg-[var(--tm-gold-pill-card-inactive-bg,#F3F6FA)] text-[var(--tm-gold-pill-card-inactive-text,#4D5661)] active:bg-[var(--tm-gold-pill-card-inactive-pressed-bg,#EAEFF5)]'
                                 }`}
                         >
                             {item.label}
@@ -2297,7 +2611,18 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     hiddenSections = EMPTY_TERM_REPORT_SECTIONS,
     radarDimensions,
     studentReportContent,
+    reportVisibilityMeta,
+    studentSwitcher,
+    portraitChartStyle,
 }) => {
+    const [storedPortraitChartStyle, setStoredPortraitChartStyle] = useState<TermReportPortraitChartStyle>(
+        () => readTermReportPortraitChartStyle(currentSpace.id),
+    );
+    useEffect(() => {
+        setStoredPortraitChartStyle(readTermReportPortraitChartStyle(currentSpace.id));
+        return subscribeTermReportPortraitChartStyle(currentSpace.id, setStoredPortraitChartStyle);
+    }, [currentSpace.id]);
+    const resolvedPortraitChartStyle = portraitChartStyle ?? storedPortraitChartStyle;
     const [viewMode, setViewMode] = useState<'mobile' | 'a4'>(initialViewMode);
     const [printRoot, setPrintRoot] = useState<HTMLElement | null>(null);
     useEffect(() => { setPrintRoot(document.body); }, []);
@@ -2306,6 +2631,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const [showSubjectSubPage, setShowSubjectSubPage] = useState(false);
     const [currentSubjectName, setCurrentSubjectName] = useState(subjectReportTabs[0].value);
     const isMale = student.gender === 'male';
+    const useMaleExtendedLayout = isMale && SHOW_MALE_EXTENDED_TERM_REPORT_SECTIONS;
     const displayStudentClassName = classInfo
         ? getTeacherClassDisplayName(classInfo, currentSpace)
         : student.class;
@@ -2329,6 +2655,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         showHighlights: !hiddenSectionSet.has('highlights'),
         showFiveEducationHighlights: !hiddenSectionSet.has('five-education-highlights'),
         radarDimensions,
+        portraitChartStyle: resolvedPortraitChartStyle,
     };
     const configuredSectionOrder = useMemo<TermReportSectionId[]>(() => {
         const defaultOrder: TermReportSectionId[] = [
@@ -2356,7 +2683,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     };
     const mobileAnchorItems = isConfiguredPreview ? configuredSectionOrder
         .filter(sectionId => sectionId !== 'cover' && sectionEnabled(sectionId))
-        .flatMap(sectionId => configuredAnchorMap[sectionId] ?? []) : isMale ? [
+        .flatMap(sectionId => configuredAnchorMap[sectionId] ?? []) : useMaleExtendedLayout ? [
         { id: 'section-teacher', label: '教师关注' },
         { id: 'section-growth', label: '成长概览' },
         ...additionalMobileAnchorItems,
@@ -2401,7 +2728,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         setShowSubjectSubPage(true);
     };
 
-    const a4PagesLegacy = isMale ? [
+    const a4PagesLegacy = useMaleExtendedLayout ? [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="a4" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageTeacherAttention key="teacher" mode="a4" />,
         <PageGrowthOverview key="growth" student={student} mode="a4" onSubjectClick={handleSubjectClick} showFullContent={true} {...schoolGrowthProps} />,
@@ -2417,9 +2744,15 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     ] : [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="a4" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageGrowthOverview key="growth" student={student} mode="a4" onSubjectClick={handleSubjectClick} showFullContent={false} {...schoolGrowthProps} />,
+        ...(schoolGrowthProps.showHighlights ? [<PageA4Imprints key="imprints" student={student} orderLabel="02" />] : []),
         ...additionalA4Pages,
-        <PageComprehensiveGrowthAdvice key="advice" student={student} mode="a4" growthAdvice={studentReportContent?.growthAdvice} />,
-        <PageSimpleParentChildActivities key="activities" student={student} mode="a4" parentActivityGuide={studentReportContent?.parentActivityGuide} />
+        <PageA4GuidanceSummary
+            key="guidance"
+            student={student}
+            orderLabel={schoolGrowthProps.showHighlights ? '03' : '02'}
+            growthAdvice={studentReportContent?.growthAdvice}
+            parentActivityGuide={studentReportContent?.parentActivityGuide}
+        />,
     ];
 
     const renderConfiguredPages = (mode: 'a4' | 'mobile'): React.ReactNode[] => {
@@ -2485,10 +2818,10 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             } else if (sectionId === 'future-potential') {
                 pages.push(<PageFuturePotential key={`${mode}-future`} mode={mode} id={sectionModeId} />);
             } else if (sectionId === 'growth-suggestions') {
-                if (isMale) pages.push(<PageFutureGrowthSuggestions key={`${mode}-future-suggestions`} mode={mode} id={sectionModeId} />);
+                if (useMaleExtendedLayout) pages.push(<PageFutureGrowthSuggestions key={`${mode}-future-suggestions`} mode={mode} id={sectionModeId} />);
                 else pages.push(<PageComprehensiveGrowthAdvice key={`${mode}-advice`} student={student} mode={mode} id={sectionModeId} neutralStrong neutralEditAction />);
             } else if (sectionId === 'parent-activities') {
-                if (isMale) pages.push(<PageParentChildActivities key={`${mode}-activities`} mode={mode} id={sectionModeId} />);
+                if (useMaleExtendedLayout) pages.push(<PageParentChildActivities key={`${mode}-activities`} mode={mode} id={sectionModeId} />);
                 else pages.push(<PageSimpleParentChildActivities key={`${mode}-activities`} student={student} mode={mode} id={sectionModeId} neutralStrong neutralEditAction />);
             } else if (sectionId === 'parent-feedback') {
                 pages.push(<PageParentFeedback key={`${mode}-parent`} mode={mode} id={sectionModeId} />);
@@ -2515,13 +2848,19 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         document.getElementById('report-scroll-container')?.scrollTo({ top: 0, behavior: 'auto' });
     }, [isConfiguredPreview, sectionOrder]);
     useEffect(() => {
+        setCurrentPage(0);
+        setActiveSection('cover');
+        setShowSubjectSubPage(false);
+        document.getElementById('report-scroll-container')?.scrollTo({ top: 0, behavior: 'auto' });
+    }, [student.id]);
+    useEffect(() => {
         setCurrentPage(page => Math.min(page, Math.max(0, totalPages - 1)));
     }, [totalPages]);
     const handlePrevPage = () => setCurrentPage(page => Math.max(0, page - 1));
     const handleNextPage = () => setCurrentPage(page => Math.min(totalPages - 1, page + 1));
     const handlePrint = () => window.print();
 
-    const mobilePagesLegacy = isMale ? [
+    const mobilePagesLegacy = useMaleExtendedLayout ? [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="mobile" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageTeacherAttention key="teacher" mode="mobile" id="section-teacher" />,
         <PageGrowthOverview key="growth" student={student} mode="mobile" id="section-growth" onSubjectClick={handleSubjectClick} showFullContent={true} {...schoolGrowthProps} />,
@@ -2536,17 +2875,41 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         <PageStudentFeedback key="student" mode="mobile" id="section-student" />
     ] : [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="mobile" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
-        <PageGrowthOverview student={student} mode="mobile" id="section-growth" onSubjectClick={handleSubjectClick} showFullContent={false} {...schoolGrowthProps} />,
+        <PageGrowthOverview key="growth" student={student} mode="mobile" id="section-growth" onSubjectClick={handleSubjectClick} showFullContent={false} {...schoolGrowthProps} />,
+        ...(schoolGrowthProps.showHighlights ? [
+            <ReportCategory
+                key="imprints"
+                id="section-imprints"
+                title={TERM_REPORT_CATEGORY_MAP.imprints.title}
+            >
+                <HighbrightMomentsContent student={student} id="section-highlights" flatMobile />
+            </ReportCategory>,
+        ] : []),
         ...additionalMobilePages,
-        <PageComprehensiveGrowthAdvice key="advice" student={student} mode="mobile" id="section-advice" growthAdvice={studentReportContent?.growthAdvice} />,
-        <PageSimpleParentChildActivities key="activities" student={student} mode="mobile" id="section-activities" parentActivityGuide={studentReportContent?.parentActivityGuide} />
+        <ReportCategory
+            key="guidance"
+            id="section-guidance"
+            title={TERM_REPORT_CATEGORY_MAP.guidance.title}
+        >
+            <TermOverallEvaluationCard key="overall" student={student} id="section-overall" />
+            <PageComprehensiveGrowthAdvice key="advice" student={student} mode="mobile" id="section-advice" growthAdvice={studentReportContent?.growthAdvice} />
+            <PageSimpleParentChildActivities key="activities" student={student} mode="mobile" id="section-activities" parentActivityGuide={studentReportContent?.parentActivityGuide} />
+        </ReportCategory>
     ];
 
     const resolvedMobilePages = isConfiguredPreview ? renderConfiguredPages('mobile') : mobilePagesLegacy;
 
 
+    const sunlitThemeStyle = !isConfiguredPreview
+        ? (teacherBrandCssVariables as React.CSSProperties)
+        : undefined;
+
     return (
-        <div className="h-full w-full bg-[#2A2A2A] sm:bg-[#E5E5E5] flex flex-col relative overflow-hidden print:bg-white print:h-auto print:overflow-visible font-sans">
+        <div
+            className={`h-full w-full flex flex-col relative overflow-hidden print:bg-white print:h-auto print:overflow-visible font-sans ${isConfiguredPreview ? 'bg-[#2A2A2A] sm:bg-[#E5E5E5]' : 'bg-[var(--tm-page-plain-content-bg,#F7F9FB)] text-[var(--tm-text-primary,#262D34)]'}`}
+            data-color-theme={isConfiguredPreview ? undefined : 'yellow'}
+            style={sunlitThemeStyle}
+        >
 
             {editingTagKey === tagKey && <TermReportTagEditor key={tagKey} tags={coverTags}
                 onClose={() => setEditingTagKey(null)}
@@ -2554,18 +2917,18 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             <MobileToast message={tagToast} />
 
             {/* Header */}
-            <div className="bg-white px-4 py-2 flex items-center justify-between z-50 print:hidden h-[44px] shrink-0">
+            <div className="bg-[var(--tm-page-plain-header-bg,#FFFFFF)] px-4 py-2 flex items-center justify-between z-50 print:hidden h-[44px] shrink-0">
                 <div className="flex-1 flex justify-start">
-                    <button onClick={showSubjectSubPage ? () => setShowSubjectSubPage(false) : onBack} className="p-2 -ml-2 rounded-full active:bg-slate-100 text-slate-700 transition-all">
+                    <button onClick={showSubjectSubPage ? () => setShowSubjectSubPage(false) : onBack} className="p-2 -ml-2 rounded-full active:bg-[var(--tm-bg-surface-soft,#F3F6FA)] text-[var(--tm-text-primary,#262D34)] transition-colors">
                         <BackIcon className="w-5 h-5" />
                     </button>
                 </div>
-                <div className="font-bold text-slate-900 text-base">{showSubjectSubPage ? '学科报告' : '学期报告'}</div>
+                <div className="font-bold text-[var(--tm-text-primary,#262D34)] text-base">{showSubjectSubPage ? '学科报告' : '学期报告'}</div>
                 <div className="flex-1 flex justify-end gap-1">
                     {viewMode === 'a4' && (
                         <button
                             onClick={handlePrint}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-blue-600 active:bg-blue-50"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--tm-brand-primary-strong,#9E5D00)] active:bg-[var(--tm-brand-primary-soft,#FFFDF2)]"
                             aria-label="打印A4报告"
                             title="打印A4报告"
                         >
@@ -2578,7 +2941,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                 setViewMode(mode => mode === 'mobile' ? 'a4' : 'mobile');
                                 setShowSubjectSubPage(false);
                             }}
-                            className={`flex h-8 w-8 items-center justify-center rounded-full active:bg-slate-100 ${viewMode === 'a4' ? 'bg-blue-50 text-blue-600' : 'text-slate-700'}`}
+                            className={`flex h-8 w-8 items-center justify-center rounded-full active:bg-[var(--tm-bg-surface-soft,#F3F6FA)] ${viewMode === 'a4' ? 'bg-[var(--tm-brand-primary-soft-strong,#FFF5C8)] text-[var(--tm-brand-primary-strong,#9E5D00)]' : 'text-[var(--tm-text-primary,#262D34)]'}`}
                             aria-label={viewMode === 'a4' ? '返回手机报告' : '预览A4报告'}
                             title={viewMode === 'a4' ? '返回手机报告' : '预览A4报告'}
                         >
@@ -2589,20 +2952,20 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             </div>
 
             {viewMode === 'a4' && !showSubjectSubPage && (
-                <div className="flex h-[42px] shrink-0 items-center justify-between bg-slate-50 px-4 print:hidden">
+                <div className="flex h-[42px] shrink-0 items-center justify-between bg-[var(--tm-bg-surface-soft,#F3F6FA)] px-4 print:hidden">
                     <button
                         onClick={handlePrevPage}
                         disabled={currentPage === 0}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 disabled:opacity-30"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--tm-text-secondary,#646E7A)] disabled:opacity-30"
                         aria-label="上一页"
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </button>
-                    <div className="text-[11px] font-bold text-slate-500">{currentPage + 1} / {totalPages}</div>
+                    <div className="text-[11px] font-bold text-[var(--tm-text-secondary,#646E7A)] tm-numeral">{currentPage + 1} / {totalPages}</div>
                     <button
                         onClick={handleNextPage}
                         disabled={currentPage === totalPages - 1}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-slate-600 disabled:opacity-30"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--tm-text-secondary,#646E7A)] disabled:opacity-30"
                         aria-label="下一页"
                     >
                         <ChevronRight className="h-4 w-4" />
@@ -2615,12 +2978,25 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             )}
 
             {/* Mobile Anchor Navigation (Only in Mobile Mode) */}
-            {!showSubjectSubPage && viewMode === 'mobile' && isMale && mobileAnchorItems.length > 0 && (
+            {!showSubjectSubPage && !isConfiguredPreview && studentSwitcher && (
+                <ReportStudentSwitcherBar
+                    studentName={student.name}
+                    currentIndex={studentSwitcher.currentIndex}
+                    totalCount={studentSwitcher.totalCount}
+                    onPrev={studentSwitcher.onPrev}
+                    onNext={studentSwitcher.onNext}
+                />
+            )}
+
+            {!showSubjectSubPage && viewMode === 'mobile' && useMaleExtendedLayout && mobileAnchorItems.length > 0 && (
                 <MobileAnchorBar activeSection={activeSection} onNavigate={scrollToSection} items={mobileAnchorItems} />
             )}
 
             {/* Main Viewport */}
-            <div className="flex-1 overflow-y-auto print:overflow-visible px-0 pb-10 pt-0 print:p-0 flex justify-center items-start bg-white scroll-smooth" id="report-scroll-container">
+            <div
+                className={`flex-1 min-h-0 overflow-y-auto print:overflow-visible px-0 pt-0 print:p-0 flex justify-center items-start scroll-smooth ${viewMode === 'mobile' && !showSubjectSubPage && !isConfiguredPreview ? 'bg-[var(--tm-page-plain-content-bg,#F7F9FB)]' : 'bg-[var(--tm-bg-surface,#FFFFFF)] pb-10'}`}
+                id="report-scroll-container"
+            >
 
                 {/* 学科报告页叠加层 */}
                 {showSubjectSubPage ? (
@@ -2630,22 +3006,36 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 ) : (
                     <>
                         {viewMode === 'mobile' && (
-                            <div className={`w-full bg-white overflow-hidden pb-10 print:hidden ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-mobile' : ''}`}>
+                            <div className={isConfiguredPreview ? 'w-full bg-white overflow-hidden pb-10 print:hidden configured-report-preview configured-report-preview-mobile' : 'tm-sr-term-canvas print:hidden'}>
                                 {resolvedMobilePages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
                             </div>
                         )}
 
                         {viewMode === 'a4' && (
-                            <div className={`w-full bg-slate-100 py-4 print:hidden ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`}>
+                            <div className={`w-full bg-[var(--tm-page-plain-content-bg,#F7F9FB)] py-4 print:hidden ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`}>
                                 {resolvedA4Pages[currentPage]}
                             </div>
                         )}
-                        {printRoot && createPortal(<div className={`term-report-print-root hidden print:block w-full ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`} style={teacherBrandCssVariables as React.CSSProperties}>
+                        {printRoot && createPortal(<div className={`term-report-print-root hidden print:block w-full ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`} style={{ ...(teacherBrandCssVariables as React.CSSProperties), ...sunlitThemeStyle }}>
                             {resolvedA4Pages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
                         </div>, printRoot)}
                     </>
                 )}
             </div>
+
+            {!showSubjectSubPage && !isConfiguredPreview && (
+                <ReportParentVisibilityBar
+                    spaceId={currentSpace.id}
+                    studentId={student.id}
+                    studentName={student.name}
+                    reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
+                    reportTitle={reportVisibilityMeta?.reportTitle ?? '期末综合素质报告'}
+                    kind={reportVisibilityMeta?.kind ?? 'term'}
+                    generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
+                    onExport={handlePrint}
+                    onToast={setTagToast}
+                />
+            )}
         </div>
     );
 };

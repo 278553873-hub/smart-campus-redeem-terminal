@@ -198,7 +198,7 @@ const ClassLeaderboardView: React.FC<ClassLeaderboardViewProps> = ({ settlementC
                             aria-label={`打开${settlementCycle === 'week' ? '周历' : '月份'}选择，当前${selectedPeriodLabel}`}
                             className="flex h-[var(--tm-size-touch)] min-w-0 items-center justify-center gap-1.5 px-[var(--tm-space-2)] text-[length:var(--tm-font-size-body)] font-semibold tabular-nums text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                         >
-                            <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" />
+                            <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />
                             <span className="truncate">{selectedPeriodLabel}</span>
                         </button>
                         <button
@@ -253,7 +253,7 @@ const ClassLeaderboardView: React.FC<ClassLeaderboardViewProps> = ({ settlementC
                                 type="button"
                                 onClick={onOpenEvaluationRecords}
                                 aria-label="查看全部评价记录"
-                                className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                                className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
                             >
                                 更多 <ChevronRightIcon className="h-3 w-3" />
                             </button>

@@ -46,7 +46,7 @@ const ClassRankingList: React.FC<ClassRankingListProps> = ({
       <button
         type="button"
         onClick={onViewAll}
-        className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+        className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
       >
         <span>{actionLabel}</span>
         <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={2.25} />

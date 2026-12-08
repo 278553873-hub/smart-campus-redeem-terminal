@@ -10,18 +10,17 @@ const bottomNavSource = [
   readFileSync(new URL('../components/ui/MobileBottomNavigation.tsx', import.meta.url), 'utf8'),
 ].join('\n');
 const tokenSource = readFileSync(new URL('../styles/teacherMobileTokens.ts', import.meta.url), 'utf8');
-const sharedThemeTokenSource = readFileSync(new URL('../../shared/questionnaireThemeTokens.ts', import.meta.url), 'utf8');
 
-for (const color of ['#E02727', '#F75C03', '#FA9C00']) {
-  if (!tokenSource.includes(color) && !sharedThemeTokenSource.includes(color)) {
-    throw new Error(`教师端品牌 Token 缺少“我的”页所需颜色：${color}`);
+for (const color of ['#FFCE26', '#9E5D00', '#4A2B04']) {
+  if (!tokenSource.includes(color)) {
+    throw new Error(`教师端品牌 Token 缺少“晨光晴金”核心色值：${color}`);
   }
 }
 
 for (const required of [
   'teacherBrandCssVariables',
   'style={teacherBrandCssVariables as React.CSSProperties}',
-  "const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]';",
+  "const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]';",
   'bg-[var(--tm-status-negative)]',
 ]) {
   if (!viewSource.includes(required) && !appSource.includes(required) && !bottomNavSource.includes(required)) {
@@ -36,13 +35,13 @@ for (const required of [
   'ASSETS.TEACHER_BOTTOM_NAVIGATION.CLASS.DEFAULT',
   'ASSETS.TEACHER_BOTTOM_NAVIGATION.ME.ACTIVE',
   'ASSETS.TEACHER_BOTTOM_NAVIGATION.ME.DEFAULT',
-  "? 'text-[var(--tm-brand-primary)]'",
+  "? 'text-[var(--tm-nav-item-active)]'",
   ": 'text-[var(--tm-nav-item-default)]'",
   'border-0 bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-navigation)]',
   'src={isActive ? icon.active : icon.default}',
   'relative flex h-[22px] w-[22px] items-center justify-center',
   "ease-out motion-reduce:transition-none ${isActive ? 'scale-100' : 'scale-90'}",
-  'text-xs font-medium',
+  "text-xs ${isActive ? 'font-semibold' : 'font-medium'}",
   "aria-current={isActive ? 'page' : undefined}",
   'bg-[var(--tm-status-negative)]',
 ]) {
@@ -59,8 +58,8 @@ if (bottomNavSource.includes('lucide-react')) {
   throw new Error('教师手机端底部导航不应使用通用线性图标。');
 }
 
-if (bottomNavSource.includes('active:scale-95') || bottomNavSource.includes("isActive ? 'text-xs font-semibold'")) {
-  throw new Error('教师手机端底部导航切换时不应缩放按钮或改变文字字重。');
+if (bottomNavSource.includes('active:scale-95')) {
+  throw new Error('教师手机端底部导航切换时不应缩放按钮。');
 }
 
 for (const legacyBottomNavColor of ["text-[#1E9AAA]", "text-[#AAB6C4]", 'border-[#EEF4F8]']) {

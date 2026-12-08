@@ -41,6 +41,16 @@
     color var(--tm-duration-fast) ease;
 }
 
+/* 12px 轻表头场景专用紧凑问号：保持 44px 触控热区，视觉尺寸与表头字号齐平，不撑宽列距 */
+.tm-help-tooltip-trigger--icon-compact {
+  margin-inline: -14px;
+}
+
+.tm-help-tooltip-trigger--icon-compact > span {
+  width: 18px;
+  height: 18px;
+}
+
 .tm-help-tooltip-trigger--icon.is-open > span,
 .tm-help-tooltip-trigger--icon:active > span {
   background: var(--tm-help-tooltip-trigger-active-bg);

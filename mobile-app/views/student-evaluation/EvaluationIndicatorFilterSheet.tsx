@@ -70,7 +70,7 @@ const EvaluationIndicatorFilterSheet: React.FC<EvaluationIndicatorFilterSheetPro
         <button
           type="button"
           onClick={() => applyPath(draftPath)}
-          className="mb-3 min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-4 text-[14px] font-semibold text-[var(--tm-text-inverse)] active:scale-[0.98]"
+          className="mb-3 min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-4 text-[14px] font-semibold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98]"
         >
           按“{selectedLabel}”筛选
         </button>

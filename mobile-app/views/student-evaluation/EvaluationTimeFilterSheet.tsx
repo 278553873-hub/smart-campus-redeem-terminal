@@ -166,7 +166,7 @@ const EvaluationTimeFilterSheet: React.FC<EvaluationTimeFilterSheetProps> = ({
           <span className="block text-[13px] font-semibold">{label}</span>
           <span className={`mt-0.5 block text-[11px] ${selected ? 'text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-tertiary)]'}`}>{range}</span>
         </span>
-        {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" />}
+        {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />}
       </button>
     );
   };
@@ -180,7 +180,7 @@ const EvaluationTimeFilterSheet: React.FC<EvaluationTimeFilterSheetProps> = ({
     <MobileBottomSheet open={open} title="选择记录时间" onClose={onClose}>
       <div className="space-y-[var(--tm-layout-card-gap)] pb-2">
         <div className="flex items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]">
             <CalendarDays className="h-4 w-4" />
           </span>
           <div className="min-w-0">
@@ -206,13 +206,13 @@ const EvaluationTimeFilterSheet: React.FC<EvaluationTimeFilterSheetProps> = ({
             className={`${optionClass(value.type === 'custom' || showCustomRange)} min-h-[54px]`}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <CalendarDays className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" />
+              <CalendarDays className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />
               <span className="min-w-0">
                 <span className="block text-[13px] font-semibold">自定义日期</span>
                 <span className="mt-0.5 block truncate text-[11px] text-[var(--tm-text-tertiary)]">{value.type === 'custom' && value.customStart && value.customEnd ? selectedRangeLabel : '选择起止日期'}</span>
               </span>
             </span>
-            {value.type === 'custom' ? <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" /> : <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)] transition-transform ${showCustomRange ? 'rotate-180' : ''}`} />}
+            {value.type === 'custom' ? <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" /> : <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)] transition-transform ${showCustomRange ? 'rotate-180' : ''}`} />}
           </button>
           {showCustomRange && (
             <div className="mt-3 space-y-3">
@@ -247,7 +247,7 @@ const EvaluationTimeFilterSheet: React.FC<EvaluationTimeFilterSheetProps> = ({
                   onSelect(customRange);
                   onClose();
                 }}
-                className="min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-4 text-[14px] font-semibold text-[var(--tm-text-inverse)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
+                className="min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-4 text-[14px] font-semibold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
               >
                 应用日期
               </button>

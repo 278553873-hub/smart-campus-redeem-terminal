@@ -1,4 +1,12 @@
 export { StudentReportShell, type StudentReportShellProps } from './StudentReportShell';
+export {
+  ReportParentVisibilityBar,
+  type ReportParentVisibilityBarProps,
+} from './ReportParentVisibilityBar';
+export {
+  ReportStudentSwitcherBar,
+  type ReportStudentSwitcherProps,
+} from './ReportStudentSwitcherBar';
 export { ReportCategory, type ReportCategoryProps } from './ReportCategory';
 export { ReportSectionCard, type ReportSectionCardProps } from './ReportSectionCard';
 export { ReportCoverCard, type ReportCoverCardProps } from './ReportCoverCard';

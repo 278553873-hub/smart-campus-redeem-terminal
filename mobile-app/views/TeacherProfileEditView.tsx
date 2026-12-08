@@ -278,7 +278,7 @@ const TeacherProfileEditView: React.FC<TeacherProfileEditViewProps> = ({ profile
                             type="button"
                             disabled={primaryDisabled}
                             onClick={onPrimary}
-                            className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-text-inverse)] transition-transform active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}
+                            className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-brand-primary-foreground)] transition-transform active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}
                         >
                             {primaryDisabled ? (selectedClassIds.size === 0 ? '请先选择班级' : '请先选择学科') : '完成'}
                         </button>
@@ -327,7 +327,7 @@ const TeacherProfileEditView: React.FC<TeacherProfileEditViewProps> = ({ profile
                                     type="button"
                                     onClick={() => setSelectedSubject(subject)}
                                     aria-pressed={selectedSubject === subject}
-                                    className={`flex min-h-11 items-center justify-center rounded-[var(--tm-radius-control-compact)] border px-2 text-xs font-semibold transition-colors ${selectedSubject === subject ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)]' : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]'}`}
+                                    className={`flex min-h-11 items-center justify-center rounded-[var(--tm-radius-control-compact)] border px-2 text-xs font-semibold transition-colors ${selectedSubject === subject ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)]' : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]'}`}
                                 >
                                     {subject}
                                 </button>
@@ -420,7 +420,7 @@ const TeacherProfileEditView: React.FC<TeacherProfileEditViewProps> = ({ profile
                     type="button"
                     disabled={!value.trim()}
                     onClick={onSave}
-                    className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-text-inverse)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}
+                    className={`${mobileSheetActionClass} w-full bg-[var(--tm-brand-primary)] font-bold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}
                 >
                     完成
                 </button>
@@ -477,7 +477,7 @@ const TeacherProfileEditView: React.FC<TeacherProfileEditViewProps> = ({ profile
                             <span className="block h-full w-full overflow-hidden rounded-full bg-[var(--tm-bg-surface)]">
                                 <img src={draft.avatar} alt="老师头像" className="h-full w-full object-cover object-center" />
                             </span>
-                            <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-white [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95">
+                            <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95">
                                 <Camera className="h-4 w-4" />
                             </span>
                         </div>
@@ -528,7 +528,7 @@ const TeacherProfileEditView: React.FC<TeacherProfileEditViewProps> = ({ profile
                     <div className="mb-2 flex h-11 items-center justify-between">
                         <h2 className={`${phoneText.sectionTitle} text-[var(--tm-text-primary)]`}>任教信息</h2>
                         <button type="button" onClick={() => openTeachingEditor()} className="group flex h-11 items-center justify-center" aria-label="添加任教信息">
-                            <span className="flex h-7 items-center gap-1 rounded-lg border border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] px-2.5 text-xs font-semibold text-[var(--tm-brand-primary)] transition-[background-color,transform] group-active:scale-95 group-active:bg-[var(--tm-brand-primary-soft)]">
+                            <span className="flex h-7 items-center gap-1 rounded-lg border border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] px-2.5 text-xs font-semibold text-[var(--tm-brand-primary-strong)] transition-[background-color,transform] group-active:scale-95 group-active:bg-[var(--tm-brand-primary-soft)]">
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                                 添加
                             </span>

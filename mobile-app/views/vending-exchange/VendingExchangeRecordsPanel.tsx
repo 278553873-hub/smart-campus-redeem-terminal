@@ -133,7 +133,7 @@ export default function VendingExchangeRecordsPanel({
         <ExchangeRecordDateFilter range={filter.dateRange} viewedMonth={viewedMonth} today={today} active={active} onChange={dateRange => updateFilter({ dateRange })} />
         <span aria-live="polite" className="ml-auto shrink-0 text-[length:var(--tm-font-size-compact)] tabular-nums text-[var(--tm-text-secondary)]">共 {viewedMonthCount} 笔</span>
         {showFilterAction && (
-          <button type="button" className={`${mobileFilterButtonClass} ${hasMoreQuery ? '!text-[var(--tm-brand-primary)]' : ''}`} aria-label={hasMoreQuery ? '筛选兑换记录，已有筛选条件' : '筛选兑换记录'} aria-haspopup="dialog" aria-expanded={filterSheetOpen} onClick={() => setFilterSheetOpen(true)}><SlidersHorizontal aria-hidden="true" className={mobileFilterIconClass} /><span>筛选</span></button>
+          <button type="button" className={`${mobileFilterButtonClass} ${hasMoreQuery ? '!text-[var(--tm-brand-primary-strong)]' : ''}`} aria-label={hasMoreQuery ? '筛选兑换记录，已有筛选条件' : '筛选兑换记录'} aria-haspopup="dialog" aria-expanded={filterSheetOpen} onClick={() => setFilterSheetOpen(true)}><SlidersHorizontal aria-hidden="true" className={mobileFilterIconClass} /><span>筛选</span></button>
         )}
       </div>
       <div className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--tm-page-plain-content-bg)]">

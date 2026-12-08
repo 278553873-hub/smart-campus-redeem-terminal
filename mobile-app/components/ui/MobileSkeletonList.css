@@ -60,3 +60,10 @@
     .mobile-skeleton-list[data-phase='revealing'] .mobile-skeleton-list__mask-block { animation: none; }
     .mobile-skeleton-list[data-phase='revealing'] .mobile-skeleton-list__overlay { display: none; }
 }
+
+@media (forced-colors: active) {
+    .mobile-skeleton-list {
+        --tm-skeleton-base: GrayText;
+    }
+    .mobile-skeleton-list__light { display: none; }
+}

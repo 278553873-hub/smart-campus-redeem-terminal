@@ -1,5 +1,6 @@
 import React from 'react';
 import StudentPetRosterCard, { type StudentRosterPet } from './StudentPetRosterCard';
+import { skeletonBlock } from '../ui/MobileSkeletonList';
 import { DEMO_STUDENT_BASE_SCORE, getStudentCardTotalScore } from '../../domain/studentCardDisplay';
 import { ASSETS } from '../../assets/images';
 import type { Student, StudentCardDisplaySettings } from '../../types';
@@ -42,7 +43,7 @@ const getAvatarStyle = (index: number) => {
   return avatarTones[index % avatarTones.length];
 };
 
-const getStudentRosterCardHeightClass = (displaySettings: StudentCardDisplaySettings, hasContext = false) => {
+export const getStudentRosterCardHeightClass = (displaySettings: StudentCardDisplaySettings, hasContext = false) => {
   const showPerformanceValues = displaySettings.showEvaluation
     && (displaySettings.showPraise || displaySettings.showCriticism);
   const visiblePerformanceRowCount = Number(displaySettings.showLevel) + Number(showPerformanceValues);
@@ -130,22 +131,31 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
         </span>
       )}
       {contextLabel && (
-        <span className="flex h-[18px] w-full shrink-0 items-center justify-center truncate px-1 text-[10px] font-medium leading-[18px] text-[var(--tm-text-tertiary)]">
+        <span {...skeletonBlock(0, 'tag', 0.62, 10)} className="flex h-[18px] w-full shrink-0 items-center justify-center truncate px-1 text-[10px] font-medium leading-[18px] text-[var(--tm-text-tertiary)]">
           {contextLabel}
         </span>
       )}
       <span className={`flex w-full flex-col items-center ${contentGapClass}`}>
         {displaySettings.showFullStudentNo && (
           <span
+            {...skeletonBlock(0, 'tag', 0.68, 10)}
             aria-hidden="true"
             className="min-h-[var(--tm-student-card-name-font-size)] w-full shrink-0 px-[var(--tm-space-1)] font-[NumberFont] text-[length:var(--tm-student-card-name-font-size)] leading-none tabular-nums text-[var(--tm-text-secondary)] [overflow-wrap:anywhere]"
           >
             {fullStudentNo}
           </span>
         )}
-        {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
-        {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
-        <span className={`relative flex shrink-0 items-center justify-center ${avatarSlotSizeClass}`}>
+        {(showLevelIcons || showLevelScore) && (
+          <span {...skeletonBlock(0, 'tag', 0.56, 12)} className="flex w-full items-center justify-center">
+            {showLevelIcons && <StudentPerformanceLevelIcons level={level} iconSize="student-card" />}
+            {showLevelScore && <StudentPerformanceLevelScore netScore={shownTotalScore} />}
+          </span>
+        )}
+        <span
+          {...skeletonBlock(0, 'circle', 1, 50)}
+          data-skeleton-width-px={50}
+          className={`relative flex shrink-0 items-center justify-center ${avatarSlotSizeClass}`}
+        >
           <StudentPerformanceAvatar
             compact
             student={{ ...student, avatar: student.avatar || (student.gender === 'female' ? ASSETS.AVATAR.STUDENT_GIRL_DEFAULT : undefined) }}
@@ -161,14 +171,16 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
           />
         </span>
         {showPerformanceValues && (
-          <StudentPerformanceValues
-            summary={performance}
-            variant="student-card"
-            showPraise={showPraise}
-            showCriticism={showCriticism}
-          />
+          <span {...skeletonBlock(1, 'tag', 0.72, 12)} className="flex w-full items-center justify-center">
+            <StudentPerformanceValues
+              summary={performance}
+              variant="student-card"
+              showPraise={showPraise}
+              showCriticism={showCriticism}
+            />
+          </span>
         )}
-        <span className="w-full shrink-0 whitespace-normal px-1 text-center text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-[var(--tm-student-card-identity-height)] text-[var(--tm-text-primary)] [overflow-wrap:anywhere]">
+        <span {...skeletonBlock(2, 'tag', 0.74, 12)} className="w-full shrink-0 whitespace-normal px-1 text-center text-[length:var(--tm-student-card-name-font-size)] [font-weight:var(--tm-student-card-name-font-weight)] leading-[var(--tm-student-card-identity-height)] text-[var(--tm-text-primary)] [overflow-wrap:anywhere]">
           <span className="mr-1 inline-flex h-[var(--tm-student-card-identity-height)] items-center align-top">
             <StudentRosterNumber studentNo={studentNo} ariaLabel={`学号${studentNo}`} variant="student-card" />
           </span>
@@ -194,10 +206,10 @@ export const StudentRosterAddCard: React.FC<StudentRosterAddCardProps> = ({ disp
     className={`flex w-full min-w-0 select-none items-center justify-center rounded-[var(--tm-student-card-radius)] bg-[var(--tm-bg-surface)] text-center [box-shadow:var(--tm-shadow-card)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-brand-primary-soft)] ${petView ? 'min-h-[var(--tm-size-touch)] self-stretch' : getStudentRosterCardHeightClass(displaySettings)}`}
   >
     <span className="flex flex-col items-center justify-center gap-[var(--tm-space-2)]">
-      <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]">
+      <span {...skeletonBlock(0, 'circle')} aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]">
         <PlusIcon className="h-4 w-4 [stroke-width:2.5]" />
       </span>
-      <span className="text-[length:var(--tm-font-size-compact)] font-medium leading-4 text-[var(--tm-text-primary)]">
+      <span {...skeletonBlock(2, 'tag', 0.72, 12)} className="text-[length:var(--tm-font-size-compact)] font-medium leading-4 text-[var(--tm-text-primary)]">
         添加学生
       </span>
     </span>

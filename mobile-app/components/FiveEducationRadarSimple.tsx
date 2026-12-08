@@ -1,4 +1,20 @@
 import React, { useState } from 'react';
+import {
+  teacherMobileSunlitAccentPalettes,
+  teacherMobileSunlitGoldPalette,
+} from '../styles/teacherMobileTokens';
+
+const RADAR_PALETTE = {
+  surface: teacherMobileSunlitGoldPalette.neutral[50],
+  grid: teacherMobileSunlitGoldPalette.neutral[100],
+  axisText: teacherMobileSunlitGoldPalette.neutral[700],
+  avgLine: teacherMobileSunlitGoldPalette.neutral[500],
+  startLine: teacherMobileSunlitAccentPalettes.sky[500],
+  endFill: 'rgba(255, 206, 38, 0.24)',
+  endStroke: teacherMobileSunlitGoldPalette.gold[600],
+  endDotFill: '#FFFFFF',
+  endDotLegend: teacherMobileSunlitGoldPalette.gold[400],
+} as const;
 
 interface DimensionData {
   label: string;
@@ -53,8 +69,8 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
               const c = getCoordinates(val, idx, dimensions.length);
               return `${c.x},${c.y}`;
             }).join(' ')}
-            fill={i === 0 ? "#F8FAFC" : "transparent"}
-            stroke="#E2E8F0"
+            fill={i === 0 ? RADAR_PALETTE.surface : "transparent"}
+            stroke={RADAR_PALETTE.grid}
             strokeWidth="1"
             strokeDasharray="4 4"
           />
@@ -68,22 +84,22 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
               key={i}
               x1={center} y1={center}
               x2={end.x} y2={end.y}
-              stroke="#E2E8F0"
+              stroke={RADAR_PALETTE.grid}
               strokeWidth="1"
             />
           );
         })}
 
-        {/* 3. 班级平均数据层 (灰色线框) */}
+        {/* 3. 班级平均数据层 (晴空冷灰虚线框) */}
         {classAverageDimensions && showAvg && (
           <g>
             <polygon
               points={avgPoints}
               fill="transparent"
-              stroke="#94A3B8"
+              stroke={RADAR_PALETTE.avgLine}
               strokeWidth="2"
               strokeDasharray="2 2"
-              className="opacity-60 transition-opacity duration-300"
+              className="opacity-65 transition-opacity duration-300"
             />
             {classAverageDimensions.map((s, i) => {
               const coords = getCoordinates(s.score, i, classAverageDimensions.length);
@@ -92,24 +108,24 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
                   key={i}
                   cx={coords.x} cy={coords.y}
                   r="2.5"
-                  fill="#94A3B8"
-                  className="opacity-60"
+                  fill={RADAR_PALETTE.avgLine}
+                  className="opacity-65"
                 />
               );
             })}
           </g>
         )}
 
-        {/* 4. 期初数据层 (橙色虚线框) */}
+        {/* 4. 期初数据层 (晴空澄蓝虚线框) */}
         {startDimensions && showStart && (
           <g>
             <polygon
               points={startPoints}
               fill="transparent"
-              stroke="#F97316"
+              stroke={RADAR_PALETTE.startLine}
               strokeWidth="2"
               strokeDasharray="4 2"
-              className="opacity-60 transition-opacity duration-300"
+              className="opacity-70 transition-opacity duration-300"
             />
             {startDimensions.map((s, i) => {
               const coords = getCoordinates(s.score, i, startDimensions.length);
@@ -118,21 +134,21 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
                   key={i}
                   cx={coords.x} cy={coords.y}
                   r="3"
-                  fill="#F97316"
-                  className="opacity-60"
+                  fill={RADAR_PALETTE.startLine}
+                  className="opacity-70"
                 />
               );
             })}
           </g>
         )}
 
-        {/* 5. 期末数据层 (蓝色填充) */}
+        {/* 5. 期末数据层 (晨光暖金填充) */}
         {showEnd && (
           <g className="transition-opacity duration-300">
             <polygon
               points={endPoints}
-              fill="rgba(59, 130, 246, 0.2)"
-              stroke="#3B82F6"
+              fill={RADAR_PALETTE.endFill}
+              stroke={RADAR_PALETTE.endStroke}
               strokeWidth="2.5"
             />
             {dimensions.map((s, i) => {
@@ -142,8 +158,8 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
                   key={i}
                   cx={coords.x} cy={coords.y}
                   r="4"
-                  fill="white"
-                  stroke="#3B82F6"
+                  fill={RADAR_PALETTE.endDotFill}
+                  stroke={RADAR_PALETTE.endStroke}
                   strokeWidth="2"
                 />
               );
@@ -161,7 +177,8 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
               y={labelCoords.y}
               textAnchor="middle"
               dominantBaseline="middle"
-              className="text-[12px] font-bold fill-slate-500"
+              fill={RADAR_PALETTE.axisText}
+              className="text-[12px] font-bold"
             >
               {s.label}
             </text>
@@ -172,30 +189,36 @@ const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dim
       {/* 图例区 (支持点击切换显示隐藏) */}
       <div className="flex gap-4 mt-2">
         <button 
+          type="button"
           onClick={() => setShowEnd(!showEnd)}
           className={`flex items-center gap-1.5 transition-opacity ${!showEnd ? 'opacity-30 grayscale' : 'opacity-100 hover:opacity-80'}`}
         >
-          <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-          <span className="text-xs font-medium text-slate-500">期末评价</span>
+          <div
+            className="w-3 h-3 rounded-full border"
+            style={{ backgroundColor: RADAR_PALETTE.endDotLegend, borderColor: RADAR_PALETTE.endStroke }}
+          ></div>
+          <span className="text-xs font-medium text-[var(--tm-text-secondary,#646E7A)]">期末评价</span>
         </button>
 
         {startDimensions && (
           <button 
+            type="button"
             onClick={() => setShowStart(!showStart)}
             className={`flex items-center gap-1.5 transition-opacity ${!showStart ? 'opacity-30 grayscale' : 'opacity-100 hover:opacity-80'}`}
           >
-            <div className="w-3 h-0.5 bg-orange-500 border-t-2 border-dashed border-orange-500"></div>
-            <span className="text-xs font-medium text-slate-500">期初评价</span>
+            <div className="w-3 h-0.5 border-t-2 border-dashed" style={{ borderColor: RADAR_PALETTE.startLine }}></div>
+            <span className="text-xs font-medium text-[var(--tm-text-secondary,#646E7A)]">期初评价</span>
           </button>
         )}
 
         {classAverageDimensions && (
           <button 
+            type="button"
             onClick={() => setShowAvg(!showAvg)}
             className={`flex items-center gap-1.5 transition-opacity ${!showAvg ? 'opacity-30 grayscale' : 'opacity-100 hover:opacity-80'}`}
           >
-            <div className="w-3 h-0.5 bg-slate-400 border-t-2 border-dashed border-slate-400"></div>
-            <span className="text-xs font-medium text-slate-500">班级平均</span>
+            <div className="w-3 h-0.5 border-t-2 border-dashed" style={{ borderColor: RADAR_PALETTE.avgLine }}></div>
+            <span className="text-xs font-medium text-[var(--tm-text-secondary,#646E7A)]">班级平均</span>
           </button>
         )}
       </div>

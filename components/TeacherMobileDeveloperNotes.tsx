@@ -3,7 +3,10 @@ import { Code2 } from 'lucide-react';
 import { STUDENT_TEAM_EXACT_SEARCH_DEMO } from '../mobile-app/data/studentTeamDemo';
 import TeacherDemoSearchExample from './TeacherDemoSearchExample';
 
-export type TeacherMobileDeveloperNotesContext = 'student-picker-grid' | 'student-team-other-search';
+export type TeacherMobileDeveloperNotesContext =
+  | 'student-picker-grid'
+  | 'student-team-other-search'
+  | 'student-roster-loading';
 
 interface TeacherMobileDeveloperNotesProps {
   open: boolean;
@@ -26,9 +29,25 @@ const exactSearchRules = [
   { label: '结果信息', value: '显示姓名、年级与原班级' },
 ] as const;
 
+const studentRosterLoadingRules = [
+  { label: '触发时机', value: '仅首次进入且无缓存数据时展示；返回或筛选不重播' },
+  { label: '正式接入', value: '由 loading 与 hasLoaded 驱动；已加载空数组直接进空态' },
+  { label: '占位数量', value: '首屏 16 张白卡（4列×4行），复用三档卡片高度防跳动' },
+  { label: '骨架结构', value: '50×50px 圆形头像 + 居中 12px 姓名条；加载期禁搜与禁多选' },
+  { label: '扫光动效', value: '全网格共用一道 1500ms 斜向扫光（--tm-skeleton-base）' },
+  { label: '交接节奏', value: '头像→数据→姓名分层错峰 60ms，300ms 淡入上移 8px' },
+  { label: '头像图片', value: '解码前留同色浅灰底占位，就绪淡入、失败回退姓氏圆底' },
+] as const;
+
+const developerNotesMetaByContext: Record<TeacherMobileDeveloperNotesContext, { title: string; rules: ReadonlyArray<{ label: string; value: string }> }> = {
+  'student-picker-grid': { title: '选择学生', rules: developerRules },
+  'student-team-other-search': { title: '其他班级搜索', rules: exactSearchRules },
+  'student-roster-loading': { title: '学生列表首载骨架屏', rules: studentRosterLoadingRules },
+};
+
 const TeacherMobileDeveloperNotes: React.FC<TeacherMobileDeveloperNotesProps> = ({ open, onToggle, context }) => {
   const isExactSearch = context === 'student-team-other-search';
-  const rules = isExactSearch ? exactSearchRules : developerRules;
+  const { title, rules } = developerNotesMetaByContext[context];
 
   return (
     <div className="flex w-full flex-col items-end gap-2">
@@ -63,7 +82,7 @@ const TeacherMobileDeveloperNotes: React.FC<TeacherMobileDeveloperNotesProps> = 
         >
           <div className="flex items-center gap-2">
             <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">页面规则</span>
-            <h2 className="text-[14px] font-black text-slate-900">{isExactSearch ? '其他班级搜索' : '选择学生'}</h2>
+            <h2 className="text-[14px] font-black text-slate-900">{title}</h2>
           </div>
           <dl className="mt-3 space-y-2">
             {rules.map(rule => (

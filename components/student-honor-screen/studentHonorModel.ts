@@ -60,6 +60,43 @@ export function createHonorClassBoard(
   };
 }
 
+export interface HonorGroupPlanBoard {
+  planId: string;
+  planName: string;
+  groupCount: number;
+  board: HonorGradeBoard;
+}
+
+export function createHonorGroupBoard(
+  planId: string,
+  planName: string,
+  groups: readonly { id: string; name: string; avatar?: string; memberCount: number; score: number }[],
+): HonorGroupPlanBoard {
+  const studentScores = groups.map(({ id, name, avatar, memberCount, score }) => ({
+    student: {
+      id,
+      displayName: name,
+      avatar,
+      classId: planId,
+      className: `${memberCount}人`,
+      gradeId: '',
+      gradeName: '',
+    },
+    total: Math.round(score * 100) / 100,
+    dimensions: {},
+  }));
+  return {
+    planId,
+    planName,
+    groupCount: groups.length,
+    board: {
+      id: `group-plan-${planId}`,
+      name: planName,
+      rows: selectGrowthRanking({ dimensions: [], studentScores }, 'total', undefined, HONOR_RANK_SIZE),
+    },
+  };
+}
+
 export function getHonorGradeGrid(gradeCount: number) {
   const columns = Math.max(1, Math.min(gradeCount, gradeCount > 9 ? 4 : 3));
   return { columns, rows: Math.max(1, Math.ceil(gradeCount / columns)), dense: gradeCount > 6 };

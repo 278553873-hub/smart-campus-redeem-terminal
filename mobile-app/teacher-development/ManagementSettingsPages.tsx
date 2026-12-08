@@ -20,7 +20,7 @@ export function IndicatorSettingsPage({ indicators, onSave }: { indicators: Deve
       </section>)}
     </div> : <>
       <div className={pageClass}>
-        <button type="button" onClick={() => setSelected(null)} className="min-h-11 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-brand-primary)]">返回指标列表</button>
+        <button type="button" onClick={() => setSelected(null)} className="min-h-11 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-brand-primary-strong)]">返回指标列表</button>
         <h2 className="text-[length:var(--tm-font-size-section-title)] font-bold">{selected.name}</h2>
         <MobileCard><fieldset><legend className={`mb-2 ${bodyClass} font-semibold`}>评价角色</legend>{(['teacher', 'manager'] as const).map(role => <label key={role} className={`flex min-h-11 items-center gap-3 ${bodyClass}`}><input type="checkbox" checked={selected.roles.includes(role)} onChange={event => { setSelected({ ...selected, roles: event.target.checked ? (['teacher', 'manager'] as const).filter(item => item === role || selected.roles.includes(item)) : selected.roles.filter(item => item !== role) }); setError(''); }} className="h-5 w-5 accent-[var(--tm-brand-primary)]" />{role === 'teacher' ? '教师' : '管理者'}</label>)}</fieldset></MobileCard>
         <MobileCard>

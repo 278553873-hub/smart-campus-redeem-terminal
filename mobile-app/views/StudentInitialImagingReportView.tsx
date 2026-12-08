@@ -11,8 +11,11 @@ import {
   ReportLetterCard,
   ReportMatrixCard,
   ReportNumberedListCard,
+  ReportParentVisibilityBar,
   ReportQuoteGridCard,
+  ReportStudentSwitcherBar,
   StudentReportShell,
+  type ReportStudentSwitcherProps,
 } from '../components/student-report';
 import {
   COMPANION_FRAME_PREFIX,
@@ -44,6 +47,7 @@ interface StudentInitialImagingReportViewProps {
   student?: Student;
   classInfo?: ClassInfo;
   currentSpace?: TeacherSpaceOption;
+  studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
   onBack: () => void;
 }
 
@@ -55,6 +59,7 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
   student,
   classInfo,
   currentSpace,
+  studentSwitcher,
   onBack,
 }) => {
   const displayClassName = useMemo(() => {
@@ -133,8 +138,29 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
     <StudentReportShell
       title={meta.coverTitle}
       onBack={onBack}
-      onExportPdf={handleExportPdf}
-      exportingPdf={exportingPdf}
+      subHeader={studentSwitcher ? (
+        <ReportStudentSwitcherBar
+          studentName={meta.studentName}
+          currentIndex={studentSwitcher.currentIndex}
+          totalCount={studentSwitcher.totalCount}
+          onPrev={studentSwitcher.onPrev}
+          onNext={studentSwitcher.onNext}
+        />
+      ) : undefined}
+      bottomBar={(
+        <ReportParentVisibilityBar
+          spaceId={spaceId}
+          studentId={studentId}
+          studentName={meta.studentName}
+          reportId={doc.reportId}
+          reportTitle="学生初成像"
+          kind="imaging"
+          generatedAt={meta.imagingDate}
+          onExport={handleExportPdf}
+          exporting={exportingPdf}
+          onToast={setToastMessage}
+        />
+      )}
       toastMessage={toastMessage}
       dataAttribute={{ 'data-student-initial-imaging-report': '' }}
     >

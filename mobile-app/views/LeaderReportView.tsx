@@ -9,13 +9,10 @@ import {
 } from 'lucide-react';
 
 import {
-    teacherBrandCssVariables,
-} from '../styles/teacherMobileTokens';
-import {
-    leaderReportSkySheetVariables,
     leaderReportSkyVariables,
     leaderReportSunlitChartPalette,
-} from '../styles/teacherMobileYellowTheme';
+    teacherBrandCssVariables,
+} from '../styles/teacherMobileTokens';
 import {
     buildEventDistributionDisplay,
     resolveScoreBarAxis,
@@ -39,11 +36,24 @@ import {
     type LeaderReportTeacherUsage,
 } from '../services/leaderReportService';
 import ReportDateRangeTabs from '../components/report/ReportDateRangeTabs';
-import TeacherUsageRankingSheet from '../components/report/TeacherUsageRankingSheet';
+import LeaderReportExportSheet from '../components/report/LeaderReportExportSheet';
+import {
+    ReportSortableColumnButton,
+    toggleReportSort,
+    type ReportSortState,
+} from '../components/report/ReportSortableColumnButton';
+import TeacherUsageRankingSheet, {
+    DEFAULT_TEACHER_USAGE_SORT,
+    sortTeacherUsageList,
+    type TeacherUsageSortKey,
+    type TeacherUsageSortState,
+} from '../components/report/TeacherUsageRankingSheet';
 import IndividualEvaluationRateHelp from '../components/report/IndividualEvaluationRateHelp';
 import CompactSegmentedControl from '../components/ui/CompactSegmentedControl';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
+import MobileFloatingExportButton from '../components/ui/MobileFloatingExportButton';
 import MobilePressHelp from '../components/ui/MobilePressHelp';
+import type { LeaderReportExportPayload, LeaderReportExportSections } from '../domain/leaderReportExport';
 import MobileRankingBadge from '../components/ui/MobileRankingBadge';
 import MobilePageHeader from '../components/ui/MobilePageHeader';
 import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
@@ -51,9 +61,9 @@ import TextSelectionControl from '../components/ui/TextSelectionControl';
 import { getTeacherClassDisplayName, getTeacherSchoolGradeOptions, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
 import './LeaderReportView.css';
 
-type RankingType = 'active' | 'low';
 type ReportTab = 'teacher' | 'event';
 type ScoreRankingSort = 'net' | 'plus' | 'minus';
+type ScoreRankingSortState = ReportSortState<ScoreRankingSort>;
 type EventDistributionMetric = 'positive' | 'negative' | 'total';
 type FiveEducationChartValueKey = 'plusScore' | 'minusScore' | 'netScore' | 'score' | 'eventCount';
 type IndicatorUsageLevel = 'second' | 'third';
@@ -75,7 +85,7 @@ const leaderReportRootStyle = {
 } as React.CSSProperties;
 const leaderReportSheetStyle = {
     ...teacherBrandCssVariables,
-    ...leaderReportSkySheetVariables,
+    ...leaderReportSkyVariables,
 } as React.CSSProperties;
 
 const ReportSectionAction = ({
@@ -311,17 +321,48 @@ interface TeacherRowProps {
     teacher: LeaderReportTeacherUsage;
     rank?: number;
     showAward?: boolean;
+    highlightColumn?: TeacherUsageSortKey;
 }
 
-const teacherUsageHeaderColumns = ['老师', '个评率', '评价次数', '评价条数'] as const;
+const teacherUsageHeaderColumns = [
+    { key: 'name', label: '老师', sortable: false },
+    { key: 'individualEvaluationRate', label: '个评率', sortable: true },
+    { key: 'records', label: '评价次数', sortable: true },
+    { key: 'evaluationCount', label: '评价条数', sortable: true },
+] as const;
 
-const TeacherUsageRankingHeader = () => (
-    <div className="leader-report-table-head grid-cols-[minmax(0,1fr)_64px_52px_54px] gap-2">
-        {teacherUsageHeaderColumns.map((label, index) => (
-            <span key={label} className={index === 0 ? undefined : 'text-right'}>
-                {label === '个评率' ? <IndividualEvaluationRateHelp themeVariables={leaderReportSheetStyle} /> : label}
-            </span>
-        ))}
+const TeacherUsageRankingHeader = ({
+    sort,
+    onSortChange,
+}: {
+    sort: TeacherUsageSortState;
+    onSortChange: (next: TeacherUsageSortState) => void;
+}) => (
+    <div className="leader-report-table-head grid-cols-[minmax(0,1fr)_82px_66px_66px] gap-1.5">
+        {teacherUsageHeaderColumns.map(column => {
+            if (!column.sortable) {
+                return <span key={column.key} className="text-left">{column.label}</span>;
+            }
+            const direction = sort.key === column.key ? sort.direction : undefined;
+            return (
+                <div key={column.key} className="flex items-center justify-end">
+                    <ReportSortableColumnButton
+                        label={column.label}
+                        direction={direction}
+                        helpSlot={
+                            column.key === 'individualEvaluationRate' ? (
+                                <IndividualEvaluationRateHelp
+                                    variant="icon"
+                                    size="compact"
+                                    themeVariables={leaderReportSheetStyle}
+                                />
+                            ) : undefined
+                        }
+                        onClick={() => onSortChange(toggleReportSort(sort, column.key))}
+                    />
+                </div>
+            );
+        })}
     </div>
 );
 
@@ -339,19 +380,20 @@ const TeacherRow: React.FC<TeacherRowProps> = ({
     teacher,
     rank,
     showAward,
+    highlightColumn = 'records',
 }) => {
     const podiumRank = showAward ? rank : undefined;
     const isTopThree = Boolean(podiumRank && podiumRank <= 3);
     const isFirst = podiumRank === 1;
     return (
-        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(podiumRank)} grid grid-cols-[minmax(0,1fr)_64px_52px_54px] items-center gap-2`}>
+        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(podiumRank)} grid grid-cols-[minmax(0,1fr)_82px_66px_66px] items-center gap-1.5`}>
             <div className="flex min-w-0 items-center gap-1.5">
                 <span className={`truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)] ${isTopThree ? 'font-semibold' : 'font-medium'}`}>{teacher.name}</span>
                 {showAward && <TeacherRankBadge rank={rank} />}
             </div>
-            <div className="tm-numeral text-right text-[14px] font-bold text-[var(--tm-text-secondary)]">{teacher.individualEvaluationRate ?? 0}%</div>
-            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-primary)]'}`}>{teacher.records}</div>
-            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-secondary)]'}`}>{teacher.evaluationCount}</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst && highlightColumn === 'individualEvaluationRate' ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-secondary)]'}`}>{teacher.individualEvaluationRate ?? 0}%</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst && highlightColumn === 'records' ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-primary)]'}`}>{teacher.records}</div>
+            <div className={`tm-numeral text-right text-[14px] font-bold ${isFirst && highlightColumn === 'evaluationCount' ? 'text-[var(--tm-brand-reward-strong)]' : 'text-[var(--tm-text-secondary)]'}`}>{teacher.evaluationCount}</div>
         </div>
     );
 };
@@ -549,15 +591,24 @@ const IndicatorUsageRow = ({ item }: { item: IndicatorUsageListItem }) => (
     </div>
 );
 
-const getSortedTeacherScores = (items: LeaderReportTeacherScoreSummary[], sort: ScoreRankingSort) => {
+const getSortedTeacherScores = (items: LeaderReportTeacherScoreSummary[], sort: ScoreRankingSortState) => {
     const sortValue = (item: LeaderReportTeacherScoreSummary) => {
-        if (sort === 'plus') return item.plusScore;
-        if (sort === 'minus') return item.minusScore;
+        if (sort.key === 'plus') return item.plusScore;
+        if (sort.key === 'minus') return item.minusScore;
         return item.netScore;
     };
+    const dir = sort.direction === 'descending' ? -1 : 1;
 
-    return [...items].sort((a, b) => sortValue(b) - sortValue(a) || b.plusScore - a.plusScore || a.teacherName.localeCompare(b.teacherName, 'zh-Hans-CN'));
+    return [...items].sort((a, b) => {
+        const diff = sortValue(a) - sortValue(b);
+        if (diff !== 0) return diff * dir;
+        return b.plusScore - a.plusScore || a.teacherName.localeCompare(b.teacherName, 'zh-Hans-CN');
+    });
 };
+
+const shouldShowScoreRankingAward = (sort: ScoreRankingSortState) => (
+    sort.direction === 'descending' && sort.key !== 'minus'
+);
 
 const SegmentedTabs = <T extends string>({
     value,
@@ -608,10 +659,45 @@ const EventDistributionTabs = ({
     onChange: (value: EventDistributionMetric) => void;
 }) => <SegmentedTabs value={value} onChange={onChange} tabs={eventDistributionTabs} ariaLabel="五育事件分布维度" />;
 
+const teacherScoreHeaderColumns = [
+    { key: 'teacher', label: '老师', sortable: false },
+    { key: 'plus', label: '表扬', sortable: true },
+    { key: 'minus', label: '待改进', sortable: true },
+    { key: 'net', label: '总分', sortable: true },
+] as const;
+
+const TeacherScoreRankingHeader = ({
+    sort,
+    onSortChange,
+    className = '',
+}: {
+    sort: ScoreRankingSortState;
+    onSortChange: (next: ScoreRankingSortState) => void;
+    className?: string;
+}) => (
+    <div className={`leader-report-table-head grid-cols-[minmax(0,1fr)_64px_68px_64px] gap-1.5 ${className}`.trim()}>
+        {teacherScoreHeaderColumns.map(column => {
+            if (!column.sortable) {
+                return <span key={column.key} className="text-left">{column.label}</span>;
+            }
+            const direction = sort.key === column.key ? sort.direction : undefined;
+            return (
+                <div key={column.key} className="flex justify-end">
+                    <ReportSortableColumnButton
+                        label={column.label}
+                        direction={direction}
+                        onClick={() => onSortChange(toggleReportSort(sort, column.key))}
+                    />
+                </div>
+            );
+        })}
+    </div>
+);
+
 const TeacherScoreRow: React.FC<{ item: LeaderReportTeacherScoreSummary; rank?: number }> = ({ item, rank }) => {
     const isTopThree = Boolean(rank && rank <= 3);
     return (
-        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(rank)} grid grid-cols-[minmax(0,1.1fr)_54px_54px_60px] items-center gap-2`}>
+        <div className={`leader-report-rank-row ${getRankRowSurfaceClass(rank)} grid grid-cols-[minmax(0,1fr)_64px_68px_64px] items-center gap-1.5`}>
             <div className="flex min-w-0 items-center gap-1.5">
                 <span className={`truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)] ${isTopThree ? 'font-semibold' : 'font-medium'}`}>{item.teacherName}</span>
                 <TeacherRankBadge rank={rank} />
@@ -630,11 +716,12 @@ const TeacherScoreRankingCard = ({
     onViewAll,
 }: {
     items: LeaderReportTeacherScoreSummary[];
-    sort: ScoreRankingSort;
-    onSortChange: (value: ScoreRankingSort) => void;
+    sort: ScoreRankingSortState;
+    onSortChange: (value: ScoreRankingSortState) => void;
     onViewAll: () => void;
 }) => {
     const visibleItems = getSortedTeacherScores(items, sort).slice(0, 10);
+    const showAward = shouldShowScoreRankingAward(sort);
 
     return (
         <section className={reportCardClassName}>
@@ -642,17 +729,9 @@ const TeacherScoreRankingCard = ({
                 <h2 className="leader-report-section-title">教师赋分排行榜</h2>
                 <ReportSectionAction label="查看全部" onClick={onViewAll} />
             </div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-                <ScoreSortTabs value={sort} onChange={onSortChange} ariaLabel="教师赋分排行榜排序" />
-            </div>
-            <div className="leader-report-table-head grid-cols-[minmax(0,1.1fr)_54px_54px_60px] gap-2">
-                <span>老师</span>
-                <span className="text-right">表扬</span>
-                <span className="text-right">待改进</span>
-                <span className="text-right">总分</span>
-            </div>
+            <TeacherScoreRankingHeader sort={sort} onSortChange={onSortChange} />
             <div className="leader-report-rank-list">
-                {visibleItems.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={sort === 'minus' ? undefined : index + 1} />)}
+                {visibleItems.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={showAward ? index + 1 : undefined} />)}
             </div>
         </section>
     );
@@ -2225,12 +2304,11 @@ const ClassEvaluationRecordsChart = ({ classes, animationKey }: { classes: Leade
 const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpace }) => {
     const [activeReportTab, setActiveReportTab] = useState<ReportTab>('teacher');
     const [activePeriod, setActivePeriod] = useState<LeaderReportPeriod>('week');
-    const [rankingTab, setRankingTab] = useState<RankingType>('active');
-    const [scoreRankingSort, setScoreRankingSort] = useState<ScoreRankingSort>('plus');
+    const [teacherUsageSort, setTeacherUsageSort] = useState<TeacherUsageSortState>(DEFAULT_TEACHER_USAGE_SORT);
+    const [scoreRankingSort, setScoreRankingSort] = useState<ScoreRankingSortState>({ key: 'plus', direction: 'descending' });
     const [fiveEducationScoreMetric, setFiveEducationScoreMetric] = useState<ScoreRankingSort>('net');
     const [eventDistributionMetric, setEventDistributionMetric] = useState<EventDistributionMetric>('total');
-    const [fullScoreRankingSort, setFullScoreRankingSort] = useState<ScoreRankingSort>('plus');
-    const [fullRankingType, setFullRankingType] = useState<RankingType | null>(null);
+    const [showFullUsageRanking, setShowFullUsageRanking] = useState(false);
     const [showFullScoreRanking, setShowFullScoreRanking] = useState(false);
     const [showIndicatorUsageSheet, setShowIndicatorUsageSheet] = useState(false);
     const [indicatorUsageLevel, setIndicatorUsageLevel] = useState<IndicatorUsageLevel>('third');
@@ -2245,6 +2323,7 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
     const [snapshot, setSnapshot] = useState<LeaderReportSnapshot | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isFilterPinned, setIsFilterPinned] = useState(false);
+    const [showExportSheet, setShowExportSheet] = useState(false);
     const periodQuery = activePeriod === 'custom' && confirmedDateRange
         ? { period: 'custom' as const, ...confirmedDateRange }
         : { period: activePeriod === 'custom' ? 'week' as const : activePeriod };
@@ -2285,9 +2364,16 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
         };
     }, [currentSpace, periodQuery.period, 'startDate' in periodQuery ? periodQuery.startDate : '', 'endDate' in periodQuery ? periodQuery.endDate : '']);
 
-    const visibleRanking = snapshot ? (rankingTab === 'active' ? snapshot.activeRanking : snapshot.lowRanking) : [];
-    const fullRanking = snapshot ? (fullRankingType === 'active' ? snapshot.activeRanking : snapshot.lowRanking) : [];
-    const fullScoreRanking = snapshot ? getSortedTeacherScores(snapshot.teacherScoreSummaries, fullScoreRankingSort) : [];
+    const sortedTeacherUsage = useMemo(
+        () => (snapshot ? sortTeacherUsageList(snapshot.teachers, teacherUsageSort) : []),
+        [snapshot, teacherUsageSort],
+    );
+    const showUsageAward = teacherUsageSort.direction === 'descending';
+    const fullScoreRanking = useMemo(
+        () => (snapshot ? getSortedTeacherScores(snapshot.teacherScoreSummaries, scoreRankingSort) : []),
+        [snapshot, scoreRankingSort],
+    );
+    const showFullScoreAward = shouldShowScoreRankingAward(scoreRankingSort);
     const selectedGrade = displayGradeCoverages.find(grade => grade.id === selectedGradeId)
         ?? displayGradeCoverages.find(grade => grade.id === getDefaultCoverageGradeId(displayGradeCoverages))
         ?? null;
@@ -2338,6 +2424,21 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
         const nextPinned = event.currentTarget.scrollTop > 4;
         setIsFilterPinned(current => (current === nextPinned ? current : nextPinned));
     }, []);
+    const activePeriodLabel = getActivePeriodLabel(activePeriod, confirmedDateRange);
+    const buildExportPayload = (sections: LeaderReportExportSections): LeaderReportExportPayload => {
+        if (!snapshot) {
+            throw new Error('报表数据尚未加载完成');
+        }
+        return {
+            schoolName: currentSpace.title,
+            period: activePeriod,
+            periodLabel: activePeriodLabel,
+            exportDate: getTodayValue(),
+            snapshot,
+            gradeCoverages: displayGradeCoverages,
+            sections,
+        };
+    };
 
     return (
         <div
@@ -2439,32 +2540,17 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 <section className={reportCardClassName}>
                     <div className="mb-1 flex items-center justify-between gap-3">
                         <h2 className="leader-report-section-title">教师使用排行榜</h2>
-                        <ReportSectionAction label="查看全部" onClick={() => setFullRankingType(rankingTab)} />
+                        <ReportSectionAction label="查看全部" onClick={() => setShowFullUsageRanking(true)} />
                     </div>
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <CompactSegmentedControl
-                            className="leader-report-seg-pill"
-                            value={rankingTab}
-                            items={[
-                                { value: 'active', label: '积极使用' },
-                                { value: 'low', label: '使用较少' },
-                            ]}
-                            onChange={setRankingTab}
-                            ariaLabel="教师使用排行榜排序"
-                            sizing="content"
-                            density="small"
-                            shape="pill"
-                            motion="sliding"
-                        />
-                    </div>
-                    <TeacherUsageRankingHeader />
+                    <TeacherUsageRankingHeader sort={teacherUsageSort} onSortChange={setTeacherUsageSort} />
                     <div className="leader-report-rank-list">
-                        {visibleRanking.slice(0, 10).map((teacher, index) => (
+                        {sortedTeacherUsage.slice(0, 10).map((teacher, index) => (
                             <TeacherRow
                                 key={teacher.id}
                                 teacher={teacher}
-                                rank={rankingTab === 'active' ? index + 1 : undefined}
-                                showAward={rankingTab === 'active'}
+                                rank={showUsageAward ? index + 1 : undefined}
+                                showAward={showUsageAward}
+                                highlightColumn={teacherUsageSort.key}
                             />
                         ))}
                     </div>
@@ -2474,10 +2560,7 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                     items={snapshot?.teacherScoreSummaries ?? []}
                     sort={scoreRankingSort}
                     onSortChange={setScoreRankingSort}
-                    onViewAll={() => {
-                        setFullScoreRankingSort(scoreRankingSort);
-                        setShowFullScoreRanking(true);
-                    }}
+                    onViewAll={() => setShowFullScoreRanking(true)}
                 />
 
 
@@ -2657,20 +2740,12 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 }
             >
                 <div className="flex min-h-0 flex-1 flex-col">
-                    <div className="tm-gold-sheet-toolbar shrink-0">
-                        <ScoreSortTabs value={fullScoreRankingSort} onChange={setFullScoreRankingSort} ariaLabel="教师赋分排行榜排序" />
-                    </div>
                     <div className="shrink-0 bg-[var(--tm-bg-surface)] px-5 pt-1">
-                        <div className="leader-report-table-head mb-0 grid-cols-[minmax(0,1.1fr)_54px_54px_60px] gap-2">
-                            <span>老师</span>
-                            <span className="text-right">表扬</span>
-                            <span className="text-right">待改进</span>
-                            <span className="text-right">总分</span>
-                        </div>
+                        <TeacherScoreRankingHeader sort={scoreRankingSort} onSortChange={setScoreRankingSort} className="mb-0" />
                     </div>
                     <div className="tm-bottom-action-safe-area no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-2">
                         <div className="leader-report-rank-list">
-                            {fullScoreRanking.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={fullScoreRankingSort === 'minus' ? undefined : index + 1} />)}
+                            {fullScoreRanking.map((item, index) => <TeacherScoreRow key={item.teacherId} item={item} rank={showFullScoreAward ? index + 1 : undefined} />)}
                         </div>
                     </div>
                 </div>
@@ -2689,16 +2764,35 @@ const LeaderReportView: React.FC<LeaderReportViewProps> = ({ onBack, currentSpac
                 />
             )}
 
-            {fullRankingType && (
+            {showFullUsageRanking && (
                 <TeacherUsageRankingSheet
                     sunlit
                     sheetClassName="tm-gold-sheet leader-report-sheet"
                     themeVariables={leaderReportSheetStyle}
-                    rankingType={fullRankingType}
-                    teachers={fullRanking}
-                    periodLabel={getActivePeriodLabel(activePeriod, confirmedDateRange)}
-                    onRankingTypeChange={setFullRankingType}
-                    onClose={() => setFullRankingType(null)}
+                    sort={teacherUsageSort}
+                    teachers={sortedTeacherUsage}
+                    periodLabel={activePeriodLabel}
+                    onSortChange={setTeacherUsageSort}
+                    onClose={() => setShowFullUsageRanking(false)}
+                />
+            )}
+
+            {snapshot && (
+                <MobileFloatingExportButton
+                    onClick={() => setShowExportSheet(true)}
+                    ariaLabel="导出学生评价报表"
+                    ariaHasPopup="dialog"
+                    className="leader-report-export-fab"
+                />
+            )}
+
+            {snapshot && (
+                <LeaderReportExportSheet
+                    open={showExportSheet}
+                    activeTab={activeReportTab}
+                    periodLabel={activePeriodLabel}
+                    buildPayload={buildExportPayload}
+                    onClose={() => setShowExportSheet(false)}
                 />
             )}
         </div>

@@ -111,7 +111,7 @@ const MobileDangerConfirmSheet: React.FC<MobileDangerConfirmSheetProps> = ({
             aria-hidden="true"
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] transition-colors [transition-duration:var(--tm-duration-fast)] ${acknowledged ? 'bg-[var(--tm-brand-primary)]' : 'bg-[var(--tm-bg-surface)]'}`}
           >
-            {acknowledged && <Check className="h-3.5 w-3.5 text-[var(--tm-text-inverse)] [stroke-width:3]" />}
+            {acknowledged && <Check className="h-3.5 w-3.5 text-[var(--tm-brand-primary-foreground)] [stroke-width:3]" />}
           </span>
           <span>{acknowledgeLabel}</span>
         </label>

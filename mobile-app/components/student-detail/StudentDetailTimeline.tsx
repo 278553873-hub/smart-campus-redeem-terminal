@@ -8,7 +8,6 @@ import {
 } from '../../data/teacherIndicatorCatalog';
 import { getStudentEvaluationDate } from '../../domain/studentDetailGrowth';
 import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
-import { teacherMobileYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import MobileDatePickerSheet, {
     type MobileDateRange,
     type MobileDateRangeSelectionMode,
@@ -961,7 +960,6 @@ export default function StudentDetailTimeline({
                 shape="subtle"
                 title="选择时间"
                 sheetClassName="tm-gold-sheet"
-                themeVariables={teacherMobileYellowSheetVariables as React.CSSProperties}
                 value={datePickerValue}
                 defaultSelectionMode={datePickerDefaultMode}
                 min={term.startDate}

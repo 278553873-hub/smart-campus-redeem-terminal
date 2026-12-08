@@ -144,8 +144,11 @@ for (const recordMode of [
         if (!html.includes('data-record-submission-card') || !html.includes('data-record-event-card')) {
           throw new Error('记录列表应完整展示识别提交卡与拆分事件卡');
         }
-        if (!text.includes('· 2个事件') || !html.includes('tm-numeral') || !text.includes('补图')) {
-          throw new Error('记录列表应展示多事件拆分提示、原生数字分值与事件补图入口');
+        if (!text.includes('· 2个事件') || !html.includes('tm-numeral') || !text.includes('发生时间') || !text.includes('详细分数')) {
+          throw new Error('记录列表应展示多事件拆分提示、可编辑时间与详细分数及原生数字分值');
+        }
+        if (recordMode.activeTab === 'student' && (!text.includes('求知') || !text.includes('乐创') || !text.includes('事件配图'))) {
+          throw new Error('学生记录列表应展示单事件跨维度多指标（求知+乐创）与已传事件配图示例');
         }
       }
     });
@@ -1127,7 +1130,7 @@ for (const schoolType of ['primary', 'middle']) {
     onBack: noop, currentSpace: dataReportSpace,
   }, html => {
     assertPageTabs(html, '学生评价报表类型', '教师使用情况');
-    for (const expected of ['data-color-theme="yellow"', 'data-accent-theme="sky"', 'leader-report-screen', 'leader-report-header-shell', 'leader-report-overview-tile', 'leader-report-section-title', 'leader-report-seg-pill', 'leader-report-table-head']) {
+    for (const expected of ['data-color-theme="yellow"', 'data-accent-theme="sky"', 'leader-report-screen', 'leader-report-header-shell', 'leader-report-overview-tile', 'leader-report-section-title', 'leader-report-table-head', 'tm-report-sort-btn']) {
       if (!html.includes(expected)) throw new Error('学生评价报表缺少晴空澄蓝分析台主题结构：' + expected);
     }
   });
@@ -1756,11 +1759,10 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
   const plainHtml = plainText(html);
   const studentDetailRoot = plainHtml.match(/<div class="student-detail-page\b[^>]*>/)?.[0] ?? '';
   if (!studentDetailRoot.includes('data-color-theme="yellow"')
-      || !studentDetailRoot.includes('--tm-brand-primary:#FFCE26')
-      || !studentDetailRoot.includes('--tm-brand-primary-strong:#9E5D00')
-      || !studentDetailRoot.includes('--tm-brand-primary-foreground:#4A2B04')
+      || !studentDetailRoot.includes('--student-detail-growth-indicator-active-bg:#FFCE26')
+      || !studentDetailRoot.includes('--student-detail-action-text:#9E5D00')
       || /--tm-status-(?:negative|positive)/.test(studentDetailRoot)) {
-    throw new Error('学生详情首页应独立使用晨光晴金双锚点令牌并沿用原有系统状态色');
+    throw new Error('学生详情首页应继承全局晨光晴金底座并仅注入页面专属变量');
   }
   const profileMetrics = plainHtml.match(/<ul class="student-detail-profile-metrics"[^>]*>[\s\S]*?<\/ul>/)?.[0] ?? '';
   const metricLabels = Array.from(profileMetrics.matchAll(/class="student-detail-profile-metric-label">([^<]+)<\/span>/g), match => match[1]);
@@ -1868,7 +1870,7 @@ for (const { label, medals } of [
 }
 const configuredSchoolMedals = {
   ...defaultSchoolMedals,
-  availableMedalIds: ['school-reading-star'],
+  availableMedalIds: [],
   customMedals: [{ id: 'school-reading-star', name: '悦读之星', scope: 'school', icon: 'book', quantity: 1 }],
 };
 for (const { label, settings } of [
@@ -1894,13 +1896,13 @@ for (const { label, settings } of [
     }
   });
 }
-await renderPage('发放奖章（仅学校已启用的奖章）', () => import('../mobile-app/views/MedalIssuanceView'), {
+await renderPage('发放奖章（旧版停用的学校特色奖章）', () => import('../mobile-app/views/MedalIssuanceView'), {
   classInfo: rosterClass, students: rosterStudents, onBack: noop,
   schoolMedals: getManuallyIssuableMedals(configuredSchoolMedals),
   onIssueSchoolMedals: async () => '发放成功',
 }, html => {
-  if (!html.includes('悦读之星')) throw new Error('应展示学校启用的自定义奖章');
-  if (['进步之星', '新增奖章', '班级奖章'].some(label => html.includes(label))) throw new Error('学校发放页应只展示学校配置开放的奖章');
+  if (!html.includes('悦读之星')) throw new Error('应展示旧版停用的学校特色奖章');
+  if (['进步之星', '新增奖章', '班级奖章'].some(label => html.includes(label))) throw new Error('该场景应只展示学校特色奖章');
 });
 await renderPage('设置兑换密码（空班）', () => import('../mobile-app/views/bank-password/BankPasswordView'), {
   classInfo: rosterClass, currentSpace: profileSpace, students: [], onBack: noop,
@@ -1975,8 +1977,8 @@ await renderPage('学生详情（成长报告目录）', () => import('../mobile
   onUpdateEvaluationRecord: noop, onViewCollectionRecord: noop, onOpenStudentArchive: noop,
 }, html => {
   const reportHtml = plainText(html);
-  if (!reportHtml.includes('data-color-theme="yellow"') || !reportHtml.includes('#FFCE26') || reportHtml.includes('--tm-brand-primary:#FFD700')) {
-    throw new Error('成长报告子页面应升级至最新晨光晴金设计令牌底座');
+  if (!reportHtml.includes('data-color-theme="yellow"') || reportHtml.includes('--tm-brand-primary:#FFD700')) {
+    throw new Error('成长报告子页面应继承最新晨光晴金设计令牌底座');
   }
   if (/<select\b/.test(reportHtml)) {
     throw new Error('成长报告学期筛选应升级为轻盈工具行与晨光晴金底部抽屉，不再使用原生 select');
@@ -2025,7 +2027,7 @@ await renderPage('学生初成像（通用报告卡片体系·女生自动适配
   onBack: noop,
 }, html => {
   if (html.includes('<iframe')) throw new Error('重构后的初成像页不应再使用 iframe 嵌套静态页');
-  if (!html.includes('data-color-theme="yellow"') || !html.includes('#FFCE26')) throw new Error('通用报告骨架应注入最新晨光晴金设计令牌');
+  if (!html.includes('data-color-theme="yellow"')) throw new Error('通用报告骨架应保持晨光晴金主题标记并继承全局设计令牌');
   if (!html.includes(expectedPrimaryLowerGirlCover)) throw new Error('女生初成像封面应自动匹配一年级女生插画');
   const text = plainText(html);
   for (const label of [
@@ -2057,7 +2059,7 @@ await renderPage('学生初成像（通用报告卡片体系·女生自动适配
   const editButtonCount = (html.match(/tm-sr-edit-btn/g) ?? []).length;
   if (editButtonCount !== 17) throw new Error('封面及全页 16 张内容卡片应各挂 1 个专注编辑按钮（共 17 个），实际为：' + editButtonCount);
   if (!text.includes('新增待观察卡片')) throw new Error('待观察区应支持新增卡片入口');
-  if (!html.includes('tm-floating-export-btn') || !text.includes('导出')) throw new Error('学生初成像应复用全局统一右下角悬浮导出按钮');
+  if (!html.includes('tm-sr-bottom-bar') || !text.includes('导出') || !text.includes('推送给家长')) throw new Error('学生初成像应通过底部固定操作栏提供导出与推送给家长操作');
 });
 
 await renderPage('设置兑换密码页', () => import('../mobile-app/views/bank-password/BankPasswordView'), {
@@ -2627,6 +2629,9 @@ await renderPage('期末报告页（学校五育指标）', () => import('../mob
   if (text.includes('五育发展亮点')) throw new Error('青禾实验小学期末报告不应展示五育发展亮点');
   if (text.includes('学科成绩分布')) throw new Error('青禾实验小学期末报告不应展示学科成绩分布');
   if (text.includes('高光时刻')) throw new Error('青禾实验小学期末报告不应展示高光时刻');
+  if (text.includes('成长印记')) throw new Error('隐藏高光时刻后成长印记分类应自动隐藏');
+  const qingheCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
+  if (qingheCategories !== 2) throw new Error('青禾实验小学隐藏高光后应保留 2 个有效分类（成长概览 / 综合评价与建议），实际为：' + qingheCategories);
   if (text.includes('End of Report')) throw new Error('期末报告末尾不应再显示 End of Report 标记');
   if (text.includes('Future Education System') || text.includes('Semester Growth Report')) throw new Error('期末报告封面不应再显示英文小字');
 });
@@ -2638,11 +2643,50 @@ await renderPage('期末报告页（平台默认）', () => import('../mobile-ap
   onBack: noop,
 }, html => {
   const text = plainText(html);
-  if (!text.includes('学科成绩分布')) throw new Error('平台默认期末报告应保留学科成绩分布');
-  if (!text.includes('高光时刻')) throw new Error('平台默认期末报告应保留高光时刻');
-  if (!text.includes('五育发展亮点')) throw new Error('平台默认期末报告应保留五育发展亮点');
+  if (!html.includes('data-color-theme="yellow"')) throw new Error('期末报告页应注入最新金色系设计令牌');
+  if (!html.includes('data-growth-radiance-chart=""')) throw new Error('期末报告页默认应展示成长光芒图');
+  if (!text.includes('成长光芒图') || !text.includes('期末绽放')) throw new Error('成长光芒图应展示标题与正向图例');
+  if (text.includes('班级平均')) throw new Error('成长光芒图不应展示班级平均横向比较');
+  const termCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
+  if (termCategories !== 3) throw new Error('平台默认期末报告应按 3 个核心分类层组织（成长概览 / 成长印记 / 综合评价与建议），实际为：' + termCategories);
+  for (const requiredCategory of ['成长概览', '成长印记', '综合评价与建议']) {
+    if (!text.includes(requiredCategory)) throw new Error('平台默认期末报告应包含分类：' + requiredCategory);
+  }
+  if (!html.includes('tm-sr-highlight-list')) throw new Error('高光时刻多条内容应收拢在同一张高光时刻卡片内');
+  if (!html.includes('tm-sr-letter-card')) throw new Error('总体评价应作为单张暖金微光信笺卡展示');
+  if (!html.includes('tm-sr-inline-list')) throw new Error('成长建议与亲子活动多条内容应分别收拢在各自单张卡片内');
+  for (const requiredSection of ['成长概览', '学科成绩分布', '高光时刻', '总体评价', '成长建议', '亲子活动指南']) {
+    if (!text.includes(requiredSection)) throw new Error('平台默认期末报告应保留板块：' + requiredSection);
+  }
+  for (const hiddenMaleExtendedSection of ['老师关注榜', '五育发展亮点', '教师寄语', '潜能与未来', '优势拔高', '差项补足', '假期安排', '家长自评', '学生自评']) {
+    if (text.includes(hiddenMaleExtendedSection)) throw new Error('男生期末报告已隐藏旧版全功能扩展板块，不应展示：' + hiddenMaleExtendedSection);
+  }
   if (text.includes('End of Report')) throw new Error('期末报告末尾不应再显示 End of Report 标记');
   if (text.includes('Future Education System') || text.includes('Semester Growth Report')) throw new Error('期末报告封面不应再显示英文小字');
+});
+
+await renderPage('期末报告页（A4固定4页·平台默认）', () => import('../mobile-app/views/TermReportView'), {
+  student: termReportStudent,
+  classInfo: termReportClassInfo,
+  currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+  initialViewMode: 'a4',
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('1 / 4')) throw new Error('平台默认期末报告 A4 版应固定为 4 页（封面 + 3 分类），实际未命中 1 / 4');
+});
+
+await renderPage('期末报告页（A4固定3页·青禾实验小学隐藏高光）', () => import('../mobile-app/views/TermReportView'), {
+  student: termReportStudent,
+  classInfo: termReportClassInfo,
+  currentSpace: { id: 'school-qinghe', title: '青禾实验小学', type: 'school', schoolType: 'primary' },
+  hiddenSections: qingheTermReportProfile.hiddenSections,
+  radarDimensions: qingheTermReportProfile.radarDimensions,
+  initialViewMode: 'a4',
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('1 / 3')) throw new Error('隐藏高光时刻后 A4 版应自动收口为固定 3 页，实际未命中 1 / 3');
 });
 
 

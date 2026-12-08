@@ -6,6 +6,7 @@ import {
   type ClassReportDirection,
   type ClassReportIndicator,
 } from "../../domain/classEvaluationReport";
+import { ReportSortArrows } from "./ReportSortableColumnButton";
 
 interface ClassEvaluationIndicatorDetailsProps {
   indicators: ClassReportIndicator[];
@@ -39,14 +40,7 @@ interface IndicatorTableRow {
 }
 
 const SortArrows: React.FC = () => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 8 12"
-    className="class-report-v2-sort-arrows h-2.5 w-2 shrink-0"
-  >
-    <path className="sort-arrow-up" d="M4 1L7 4.5H1L4 1Z" />
-    <path className="sort-arrow-down" d="M4 11L1 7.5H7L4 11Z" />
-  </svg>
+  <ReportSortArrows className="class-report-v2-sort-arrows" />
 );
 
 const TableColumns: React.FC = () => (

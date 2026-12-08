@@ -33,7 +33,7 @@ export default function AirecAddDeviceView({ controller, onConnected }: { contro
                         className="flex min-h-[var(--tm-airec-device-row-height)] w-full items-center gap-3 px-[var(--tm-space-4)] py-[var(--tm-space-2)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] disabled:opacity-60">
                         <Mic className="h-5 w-5 shrink-0 text-[var(--tm-text-secondary)]" aria-hidden="true" />
                         <span className="min-w-0 flex-1 break-all text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{device.name}</span>
-                        {connecting && current ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-label="正在连接" /> : <span className="shrink-0 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]">{connected ? '已连接' : '连接'}</span>}
+                        {connecting && current ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-label="正在连接" /> : <span className="shrink-0 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]">{connected ? '已连接' : '连接'}</span>}
                     </button>
                 </li>;
             })}

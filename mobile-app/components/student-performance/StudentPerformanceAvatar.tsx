@@ -1,5 +1,5 @@
 import StudentAvatarImage from '../student/StudentAvatarImage';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Student } from '../../types';
 import type { StudentPerformanceLevel } from '../../domain/studentPerformance';
 
@@ -25,6 +25,13 @@ const StudentPerformanceAvatar: React.FC<StudentPerformanceAvatarProps> = ({
 }) => {
   const progressPercent = Math.round(level.progress * 100);
   const dashOffset = CIRCUMFERENCE * (1 - level.progress);
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [student.avatar]);
+
+  const showAvatarImage = Boolean(student.avatar) && !imageError;
 
   const containerSizeClass = compact
     ? (showLevelProgress ? 'h-[58px] w-[58px]' : 'h-[50px] w-[50px]')
@@ -61,9 +68,14 @@ const StudentPerformanceAvatar: React.FC<StudentPerformanceAvatarProps> = ({
         </svg>
       )}
 
-      <div className={`absolute ${showLevelProgress ? 'inset-1' : 'inset-0'} overflow-hidden rounded-full ${student.avatar ? '' : fallbackClassName}`}>
-        {student.avatar ? (
-          <StudentAvatarImage src={student.avatar} alt="" className="h-full w-full object-cover" />
+      <div className={`absolute ${showLevelProgress ? 'inset-1' : 'inset-0'} overflow-hidden rounded-full ${student.avatar ? '' : fallbackClassName} ${imageError ? fallbackClassName : ''}`}>
+        {showAvatarImage ? (
+          <StudentAvatarImage
+            src={student.avatar}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={() => setImageError(true)}
+          />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-base font-semibold">{fallbackText}</span>
         )}

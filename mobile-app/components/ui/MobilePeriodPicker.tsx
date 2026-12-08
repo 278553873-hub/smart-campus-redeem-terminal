@@ -43,7 +43,7 @@ const periodTypeLabels: Record<MobilePeriodType, string> = {
 
 const pickerButtonClass = (selected: boolean, enabled: boolean, shape: 'default' | 'subtle') => (
     `relative flex min-h-[58px] items-center justify-center ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} px-[var(--tm-space-2)] text-[14px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] transition-[color,background-color] [transition-duration:var(--tm-duration-fast)] ${selected
-        ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]'
+        ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
         : enabled
             ? 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-muted)]'
             : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-disabled)] opacity-60'}`

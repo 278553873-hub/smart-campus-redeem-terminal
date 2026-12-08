@@ -5,6 +5,7 @@ import type { getClaimedPetGrowth } from '../../../shared/classPetRoster';
 import type { Student } from '../../types';
 import { CheckIcon, CircleIcon } from '../Icons';
 import StudentRosterNumber from './StudentRosterNumber';
+import { skeletonBlock } from '../ui/MobileSkeletonList';
 import '../../../components/pets/petStageBadge.css';
 import '../../../components/pets/petGrowthProgress.css';
 import './studentPetRosterCard.css';
@@ -30,16 +31,16 @@ export default function StudentPetRosterCard({ student, pet, showSelection, sele
           {selected ? <CheckIcon className="h-3 w-3 [stroke-width:3]" /> : <CircleIcon className="h-[18px] w-[18px] text-[var(--tm-border-subtle)]" />}
         </span>
       )}
-      <span className="tm-student-pet-card__identity">
+      <span {...skeletonBlock(0, 'tag', 0.82, 12)} className="tm-student-pet-card__identity">
         <StudentRosterNumber studentNo={studentNo} variant="student-card" />
         <span title={student.name} className="min-w-0 truncate text-[length:var(--tm-student-card-name-font-size)] font-semibold">{student.name}</span>
       </span>
-      {pet === 'unclaimed' ? <span className="tm-student-pet-card__empty">尚未领取</span> : <>
-        <span aria-hidden="true" data-pet-stage={PET_STAGE_KEYS[pet.stage]} className="pet-stage-badge tm-student-pet-card__stage">{PET_STAGE_LABELS[pet.stage]}</span>
-        <span className="tm-student-pet-card__artwork" aria-hidden="true">
+      {pet === 'unclaimed' ? <span {...skeletonBlock(1, 'tag', 0.68, 12)} className="tm-student-pet-card__empty">尚未领取</span> : <>
+        <span aria-hidden="true" data-skeleton-decoration data-pet-stage={PET_STAGE_KEYS[pet.stage]} className="pet-stage-badge tm-student-pet-card__stage">{PET_STAGE_LABELS[pet.stage]}</span>
+        <span {...skeletonBlock(1, 'rect', 0.84)} className="tm-student-pet-card__artwork" aria-hidden="true">
           <DemoPetArtwork student={student} growthScore={[0, 5, 25, 45, 85, 165][pet.stage]} eggVariant="default" interactive={false} />
         </span>
-        <span className="tm-student-pet-card__progress">
+        <span {...skeletonBlock(2, 'tag', 0.9, 12)} className="tm-student-pet-card__progress">
         <span className="tm-student-pet-card__values">
           <span>lv{pet.level}</span><span>{pet.isMaxLevel ? '已满级' : `${pet.levelCurrent}/${pet.levelTarget}`}</span>
         </span>

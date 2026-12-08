@@ -45,7 +45,7 @@ const ClassSourceTrigger: React.FC<ClassSourceTriggerProps> = ({
 
     const content = (
         <>
-            <ClassSourceIcon type={type} className={`h-4 w-4 shrink-0 ${variant === 'quiet' ? 'text-[var(--tm-text-tertiary)]' : 'text-[var(--tm-brand-primary)]'}`} />
+            <ClassSourceIcon type={type} className={`h-4 w-4 shrink-0 ${variant === 'quiet' ? 'text-[var(--tm-text-tertiary)]' : 'text-[var(--tm-brand-primary-strong)]'}`} />
             <span className="min-w-0 truncate">{name}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-disabled)]" strokeWidth={2.2} />
         </>

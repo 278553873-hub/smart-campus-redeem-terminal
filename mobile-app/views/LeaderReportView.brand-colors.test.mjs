@@ -3,31 +3,30 @@ import { readFileSync } from 'node:fs';
 const viewSource = readFileSync(new URL('./LeaderReportView.tsx', import.meta.url), 'utf8');
 const cssSource = readFileSync(new URL('./LeaderReportView.css', import.meta.url), 'utf8');
 const tokenSource = readFileSync(new URL('../styles/teacherMobileTokens.ts', import.meta.url), 'utf8');
-const yellowThemeSource = readFileSync(new URL('../styles/teacherMobileYellowTheme.ts', import.meta.url), 'utf8');
+const yellowThemeSource = tokenSource;
 const dateRangeSheetSource = readFileSync(new URL('../components/ui/MobileDateRangeSheet.tsx', import.meta.url), 'utf8');
 const textSelectionSource = readFileSync(new URL('../components/ui/TextSelectionControl.tsx', import.meta.url), 'utf8');
 const reportDateTabsSource = readFileSync(new URL('../components/report/ReportDateRangeTabs.tsx', import.meta.url), 'utf8');
 
 for (const required of [
   'export const teacherBrandSemantic',
-  'export const teacherReportChartSemantic',
   "'--tm-brand-primary': teacherBrandSemantic.primary",
-  "'--tm-brand-primary-foreground': teacherBrandSemantic.surface",
-  "'--tm-domain-accent': teacherBrandSemantic.primary",
-  "'--tm-domain-accent-bar': teacherBrandSemantic.primary",
-  "'--tm-domain-honor-start': teacherBrandSemantic.rewardSoft",
-  "'--tm-domain-honor-text': teacherBrandSemantic.rewardStrong",
-  '...teacherMobileSunlitAccentSpotVariables',
-  '...teacherMobileSunlitChartCategoryVariables',
+  "'--tm-brand-primary-foreground': teacherBrandSemantic.primaryForeground",
+  "'--tm-domain-accent': sunlitGold[400]",
+  "'--tm-domain-accent-bar':",
+  "'--tm-domain-honor-start': '#FFF7D6'",
+  "'--tm-domain-honor-text': sunlitGold[700]",
+  '...sunlitAccentSpotVariables',
+  '...sunlitChartCategoryVariables',
   "'--tm-help-tooltip-bg'",
   "'--tm-help-tooltip-border'",
   "'--tm-help-tooltip-title'",
-  "'--tm-chart-data-default': teacherReportChartSemantic.dataDefault",
-  "'--tm-chart-percentage-low': teacherReportChartSemantic.percentage.low.fill",
-  "'--tm-chart-percentage-medium': teacherReportChartSemantic.percentage.medium.fill",
-  "'--tm-chart-percentage-high': teacherReportChartSemantic.percentage.high.fill",
-  "'--tm-chart-positive-text': teacherReportChartSemantic.positiveText",
-  "'--tm-chart-negative-text': teacherReportChartSemantic.negativeText",
+  "'--tm-chart-data-default': sunlitSky[400]",
+  "'--tm-chart-percentage-low': sunlitNegative.fill",
+  "'--tm-chart-percentage-medium': sunlitApricot[400]",
+  "'--tm-chart-percentage-high': sunlitPositive.fill",
+  "'--tm-chart-positive-text': sunlitPositive.text",
+  "'--tm-chart-negative-text': sunlitNegative.text",
 ]) {
   if (!tokenSource.includes(required)) {
     throw new Error(`教师端基础 Token 缺少学校报表需要的语义映射：${required}`);
@@ -37,22 +36,12 @@ for (const required of [
 for (const required of [
   'export const teacherMobileSunlitAccentPalettes',
   'export const teacherMobileSunlitCategoryPalette',
-  'export const teacherMobileSunlitChartCategoryVariables',
-  'export const teacherMobileSunlitAccentSpotVariables',
-  'export const sunlitGoldDomainDefaults',
   'export const createSunlitDomainAccentVariables',
-  'export const sunlitSkyAnalyticsVariables',
-  'export const sunlitTealWorkspaceVariables',
-  'export const sunlitApricotHomeSchoolVariables',
   'export const leaderReportSkyVariables',
-  'export const leaderReportSkySheetVariables',
-  'export const leaderReportYellowVariables = leaderReportSkyVariables',
   'export const leaderReportSunlitChartPalette',
   "primaryActionTone: 'accent'",
-  "primaryActionTone: 'brand'",
   "'--tm-domain-accent': accent[600]",
   "'--tm-domain-accent-bar':",
-  "'--tm-domain-honor-start': '#FFF7D6'",
   "'--tm-domain-action-bg': primaryActionBg",
   "'--tm-brand-primary': primaryActionBg",
   "'--tm-brand-primary-strong': accent[700]",
@@ -69,7 +58,6 @@ for (const required of [
 for (const required of [
   'teacherBrandCssVariables',
   'leaderReportSkyVariables',
-  'leaderReportSkySheetVariables',
   'leaderReportSunlitChartPalette',
   'buildEventDistributionDisplay',
   'resolveScoreBarVisual',

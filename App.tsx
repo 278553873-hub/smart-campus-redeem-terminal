@@ -11,6 +11,7 @@ import { ASSISTANT_HISTORY_OPEN_EVENT, ASSISTANT_HISTORY_MODE_EVENT, type Assist
 import ClassReportOutlinePreviewControls from './components/ClassReportOutlinePreviewControls';
 import ClassListLoadingPreviewControls from './components/ClassListLoadingPreviewControls';
 import { defaultClassListLoadingPreview } from './shared/classListLoadingPreview';
+import { defaultStudentListLoadingPreview } from './shared/studentListLoadingSession';
 import { createDefaultClassReportOutline, normalizeClassReportOutline } from './shared/classReportOutline';
 import { GrowthCoinIcon, GrowthCoinName, GrowthCoinScope, useGrowthCoinTerms } from './components/GrowthCoinBranding';
 
@@ -1619,6 +1620,14 @@ const AppSwitcher: React.FC = () => {
   const [studentTeamInvitePreview, setStudentTeamInvitePreview] = useState(false);
   const [isStudentTeamListViewActive, setIsStudentTeamListViewActive] = useState(false);
   const [classListLoadingPreview, setClassListLoadingPreview] = useState(defaultClassListLoadingPreview);
+  const [isStudentRosterListViewActive, setIsStudentRosterListViewActive] = useState(false);
+  const [studentListLoadingPreview, setStudentListLoadingPreview] = useState(defaultStudentListLoadingPreview);
+
+  useEffect(() => {
+    if (!isStudentRosterListViewActive) {
+      setStudentListLoadingPreview(current => (current.mode === 'hold' ? { ...current, mode: 'timed' } : current));
+    }
+  }, [isStudentRosterListViewActive]);
   const [coinRulePageVisible, setCoinRulePageVisible] = useState(false);
   const [coinRulePreviewScenario, setCoinRulePreviewScenario] = useState<CoinRuleScenario>('periodic-periodic');
   useEffect(() => {
@@ -1905,7 +1914,9 @@ const AppSwitcher: React.FC = () => {
           ? 'student-team-other-search'
           : teacherPhoneScreenRef.current?.querySelector('.student-compact-select-grid')
             ? 'student-picker-grid'
-            : null;
+            : teacherPhoneScreenRef.current?.querySelector('[data-teacher-demo-context="student-roster-loading"]')
+              ? 'student-roster-loading'
+              : null;
       if (teacherDeveloperNotesContextRef.current !== nextContext) {
         teacherDeveloperNotesContextRef.current = nextContext;
         setShowTeacherDeveloperNotes(false);
@@ -2059,6 +2070,8 @@ const AppSwitcher: React.FC = () => {
             onStudentTeamInvitePreviewChange={setStudentTeamInvitePreview}
             onStudentTeamListViewChange={setIsStudentTeamListViewActive}
             classListLoadingPreview={classListLoadingPreview}
+            onStudentListViewChange={setIsStudentRosterListViewActive}
+            studentListLoadingPreview={studentListLoadingPreview}
             gradientPreview={{ schemeId: teacherGradientScheme, styleId: teacherGradientStyle }}
             onGradientPreviewChange={config => {
               setTeacherGradientScheme(config.schemeId);
@@ -2312,6 +2325,10 @@ const AppSwitcher: React.FC = () => {
 
             {isStudentTeamListViewActive && (
               <ClassListLoadingPreviewControls value={classListLoadingPreview} onChange={setClassListLoadingPreview} />
+            )}
+
+            {isStudentRosterListViewActive && (
+              <ClassListLoadingPreviewControls value={studentListLoadingPreview} onChange={setStudentListLoadingPreview} />
             )}
 
             {showClassActionsPreview && (

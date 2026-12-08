@@ -29,7 +29,7 @@
   padding-top: var(--tm-space-1);
   /* 选中页签顶部为白色，底部过渡到共同底板，与圆弧自然衔接。 */
   background: linear-gradient(180deg, var(--tm-bg-surface) 0%, var(--tm-bg-surface-soft) 100%);
-  color: var(--tm-brand-primary);
+  color: var(--tm-brand-primary-strong);
 }
 
 /* 下侧的反向圆角延伸进相邻页签，选中面与下面的底板成为连续轮廓。 */

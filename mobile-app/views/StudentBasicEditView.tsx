@@ -401,7 +401,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                     className="aspect-square w-full rounded-full object-cover"
                   />
                 </span>
-                <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-white [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95" aria-hidden="true">
+                <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-icon)] transition-transform group-active:scale-95" aria-hidden="true">
                   <Camera className="h-4 w-4" />
                 </span>
               </div>
@@ -438,7 +438,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                       type="button"
                       aria-pressed={draft.gender === option.value}
                       onClick={() => updateDraft(prev => ({ ...prev, gender: option.value as Student['gender'] }))}
-                      className={`min-h-9 rounded-[var(--tm-form-segment-active-radius)] text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:scale-[0.98] ${draft.gender === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
+                      className={`min-h-9 rounded-[var(--tm-form-segment-active-radius)] text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:scale-[0.98] ${draft.gender === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
                     >
                       {option.label}
                     </button>
@@ -488,7 +488,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
             <div className="mb-2 flex h-11 items-center justify-between">
               <h2 className={`${phoneText.sectionTitle} text-[var(--tm-text-primary)]`}>家长联系方式</h2>
               <button type="button" onClick={openAddContact} className="group flex h-11 items-center justify-center" aria-label="添加家长联系方式">
-                <span className="flex h-7 items-center gap-1 rounded-lg border border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] px-2.5 text-xs font-semibold text-[var(--tm-brand-primary)] transition-[background-color,transform] group-active:scale-95 group-active:bg-[var(--tm-brand-primary-soft)]">
+                <span className="flex h-7 items-center gap-1 rounded-lg border border-[var(--tm-brand-primary)] bg-[var(--tm-bg-surface)] px-2.5 text-xs font-semibold text-[var(--tm-brand-primary-strong)] transition-[background-color,transform] group-active:scale-95 group-active:bg-[var(--tm-brand-primary-soft)]">
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   添加
                 </span>
@@ -528,7 +528,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
               type="button"
               disabled={!canSaveField}
               onClick={saveField}
-              className="h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-text-inverse)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
+              className="h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
             >
               完成
             </button>
@@ -568,7 +568,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                   type="button"
                   aria-pressed={classPickerGrade === grade}
                   onClick={() => setClassPickerGrade(grade)}
-                  className={`mb-1 flex h-11 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] text-xs font-bold transition-all ${classPickerGrade === grade ? 'bg-[var(--tm-brand-primary)] text-white' : 'text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface)]'}`}
+                  className={`mb-1 flex h-11 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] text-xs font-bold transition-all ${classPickerGrade === grade ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface)]'}`}
                 >
                   {grade}
                 </button>
@@ -583,7 +583,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                     type="button"
                     onClick={() => selectClass(item)}
                     aria-pressed={isSelected}
-                    className={`flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-3 text-left text-sm active:bg-[var(--tm-bg-surface-soft)] ${isSelected ? 'font-semibold text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
+                    className={`flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-3 text-left text-sm active:bg-[var(--tm-bg-surface-soft)] ${isSelected ? 'font-semibold text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-secondary)]'}`}
                   >
                     <span>{getTeacherClassDisplayName(item, currentSpace)}</span>
                     {isSelected && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
@@ -605,7 +605,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                 type="button"
                 disabled={!canSaveContact}
                 onClick={saveContact}
-                className="h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-text-inverse)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
+                className="h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
               >
                 {contactSheetMode === 'edit' ? '完成' : '添加'}
               </button>
@@ -702,7 +702,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
               type="button"
               disabled={!pendingAvatar}
               onClick={confirmSystemAvatar}
-              className="mb-4 h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-text-inverse)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
+              className="mb-4 h-12 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-sm font-bold text-[var(--tm-brand-primary-foreground)] active:scale-[0.98] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
             >
               使用此头像
             </button>
@@ -720,7 +720,7 @@ const StudentBasicEditView: React.FC<StudentBasicEditViewProps> = ({ student, cl
                   role="tab"
                   aria-selected={avatarSheetMode === option.value}
                   onClick={() => setAvatarSheetMode(option.value as AvatarSheetMode)}
-                  className={`rounded-[var(--tm-form-segment-active-radius)] text-sm font-semibold transition-all ${avatarSheetMode === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
+                  className={`rounded-[var(--tm-form-segment-active-radius)] text-sm font-semibold transition-all ${avatarSheetMode === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
                 >
                   {option.label}
                 </button>

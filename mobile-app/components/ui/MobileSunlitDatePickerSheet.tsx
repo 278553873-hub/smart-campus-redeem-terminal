@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { teacherMobileYellowSheetVariables } from "../../styles/teacherMobileYellowTheme";
 import MobileBottomSheet from "./MobileBottomSheet";
 import MobileSunlitSheetHeader from "./MobileSunlitSheetHeader";
 import {
@@ -159,7 +158,6 @@ const MobileSunlitDatePickerSheet: React.FC<
       contentInset="none"
       flushContentBottom
       sheetClassName={`tm-gold-sheet ${sheetClassName}`.trim()}
-      themeVariables={teacherMobileYellowSheetVariables as React.CSSProperties}
       header={
         <MobileSunlitSheetHeader
           title={title}

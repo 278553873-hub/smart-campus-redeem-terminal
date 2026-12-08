@@ -71,6 +71,7 @@
 
 .leader-report-scroll {
   -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 /* 二级时间范围栏：以柔晴空微胶囊区分选中态，与一级页签晴空底线清晰分层 */

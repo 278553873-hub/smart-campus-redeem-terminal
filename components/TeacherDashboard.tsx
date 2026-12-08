@@ -43,6 +43,16 @@ import {
     getDefaultChannelStockInput,
 } from '../shared/vendingChannelCapacity';
 import { DEFAULT_PRODUCT_IMAGE, getProductImageUrlScale } from '../shared/productImage';
+import {
+    groupTermReportModulesByCategory,
+    reorderTermReportModuleWithinCategory,
+    type TermReportCategoryId,
+} from '../shared/termReportStructure';
+import {
+    readTermReportPortraitChartStyle,
+    saveTermReportPortraitChartStyle,
+    type TermReportPortraitChartStyle,
+} from '../shared/termReportChartStyleStore';
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_MAX_SIZE_TEXT, validateImageUpload } from '../shared/imageUpload';
 import { SHOP_PRODUCT_PRICE_HINT, SHOP_PRODUCT_PRICE_INVALID_MESSAGE, parseShopPrice, sanitizeShopPriceInput } from '../shared/shopProductForm';
 import { MOCK_PRODUCTS } from '../constants';
@@ -117,6 +127,7 @@ interface ExamLevelOption {
 interface TermReportModuleConfig {
     id: string;
     name: string;
+    category: TermReportCategoryId;
     enabled: boolean;
     description: string;
 }
@@ -158,12 +169,12 @@ const defaultExamLevelOptions: ExamLevelOption[] = [
 ];
 
 const defaultTermReportModules: TermReportModuleConfig[] = [
-    { id: 'fiveEducationRadar', name: '五育雷达图', enabled: true, description: '展示德智体美劳综合发展画像。' },
-    { id: 'subjectGradeDistribution', name: '学科成绩分布', enabled: true, description: '展示各学科等级或成绩分布情况。' },
-    { id: 'highlightMoments', name: '高光时刻', enabled: false, description: '展示学生本学期代表性成长片段。' },
-    { id: 'overallEvaluation', name: '总体评价', enabled: true, description: '汇总学生本学期综合表现。' },
-    { id: 'growthSuggestions', name: '成长建议', enabled: true, description: '给出下一阶段可执行提升建议。' },
-    { id: 'parentChildActivityGuide', name: '亲子活动指南', enabled: true, description: '提供家庭共育活动方向。' }
+    { id: 'fiveEducationRadar', name: '五育发展画像', category: 'overview', enabled: true, description: '展示德智体美劳综合发展画像，支持切换成长光芒图或五育雷达图。' },
+    { id: 'subjectGradeDistribution', name: '学科成绩分布', category: 'overview', enabled: true, description: '展示各学科等级或成绩分布情况。' },
+    { id: 'highlightMoments', name: '高光时刻', category: 'imprints', enabled: false, description: '展示学生本学期代表性成长片段。' },
+    { id: 'overallEvaluation', name: '总体评价', category: 'guidance', enabled: true, description: '汇总学生本学期综合表现。' },
+    { id: 'growthSuggestions', name: '成长建议', category: 'guidance', enabled: true, description: '给出下一阶段可执行提升建议。' },
+    { id: 'parentChildActivityGuide', name: '亲子活动指南', category: 'guidance', enabled: true, description: '提供家庭共育活动方向。' }
 ];
 
 const defaultTermReportDataModules: TermReportDataModuleConfig[] = [
@@ -440,6 +451,12 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     const [termReportModules, setTermReportModules] = useState<TermReportModuleConfig[]>(defaultTermReportModules);
     const [termReportDataModules, setTermReportDataModules] = useState<TermReportDataModuleConfig[]>(defaultTermReportDataModules);
     const [draggedTermReportModuleId, setDraggedTermReportModuleId] = useState<string | null>(null);
+    const [termReportPortraitChartStyle, setTermReportPortraitChartStyle] = useState<TermReportPortraitChartStyle>(
+        () => readTermReportPortraitChartStyle(schoolId),
+    );
+    useEffect(() => {
+        setTermReportPortraitChartStyle(readTermReportPortraitChartStyle(schoolId));
+    }, [schoolId]);
     
     const demoGradeExamSubjects = ['语文', '数学', '英语', '科学', '道德与法治', '体育', '音乐', '美术', '信息科技', '劳动'];
     const demoGradeExamRows: GradeExamRow[] = gradeLevelOptions.flatMap((level, levelIndex) => (
@@ -767,15 +784,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
     const handleDropTermReportModule = (targetModuleId: string) => {
         if (!draggedTermReportModuleId || draggedTermReportModuleId === targetModuleId) return;
-        setTermReportModules(modules => {
-            const nextModules = [...modules];
-            const fromIndex = nextModules.findIndex(module => module.id === draggedTermReportModuleId);
-            const toIndex = nextModules.findIndex(module => module.id === targetModuleId);
-            if (fromIndex < 0 || toIndex < 0) return modules;
-            const [movedModule] = nextModules.splice(fromIndex, 1);
-            nextModules.splice(toIndex, 0, movedModule);
-            return nextModules;
-        });
+        setTermReportModules(modules => reorderTermReportModuleWithinCategory(modules, draggedTermReportModuleId, targetModuleId));
         setDraggedTermReportModuleId(null);
     };
 
@@ -4839,7 +4848,15 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                             <div className="bg-[#FFFFFF] rounded border border-[#E5E6EB] p-6 shadow-[0_4px_10px_rgba(0,0,0,0.02)] flex flex-col">
                                 <div className="flex items-center justify-between">
                                     <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129]">期末报告配置</h2>
-                                    <Button type="primary" onClick={() => Message.success('期末报告配置已保存')}>保存配置</Button>
+                                    <Button
+                                        type="primary"
+                                        onClick={() => {
+                                            saveTermReportPortraitChartStyle(schoolId, termReportPortraitChartStyle);
+                                            Message.success('期末报告配置已保存');
+                                        }}
+                                    >
+                                        保存配置
+                                    </Button>
                                 </div>
 
                                 <div className="mt-6 w-full max-w-[920px]">
@@ -4860,27 +4877,82 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
                                     <div className="mb-3 mt-7 flex items-center justify-between">
                                         <h3 className="m-0 text-sm font-semibold text-[#1D2129]">报告展示板块</h3>
-                                        <span className="text-xs text-[#86909C]">拖动左侧图标调整顺序</span>
+                                        <span className="text-xs text-[#86909C]">按预设分类归组 · 同分类内拖动左侧图标调整顺序</span>
                                     </div>
-                                    <div className="overflow-hidden rounded border border-[#E5E6EB]">
-                                        {termReportModules.map((module, index) => (
-                                            <div
-                                                key={module.id}
-                                                draggable
-                                                onDragStart={() => setDraggedTermReportModuleId(module.id)}
-                                                onDragOver={(event) => event.preventDefault()}
-                                                onDrop={() => handleDropTermReportModule(module.id)}
-                                                onDragEnd={() => setDraggedTermReportModuleId(null)}
-                                                className={`flex min-h-[58px] items-center gap-4 px-4 transition-colors ${index > 0 ? 'border-t border-[#E5E6EB]' : ''} ${draggedTermReportModuleId === module.id ? 'bg-[#E8F3FF]' : 'bg-white'}`}
-                                            >
-                                                <button type="button" className="flex h-8 w-8 cursor-move items-center justify-center text-[#86909C]" aria-label={`拖动${module.name}排序`}>
-                                                    <Move size={17} />
-                                                </button>
-                                                <span className="w-6 text-xs tabular-nums text-[#86909C]">{String(index + 1).padStart(2, '0')}</span>
-                                                <span className="min-w-0 flex-1 font-medium text-[#1D2129]">{module.name}</span>
-                                                <Switch size="small" checked={module.enabled} onChange={() => handleToggleTermReportModule(module.id)} aria-label={`${module.enabled ? '隐藏' : '展示'}${module.name}`} />
-                                            </div>
-                                        ))}
+                                    <div className="flex flex-col gap-3">
+                                        {groupTermReportModulesByCategory(termReportModules).map(({ category, modules, enabledCount }) => {
+                                            const canSortInGroup = modules.length > 1;
+                                            return (
+                                                <div key={category.id} className="overflow-hidden rounded border border-[#E5E6EB] bg-white">
+                                                    <div className="flex items-center justify-between gap-4 border-b border-[#E5E6EB] bg-[#F7F8FA] px-4 py-2.5">
+                                                        <div className="flex min-w-0 items-center gap-2">
+                                                            <span className="text-xs font-semibold tabular-nums text-[#86909C]">{category.orderLabel}</span>
+                                                            <span className="text-[13px] font-semibold text-[#1D2129]">{category.title}</span>
+                                                        </div>
+                                                        <span className="shrink-0 text-xs text-[#86909C]">
+                                                            {enabledCount === 0 ? '整组隐藏' : `已启用 ${enabledCount}/${modules.length} 项`}
+                                                        </span>
+                                                    </div>
+                                                    {modules.map((module, index) => (
+                                                        <div
+                                                            key={module.id}
+                                                            draggable={canSortInGroup}
+                                                            onDragStart={() => canSortInGroup && setDraggedTermReportModuleId(module.id)}
+                                                            onDragOver={(event) => {
+                                                                if (canSortInGroup) event.preventDefault();
+                                                            }}
+                                                            onDrop={() => canSortInGroup && handleDropTermReportModule(module.id)}
+                                                            onDragEnd={() => setDraggedTermReportModuleId(null)}
+                                                            className={`flex min-h-[58px] items-center gap-4 px-4 transition-colors ${index > 0 ? 'border-t border-[#E5E6EB]' : ''} ${draggedTermReportModuleId === module.id ? 'bg-[#E8F3FF]' : 'bg-white'}`}
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                disabled={!canSortInGroup}
+                                                                className={`flex h-8 w-8 items-center justify-center text-[#86909C] ${canSortInGroup ? 'cursor-move' : 'cursor-default opacity-35'}`}
+                                                                aria-label={`拖动${module.name}排序`}
+                                                            >
+                                                                <Move size={17} />
+                                                            </button>
+                                                            <span className="w-6 text-xs tabular-nums text-[#86909C]">{String(index + 1).padStart(2, '0')}</span>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="font-medium text-[#1D2129]">{module.name}</div>
+                                                                <div className="text-xs text-[#86909C]">{module.description}</div>
+                                                            </div>
+                                                            {module.id === 'fiveEducationRadar' && (
+                                                                <div
+                                                                    className="inline-flex shrink-0 items-center rounded bg-[#F2F3F5] p-0.5"
+                                                                    role="radiogroup"
+                                                                    aria-label="五育发展画像展示样式"
+                                                                >
+                                                                    {[
+                                                                        { value: 'radiance' as const, label: '光芒图（推荐）' },
+                                                                        { value: 'radar' as const, label: '雷达图' },
+                                                                    ].map(option => {
+                                                                        const active = termReportPortraitChartStyle === option.value;
+                                                                        return (
+                                                                            <button
+                                                                                key={option.value}
+                                                                                type="button"
+                                                                                role="radio"
+                                                                                aria-checked={active}
+                                                                                onClick={() => {
+                                                                                    setTermReportPortraitChartStyle(option.value);
+                                                                                    saveTermReportPortraitChartStyle(schoolId, option.value);
+                                                                                }}
+                                                                                className={`h-7 rounded px-2.5 text-xs transition-colors ${active ? 'bg-white font-semibold text-[#165DFF] shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'text-[#4E5969] hover:text-[#1D2129]'}`}
+                                                                            >
+                                                                                {option.label}
+                                                                            </button>
+                                                                        );
+                                                                    })}
+                                                                </div>
+                                                            )}
+                                                            <Switch size="small" checked={module.enabled} onChange={() => handleToggleTermReportModule(module.id)} aria-label={`${module.enabled ? '隐藏' : '展示'}${module.name}`} />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </div>

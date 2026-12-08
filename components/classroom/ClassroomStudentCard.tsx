@@ -78,6 +78,10 @@ const ClassroomStudentCard: React.FC<ClassroomStudentCardProps> = ({
   ].filter(Boolean).join('，');
   const hasVisibleValues = showPraise || showCriticism;
   const { cardHeight, fullStudentNoHeight } = getClassroomStudentCardLayout(layout, displaySettings);
+  const avatarInset = Math.max(4, Math.round(layout.avatarSize * 0.088));
+  const avatarRadius = (layout.avatarSize - avatarInset * 2) / 2;
+  const genderBadgeSize = Math.max(14, Math.round(avatarRadius * 0.48));
+  const genderBadgeOffset = Math.max(2, Math.round(avatarInset + avatarRadius * (1 - Math.SQRT1_2) - genderBadgeSize / 2));
   const selectionIndicator = isSelectable && (
     <div className={`absolute right-0 top-0 z-20 flex items-center justify-center rounded-md border shadow-sm transition-all ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-200 bg-white/90 text-slate-300'}`} style={{ width: Math.max(20, Math.round(layout.rosterFontSize * 2)), height: Math.max(20, Math.round(layout.rosterFontSize * 2)) }}>
       <Check size={Math.max(12, Math.round(layout.rosterFontSize * 0.9))} strokeWidth={3} />
@@ -88,12 +92,15 @@ const ClassroomStudentCard: React.FC<ClassroomStudentCardProps> = ({
     <div
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`relative flex h-auto w-auto flex-col items-center justify-center rounded-lg border-2 bg-white px-1 pb-1 shadow-[0_6px_18px_rgba(50,85,120,0.07)] transition-[transform,border-color,background-color,box-shadow] ${isFocused ? 'border-blue-400 bg-blue-50/80 shadow-md' : 'border-white hover:border-blue-300 hover:shadow-[0_10px_24px_rgba(50,85,120,0.12)]'} ${selected ? 'z-10 border-blue-500 bg-blue-50 shadow-md' : ''} ${isRolling ? 'animate-random-card-shuffle' : ''} ${onClick ? 'cursor-pointer active:scale-95' : ''}`}
-      style={{ width: layout.width, height: fullStudentNoHeight ? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout.cardPaddingTop }}
+      className={`relative flex h-auto w-auto flex-col items-center justify-center rounded-lg border-2 bg-white px-2 pb-2.5 shadow-[0_6px_18px_rgba(50,85,120,0.07)] transition-[transform,border-color,background-color,box-shadow] ${isFocused ? 'border-blue-400 bg-blue-50/80 shadow-md' : 'border-white hover:border-blue-300 hover:shadow-[0_10px_24px_rgba(50,85,120,0.12)]'} ${selected ? 'z-10 border-blue-500 bg-blue-50 shadow-md' : ''} ${isRolling ? 'animate-random-card-shuffle' : ''} ${onClick ? 'cursor-pointer active:scale-95' : ''}`}
+      style={{ width: layout.width, height: fullStudentNoHeight ? undefined : cardHeight, minHeight: cardHeight, paddingTop: layout.cardPaddingTop, paddingBottom: layout.cardPaddingTop + 2 }}
     >
       {!displaySettings.showFullStudentNo && selectionIndicator}
       {displaySettings.showFullStudentNo && (
-        <div className="flex w-full shrink-0 items-center justify-center" style={{ minHeight: fullStudentNoHeight }}>
+        <div
+          className="flex w-full shrink-0 items-center justify-center"
+          style={{ minHeight: fullStudentNoHeight, marginBottom: Math.max(4, Math.round(layout.cardPaddingTop * 0.55)) }}
+        >
           <ClassroomFullStudentNumber studentNo={student.studentNo} fontSize={layout.nameFontSize} onCard />
         </div>
       )}
@@ -116,7 +123,7 @@ const ClassroomStudentCard: React.FC<ClassroomStudentCardProps> = ({
             size={layout.avatarSize}
             showLevelProgress={showLevelIcons}
           />
-          {gender && <StudentGenderBadge gender={gender} decorative positionClassName="bottom-1.5 right-1.5 z-20" />}
+          {gender && <StudentGenderBadge gender={gender} decorative positionClassName="z-20" size={genderBadgeSize} style={{ right: genderBadgeOffset, bottom: genderBadgeOffset }} />}
         </div>
       </div>
       {hasVisibleValues && (

@@ -71,7 +71,7 @@ const MobileNoticeSheet: React.FC<MobileNoticeSheetProps> = ({
           ref={confirmRef}
           type="button"
           onClick={onDismiss}
-          className={`${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)]' : 'mt-5'} flex min-h-12 w-full items-center justify-center ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-brand-primary)] px-4 text-[15px] font-semibold text-white transition active:scale-[0.99] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-brand-primary)] focus-visible:ring-offset-2`}
+          className={`${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)]' : 'mt-5'} flex min-h-12 w-full items-center justify-center ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-brand-primary)] px-4 text-[15px] font-semibold text-[var(--tm-brand-primary-foreground)] transition active:scale-[0.99] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-brand-primary)] focus-visible:ring-offset-2`}
         >
           {confirmLabel}
         </button>

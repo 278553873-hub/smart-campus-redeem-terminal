@@ -101,10 +101,13 @@ if (!teacherUsageSection.includes('查看全部')) {
   throw new Error('教师使用排行榜标题行需要保留「查看全部」入口');
 }
 if (teacherUsageSection.includes('<Trophy') || teacherUsageSection.includes('<ClipboardList')) {
-  throw new Error('教师使用排行榜 Tab 不应使用图标，应与其他排行榜筛选样式统一为纯文字');
+  throw new Error('教师使用排行榜不应使用额外图标装饰');
 }
-if (!teacherUsageSection.includes('<CompactSegmentedControl') || !teacherUsageSection.includes('sizing="content"')) {
-  throw new Error('教师使用排行榜 Tab 需要复用公共分段控件并保持紧凑内容宽度');
+if (teacherUsageSection.includes('积极使用') || teacherUsageSection.includes('使用较少')) {
+  throw new Error('教师使用排行榜已改为表头上下三角排序，不应保留冗余「积极使用 / 使用较少」标签');
+}
+if (!source.includes('<ReportSortableColumnButton')) {
+  throw new Error('教师使用与赋分排行榜表头必须复用公共上下三角排序组件 ReportSortableColumnButton');
 }
 if (teacherUsageSection.includes('text-emerald') || teacherUsageSection.includes('text-orange')) {
   throw new Error('教师使用排行榜不应残留旧绿色或工具类橙色，应统一引用品牌 Token');

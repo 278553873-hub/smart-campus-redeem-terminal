@@ -9,16 +9,15 @@ const indicatorPath = fs.readFileSync('mobile-app/components/record/RecordIndica
 const actionSheets = fs.readFileSync('mobile-app/components/record/RecordActionSheets.tsx', 'utf8');
 const background = fs.readFileSync('mobile-app/components/TeacherMobileScreenBackground.tsx', 'utf8');
 const inputBar = fs.readFileSync('mobile-app/components/TeacherRecordInputBar.tsx', 'utf8');
-const yellowTheme = fs.readFileSync('mobile-app/styles/teacherMobileYellowTheme.ts', 'utf8');
+const yellowTheme = fs.readFileSync('mobile-app/styles/teacherMobileTokens.ts', 'utf8');
 
-// 1. 晨光晴金令牌集合与屏幕背景接入
+// 1. 晨光晴金单源令牌集合与屏幕背景接入
 assert.match(yellowTheme, /export const recordHomeScreenBackgroundVariables =/);
-assert.match(yellowTheme, /export const recordHomeYellowVariables =/);
-assert.match(yellowTheme, /export const recordHomeYellowSheetVariables =/);
+assert.match(yellowTheme, /export const recordHomePageVariables =/);
 assert.match(record, /data-color-theme="yellow"/);
-assert.match(record, /recordHomeYellowVariables/);
+assert.match(record, /recordHomePageVariables/);
 assert.match(background, /recordHomeScreenBackgroundVariables/);
-assert.match(app, /recordHomeYellowVariables/);
+assert.match(app, /recordHomePageVariables/);
 
 // 2. 禁止旧版卡通机器人、旧蓝紫硬编码色与手写旧弹窗
 const allRecordSources = [record, submissionCard, eventCard, indicatorPath, actionSheets].join('\n');
@@ -41,19 +40,30 @@ assert.match(actionSheets, /export const RecordCommentEditSheet/, '应提供独�
 assert.match(actionSheets, /export const RecordEventPhotosSheet/, '应提供独立事件补图证明抽屉');
 assert.match(actionSheets, /export const RecordEventActionSheet/, '应提供单条事件轻量操作抽屉');
 
-// 4. 多事件拆分、结构化字段网格、逐字段独立可改、事件补图与原生数字排版
+// 4. 晨光玻璃卡片、原始录入冷灰降权、多事件正负色块、多指标、单事件重分析与低频配图收纳
+assert.match(yellowTheme, /'--tm-record-header-start': '#FFE47A'/, '记录页应具备晨光暖金头部渐变令牌');
+assert.match(yellowTheme, /'--tm-record-raw-bg': '#EEF2F6'/, '原始录入应具备清晰冷灰底色');
+assert.match(yellowTheme, /'--tm-record-positive-surface':[\s\S]*'--tm-record-negative-surface':/, '拆分事件应具备正负柔光玻璃渐变令牌');
+assert.match(submissionCard, /data-record-raw-box/, '原始录入应独立收拢于冷灰溯源容器');
+assert.doesNotMatch(submissionCard, /老师记录|原录音/, '不得出现“老师记录 / 原录音”冗余文案');
 assert.match(submissionCard, /· \{events\.length\}个事件/);
 assert.match(submissionCard, /AI 正在识别并拆分事件/);
 assert.match(submissionCard, /识别未完成/);
-assert.match(eventCard, /grid-cols-\[max-content_minmax\(0,1fr\)\]/, '事件卡左列应容纳对象类型文案，右列保持对齐');
-assert.match(eventCard, />[\s\n]*时间[\s\n]*</, '应显式标出时间字段');
+assert.match(actionSheets, /修改文案并重新分析[\s\S]*直接重新分析[\s\S]*删除本次录入/, '父级原始录入菜单应严格收敛为 3 项操作');
+assert.doesNotMatch(actionSheets, /复制评价内容|举报异常内容/, '父级原始录入菜单不得再包含复制与举报');
+assert.match(actionSheets, /export const RecordEventDescriptionEditSheet/, '应提供子事件描述编辑并重分析抽屉');
+assert.match(actionSheets, /修改事件描述并重分析[\s\S]*单独重新分析本事件[\s\S]*补充事件图片[\s\S]*删除本事件/, '子事件操作菜单应包含 4 项事件级操作');
+assert.match(record, /handleReanalyzeSingleEvent/, '记录页应支持单独重新分析单个子事件而不覆盖同卡其他事件');
+assert.match(eventCard, /grid-cols-\[max-content_minmax\(0,1fr\)\]/, '事件卡左列应容纳 4 字对齐标签，右列保持对齐');
+assert.match(eventCard, />[\s\n]*发生时间[\s\n]*</, '应显式标出发生时间字段');
+assert.match(eventCard, /CalendarDays[\s\S]*ChevronDown/, '发生时间应使用带日历与下拉箭头的白玻璃可编辑胶囊');
 assert.match(eventCard, /data-record-target-kind=\{kind\}[^>]*>\s*\{targetLabel\}/, '对象字段应按实际类型动态展示');
-assert.match(eventCard, />[\s\n]*分值[\s\n]*</, '应显式标出分值字段');
+assert.match(eventCard, />[\s\n]*详细分数[\s\n]*</, '应显式标出详细分数字段');
 assert.match(eventCard, /tm-numeral/, '独立加扣分必须使用 .tm-numeral 原生数字字体');
 assert.match(eventCard, /ArrowLeftRight/, '对象行应保留快捷换人入口');
-assert.doesNotMatch(eventCard, /Trash2|DeleteIcon/, '对象行外层不得紧贴删除桶按钮防误触，删除收拢至事件操作 ⋮');
-assert.match(eventCard, /onEditTargets[\s\S]*onEditScores[\s\S]*onEditComment[\s\S]*onEditDate[\s\S]*onEditPhotos/, '事件卡片必须支持逐字段独立点击修改与补图');
-assert.match(eventCard, /补图/, '每个拆分事件应支持后续补图证明');
+assert.doesNotMatch(eventCard, /Trash2|DeleteIcon/, '对象行外层不得紧贴删除桶按钮防误触，删除收拢至子事件操作 ⋮');
+assert.match(eventCard, /onEditTargets[\s\S]*onEditScores[\s\S]*onEditComment[\s\S]*onEditDate[\s\S]*onEditPhotos/, '事件卡片必须支持逐字段独立点击修改与已传配图续传');
+assert.match(eventCard, /eventPhotos\.length > 0 &&[\s\S]*事件配图/, '未配图时卡片表面零空槽干扰，已配图时显式展示事件配图行');
 assert.match(indicatorPath, /isLeaf[\s\S]*shrink-0[\s\S]*min-w-0 truncate/, '三级指标路径必须保证第三级不截断');
 
 // 5. 悬浮录入条公共组件复用

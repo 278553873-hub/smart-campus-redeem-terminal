@@ -48,7 +48,7 @@ function MobileFixedDatePickerSheet(props: MobileFixedDatePickerSheetProps) {
   const control = `min-h-[var(--tm-size-touch)] ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} px-3 text-[length:var(--tm-font-size-body)] leading-5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`;
   const confirmAppearance = error
     ? 'bg-[var(--tm-input-disabled-bg)] text-[var(--tm-input-disabled-text)]'
-    : `bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)] ${settling ? 'opacity-[0.85]' : 'opacity-100'}`;
+    : `bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] ${settling ? 'opacity-[0.85]' : 'opacity-100'}`;
   const confirmButton = (
     <button type="button" disabled={Boolean(error) || settling} onClick={complete} className={`${mobileSheetActionClass} flex w-full items-center justify-center ${confirmAppearance} font-semibold transition-opacity [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}>
       {props.confirmLabel ?? (isMonthWheel ? '确定' : '完成')}
@@ -78,7 +78,7 @@ function MobileFixedDatePickerSheet(props: MobileFixedDatePickerSheetProps) {
             <div className="px-[var(--tm-sheet-inline)] pb-[var(--tm-space-3)]">
               <div className="flex min-h-11 items-center justify-between gap-3 text-[length:var(--tm-font-size-body)] font-medium" aria-live="polite">
                 <span>{draft.start || '请选择日期'}</span>
-                {mode === 'single' && props.showTodayButton !== false && <button type="button" disabled={!dateAllowed(localToday(), min, max)} onClick={() => { const today = localToday(); setDraft({ start: today, end: today }); setSession(s => s + 1); }} className={`${control} text-[var(--tm-brand-primary)] disabled:text-[var(--tm-text-disabled)]`}>今天</button>}
+                {mode === 'single' && props.showTodayButton !== false && <button type="button" disabled={!dateAllowed(localToday(), min, max)} onClick={() => { const today = localToday(); setDraft({ start: today, end: today }); setSession(s => s + 1); }} className={`${control} text-[var(--tm-brand-primary-strong)] disabled:text-[var(--tm-text-disabled)]`}>今天</button>}
               </div>
             </div>
             <MobileDateCalendar shape={shape} key={session} value={draft} min={min} max={max} onSelect={date => setDraft({ start: date, end: date })} />

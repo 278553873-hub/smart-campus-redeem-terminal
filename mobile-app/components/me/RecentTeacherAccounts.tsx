@@ -70,7 +70,7 @@ export default function RecentTeacherAccounts({ accounts, loginPhone, onSwitch }
                                 </div>
                                 <button type="button" disabled={isCurrent || Boolean(switchingPhone)} aria-label={isCurrent ? `${name}，当前账号` : `切换至${name}（${maskedPhone}）`}
                                     onClick={() => switchAccount(account.phone)}
-                                    className="min-h-11 min-w-[4.5rem] shrink-0 rounded-[var(--tm-form-control-radius)] px-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tm-focus-ring)] disabled:text-[var(--tm-text-secondary)]">
+                                    className="min-h-11 min-w-[4.5rem] shrink-0 rounded-[var(--tm-form-control-radius)] px-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--tm-focus-ring)] disabled:text-[var(--tm-text-secondary)]">
                                     {isCurrent ? '当前账号' : switchingPhone === account.phone ? '切换中…' : '切换'}
                                 </button>
                             </li>

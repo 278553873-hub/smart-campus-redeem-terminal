@@ -1,7 +1,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import './MobileSkeletonList.css';
 
-type SkeletonShape = 'line' | 'circle' | 'tag';
+type SkeletonShape = 'line' | 'circle' | 'tag' | 'rect';
 
 /** 标注真实内容块；内容一直参与布局，占位与入场共用同一份结构。 */
 export const skeletonBlock = (order: number, shape: SkeletonShape = 'line', width = 1, height?: number) => ({
@@ -86,13 +86,13 @@ const MobileSkeletonList: React.FC<MobileSkeletonListProps> = ({ loading, label,
                     ? Number(block.dataset.skeletonWidthPx)
                     : availableWidth * Number(block.dataset.skeletonWidth ?? 1);
                 const height = Math.min(block.offsetHeight, Number(block.dataset.skeletonHeight ?? block.offsetHeight));
-                const centered = block.dataset.skeletonBlock === 'circle' || block.dataset.skeletonBlock === 'tag';
+                const centered = block.dataset.skeletonBlock === 'circle' || block.dataset.skeletonBlock === 'tag' || block.dataset.skeletonBlock === 'rect';
                 return {
                     x: x + (centered ? (availableWidth - width) / 2 : 0),
                     y: y + (block.offsetHeight - height) / 2,
                     width,
                     height,
-                    radius: block.dataset.skeletonBlock === 'circle' ? height / 2 : 4,
+                    radius: block.dataset.skeletonBlock === 'circle' ? height / 2 : block.dataset.skeletonBlock === 'rect' ? 8 : 4,
                     order: Number(block.style.getPropertyValue('--mobile-skeleton-order')),
                 };
             });

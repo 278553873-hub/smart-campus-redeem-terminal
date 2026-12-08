@@ -35,6 +35,31 @@
   align-items: stretch;
 }
 
+.tm-student-avatar-img[data-avatar-load-state='loading'] {
+  background-color: var(--tm-skeleton-base);
+  color: transparent;
+  object-position: -9999px 0;
+}
+
+.tm-student-avatar-img[data-avatar-load-state='loaded'] {
+  animation: tm-student-avatar-fade-in var(--tm-duration-fast) ease-out;
+}
+
+@keyframes tm-student-avatar-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-student-avatar-img[data-avatar-load-state='loaded'] {
+    animation: none;
+  }
+}
+
 .student-compact-select-sections {
   container: student-compact-select / inline-size;
   padding-inline: var(--tm-space-2);
@@ -447,13 +472,13 @@
   margin-bottom: 1.5rem;
   padding: 1.25rem;
   background: var(--tm-brand-primary-soft);
-  border-radius: 16px;
+  border-radius: var(--tm-radius-card-compact, 12px);
   border: 1px solid var(--tm-brand-primary-soft-strong);
 }
 
 .rich-text-content strong {
-  color: var(--tm-brand-primary);
-  font-weight: 800;
+  color: var(--tm-brand-primary-strong, var(--tm-brand-primary));
+  font-weight: 700;
   font-size: 15px;
   display: inline-block;
   margin-bottom: 0.5rem;
@@ -461,7 +486,7 @@
 }
 
 .rich-text-content.rich-text-neutral-strong strong {
-  color: #0f172a;
+  color: var(--tm-text-primary, #262D34);
 }
 
 /* 配置预览的统一板块层级，不影响正式教师端报告。 */

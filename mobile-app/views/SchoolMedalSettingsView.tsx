@@ -6,11 +6,7 @@ import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import MobilePageHeader from '../components/ui/MobilePageHeader';
 import TextSelectionControl from '../components/ui/TextSelectionControl';
 import { PLATFORM_MEDAL_GROUPS, type MedalDefinition } from '../domain/medal';
-import {
-  getSchoolManualMedalCatalog,
-  type SchoolCustomMedalInput,
-  type SchoolMedalSettings,
-} from '../domain/schoolMedals';
+import type { SchoolCustomMedalInput, SchoolMedalSettings } from '../domain/schoolMedals';
 import SchoolMedalEditorSheet from './SchoolMedalEditorSheet';
 
 interface SchoolMedalSettingsViewProps {
@@ -30,7 +26,6 @@ interface MedalEditorSession {
   version: number;
   open: boolean;
   medal?: MedalDefinition;
-  initialAvailability?: boolean;
 }
 
 const tileClass = 'flex min-w-0 flex-col items-center gap-[var(--tm-space-1)] text-center';
@@ -44,8 +39,6 @@ export default function SchoolMedalSettingsView({ settings, onBack, onSaveCustom
   const deletingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const isPlatform = tab === 'platform';
-  const enabledIds = new Set(settings.enabled ? settings.availableMedalIds : []);
-  const manualIds = new Set(getSchoolManualMedalCatalog(settings).map(medal => medal.id));
   const groups = (isPlatform
     ? PLATFORM_MEDAL_GROUPS
     : [{ id: 'school', label: medalTabs[1].label, medals: settings.customMedals }]
@@ -65,7 +58,6 @@ export default function SchoolMedalSettingsView({ settings, onBack, onSaveCustom
       version: (previous?.version ?? 0) + 1,
       open: true,
       medal,
-      initialAvailability: medal && manualIds.has(medal.id) ? enabledIds.has(medal.id) : undefined,
     }));
   };
 
@@ -119,9 +111,6 @@ export default function SchoolMedalSettingsView({ settings, onBack, onSaveCustom
                       <MedalIconView icon={resolveMedalIcon(medal.id, medal.icon)} className="h-full w-full text-[var(--tm-brand-reward)]" />
                     </div>
                     <span className="text-balance text-[length:var(--tm-font-size-compact)] leading-[var(--tm-space-4)] [overflow-wrap:anywhere] [font-weight:var(--tm-font-weight-regular)]">{medal.name}</span>
-                    {!isPlatform && manualIds.has(medal.id) && !enabledIds.has(medal.id) && (
-                      <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">已停用</span>
-                    )}
                   </>
                 );
                 return (
@@ -149,7 +138,7 @@ export default function SchoolMedalSettingsView({ settings, onBack, onSaveCustom
       {!isPlatform && <MobileFormActionBar type="button" label="新增奖章" onClick={() => openEditor()} />}
       {editor && (
         <SchoolMedalEditorSheet key={editor.version} open={editor.open} medal={editor.medal}
-          initialAvailability={editor.initialAvailability} onSave={onSaveCustomMedal}
+          onSave={onSaveCustomMedal}
           onRequestDelete={requestDelete}
           onClose={() => setEditor({ ...editor, open: false })} />
       )}

@@ -153,7 +153,7 @@ const renderBottomSheetSurface = (
                     disabled={headerAction.disabled}
                     className="group flex h-[var(--tm-size-touch)] min-w-[var(--tm-size-touch)] items-center justify-center px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                   >
-                    <span className="flex h-7 items-center justify-center rounded-[8px] border border-[var(--tm-brand-primary)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary)] transition-[background-color,color,border-color] [transition-duration:var(--tm-duration-fast)] group-active:bg-[var(--tm-brand-primary-soft)] group-active:text-[var(--tm-brand-primary-pressed)] group-disabled:border-[var(--tm-border-control)] group-disabled:text-[var(--tm-text-disabled)]">
+                    <span className="flex h-7 items-center justify-center rounded-[8px] border border-[var(--tm-brand-primary)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] transition-[background-color,color,border-color] [transition-duration:var(--tm-duration-fast)] group-active:bg-[var(--tm-brand-primary-soft)] group-active:text-[var(--tm-brand-primary-pressed)] group-disabled:border-[var(--tm-border-control)] group-disabled:text-[var(--tm-text-disabled)]">
                       {headerAction.label}
                     </span>
                   </button>

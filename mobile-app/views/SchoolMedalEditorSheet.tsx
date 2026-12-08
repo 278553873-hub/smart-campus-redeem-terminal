@@ -9,12 +9,10 @@ import { mobileSheetActionClass } from '../components/ui/mobileSheetActionStyles
 import { PLATFORM_MEDALS, type MedalDefinition, type MedalIcon } from '../domain/medal';
 import { SCHOOL_MEDAL_NAME_MAX_LENGTH, type SchoolCustomMedalInput } from '../domain/schoolMedals';
 import { phoneText } from '../styles/teacherMobileTokens';
-import { SwitchControl } from './MeFeatureViews';
 
 interface SchoolMedalEditorSheetProps {
   open: boolean;
   medal?: MedalDefinition;
-  initialAvailability?: boolean;
   onClose: () => void;
   onSave: (input: SchoolCustomMedalInput) => Promise<void>;
   onRequestDelete?: () => void;
@@ -33,7 +31,7 @@ const systemImages = PLATFORM_MEDALS.map(medal => ({
   icon: resolveMedalIcon(medal.id, medal.icon),
 }));
 
-export default function SchoolMedalEditorSheet({ open, medal, initialAvailability, onClose, onSave, onRequestDelete }: SchoolMedalEditorSheetProps) {
+export default function SchoolMedalEditorSheet({ open, medal, onClose, onSave, onRequestDelete }: SchoolMedalEditorSheetProps) {
   const formId = useId();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const existingSystemImage = systemImages.find(image => (
@@ -43,7 +41,6 @@ export default function SchoolMedalEditorSheet({ open, medal, initialAvailabilit
   const [imageSource, setImageSource] = useState<ImageSource>(existingSystemImage ? 'system' : 'custom');
   const [customIcon, setCustomIcon] = useState<MedalIcon | undefined>(existingSystemImage ? undefined : medal?.icon);
   const [systemImageId, setSystemImageId] = useState(existingSystemImage?.id);
-  const [available, setAvailable] = useState(initialAvailability);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +70,6 @@ export default function SchoolMedalEditorSheet({ open, medal, initialAvailabilit
         id: medal?.id,
         name,
         icon,
-        available: available !== initialAvailability ? available : undefined,
       });
       onClose();
     } catch (failure) {
@@ -93,7 +89,7 @@ export default function SchoolMedalEditorSheet({ open, medal, initialAvailabilit
       footer={(
         <div className="space-y-[var(--tm-space-2)]">
           <button type="submit" form={formId} disabled={!canSave}
-            className={`${mobileSheetActionClass} ${focusClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-text-inverse)] enabled:active:bg-[var(--tm-brand-primary-pressed)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>
+            className={`${mobileSheetActionClass} ${focusClass} w-full bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] enabled:active:bg-[var(--tm-brand-primary-pressed)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]`}>
             {saving ? '保存中…' : '保存奖章'}
           </button>
           {medal && onRequestDelete && (
@@ -149,12 +145,6 @@ export default function SchoolMedalEditorSheet({ open, medal, initialAvailabilit
               </div>
             )}
           </div>
-          {available !== undefined && (
-            <div className="flex items-center justify-between">
-              <span className={labelClass}>允许发放</span>
-              <SwitchControl checked={available} label="允许发放" onChange={setAvailable} />
-            </div>
-          )}
           {error && <p role="alert" className="text-[length:var(--tm-font-size-compact)] text-[var(--tm-status-negative-strong)]">{error}</p>}
         </fieldset>
       </form>

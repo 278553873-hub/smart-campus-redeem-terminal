@@ -230,8 +230,11 @@ if (donut.includes('{selectedDonutItem && (')) {
   throw new Error('五育事件分布图不应在图表下方追加说明条，应在主环图表内显示黑色浮层');
 }
 
-for (const required of ['>表扬</span>', '>待改进</span>', '统计时间：${getActivePeriodLabel(activePeriod, confirmedDateRange)}']) {
+for (const required of ['<TeacherScoreRankingHeader', '统计时间：${getActivePeriodLabel(activePeriod, confirmedDateRange)}']) {
   if (!fullScoreSheet.includes(required)) throw new Error(`教师赋分排行榜弹窗缺少必要表头或统计时间：${required}`);
+}
+if (fullScoreSheet.includes('<ScoreSortTabs')) {
+  throw new Error('教师赋分排行榜弹窗已改为表头排序，不应保留重复的排序标签');
 }
 if (fullScoreSheet.includes('累计加分') || fullScoreSheet.includes('累计减分')) {
   throw new Error('教师赋分排行榜不应再显示“累计加分/累计减分”');
@@ -239,7 +242,8 @@ if (fullScoreSheet.includes('累计加分') || fullScoreSheet.includes('累计�
 
 for (const required of [
   'TeacherRankBadge',
-  "showAward={rankingTab === 'active'}",
+  'showAward={showUsageAward}',
+  'shouldShowScoreRankingAward',
   '<TeacherUsageRankingSheet',
   'sunlit',
   'themeVariables={leaderReportSheetStyle}',
@@ -249,9 +253,12 @@ for (const required of [
 if (teacherRows.includes('>{rank}</span>') || fullTeacherSheet.includes('>{rank}</span>')) {
   throw new Error('教师使用排行榜不应在统一徽章之外重复展示排名数字');
 }
-if (!teacherRankingSheet.includes("rankingType === 'active' && index < 3") || !teacherRankingSheet.includes('<MobileRankingBadge')) {
-  throw new Error('完整榜单应仅为积极使用的前三名展示统一数字徽章');
+if (!teacherRankingSheet.includes("const showAward = sort.direction === 'descending'") || !teacherRankingSheet.includes('showAward && index < 3') || !teacherRankingSheet.includes('<MobileRankingBadge')) {
+  throw new Error('完整榜单应仅为降序排名的前三名展示统一数字徽章');
 }
-if (!teacherRankingSheet.includes('统计时间：${periodLabel}') || !source.includes('periodLabel={getActivePeriodLabel(activePeriod, confirmedDateRange)}')) {
+if (!teacherRankingSheet.includes('<ReportSortableColumnButton') || teacherRankingSheet.includes('积极使用')) {
+  throw new Error('教师使用完整榜单应通过表头上下三角排序，不应残留「积极使用 / 使用较少」标签');
+}
+if (!teacherRankingSheet.includes('统计时间：${periodLabel}') || !source.includes('periodLabel={activePeriodLabel}')) {
   throw new Error('教师使用完整榜单应在弹窗内显示当前筛选时间，避免老师误解统计范围');
 }

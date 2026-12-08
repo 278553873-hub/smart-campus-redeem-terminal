@@ -38,7 +38,7 @@ const MobileSlidingSegmentedControl = <TValue extends string,>({
       aria-label={ariaLabel}
     >
       <div
-        className={`pointer-events-none absolute inset-x-0 top-1/2 h-[var(--tm-record-scope-visual-height)] -translate-y-1/2 ${trackRadius} bg-[var(--tm-bg-surface-glass)] [box-shadow:var(--tm-shadow-control)]`}
+        className={`pointer-events-none absolute inset-x-0 top-1/2 h-[var(--tm-record-scope-visual-height)] -translate-y-1/2 ${trackRadius} bg-[var(--tm-bg-surface-glass)] backdrop-blur-md [box-shadow:var(--tm-shadow-control)]`}
         aria-hidden="true"
       />
       <div

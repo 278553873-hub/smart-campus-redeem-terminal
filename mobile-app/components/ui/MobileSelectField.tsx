@@ -26,7 +26,7 @@ export default function MobileSelectField<T extends string>({ label, value, opti
                     onClick={() => { onChange(option.value); setOpen(false); }}
                     className="flex min-h-12 w-full items-center justify-between gap-3 px-2 text-left text-[14px] font-medium text-[var(--tm-text-primary)] [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]">
                     <span>{option.label}</span>
-                    {option.value === value && <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--tm-brand-primary)]" />}
+                    {option.value === value && <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--tm-brand-primary-strong)]" />}
                 </button>)}
             </div>
         </MobileBottomSheet>

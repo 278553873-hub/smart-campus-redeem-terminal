@@ -63,7 +63,7 @@ export function MobileDropdownOptionList({ options, value, onChange }: {
     {options.map(option => {
       const selected = value === option.value;
       return <button key={option.value} type="button" aria-pressed={selected} data-dropdown-selected={selected || undefined} onClick={() => onChange(option.value)}
-        className={`flex min-h-[var(--tm-size-touch)] w-full items-center justify-between gap-[var(--tm-space-3)] border-b border-[var(--tm-filter-divider)] py-[var(--tm-space-2)] text-left last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)] ${selected ? 'text-[var(--tm-brand-primary)]' : 'text-[var(--tm-text-primary)]'}`}>
+        className={`flex min-h-[var(--tm-size-touch)] w-full items-center justify-between gap-[var(--tm-space-3)] border-b border-[var(--tm-filter-divider)] py-[var(--tm-space-2)] text-left last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)] ${selected ? 'text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-primary)]'}`}>
         <span className="min-w-0 break-words">{option.label}</span>
         {selected && <Check aria-hidden="true" className={mobileFilterCheckClass} />}
       </button>;

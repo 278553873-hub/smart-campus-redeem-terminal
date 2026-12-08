@@ -982,7 +982,7 @@ th[aria-sort="descending"] .sort-arrow-down {
 /* 右下角轻量悬浮「导出」胶囊：克制磨砂白底 + 细浅暖金描边，无按压缩放 */
 /* 悬浮导出按钮已抽离至公共组件 MobileFloatingExportButton.css，此处仅保留兼容选择器注释 */
 
-/* 导出报表底部弹窗（纵向单列板块勾选 + Excel / PDF 直接导出） */
+/* 导出报表底部弹窗 */
 .class-report-v2-export-body {
   padding-bottom: 0;
 }
@@ -1019,10 +1019,6 @@ th[aria-sort="descending"] .sort-arrow-down {
   outline-offset: 1px;
 }
 
-.class-report-v2-export-option:disabled {
-  opacity: 0.6;
-}
-
 .class-report-v2-export-checkbox {
   display: inline-flex;
   height: 18px;
@@ -1051,6 +1047,10 @@ th[aria-sort="descending"] .sort-arrow-down {
   padding-top: 16px;
 }
 
+.class-report-v2-export-actions--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .class-report-v2-export-btn {
   display: inline-flex;
   min-height: var(--tm-gold-sheet-item-height);
@@ -1070,27 +1070,81 @@ th[aria-sort="descending"] .sort-arrow-down {
   outline-offset: 2px;
 }
 
-.class-report-v2-export-btn--excel {
+.class-report-v2-export-btn--secondary {
   background: var(--tm-gold-sheet-secondary-btn-bg);
   color: var(--tm-text-primary);
 }
 
-.class-report-v2-export-btn--excel:not(:disabled):active {
+.class-report-v2-export-btn--secondary:not(:disabled):active {
   background: var(--tm-gold-sheet-secondary-btn-pressed-bg);
 }
 
-.class-report-v2-export-btn--pdf {
+.class-report-v2-export-btn--primary {
   background: var(--tm-gold-pill-active-bg);
   color: var(--tm-gold-pill-active-text);
 }
 
-.class-report-v2-export-btn--pdf:not(:disabled):active {
+.class-report-v2-export-btn--primary:not(:disabled):active {
   background: var(--tm-gold-pill-pressed-bg);
 }
 
 .class-report-v2-export-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.class-report-v2-export-note,
+.class-report-v2-export-status {
+  color: var(--tm-text-secondary);
+  font-size: var(--tm-font-size-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.class-report-v2-export-note + .class-report-v2-export-note {
+  margin-top: var(--tm-space-2);
+}
+
+.class-report-v2-export-delivery [role="alert"] {
+  color: var(--tm-text-primary);
+}
+
+.class-report-v2-export-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tm-space-2);
+  margin-bottom: var(--tm-space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.class-report-v2-export-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tm-bg-surface-muted);
+}
+
+.class-report-v2-export-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tm-gold-pill-active-bg);
+}
+
+.class-report-v2-export-progress > .is-indeterminate {
+  width: 35%;
+  animation: class-report-export-progress 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes class-report-export-progress {
+  to { transform: translateX(185%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .class-report-v2-export-progress > .is-indeterminate {
+    animation: none;
+  }
 }
 
 /* 评价明细弹窗：固定顶部年级/班级轻筛选 + 分层展开卡片（单层完成原因与现场照片预览） */

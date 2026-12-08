@@ -20,13 +20,6 @@ export type CanvasExportImageMap = Readonly<
   Record<string, CanvasExportImageAsset>
 >;
 
-export interface PdfExportProgress {
-  phase: "layout" | "render" | "pack";
-  currentPage: number;
-  totalPages: number;
-  percent: number;
-}
-
 // A4 竖版逻辑坐标系（96 DPI：210mm × 297mm = 794 × 1123px）
 const PAGE_W = 794;
 const PAGE_H = 1123;
@@ -1435,81 +1428,56 @@ function paintPageCommands(
 export async function renderClassReportPdfPagesCanvas(
   payload: ClassReportExportPayload,
   imageAssets: CanvasExportImageMap,
-  onProgress?: (progress: PdfExportProgress) => void,
+  signal: AbortSignal,
+  onProgress: (completedPages: number, totalPages: number) => void,
 ): Promise<PdfJpegPage[]> {
   // 创建 1 个测量/复用画布
   const canvas = document.createElement("canvas");
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
-  const measureCtx = canvas.getContext("2d");
-  if (!measureCtx) {
-    throw new Error("浏览器不支持 Canvas 绘图，无法生成 PDF");
-  }
+  try {
+    canvas.width = PAGE_W;
+    canvas.height = PAGE_H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("浏览器不支持 Canvas 绘图，无法生成 PDF");
 
-  await document.fonts?.ready;
+    await document.fonts?.ready;
+    signal.throwIfAborted();
 
-  onProgress?.({ phase: "layout", currentPage: 0, totalPages: 0, percent: 5 });
-  await yieldToMainThread();
+    const pages = paginateReport(ctx, payload, imageAssets);
+    const totalPages = pages.length;
 
-  const pages = paginateReport(measureCtx, payload, imageAssets);
-  const totalPages = pages.length;
+    // 根据总页数自适应输出分辨率与 JPEG 质量
+    const renderScale = totalPages <= 25 ? 2 : totalPages <= 60 ? 1.6 : 1.35;
+    const jpegQuality = totalPages <= 25 ? 0.9 : totalPages <= 60 ? 0.85 : 0.8;
+    canvas.width = Math.round(PAGE_W * renderScale);
+    canvas.height = Math.round(PAGE_H * renderScale);
 
-  // 根据总页数自适应输出分辨率与 JPEG 质量：短报告 2x 印刷级清晰度，超长学期全校报告兼顾清晰与轻快
-  const renderScale = totalPages <= 25 ? 2 : totalPages <= 60 ? 1.6 : 1.35;
-  const jpegQuality = totalPages <= 25 ? 0.9 : totalPages <= 60 ? 0.85 : 0.8;
+    const pdfPages: PdfJpegPage[] = [];
+    let lastYieldAt = performance.now();
+    onProgress(0, totalPages);
+    await yieldToMainThread();
+    signal.throwIfAborted();
 
-  canvas.width = Math.round(PAGE_W * renderScale);
-  canvas.height = Math.round(PAGE_H * renderScale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("浏览器不支持 Canvas 绘图，无法生成 PDF");
-  }
+    for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
+      ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+      paintPageCommands(ctx, pages[pageIndex], pageIndex, totalPages);
 
-  const pdfPages: PdfJpegPage[] = [];
-  let lastYieldAt = performance.now();
-
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
-    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-    paintPageCommands(ctx, pages[pageIndex], pageIndex, totalPages);
-
-    const dataUrl = canvas.toDataURL("image/jpeg", jpegQuality);
-    pdfPages.push({
-      jpegBytes: jpegDataUrlToBytes(dataUrl),
-      widthPx: canvas.width,
-      heightPx: canvas.height,
-    });
-
-    const now = performance.now();
-    if (
-      pageIndex === totalPages - 1 ||
-      pageIndex % 3 === 2 ||
-      now - lastYieldAt > 24
-    ) {
-      const percent = Math.min(
-        96,
-        Math.round(10 + ((pageIndex + 1) / totalPages) * 86),
-      );
-      onProgress?.({
-        phase: "render",
-        currentPage: pageIndex + 1,
-        totalPages,
-        percent,
+      const dataUrl = canvas.toDataURL("image/jpeg", jpegQuality);
+      pdfPages.push({
+        jpegBytes: jpegDataUrlToBytes(dataUrl),
+        widthPx: canvas.width,
+        heightPx: canvas.height,
       });
-      await yieldToMainThread();
-      lastYieldAt = performance.now();
+
+      if (pageIndex === totalPages - 1 || pageIndex % 3 === 2 || performance.now() - lastYieldAt > 24) {
+        onProgress(pageIndex + 1, totalPages);
+        await yieldToMainThread();
+        signal.throwIfAborted();
+        lastYieldAt = performance.now();
+      }
     }
+    return pdfPages;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  onProgress?.({
-    phase: "pack",
-    currentPage: totalPages,
-    totalPages,
-    percent: 99,
-  });
-
-  // 释放离屏画布显存
-  canvas.width = 0;
-  canvas.height = 0;
-
-  return pdfPages;
 }

@@ -1,4 +1,24 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
+import {
+  teacherMobileSunlitAccentPalettes,
+  teacherMobileSunlitGoldPalette,
+} from '../styles/teacherMobileTokens';
+
+const SUBJECT_RADAR_PALETTE = {
+  excellent: teacherMobileSunlitGoldPalette.positive.text,
+  good: teacherMobileSunlitAccentPalettes.sky[700],
+  warning: teacherMobileSunlitGoldPalette.gold[700],
+  weak: teacherMobileSunlitGoldPalette.negative.text,
+  ringExcellent: '#D8F5DF',
+  ringGood: teacherMobileSunlitAccentPalettes.sky[100],
+  ringWarning: teacherMobileSunlitGoldPalette.gold[100],
+  ringWeak: teacherMobileSunlitGoldPalette.negative.softStrong,
+  refStroke: teacherMobileSunlitGoldPalette.neutral[300],
+  axisStroke: teacherMobileSunlitGoldPalette.neutral[100],
+  polygonFill: teacherMobileSunlitGoldPalette.gold[400],
+  polygonStroke: teacherMobileSunlitGoldPalette.gold[600],
+  defaultLabel: teacherMobileSunlitGoldPalette.neutral[700],
+} as const;
 
 interface DimensionData {
   label: string;      // 维度名称, 如 "认字写字"
@@ -12,6 +32,7 @@ interface SubjectRadarChartProps {
 }
 
 const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale = 'score' }) => {
+  const gradientId = useId();
   // 配置
   const size = 280;
   const center = size / 2;
@@ -28,20 +49,20 @@ const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale
         : Math.floor((rate / 100) * 5);
       const clampedScore = Math.max(1, Math.min(5, normalizedScore)); // 确保在1-5范围内
 
-      let color = '#10B981'; // 默认绿色
+      let color: string = SUBJECT_RADAR_PALETTE.excellent;
       let status = 'excellent'; // excellent, good, warning, weak
 
       if (scale === 'stars' ? clampedScore === 5 : rate >= 95) {
-        color = '#10B981'; // 绿色: 达到满分
+        color = SUBJECT_RADAR_PALETTE.excellent;
         status = 'excellent';
       } else if (scale === 'stars' ? clampedScore === 4 : rate >= 85) {
-        color = '#3B82F6'; // 蓝色: 表现良好
+        color = SUBJECT_RADAR_PALETTE.good;
         status = 'good';
       } else if (scale === 'stars' ? clampedScore === 3 : rate >= 70) {
-        color = '#F59E0B'; // 黄色: 有提升空间
+        color = SUBJECT_RADAR_PALETTE.warning;
         status = 'warning';
       } else {
-        color = '#EF4444'; // 红色: 需要加强
+        color = SUBJECT_RADAR_PALETTE.weak;
         status = 'weak';
       }
 
@@ -104,9 +125,9 @@ const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale
             cy={center}
             r={(radius * level) / 5}
             fill="none"
-            stroke={level === 5 ? '#D1FAE5' : level === 4 ? '#DBEAFE' : level === 3 ? '#FEF3C7' : '#FEE2E2'}
+            stroke={level === 5 ? SUBJECT_RADAR_PALETTE.ringExcellent : level === 4 ? SUBJECT_RADAR_PALETTE.ringGood : level === 3 ? SUBJECT_RADAR_PALETTE.ringWarning : SUBJECT_RADAR_PALETTE.ringWeak}
             strokeWidth={level === 5 ? '20' : level === 4 ? '15' : level === 3 ? '15' : '10'}
-            opacity="0.3"
+            opacity="0.32"
           />
         ))}
 
@@ -118,10 +139,10 @@ const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale
             cy={center}
             r={(radius * level) / 5}
             fill="none"
-            stroke="#94A3B8"
+            stroke={SUBJECT_RADAR_PALETTE.refStroke}
             strokeWidth="1"
             strokeDasharray="4 4"
-            opacity="0.4"
+            opacity="0.55"
           />
         ))}
 
@@ -135,24 +156,24 @@ const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale
               y1={center}
               x2={end.x}
               y2={end.y}
-              stroke="#E2E8F0"
+              stroke={SUBJECT_RADAR_PALETTE.axisStroke}
               strokeWidth="1"
             />
           );
         })}
 
-        {/* 3. 数据多边形 (带渐变填充) */}
+        {/* 3. 数据多边形 (晨光暖金渐变填充) */}
         <defs>
-          <radialGradient id="radarGradient" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.1" />
+          <radialGradient id={gradientId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={SUBJECT_RADAR_PALETTE.polygonFill} stopOpacity="0.42" />
+            <stop offset="100%" stopColor={SUBJECT_RADAR_PALETTE.polygonFill} stopOpacity="0.14" />
           </radialGradient>
         </defs>
 
         <polygon
           points={dataPoints}
-          fill="url(#radarGradient)"
-          stroke="#3B82F6"
+          fill={`url(#${gradientId})`}
+          stroke={SUBJECT_RADAR_PALETTE.polygonStroke}
           strokeWidth="2"
           strokeLinejoin="round"
           className="animate-in fade-in zoom-in duration-500"
@@ -216,20 +237,20 @@ const SubjectRadarChart: React.FC<SubjectRadarChartProps> = ({ dimensions, scale
           const pos = getLabelPosition(i, processedData.length);
 
           // 根据状态选择标签颜色
-          let labelColor = '#475569'; // 默认灰色
+          let labelColor: string = SUBJECT_RADAR_PALETTE.defaultLabel;
           let icon = '●'; // 默认圆点
 
           if (item.status === 'excellent') {
-            labelColor = '#059669'; // 绿色
+            labelColor = SUBJECT_RADAR_PALETTE.excellent;
             icon = '●'; // 实心圆
           } else if (item.status === 'good') {
-            labelColor = '#2563EB'; // 蓝色
+            labelColor = SUBJECT_RADAR_PALETTE.good;
             icon = '●';
           } else if (item.status === 'warning') {
-            labelColor = '#D97706'; // 橙色
+            labelColor = SUBJECT_RADAR_PALETTE.warning;
             icon = '▲'; // 三角形
           } else if (item.status === 'weak') {
-            labelColor = '#DC2626'; // 红色
+            labelColor = SUBJECT_RADAR_PALETTE.weak;
             icon = '▼'; // 倒三角
           }
 

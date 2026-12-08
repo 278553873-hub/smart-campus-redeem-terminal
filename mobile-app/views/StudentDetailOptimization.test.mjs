@@ -130,7 +130,7 @@ if (tokenSource.includes("'--tm-student-detail-header-height'")) {
   throw new Error('固定高度线性渐变移除后，应清理失效的学生详情背景高度 Token。');
 }
 requireText(dashboardSource, "data-color-theme={usesSunlitTheme ? 'yellow' : undefined}", '学生详情首页与已升级的成长报告子页面应启用最新晨光晴金主题。');
-requireText(dashboardSource, 'studentDetailSubpageVariables', '成长报告子页面应消费学生详情子页面通用晨光晴金令牌底座。');
+requireText(dashboardSource, 'studentDetailPageVariables', '学生详情首页应消费单源晨光晴金页面专属变量。');
 requireText(read('../components/student-detail/StudentDetailYellowTheme.css'), ".student-detail-page[data-color-theme='yellow']", '暖色主题样式应限定在启用晨光晴金主题的学生详情根元素。');
 requireText(appSource, "hasPlainBackground ? 'z-[2]' : 'z-auto'", '学生详情内容层必须高于纯白标题背景，避免返回、档案和学籍入口被遮挡。');
 requireText(appSource, "'student_collection_detail'", 'App 路由应包含学生采集记录详情页。');
@@ -247,7 +247,7 @@ for (const legacyColor of ['blue-', 'purple-', 'violet-', 'indigo-', 'cyan-', 'p
   }
 }
 for (const required of [
-  'studentDetailSubpageVariables',
+  'studentDetailPageVariables',
   '--tm-brand-primary-soft',
   '办理离校',
 ]) {
@@ -298,7 +298,7 @@ if (dashboardSource.includes('切换下方奖章、报告、成长曲线与动�
 }
 requireText(dashboardSource, 'medalTerms', '切换学生详情学期时应同步更新该学期的奖章数量。');
 assert.match(dashboardSource, /<StudentDetailTimeline\b[^>]*records=\{evaluationRecords\}\s+term=\{selectedTermOption\}/, '动态应使用所选学期的评价记录。');
-const yellowThemeSource = read('../styles/teacherMobileYellowTheme.ts');
+const yellowThemeSource = read('../styles/teacherMobileTokens.ts');
 requireText(yellowThemeSource, "'--tm-student-detail-pill-active-bg': sunlitGold[400]", '学生详情选中胶囊底色应使用纯净实色 gold-400，避免小尺寸渐变导致边缘发虚。');
 requireText(yellowThemeSource, "'--tm-student-detail-pill-active-shadow': 'none'", '学生详情选中胶囊不应添加彩色外晕或内白高光，保持边缘清晰锐利。');
 requireText(growthChartSource, '五育成长曲线', '学生详情应展示五育成长曲线。');
@@ -343,9 +343,8 @@ requireText(read('../styles/teacherMobileTokens.ts'), "'--tm-date-row-height': '
 requireText(read('../styles/teacherMobileTokens.ts'), "'--tm-sheet-action-height': '44px'", '全站弹窗底部操作按钮高度应统一收敛至 Apple 44px 触控标尺。');
 requireText(read('../components/ui/MobileConfirmSheet.tsx'), 'h-[var(--tm-sheet-action-height)]', '确认弹窗按钮应复用全站统一的 44px 底部按钮高度，不再孤立写死 52px。');
 requireText(yellowThemeSource, "'--tm-wheel-indicator-bg': sunlitNeutral[75]", '晨光体系主题应提供晴空冷灰滚轮高亮条令牌。');
-const yellowSheetBlock = yellowThemeSource.match(/export const teacherMobileYellowSheetVariables = \{([\s\S]*?)\} as const;/)?.[1] ?? '';
-requireText(yellowSheetBlock, '...sunlitGoldDomainDefaults', '晨光暖金弹窗令牌应继承 --tm-domain-accent，防止页签底线回退经典红。');
-requireText(yellowSheetBlock, "'--tm-brand-primary-foreground': sunlitGold[900]", '晨光暖金弹窗确认主按钮应采用深焦糖前景色配亮晴金实底。');
+requireText(yellowThemeSource, "'--tm-domain-accent': sunlitGold[400]", '全局单源令牌应内置晨光暖金 --tm-domain-accent，防止页签底线回退经典红。');
+requireText(yellowThemeSource, "'--tm-brand-primary-foreground': teacherBrandSemantic.primaryForeground", '全局单源令牌确认主按钮应采用深焦糖前景色配亮晴金实底。');
 requireText(timelineSource, 'stickyFloorHeight', '在吸顶状态下筛选动态后，应维持当前吸顶视图高度并停留在结果顶部，不应弹回完整首页。');
 requireText(timelineSource, '<span>筛选</span>', '筛选按钮文案应保持精简的“筛选”，不再重复拼接与下方标签重叠的数字。');
 if (timelineSource.includes('筛选 · ${deepFilterCount}') || timelineSource.includes('student-detail-timeline-chip-clear')) {
@@ -671,7 +670,7 @@ if (dashboardSource.includes('onViewAll')) {
 }
 requireText(dashboardSource, "section === 'report' && (", '成长报告应在独立目录呈现。');
 requireText(dashboardSource, '<StudentGrowthReportSection', '成长报告目录应拆分为高内聚独立组件。');
-requireText(appSource, 'onViewGrowthReport={() => handleViewTermReport()}', '点击月度成长报告应支持直接跳转查看报告。');
+requireText(appSource, 'onViewGrowthReport={report => handleViewTermReport(report)}', '点击月度成长报告应携带对应报告元信息直接跳转查看报告。');
 requireText(evaluationRecordsSource, '>评价记录</h3>', '评价记录应保留完整板块。');
 requireText(dashboardSource, 'title="评价详情"', '单条评价记录详情必须使用公共底部抽屉。');
 requireText(dashboardSource, 'open={Boolean(activeEvaluationRecord)}', '评价详情抽屉应由当前选中的记录控制。');

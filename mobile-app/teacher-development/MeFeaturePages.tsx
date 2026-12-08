@@ -36,7 +36,7 @@ export function PersonalSettingsPage({ teacher, settings, onSave }: { teacher: T
     <div className={formBody}>
       <MobileCard>
         <button type="button" onClick={() => inputRef.current?.click()} className="flex min-h-20 w-full items-center justify-between gap-4 text-left" aria-label="更换头像">
-          <span className={bodyClass}>头像</span><span className="relative"><img src={avatar || ASSETS.AVATAR.TEACHER_DEFAULT} alt="当前头像" className="h-16 w-16 rounded-full object-cover" /><span className="absolute -bottom-1 -right-1 rounded-full bg-white p-1 text-[var(--tm-brand-primary)]" aria-hidden="true"><Camera size={16} /></span></span>
+          <span className={bodyClass}>头像</span><span className="relative"><img src={avatar || ASSETS.AVATAR.TEACHER_DEFAULT} alt="当前头像" className="h-16 w-16 rounded-full object-cover" /><span className="absolute -bottom-1 -right-1 rounded-full bg-white p-1 text-[var(--tm-brand-primary-strong)]" aria-hidden="true"><Camera size={16} /></span></span>
         </button>
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" tabIndex={-1} onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
       </MobileCard>
@@ -132,7 +132,7 @@ export function DevelopmentFeedbackPage({ onSave }: { onSave: (text: string, ima
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   return <>
-    {submitted ? <div className={`${formBody} flex flex-col items-center justify-center text-center`}><CheckCircle2 className="mb-3 h-10 w-10 text-[var(--tm-brand-primary)]" aria-hidden="true" /><h2 className="text-[17px] font-semibold">反馈已保存</h2><p className={`mt-2 ${metaClass}`}>演示环境仅在本机保存。</p></div> : <>
+    {submitted ? <div className={`${formBody} flex flex-col items-center justify-center text-center`}><CheckCircle2 className="mb-3 h-10 w-10 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" /><h2 className="text-[17px] font-semibold">反馈已保存</h2><p className={`mt-2 ${metaClass}`}>演示环境仅在本机保存。</p></div> : <>
       <SuggestionFeedbackView
         text={text}
         images={images}

@@ -3,7 +3,6 @@ import { Check } from 'lucide-react';
 import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
-import { teacherMobileYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
 import {
     buildCatalogIndicatorTree,
@@ -252,7 +251,6 @@ export default function StudentDetailTimelineFilterSheet({
             open={open}
             title="筛选动态"
             sheetClassName="tm-gold-sheet"
-            themeVariables={teacherMobileYellowSheetVariables as React.CSSProperties}
             showHandle={false}
             contentInset="none"
             flushContentBottom

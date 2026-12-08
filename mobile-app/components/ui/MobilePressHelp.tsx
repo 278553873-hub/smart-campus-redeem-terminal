@@ -8,6 +8,7 @@ export interface MobilePressHelpProps {
     description: string;
     title?: string;
     variant?: 'labeled' | 'icon';
+    size?: 'default' | 'compact';
     ariaLabel?: string;
     themeVariables?: React.CSSProperties;
 }
@@ -18,6 +19,7 @@ export default function MobilePressHelp({
     description,
     title,
     variant = 'labeled',
+    size = 'default',
     ariaLabel,
     themeVariables,
 }: MobilePressHelpProps) {
@@ -108,11 +110,11 @@ export default function MobilePressHelp({
                     setOpen(current => !current);
                 }}
                 onContextMenu={event => event.preventDefault()}
-                className={`tm-help-tooltip-trigger ${variant === 'icon' ? 'tm-help-tooltip-trigger--icon' : 'tm-help-tooltip-trigger--labeled'} ${open ? 'is-open' : ''}`}
+                className={`tm-help-tooltip-trigger ${variant === 'icon' ? (size === 'compact' ? 'tm-help-tooltip-trigger--icon tm-help-tooltip-trigger--icon-compact' : 'tm-help-tooltip-trigger--icon') : 'tm-help-tooltip-trigger--labeled'} ${open ? 'is-open' : ''}`}
             >
                 {variant === 'icon' ? (
                     <span>
-                        <CircleHelp aria-hidden="true" className="h-[15px] w-[15px] shrink-0" strokeWidth={2} />
+                        <CircleHelp aria-hidden="true" className={size === 'compact' ? 'h-3 w-3 shrink-0' : 'h-[15px] w-[15px] shrink-0'} strokeWidth={2} />
                     </span>
                 ) : (
                     <>

@@ -5,10 +5,10 @@ import { BackIcon, ChevronRightIcon } from '../components/Icons';
 import {
     RecordCommentEditSheet,
     RecordEventActionSheet,
+    RecordEventDescriptionEditSheet,
     RecordEventPhotosSheet,
     RecordParentActionSheet,
     RecordRawContentEditSheet,
-    RecordReportSheet,
     RecordScoreEditSheet,
     RecordTargetEditSheet,
 } from '../components/record/RecordActionSheets';
@@ -22,6 +22,7 @@ import MobileToast from '../components/ui/MobileToast';
 import { MOCK_STUDENTS_CLASS_1 } from '../constants';
 import {
     buildDemoRecordEvents,
+    buildDemoSingleEventAnalysis,
     extractSubmissionDate,
     formatTargetFullLabel,
     getEventTotalScore,
@@ -41,10 +42,7 @@ import {
     type TeacherRecordSubmission,
 } from '../domain/teacherRecordLogModel';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
-import {
-    recordHomeYellowSheetVariables,
-    recordHomeYellowVariables,
-} from '../styles/teacherMobileYellowTheme';
+import { recordHomePageVariables } from '../styles/teacherMobileTokens';
 import type { ClassInfo } from '../types';
 
 export { INITIAL_TEACHER_RECORD_LOGS as INITIAL_LOGS };
@@ -89,7 +87,7 @@ interface ClassRecordLogViewProps {
     groupTargets?: readonly RecordTarget[];
 }
 
-const sunlitSheetTheme = recordHomeYellowSheetVariables as React.CSSProperties;
+const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 const emptyTargets: readonly RecordTarget[] = [];
 
 type DirectEventFieldEditor =
@@ -137,12 +135,12 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     // 父级操作抽屉状态
     const [parentActionLogId, setParentActionLogId] = useState<string | null>(null);
     const [rawEditLogId, setRawEditLogId] = useState<string | null>(null);
-    const [reportLogId, setReportLogId] = useState<string | null>(null);
     const [deleteSubmissionTarget, setDeleteSubmissionTarget] = useState<TeacherRecordLog | null>(null);
 
-    // 逐字段独立修改弹层状态（点哪改哪）
+    // 逐字段独立修改与子事件操作弹层状态（点哪改哪）
     const [directEditor, setDirectEditor] = useState<DirectEventFieldEditor | null>(null);
     const [eventActionState, setEventActionState] = useState<{ logId: string; eventId: string } | null>(null);
+    const [eventDescEditState, setEventDescEditState] = useState<{ logId: string; eventId: string } | null>(null);
     const [deleteEventTarget, setDeleteEventTarget] = useState<{
         logId: string;
         event: TeacherRecordEvent;
@@ -183,10 +181,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const isAnyOverlayOpen = Boolean(
         parentActionLogId
         || rawEditLogId
-        || reportLogId
         || deleteSubmissionTarget
         || directEditor
         || eventActionState
+        || eventDescEditState
         || deleteEventTarget,
     );
 
@@ -386,33 +384,78 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             errorMessage: undefined,
         } : item));
 
-        showToast(overrideText ? '已更新原文，正在重新分析' : '正在重新分析本次评价');
+        showToast(overrideText ? '已修改文案，正在重新分析' : '正在重新分析本次录入');
         const events = getRecordEvents(log);
         const groups = events.flatMap(event => event.targets.filter(target => target.group));
         notifyPetForLog(log, events, true);
         scheduleDemoAnalysis(log.id, nextText, log.scope, dateStr, recordedAtIso, groups.length ? groups : undefined);
     };
 
-    const handleCopyContent = (log: TeacherRecordLog) => {
-        const textToCopy = formatClassReferences(log.content);
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(textToCopy).catch(() => undefined);
-        }
-        showToast('已复制评价内容');
+    const handleReanalyzeSingleEvent = (
+        log: TeacherRecordLog,
+        targetEvent: TeacherRecordEvent,
+        overrideDescription?: string,
+    ) => {
+        const timerKey = `${log.id}::${targetEvent.id}`;
+        const existingTimer = pendingTimersRef.current.get(timerKey);
+        if (existingTimer) clearTimeout(existingTimer);
+
+        const nextDescription = (overrideDescription ?? targetEvent.eventDescription ?? log.content).trim();
+        setLogs(prev => prev.map(item => {
+            if (item.id !== log.id) return item;
+            const nextEvents = getRecordEvents(item).map(evt => evt.id === targetEvent.id ? {
+                ...evt,
+                eventDescription: nextDescription,
+                reanalyzing: true,
+            } : evt);
+            return syncLogWithEvents(item, nextEvents);
+        }));
+
+        showToast(overrideDescription ? '已更新事件描述，正在重分析本事件' : '正在重新分析本事件');
+
+        const timer = setTimeout(() => {
+            pendingTimersRef.current.delete(timerKey);
+            setLogs(prev => prev.map(item => {
+                if (item.id !== log.id) return item;
+                const currentEvents = getRecordEvents(item);
+                const latestTarget = currentEvents.find(evt => evt.id === targetEvent.id);
+                if (!latestTarget) return item;
+                const refreshed = buildDemoSingleEventAnalysis({
+                    event: latestTarget,
+                    descriptionText: nextDescription,
+                    scope: item.scope,
+                    classes,
+                    studentPool: studentCandidates,
+                    groupMemberPool: studentTargets,
+                    availableGroups: groupTargets,
+                });
+                const nextEvents = currentEvents.map(evt => evt.id === targetEvent.id ? {
+                    ...refreshed,
+                    editedByTeacher: Boolean(overrideDescription) || evt.editedByTeacher,
+                } : evt);
+                notifyPetForLog(item, currentEvents, true);
+                notifyPetForLog(item, nextEvents);
+                return syncLogWithEvents(item, nextEvents);
+            }));
+            showToast('本事件已重新分析完成');
+        }, 900);
+
+        pendingTimersRef.current.set(timerKey, timer);
     };
 
     const handleConfirmDeleteSubmission = () => {
         if (!deleteSubmissionTarget) return;
         const target = deleteSubmissionTarget;
-        const pending = pendingTimersRef.current.get(target.id);
-        if (pending) {
-            clearTimeout(pending);
-            pendingTimersRef.current.delete(target.id);
-        }
+        pendingTimersRef.current.forEach((timer, key) => {
+            if (key === target.id || key.startsWith(`${target.id}::`)) {
+                clearTimeout(timer);
+                pendingTimersRef.current.delete(key);
+            }
+        });
         notifyPetForLog(target, getRecordEvents(target), true);
         setLogs(prev => prev.filter(item => item.id !== target.id));
         setDeleteSubmissionTarget(null);
-        showToast('已删除本次评价');
+        showToast('已删除本次录入');
     };
 
     const handleCancelProcessing = (log: TeacherRecordLog) => {
@@ -548,7 +591,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
 
     const parentActionLog = parentActionLogId ? logs.find(item => item.id === parentActionLogId) ?? null : null;
     const rawEditLog = rawEditLogId ? logs.find(item => item.id === rawEditLogId) ?? null : null;
-    const reportLog = reportLogId ? logs.find(item => item.id === reportLogId) ?? null : null;
 
     const activeEditorLog = directEditor ? logs.find(item => item.id === directEditor.logId) ?? null : null;
     const activeEditorEvent = activeEditorLog && directEditor
@@ -566,6 +608,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const eventActionTarget = eventActionState
         ? eventActionEvents.find(item => item.id === eventActionState.eventId) ?? null
         : null;
+    const eventDescEditLog = eventDescEditState ? logs.find(item => item.id === eventDescEditState.logId) ?? null : null;
+    const eventDescEditTarget = eventDescEditLog && eventDescEditState
+        ? getRecordEvents(eventDescEditLog).find(item => item.id === eventDescEditState.eventId) ?? null
+        : null;
 
     const renderIndicatorToolRow = (inlineInScroll: boolean) => (
         <div
@@ -573,7 +619,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             aria-label="记录工具"
             className={`relative flex items-center ${
                 inlineInScroll
-                    ? 'mb-1.5 h-9'
+                    ? 'mb-1.5 h-9 shrink-0'
                     : 'h-[var(--mini-program-title-bar-height,44px)] [padding-right:var(--mini-program-capsule-right-inset,0px)]'
             }`}
         >
@@ -604,7 +650,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     return (
         <div
             data-color-theme="yellow"
-            style={recordHomeYellowVariables as React.CSSProperties}
+            style={recordHomePageVariables as React.CSSProperties}
             className="relative flex h-full flex-col overflow-hidden bg-transparent"
         >
             {/* 顶部固定吸顶区：双对象时仅吸顶「记录学生 / 德育管理」，指标与声明随列表滚动收起 */}
@@ -655,7 +701,10 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             </div>
 
             {/* 列表滚动内容区：双对象时指标行置于滚动区顶部，向上滑动时自然收起 */}
-            <div data-record-scroll className="relative z-10 min-h-0 flex-1 overflow-y-auto px-5 pb-44 pt-0 no-scrollbar">
+            <div
+                data-record-scroll
+                className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-5 pt-0 no-scrollbar ${showFirstRecordGuide && showFirstRecordGuideArrow ? 'flex flex-col pb-40' : 'pb-44'}`}
+            >
                 {showRecordScopeSwitch && renderIndicatorToolRow(true)}
 
                 {!showFirstRecordGuide && visibleLogs.length > 0 ? (
@@ -706,7 +755,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                         ))}
                     </div>
                 ) : showFirstRecordGuide ? (
-                    <div className="relative flex min-h-full flex-col items-center pt-[var(--tm-space-4)] text-center">
+                    <div className="flex flex-1 flex-col items-center pt-[var(--tm-space-4)] text-center">
                         {activeTab === 'student' ? (
                             <section className="w-full text-left" aria-labelledby="student-record-guide-title">
                                 <p id="student-record-guide-title" className="px-[var(--tm-space-1)] text-center text-[length:var(--tm-font-size-card-title)] font-semibold leading-6 text-[var(--tm-text-primary)]">
@@ -749,7 +798,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                                 src={voiceOnboardingArrow}
                                 alt=""
                                 aria-hidden="true"
-                                className="teacher-record-onboarding-arrow absolute bottom-[-14px] left-1/2 h-[72px] w-[64px]"
+                                className="teacher-record-onboarding-arrow pointer-events-none relative left-1/2 mt-auto h-[72px] w-[64px] shrink-0 self-start"
                             />
                         )}
                     </div>
@@ -762,19 +811,17 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 )}
             </div>
 
-            {/* 1. 父级「评价操作」抽屉 */}
+            {/* 1. 父级「原始录入操作」抽屉（仅 3 项：修改文案并重新分析 / 直接重新分析 / 删除本次录入） */}
             <RecordParentActionSheet
                 log={parentActionLog}
                 eventCount={parentActionLog ? getRecordEvents(parentActionLog).length : 0}
                 onClose={() => setParentActionLogId(null)}
                 onEditRawAndReanalyze={target => setRawEditLogId(target.id)}
                 onReanalyze={target => handleReanalyzeLog(target)}
-                onCopyContent={handleCopyContent}
-                onReport={target => setReportLogId(target.id)}
                 onDeleteSubmission={target => setDeleteSubmissionTarget(target)}
             />
 
-            {/* 2. 「编辑内容并重新分析」抽屉 */}
+            {/* 2. 父级「修改文案并重新分析」抽屉 */}
             <RecordRawContentEditSheet
                 log={rawEditLog}
                 onClose={() => setRawEditLogId(null)}
@@ -784,14 +831,16 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 }}
             />
 
-            {/* 3. 「举报异常内容」抽屉 */}
-            <RecordReportSheet
-                log={reportLog}
-                onClose={() => setReportLogId(null)}
-                onSubmit={target => {
-                    setLogs(prev => prev.map(item => item.id === target.id ? { ...item, reported: true } : item));
-                    setReportLogId(null);
-                    showToast('已提交反馈，感谢你的帮助');
+            {/* 3. 子事件「修改事件描述并重分析」抽屉 */}
+            <RecordEventDescriptionEditSheet
+                open={Boolean(eventDescEditState && eventDescEditTarget && eventDescEditLog)}
+                event={eventDescEditTarget}
+                fallbackContent={eventDescEditLog?.content}
+                onClose={() => setEventDescEditState(null)}
+                onConfirm={nextDescription => {
+                    if (!eventDescEditLog || !eventDescEditTarget) return;
+                    setEventDescEditState(null);
+                    handleReanalyzeSingleEvent(eventDescEditLog, eventDescEditTarget, nextDescription);
                 }}
             />
 
@@ -845,12 +894,23 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 onSave={handleSavePhotos}
             />
 
-            {/* 8.5 单条拆分事件「事件操作 ⋮」轻量抽屉 */}
+            {/* 8.5 单条拆分事件「子事件操作 ⋮」抽屉 */}
             <RecordEventActionSheet
                 open={Boolean(eventActionState && eventActionTarget && eventActionLog)}
                 event={eventActionTarget}
                 isOnlyEvent={eventActionEvents.length <= 1}
                 onClose={() => setEventActionState(null)}
+                onEditDescriptionAndReanalyze={() => {
+                    if (!eventActionLog || !eventActionTarget) return;
+                    setEventDescEditState({
+                        logId: eventActionLog.id,
+                        eventId: eventActionTarget.id,
+                    });
+                }}
+                onReanalyzeEvent={() => {
+                    if (!eventActionLog || !eventActionTarget) return;
+                    handleReanalyzeSingleEvent(eventActionLog, eventActionTarget);
+                }}
                 onEditPhotos={() => {
                     if (!eventActionLog || !eventActionTarget) return;
                     setDirectEditor({
@@ -869,7 +929,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 }}
             />
 
-            {/* 9. 删除整次评价二次确认 */}
+            {/* 9. 删除整次录入二次确认 */}
             <MobileConfirmSheet
                 open={Boolean(deleteSubmissionTarget)}
                 shape="subtle"
@@ -877,17 +937,17 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 showHandle={false}
                 sheetClassName="tm-gold-sheet"
                 themeVariables={sunlitSheetTheme}
-                title="删除本次评价"
+                title="删除本次录入"
                 header={(
                     <MobileSunlitSheetHeader
-                        title="删除本次评价"
+                        title="删除本次录入"
                         onClose={() => setDeleteSubmissionTarget(null)}
                     />
                 )}
                 description={
                     deleteSubmissionTarget && getRecordEvents(deleteSubmissionTarget).length > 1
-                        ? `删除后将同步移除本次提交及拆分的 ${getRecordEvents(deleteSubmissionTarget).length} 条评价事件，对应分值也会撤销且无法恢复。`
-                        : '删除后本次评价记录及对应分值将被撤销且无法恢复，确认删除吗？'
+                        ? `删除后将同步移除本次原始录入及拆分的 ${getRecordEvents(deleteSubmissionTarget).length} 个评价事件，对应分值也会撤销且无法恢复。`
+                        : '删除后本次录入及对应评价分值将被撤销且无法恢复，确认删除吗？'
                 }
                 confirmLabel="确认删除"
                 onConfirm={handleConfirmDeleteSubmission}
@@ -902,17 +962,17 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 showHandle={false}
                 sheetClassName="tm-gold-sheet"
                 themeVariables={sunlitSheetTheme}
-                title={deleteEventTarget?.isOnlyEvent ? '删除这条评价记录' : '删除该拆分事件'}
+                title={deleteEventTarget?.isOnlyEvent ? '删除本事件（同步删除本次录入）' : '删除本事件'}
                 header={(
                     <MobileSunlitSheetHeader
-                        title={deleteEventTarget?.isOnlyEvent ? '删除这条评价记录' : '删除该拆分事件'}
+                        title={deleteEventTarget?.isOnlyEvent ? '删除本事件' : '删除本事件'}
                         onClose={() => setDeleteEventTarget(null)}
                     />
                 )}
                 description={
                     deleteEventTarget?.isOnlyEvent
-                        ? '这是本次评价的唯一事件，删除后将同步移除整条评价记录且无法恢复。'
-                        : '仅删除这一条拆分事件并撤销对应分值，同一次评价中的其他事件会保留。'
+                        ? '这是本次录入的唯一事件，删除后将同步移除整次录入且无法恢复。'
+                        : '仅删除当前这一条子事件并撤销对应分值，同一次录入中的其他事件会保留。'
                 }
                 confirmLabel="确认删除"
                 onConfirm={handleConfirmDeleteEvent}

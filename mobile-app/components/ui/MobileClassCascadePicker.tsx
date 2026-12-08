@@ -96,7 +96,7 @@ const MobileClassCascadePicker: React.FC<MobileClassCascadePickerProps> = props 
     <span
       aria-hidden="true"
       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border ${selected || mixed
-        ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]'
+        ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
         : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)]'}`}
     >
       {selected ? <Check className="h-3 w-3" strokeWidth={3} /> : mixed ? <Minus className="h-3 w-3" strokeWidth={3} /> : null}
@@ -115,7 +115,7 @@ const MobileClassCascadePicker: React.FC<MobileClassCascadePickerProps> = props 
               onClick={() => onActiveGradeChange(group.gradeLabel)}
               aria-pressed={active}
               className={`relative flex h-[var(--tm-choice-pill-touch-height)] w-full items-center justify-start px-3 text-left text-[length:var(--tm-font-size-body)] font-medium ${optionFocusClass} ${active
-                ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] before:absolute before:left-0 before:top-1/2 before:h-5 before:w-0.5 before:-translate-y-1/2 before:bg-[var(--tm-brand-primary)]'
+                ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] before:absolute before:left-0 before:top-1/2 before:h-5 before:w-0.5 before:-translate-y-1/2 before:bg-[var(--tm-brand-primary)]'
                 : 'text-[var(--tm-text-secondary)]'}`}
             >
               <span className="min-w-0 truncate">{group.displayLabel ?? group.gradeLabel}</span>

@@ -27,7 +27,7 @@ const StudentTimeRangeSelector: React.FC<StudentTimeRangeSelectorProps> = ({
 
   return (
     <div className={isGlass ? 'relative grid min-h-[var(--tm-size-touch)] min-w-0 content-center' : 'relative'}>
-      {!isGlass && <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--tm-brand-primary)]" aria-hidden="true" />}
+      {!isGlass && <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />}
       <select
         value={value}
         onChange={event => onChange(event.target.value)}

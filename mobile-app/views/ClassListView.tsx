@@ -211,7 +211,7 @@ export const TeacherClassListCard: React.FC<{
                             onClick={() => onSelectClass(classInfo.id)}
                             className="pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                         >
-                            <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary)] [stroke-width:2.2]" aria-hidden="true" />
+                            <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
                             学生列表
                         </button>}
                         {onViewClassReport && <button
@@ -221,7 +221,7 @@ export const TeacherClassListCard: React.FC<{
                             data-skeleton-anchor={`class-action-end-${classInfo.id}`}
                             className="pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                         >
-                            <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary)] [stroke-width:2.2]" aria-hidden="true" />
+                            <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
                             班级报告
                         </button>}
                         {onSelectClass && onViewClassReport && <span data-skeleton-decoration className="pointer-events-none absolute left-1/2 top-1/2 h-[var(--tm-class-list-divider-vertical-height)] w-[var(--tm-class-list-divider-thickness)] -translate-x-1/2 -translate-y-1/2 bg-[var(--tm-class-list-divider)]" aria-hidden="true" />}
@@ -257,7 +257,7 @@ export const TeacherClassListToolbar: React.FC<{
                                         onClick={() => onTeachingOnlyChange(!showTeachingOnly)}
                                         className="flex h-[var(--tm-size-touch)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--tm-radius-control-compact)] px-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                     >
-                                        <span className={`flex h-4 w-4 items-center justify-center rounded-[4px] ${showTeachingOnly ? 'bg-[var(--tm-brand-primary)] text-white' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`} aria-hidden="true">
+                                        <span className={`flex h-4 w-4 items-center justify-center rounded-[4px] ${showTeachingOnly ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`} aria-hidden="true">
                                             {showTeachingOnly && <Check className="h-3 w-3" strokeWidth={3} />}
                                         </span>
                                         任教班级
@@ -653,7 +653,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                         onClick={() => onSelectStudentTeam(team.id)}
                         className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary)] [stroke-width:2.2]" aria-hidden="true" />
+                        <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
                         成员列表
                     </button>
                     <button
@@ -663,7 +663,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                         data-skeleton-anchor={`team-action-end-${team.id}`}
                         className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary)] [stroke-width:2.2]" aria-hidden="true" />
+                        <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
                         数据概览
                     </button>
                     <span data-skeleton-decoration className="pointer-events-none absolute left-1/2 top-1/2 h-[var(--tm-class-list-divider-vertical-height)] w-[var(--tm-class-list-divider-thickness)] -translate-x-1/2 -translate-y-1/2 bg-[var(--tm-class-list-divider)]" aria-hidden="true" />
@@ -728,14 +728,14 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                     {
                                         value: 'class',
                                         label: '班级',
-                                        indicatorClassName: 'bg-[var(--tm-class-list-selected-bg)]',
-                                        activeTextClassName: 'text-[var(--tm-class-list-class-text)]',
+                                        indicatorClassName: 'bg-[var(--tm-brand-primary)]',
+                                        activeTextClassName: 'text-[var(--tm-brand-primary-foreground)]',
                                     },
                                     {
                                         value: 'team',
                                         label: '社团与团队',
-                                        indicatorClassName: 'bg-[var(--tm-class-list-selected-bg)]',
-                                        activeTextClassName: 'text-[var(--tm-class-list-team-text)]',
+                                        indicatorClassName: 'bg-[var(--tm-brand-primary)]',
+                                        activeTextClassName: 'text-[var(--tm-brand-primary-foreground)]',
                                     },
                                 ]}
                                 onChange={onListTabChange}
@@ -769,7 +769,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                         onClick={() => setShowParticipatingTeamsOnly(current => !current)}
                                         className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[var(--tm-radius-control-compact)] bg-transparent pl-[var(--tm-space-1)] pr-[var(--tm-space-4)] text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                     >
-                                        <span className={`flex h-4 w-4 items-center justify-center rounded-[4px] ${showParticipatingTeamsOnly ? 'bg-[var(--tm-brand-primary)] text-white' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`} aria-hidden="true">
+                                        <span className={`flex h-4 w-4 items-center justify-center rounded-[4px] ${showParticipatingTeamsOnly ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`} aria-hidden="true">
                                             {showParticipatingTeamsOnly && <Check className="h-3 w-3" strokeWidth={3} />}
                                         </span>
                                         我参与的
@@ -779,7 +779,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => openTeamEditor('create')}
-                                        className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                        className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                     >
                                         <Plus className="h-4 w-4" />
                                         新建
@@ -808,7 +808,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                     type="button"
                                     disabled={listLoading}
                                     onClick={() => setShowClassManagement(true)}
-                                    className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                    className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 >
                                     <SlidersHorizontal className="h-4 w-4" />
                                     班级管理
@@ -861,7 +861,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 />
                                 {!isSchoolSpace && !hasActiveGradeFilter && (classes.length === 0 ? (
                                     <div className="mt-3 grid gap-[var(--tm-space-2)]">
-                                        <button type="button" onClick={onCreateClass} className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]">
+                                        <button type="button" onClick={onCreateClass} className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]">
                                             <Plus className="h-4 w-4" aria-hidden="true" />
                                             创建班级
                                         </button>
@@ -871,7 +871,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                         </button>
                                     </div>
                                 ) : (
-                                    <button type="button" onClick={() => setShowDisplaySettings(true)} className="mt-3 min-h-11 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-4 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary)]">调整显示</button>
+                                    <button type="button" onClick={() => setShowDisplaySettings(true)} className="mt-3 min-h-11 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] px-4 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]">调整显示</button>
                                 ))}
                             </section>
                         )}
@@ -925,7 +925,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 >
                                     <span className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
                                         <span className="min-w-0 truncate text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">{activeActionTeam.name}</span>
-                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">
+                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
                                             详情
                                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
                                         </span>
@@ -991,7 +991,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 }}
                                 className="flex min-h-[56px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] px-[var(--tm-space-4)] text-left"
                             >
-                                <span className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]"><Icon className="h-[18px] w-[18px]" /></span>
+                                <span className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]"><Icon className="h-[18px] w-[18px]" /></span>
                                 <span className="flex-1 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{item.label}</span>
                                 <ChevronRight className="h-4 w-4 text-[var(--tm-text-disabled)]" />
                             </button>
@@ -1036,7 +1036,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 >
                                     <span className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
                                         <span className="min-w-0 truncate text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">{getTeacherClassDisplayName(activeActionClass, currentSpace)}</span>
-                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">
+                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
                                             详情
                                             <ChevronRight className="h-4 w-4" aria-hidden="true" />
                                         </span>
@@ -1085,7 +1085,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                                 <span className={`relative flex h-[var(--tm-action-grid-icon-bg-size)] w-[var(--tm-action-grid-icon-bg-size)] shrink-0 items-center justify-center rounded-[var(--tm-action-grid-icon-radius)] ${actionGroupIconBackgroundClass[group.tone]}`}>
                                                     <Icon className={`h-[var(--tm-action-grid-icon-size)] w-[var(--tm-action-grid-icon-size)] ${actionGroupIconClass[group.tone]}`} />
                                                     {item.badge && (
-                                                        <span className="absolute -right-1 -top-1 rounded-[var(--tm-tag-radius)] bg-[var(--tm-brand-primary)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                                                        <span className="absolute -right-1 -top-1 rounded-[var(--tm-tag-radius)] bg-[var(--tm-brand-primary)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--tm-brand-primary-foreground)]">
                                                             {item.badge}
                                                         </span>
                                                     )}

@@ -1,0 +1,283 @@
+/* 通用教师手机端「导出报表」底部弹窗样式 —— 消费 --tm-gold-sheet-* / --tm-gold-pill-* 语义令牌，自动适配晨光晴金与晴空澄蓝主题 */
+.tm-report-export-shell {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tm-report-export-body {
+  padding-bottom: 0;
+}
+
+.tm-report-export-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-inline: var(--tm-gold-sheet-inline, 16px);
+  padding-top: var(--tm-gold-sheet-body-top, 8px);
+  padding-bottom: 12px;
+}
+
+.tm-report-export-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tm-report-export-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tm-report-export-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tm-text-primary);
+  font-size: var(--tm-font-size-compact, 13px);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.tm-report-export-group-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--tm-domain-accent-bar, var(--tm-gold-pill-active-bg));
+}
+
+.tm-report-export-group-toggle {
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: var(--tm-radius-control-compact, 8px);
+  color: var(--tm-brand-primary-strong);
+  font-size: var(--tm-font-size-meta, 12px);
+  font-weight: 600;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.tm-report-export-group-toggle:active {
+  background: var(--tm-gold-sheet-option-active-bg);
+}
+
+.tm-report-export-group-toggle:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring, var(--tm-focus-ring));
+  outline-offset: 1px;
+}
+
+.tm-report-export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-report-export-option {
+  display: flex;
+  width: 100%;
+  min-height: var(--tm-gold-sheet-item-height, 44px);
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--tm-gold-sheet-control-radius, 8px);
+  border: 1px solid var(--tm-border-subtle);
+  background: var(--tm-gold-sheet-option-bg);
+  padding: 0 14px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    border-color var(--tm-duration-fast) ease;
+}
+
+.tm-report-export-option.is-checked {
+  border-color: var(--tm-gold-sheet-option-active-border);
+  background: var(--tm-gold-sheet-option-active-bg);
+}
+
+.tm-report-export-option:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring, var(--tm-focus-ring));
+  outline-offset: 1px;
+}
+
+.tm-report-export-checkbox {
+  display: inline-flex;
+  height: 18px;
+  width: 18px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-gold-sheet-checkbox-radius, 4px);
+  border: 1.5px solid var(--tm-gold-sheet-checkbox-border);
+  background: var(--tm-bg-surface);
+  color: var(--tm-gold-sheet-checkbox-check);
+  transition:
+    background-color var(--tm-duration-fast) ease,
+    border-color var(--tm-duration-fast) ease;
+}
+
+.tm-report-export-checkbox.is-checked {
+  border-color: var(--tm-gold-sheet-checkbox-bg);
+  background: var(--tm-gold-sheet-checkbox-bg);
+}
+
+.tm-report-export-option-label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tm-report-export-option-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tm-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.tm-report-export-option-hint {
+  flex-shrink: 0;
+  color: var(--tm-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.tm-report-export-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--tm-border-subtle);
+  background: var(--tm-bg-surface);
+  padding-inline: var(--tm-gold-sheet-inline, 16px);
+}
+
+.tm-report-export-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 16px;
+}
+
+.tm-report-export-footer .tm-report-export-actions {
+  padding-top: 12px;
+}
+
+.tm-report-export-actions--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tm-report-export-btn {
+  display: inline-flex;
+  min-height: var(--tm-gold-sheet-item-height, 44px);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--tm-gold-sheet-control-radius, 8px);
+  padding: 0 14px;
+  font-size: var(--tm-font-size-body, 14px);
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast) ease;
+}
+
+.tm-report-export-btn:focus-visible {
+  outline: 2px solid var(--tm-gold-period-focus-ring, var(--tm-focus-ring));
+  outline-offset: 2px;
+}
+
+.tm-report-export-btn--secondary {
+  background: var(--tm-gold-sheet-secondary-btn-bg);
+  color: var(--tm-text-primary);
+}
+
+.tm-report-export-btn--secondary:not(:disabled):active {
+  background: var(--tm-gold-sheet-secondary-btn-pressed-bg);
+}
+
+.tm-report-export-btn--primary {
+  background: var(--tm-gold-pill-active-bg);
+  color: var(--tm-gold-pill-active-text);
+}
+
+.tm-report-export-btn--primary:not(:disabled):active {
+  background: var(--tm-gold-pill-pressed-bg);
+}
+
+.tm-report-export-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tm-report-export-note,
+.tm-report-export-status {
+  color: var(--tm-text-secondary);
+  font-size: var(--tm-font-size-body, 14px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tm-report-export-note + .tm-report-export-note {
+  margin-top: var(--tm-space-2, 8px);
+}
+
+.tm-report-export-delivery [role="alert"] {
+  color: var(--tm-text-primary);
+}
+
+.tm-report-export-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tm-space-2, 8px);
+  margin-bottom: var(--tm-space-2, 8px);
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-report-export-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tm-bg-surface-muted);
+}
+
+.tm-report-export-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tm-gold-pill-active-bg);
+}
+
+.tm-report-export-progress > .is-indeterminate {
+  width: 35%;
+  animation: tm-report-export-progress 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes tm-report-export-progress {
+  to {
+    transform: translateX(185%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-report-export-option,
+  .tm-report-export-checkbox,
+  .tm-report-export-btn,
+  .tm-report-export-group-toggle {
+    transition: none;
+  }
+
+  .tm-report-export-progress > .is-indeterminate {
+    animation: none;
+  }
+}

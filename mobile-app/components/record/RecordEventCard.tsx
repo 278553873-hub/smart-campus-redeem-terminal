@@ -1,15 +1,25 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeftRight, Camera, MoreVertical, Plus } from 'lucide-react';
+import {
+    AlertCircle,
+    ArrowLeftRight,
+    CalendarDays,
+    ChevronDown,
+    ChevronRight,
+    Loader2,
+    MoreVertical,
+    Pencil,
+    Plus,
+} from 'lucide-react';
 import { ImagePreview } from '../../../components/media/ImageGallery';
 import {
     formatScoreValue,
     formatTargetFullLabel,
-    getRecordTargetKind,
     getRecordEventStudents,
-    type RecordTargetKind,
+    getRecordTargetKind,
     isBackdatedEvent,
     parseTargetDisplay,
     resolveEventTone,
+    type RecordTargetKind,
     type TeacherRecordEvent,
 } from '../../domain/teacherRecordLogModel';
 import RecordIndicatorPath from './RecordIndicatorPath';
@@ -30,10 +40,11 @@ interface RecordEventCardProps {
 const MAX_EVENT_PHOTOS = 6;
 
 /**
- * 基于开发版清晰结构化字段网格精修的拆分事件卡：
- * - 顶部：AI 评语（点此直改评语）+ 右上轻量 ⋮ 事件操作（补图 / 删除本事件，避免与对象 [⇄] 贴脸误触）；
- * - 左列显示时间、对象类型、分值与证明，右列对齐对应的可点字段块；
- * - 每一项均支持点哪改哪：点时间直出日历、点对象/[⇄]直出近音换人或多选、点分值条直出三级级联与分值、点补图传图片证明。
+ * 晨光玻璃体系 · 拆分事件结果卡片：
+ * - 正向采用春芽柔绿渐变玻璃底、负向采用珊瑚柔粉渐变玻璃底，多事件一眼区分块数与加扣分类型；
+ * - 顶部：AI 评语（句末附轻量编辑笔暗示可点改）+ 右上角子事件专属「⋮」（修改事件描述并重分析 / 单独重分析 / 补充图片 / 删除本事件）；
+ * - 左列统一 4 字对齐标签（发生时间 / 记录对象 / 详细分数 / 事件配图），右列全部采用浮层半透明白玻璃可交互胶囊；
+ * - 支持单事件匹配多个指标并逐行清晰展示加扣分；未配图时零冗余占位，已配图时底部直接展示缩略图与续传入口。
  */
 const RecordEventCard: React.FC<RecordEventCardProps> = ({
     event,
@@ -61,32 +72,28 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
     const targetUnit = isGroup ? '组' : kind === 'class' ? '班' : '人';
 
     const surfaceClass = !hasTargets
-        ? 'bg-[var(--tm-record-unmatched-bg)]'
+        ? 'border border-[var(--tm-record-unmatched-card-border)] [background:var(--tm-record-unmatched-surface)] [box-shadow:var(--tm-record-card-highlight)]'
         : tone === 'negative'
-            ? 'bg-[var(--tm-record-negative-bg)]'
+            ? 'border border-[var(--tm-record-negative-card-border)] [background:var(--tm-record-negative-surface)] [box-shadow:var(--tm-record-card-highlight)]'
             : tone === 'positive'
-                ? 'bg-[var(--tm-record-positive-bg)]'
-                : 'bg-[var(--tm-bg-surface-soft)]';
+                ? 'border border-[var(--tm-record-positive-card-border)] [background:var(--tm-record-positive-surface)] [box-shadow:var(--tm-record-card-highlight)]'
+                : 'border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)]';
 
-    const chipClass = !hasTargets
-        ? 'bg-[var(--tm-record-unmatched-chip-bg)] text-[var(--tm-record-unmatched-chip-text)]'
+    const targetChipClass = !hasTargets
+        ? 'border border-[var(--tm-record-unmatched-chip-border)] bg-[var(--tm-record-unmatched-chip-bg)] text-[var(--tm-record-unmatched-chip-text)] [box-shadow:var(--tm-record-field-glass-shadow)]'
         : tone === 'negative'
-            ? 'bg-[var(--tm-record-negative-chip-bg)] text-[var(--tm-record-negative-chip-text)]'
+            ? 'border border-[var(--tm-record-negative-chip-border)] bg-[var(--tm-record-negative-chip-bg)] text-[var(--tm-record-negative-chip-text)] [box-shadow:var(--tm-record-field-glass-shadow)]'
             : tone === 'positive'
-                ? 'bg-[var(--tm-record-positive-chip-bg)] text-[var(--tm-record-positive-chip-text)]'
-                : 'bg-white text-[var(--tm-text-primary)]';
+                ? 'border border-[var(--tm-record-positive-chip-border)] bg-[var(--tm-record-positive-chip-bg)] text-[var(--tm-record-positive-chip-text)] [box-shadow:var(--tm-record-field-glass-shadow)]'
+                : 'border border-[var(--tm-record-field-glass-border)] bg-[var(--tm-record-field-glass-bg)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-record-field-glass-shadow)]';
 
-    const scoreChipBgClass = tone === 'negative'
-        ? 'bg-[var(--tm-record-negative-chip-bg)]'
+    const scoreRowGlassClass = tone === 'negative'
+        ? 'border border-[var(--tm-record-negative-chip-border)] bg-[var(--tm-record-negative-chip-bg)] [box-shadow:var(--tm-record-field-glass-shadow)]'
         : tone === 'positive'
-            ? 'bg-[var(--tm-record-positive-chip-bg)]'
-            : 'bg-white';
+            ? 'border border-[var(--tm-record-positive-chip-border)] bg-[var(--tm-record-positive-chip-bg)] [box-shadow:var(--tm-record-field-glass-shadow)]'
+            : 'border border-[var(--tm-record-field-glass-border)] bg-[var(--tm-record-field-glass-bg)] [box-shadow:var(--tm-record-field-glass-shadow)]';
 
-    const scoreChipTextClass = tone === 'negative'
-        ? 'text-[var(--tm-record-negative-chip-text)]'
-        : tone === 'positive'
-            ? 'text-[var(--tm-record-positive-chip-text)]'
-            : 'text-[var(--tm-text-primary)]';
+    const glassNeutralChipClass = 'border border-[var(--tm-record-field-glass-border)] bg-[var(--tm-record-field-glass-bg)] [box-shadow:var(--tm-record-field-glass-shadow)]';
 
     const displayedTargets = isGroup ? event.targets.filter(target => target.group) : event.targets;
     const visibleTargets = displayedTargets.slice(0, 2);
@@ -116,73 +123,81 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
         <article
             data-record-event-card
             data-event-tone={!hasTargets ? 'unmatched' : tone}
-            className={`relative rounded-[10px] px-3 py-2.5 ${surfaceClass}`}
+            aria-busy={event.reanalyzing || undefined}
+            className={`relative rounded-[12px] px-3 py-2.5 ${surfaceClass}`}
         >
-            {/* 1. 顶部 AI 评语（点此直改评语） + 右上事件操作 ⋮ */}
-            <div className="mb-2 flex items-start justify-between gap-2">
+            {/* 单事件局部重分析加载遮罩（不影响同卡其他子事件） */}
+            {event.reanalyzing && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-[12px] bg-white/78 backdrop-blur-sm"
+                >
+                    <Loader2 className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)] motion-safe:animate-spin" aria-hidden="true" />
+                    <span className="text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
+                        正在重新分析本事件…
+                    </span>
+                </div>
+            )}
+
+            {/* 1. 顶部 AI 评语（句末附轻量编辑笔，点此直改评语） + 右上角子事件专属 ⋮ */}
+            <div className="mb-2 flex items-start justify-between gap-1.5">
                 <button
                     type="button"
                     onClick={() => onEditComment(event)}
-                    aria-label={event.aiSummary ? `修改评语：${event.aiSummary}` : '补充评价评语'}
+                    aria-label={event.aiSummary ? `修改AI评语：${event.aiSummary}` : '补充评价评语'}
                     className="min-w-0 flex-1 rounded-[6px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
-                    <p className="line-clamp-2 text-[length:var(--tm-font-size-body)] font-semibold leading-[1.45] text-[var(--tm-text-primary)]">
-                        {event.aiSummary || '点此补充评语…'}
+                    <p className="line-clamp-2 text-[length:var(--tm-font-size-body)] font-semibold leading-[1.48] text-[var(--tm-text-primary)]">
+                        <span>{event.aiSummary || '点此补充评语…'}</span>
+                        <Pencil
+                            className="ml-1.5 inline-block h-3 w-3 align-[-1px] text-[var(--tm-text-tertiary)]"
+                            aria-hidden="true"
+                        />
                     </p>
                 </button>
 
                 <button
                     type="button"
                     onClick={() => onOpenEventActions(event)}
-                    aria-label="事件操作"
+                    aria-label="子事件操作"
                     className="-mr-2.5 -mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
                     <MoreVertical className="h-4 w-4" aria-hidden="true" />
                 </button>
             </div>
 
-            {/* 2. 清晰左列短标签 + 右列可点击字段块网格 */}
+            {/* 2. 左列 4 字对齐标签 + 右列浮层白玻璃可编辑胶囊网格 */}
             <div className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5">
-                {/* 字段 1：时间（无图时右侧紧贴轻量「补图」入口，零垂直浪费） */}
+                {/* 字段 1：发生时间（白玻璃胶囊 + 日历图标 + 下拉小箭头，一眼看出可点击修改） */}
                 <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                    时间
+                    发生时间
                 </span>
-                <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <button
                         type="button"
                         onClick={() => onEditDate(event)}
                         aria-label={`修改发生时间，当前${event.occurredDate}`}
-                        className="-ml-1 inline-flex min-h-[26px] min-w-0 items-center gap-1.5 rounded-[6px] px-1 text-left text-[length:var(--tm-font-size-compact)] font-semibold tabular-nums text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        className={`inline-flex min-h-[28px] min-w-0 items-center gap-1.5 rounded-[7px] px-2.5 py-0.5 text-left text-[length:var(--tm-font-size-compact)] font-semibold tabular-nums text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${glassNeutralChipClass}`}
                     >
+                        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
                         <span>{event.occurredDate}</span>
-                        {isBackdated && (
-                            <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[var(--tm-brand-primary-soft-strong)] px-1.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-brand-primary-strong)]">
-                                补录
-                            </span>
-                        )}
-                        {event.editedByTeacher && (
-                            <span className="inline-flex h-[18px] items-center rounded-[4px] bg-white/85 px-1.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-secondary)]">
-                                已修改
-                            </span>
-                        )}
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
                     </button>
 
-                    {eventPhotos.length === 0 && (
-                        <button
-                            type="button"
-                            onClick={() => onEditPhotos(event)}
-                            aria-label="为该事件补充图片证明"
-                            className="-my-2 -mr-1 inline-flex min-h-10 shrink-0 items-center px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-white/85 px-2 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-secondary)]">
-                                <Camera className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                <span>补图</span>
-                            </span>
-                        </button>
+                    {isBackdated && (
+                        <span className="inline-flex h-[20px] items-center rounded-[5px] bg-white/85 px-1.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-text-secondary)]">
+                            补录
+                        </span>
+                    )}
+                    {event.editedByTeacher && (
+                        <span className="inline-flex h-[20px] items-center rounded-[5px] bg-white/85 px-1.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
+                            已修改
+                        </span>
                     )}
                 </div>
 
-                {/* 字段 2：对象（清晰柔和色块 + 轻量快捷换人 [⇄]，移除紧贴的删除桶防误触） */}
+                {/* 字段 2：记录对象（浮层语义玻璃胶囊 + 内聚换人图标 ⇄） */}
                 <span data-record-target-kind={kind} className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
                     {targetLabel}
                 </span>
@@ -192,7 +207,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                             type="button"
                             onClick={() => onEditTargets(event)}
                             aria-label={`未匹配到${entityLabel}，点击选择`}
-                            className={`inline-flex min-h-[28px] items-center gap-1 rounded-[7px] px-2.5 py-0.5 text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${chipClass}`}
+                            className={`inline-flex min-h-[28px] items-center gap-1 rounded-[7px] px-2.5 py-0.5 text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${targetChipClass}`}
                         >
                             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>未匹配到{entityLabel}，点此选择</span>
@@ -203,10 +218,10 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                 type="button"
                                 onClick={() => onEditTargets(event)}
                                 aria-label={`修改记录${entityLabel}：${targetDisplaySummary}${remainingCount > 0 ? `，${remainingLabel}` : ''}`}
-                                className={`inline-flex min-h-[28px] max-w-full items-center rounded-[7px] px-2.5 py-0.5 text-left text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${chipClass}`}
+                                className={`inline-flex min-h-[28px] max-w-full items-center gap-1.5 rounded-[7px] px-2.5 py-0.5 text-left text-[length:var(--tm-font-size-compact)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${targetChipClass}`}
                             >
                                 {isGroup ? (
-                                    <span className="grid min-w-0 gap-y-1 py-1">
+                                    <span className="grid min-w-0 gap-y-1 py-0.5">
                                         {visibleTargets.map(target => (
                                             <span key={target.id} className="min-w-0 break-words">
                                                 <span className="block">{formatTargetFullLabel(target, formatClassReferences)}</span>
@@ -214,7 +229,12 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                             </span>
                                         ))}
                                     </span>
-                                ) : <span className="truncate">{targetDisplaySummary}</span>}
+                                ) : (
+                                    <span className="truncate">{targetDisplaySummary}</span>
+                                )}
+                                {!isGroup && (
+                                    <ArrowLeftRight className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                                )}
                             </button>
 
                             {remainingCount > 0 && (
@@ -222,89 +242,98 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                     type="button"
                                     onClick={() => onEditTargets(event)}
                                     aria-label={`查看全部记录${entityLabel}`}
-                                    className="inline-flex min-h-[28px] items-center rounded-[7px] bg-white/90 px-2 text-[length:var(--tm-font-size-meta)] font-semibold tabular-nums text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                    className={`inline-flex min-h-[28px] items-center gap-0.5 rounded-[7px] px-2 text-[length:var(--tm-font-size-meta)] font-semibold tabular-nums text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${glassNeutralChipClass}`}
                                 >
-                                    {remainingLabel}
+                                    <span>{remainingLabel}</span>
+                                    <ChevronRight className="h-3 w-3 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
                                 </button>
                             )}
-
-                            {!isGroup && <button
-                                type="button"
-                                onClick={() => onEditTargets(event)}
-                                aria-label={`替换或调整${entityLabel}`}
-                                className="-my-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                            >
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[var(--tm-record-swap-text)]">
-                                    <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                                </span>
-                            </button>}
                         </>
                     )}
                 </div>
 
                 {isGroup && (
                     <>
-                        <span data-record-target-kind="student" className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">评价学生</span>
-                        <button type="button" onClick={() => onEditTargets(event, 'student')}
-                            className={`min-w-0 justify-self-start rounded-[7px] px-2.5 py-1 text-left text-[length:var(--tm-font-size-compact)] font-semibold ${chipClass}`}>
+                        <span data-record-target-kind="student" className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
+                            评价学生
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onEditTargets(event, 'student')}
+                            className={`min-w-0 justify-self-start rounded-[7px] px-2.5 py-1 text-left text-[length:var(--tm-font-size-compact)] font-semibold ${targetChipClass}`}
+                        >
                             {groupStudents.length ? groupStudents.slice(0, 3).map(student => student.name).join('、') : '添加学生'}
                             {groupStudents.length > 3 && ` +${groupStudents.length - 3}人`}
                         </button>
                     </>
                 )}
 
-                {/* 字段 3：分值（整行柔和指标分值条：左三级路径保真不截断，右原生数字分值） */}
+                {/* 字段 3：详细分数（支持单事件多条跨维度指标纵向排列，右侧正负分值 + › 可编辑暗示） */}
                 <span className="self-start pt-1.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                    分值
+                    详细分数
                 </span>
-                <div className="min-w-0 space-y-1">
-                    {event.scores.map((item, idx) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => onEditScores(event, idx)}
-                            aria-label={`修改指标与分值：${item.label}，${formatScoreValue(item.value)}分`}
-                            className={`grid min-h-[30px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[8px] px-2.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${scoreChipBgClass}`}
-                        >
-                            <RecordIndicatorPath label={item.label} />
-                            <span
-                                className={`tm-numeral shrink-0 text-[14px] font-bold leading-none ${
-                                    item.value < 0
-                                        ? 'text-[var(--tm-record-negative-chip-text)]'
-                                        : item.value > 0
-                                            ? 'text-[var(--tm-record-positive-chip-text)]'
-                                            : scoreChipTextClass
-                                }`}
+                <div className="min-w-0 space-y-1.5">
+                    {event.scores.length > 0 ? (
+                        event.scores.map((item, idx) => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => onEditScores(event, idx)}
+                                aria-label={`修改指标与分值：${item.label}，${formatScoreValue(item.value)}分`}
+                                className={`grid min-h-[32px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[8px] px-2.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${scoreRowGlassClass}`}
                             >
-                                {formatScoreValue(item.value)}
-                                <span className="ml-0.5 text-[length:var(--tm-font-size-badge)] font-semibold">分</span>
-                            </span>
+                                <RecordIndicatorPath label={item.label} />
+                                <span className="inline-flex shrink-0 items-center gap-0.5">
+                                    <span
+                                        className={`tm-numeral text-[14px] font-bold leading-none ${
+                                            item.value < 0
+                                                ? 'text-[var(--tm-record-negative-chip-text)]'
+                                                : item.value > 0
+                                                    ? 'text-[var(--tm-record-positive-chip-text)]'
+                                                    : 'text-[var(--tm-text-primary)]'
+                                        }`}
+                                    >
+                                        {formatScoreValue(item.value)}
+                                        <span className="ml-0.5 text-[length:var(--tm-font-size-badge)] font-semibold">分</span>
+                                    </span>
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
+                                </span>
+                            </button>
+                        ))
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => onEditScores(event, 0)}
+                            className={`inline-flex min-h-[28px] items-center gap-1 rounded-[7px] px-2.5 py-0.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${glassNeutralChipClass}`}
+                        >
+                            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>添加指标与分值</span>
                         </button>
-                    ))}
+                    )}
                 </div>
 
-                {/* 字段 4：证明（已补图时显式呈现证明字段行，缩略图点击预览，+ 继续补图） */}
+                {/* 字段 4：事件配图（无图时收拢在右上角 ⋮ 零干扰；已配图时显式呈现缩略图与续传 +） */}
                 {eventPhotos.length > 0 && (
                     <>
-                        <span className="self-start pt-1 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                            证明
+                        <span className="self-start pt-1.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
+                            事件配图
                         </span>
                         <div
                             className="flex flex-wrap items-center gap-1.5"
                             role="group"
-                            aria-label={`图片证明，共${eventPhotos.length}张`}
+                            aria-label={`事件配图，共${eventPhotos.length}张`}
                         >
                             {eventPhotos.map((photo, idx) => (
                                 <button
                                     key={photo.id}
                                     type="button"
                                     onClick={() => setPreviewPhotoIndex(idx)}
-                                    aria-label={`预览图片证明 ${idx + 1}${photo.label ? `：${photo.label}` : ''}`}
-                                    className="h-9 w-9 shrink-0 overflow-hidden rounded-[6px] bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                    aria-label={`预览事件配图 ${idx + 1}${photo.label ? `：${photo.label}` : ''}`}
+                                    className="h-11 w-11 shrink-0 overflow-hidden rounded-[8px] border border-white/90 bg-white [box-shadow:var(--tm-record-field-glass-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 >
                                     <img
                                         src={photo.url}
-                                        alt={photo.label || `图片证明 ${idx + 1}`}
+                                        alt={photo.label || `事件配图 ${idx + 1}`}
                                         className="h-full w-full object-cover"
                                     />
                                 </button>
@@ -313,8 +342,8 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => onEditPhotos(event)}
-                                    aria-label="继续补充图片证明"
-                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-dashed border-[var(--tm-border-control)] bg-white/80 text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                    aria-label="继续补充事件图片"
+                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] border border-dashed border-[var(--tm-border-control)] bg-[var(--tm-record-field-glass-bg)] text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 >
                                     <Plus className="h-4 w-4" aria-hidden="true" />
                                 </button>
@@ -328,7 +357,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                 <ImagePreview
                     images={eventPhotos.map(item => item.url)}
                     initialIndex={previewPhotoIndex}
-                    label="事件图片证明预览"
+                    label="事件图片预览"
                     portalRootId="teacher-mobile-overlay-root"
                     topInset="max(var(--mini-program-status-bar-height, 0px), env(safe-area-inset-top, 0px))"
                     onClose={() => setPreviewPhotoIndex(null)}

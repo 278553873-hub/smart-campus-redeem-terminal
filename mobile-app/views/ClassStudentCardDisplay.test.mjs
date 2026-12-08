@@ -84,7 +84,7 @@ assert.match(groupPerformanceMetaSource, />分<\/span>/, '小组卡片总分后�
 assert.match(groupPerformanceMetaSource, /bg-\[var\(--tm-student-praise-soft\)\][\s\S]*bg-\[var\(--tm-student-criticism-soft\)\]/, '小组卡片表扬和待改进应使用极浅柔底微色片提升辨色醒目度。');
 assert.match(groupPerformanceMetaSource, /bg-\[var\(--tm-bg-surface-muted\)\]/, '小组卡片表扬或待改进为0分时应切为极浅冷灰底弱化噪点。');
 assert.match(groupPerformanceMetaSource, /总分\$\{formatScore\(normalizedNetScore\)\}分/, '小组卡片总分应提供完整的读屏单位播报。');
-assert.equal((detailSource.match(/displaySettings=\{studentCardDisplaySettings\}/g) ?? []).length, 3, '学生页、小组详情和新增学生卡片都应使用同一显示设置。');
+assert.equal((detailSource.match(/displaySettings=\{studentCardDisplaySettings\}/g) ?? []).length, 4, '学生页、首载骨架卡、小组详情和新增学生卡片都应使用同一显示设置。');
 assert.equal((detailSource.match(/showNetScore=\{groupCardDisplayState\.showNetScore\}/g) ?? []).length, 1, '小组卡片净得分应受独立开关控制。');
 assert.equal((detailSource.match(/showPraise=\{groupCardDisplayState\.showPraise\}/g) ?? []).length, 1, '小组卡片表扬分值应受独立开关控制。');
 assert.equal((detailSource.match(/showCriticism=\{groupCardDisplayState\.showCriticism\}/g) ?? []).length, 1, '小组卡片待改进分值应受独立开关控制。');

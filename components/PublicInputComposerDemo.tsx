@@ -5,7 +5,7 @@ import PhoneMockup from './PhoneMockup';
 import MobileInputComposer from '../mobile-app/components/ui/MobileInputComposer';
 import { DEFAULT_MOBILE_PHOTO_LIMIT } from '../mobile-app/components/ui/mobileInputLimits';
 import TeacherMobileScreenBackground from '../mobile-app/components/TeacherMobileScreenBackground';
-import { recordHomeYellowVariables } from '../mobile-app/styles/teacherMobileYellowTheme';
+import { recordHomePageVariables, teacherBrandCssVariables } from '../mobile-app/styles/teacherMobileTokens';
 import { useHoldToTalk } from '../mobile-app/hooks/useHoldToTalk';
 
 const parameters = [
@@ -57,12 +57,13 @@ export default function PublicInputComposerDemo() {
             <div
               aria-hidden="true"
               style={{
-                ...(recordHomeYellowVariables as React.CSSProperties),
+                ...teacherBrandCssVariables,
+                ...recordHomePageVariables,
                 background: 'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--tm-bg-page, #F7F9FB) 48%, transparent) 58%, color-mix(in srgb, var(--tm-bg-page, #F7F9FB) 86%, transparent) 100%)',
               }}
               className={`pointer-events-none absolute inset-x-0 bottom-0 z-[5] ${photos.length > 0 ? 'h-[196px]' : 'h-[112px]'}`}
             />
-            <div className="absolute inset-x-3 bottom-6 z-10" style={recordHomeYellowVariables as React.CSSProperties}>
+            <div className="absolute inset-x-3 bottom-6 z-10" style={{ ...teacherBrandCssVariables, ...recordHomePageVariables } as React.CSSProperties}>
               <MobileInputComposer mode={mode} value={draft} shadow={shadow} attachmentLayout="panel" voice={voice} attachments={photos} onRemoveAttachment={removePhoto} sendLabel="发送记录"
                 placeholder={fallback ? '当前环境暂不支持语音，请输入文字' : '请输入'}
                 onModeChange={next => { setMode(next); setFallback(false); }} onChange={setDraft} onSubmit={() => submit(draft)}

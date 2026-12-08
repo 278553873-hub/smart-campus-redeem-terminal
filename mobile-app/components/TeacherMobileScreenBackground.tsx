@@ -4,7 +4,7 @@ import {
     type TeacherGradientDirection,
     type TeacherGradientPreviewConfig,
 } from '../styles/teacherGradientPreview';
-import { recordHomeScreenBackgroundVariables } from '../styles/teacherMobileYellowTheme';
+import { recordHomeScreenBackgroundVariables } from '../styles/teacherMobileTokens';
 
 export type TeacherMobileScreenBackgroundVariant = 'ambient' | 'class-list' | 'me' | 'plain' | 'preview' | 'record' | 'student-detail' | 'assistant-headteacher' | 'assistant-principal';
 export type TeacherMobileRecordMode = 'student' | 'class';
@@ -162,6 +162,17 @@ const TeacherMobileScreenBackground: React.FC<TeacherMobileScreenBackgroundProps
             aria-hidden="true"
         >
             <SharedAmbientBase />
+            {variant === 'record' && (
+                <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[216px]"
+                    style={{
+                        backgroundImage: [
+                            'radial-gradient(circle 164px at 18px 28px, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 72%, transparent 76%)',
+                            'linear-gradient(180deg, var(--tm-record-header-start) 0%, var(--tm-record-header-mid) 38%, var(--tm-record-header-fade) 72%, transparent 100%)',
+                        ].join(', '),
+                    }}
+                />
+            )}
             {variant === 'ambient' ? (
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_2%,var(--tm-glow-primary),transparent_32%),radial-gradient(circle_at_94%_18%,var(--tm-glow-secondary),transparent_34%)]" />
             ) : (

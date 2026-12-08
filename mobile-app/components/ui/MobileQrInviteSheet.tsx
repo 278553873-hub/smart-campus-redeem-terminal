@@ -64,7 +64,7 @@ const MobileQrInviteSheet: React.FC<MobileQrInviteSheetProps> = ({
         <a
           href={qrDataUrl}
           download={`${downloadName}.png`}
-          className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 ${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)] rounded-[var(--tm-radius-control-compact)]' : 'mt-5 rounded-[var(--tm-radius-control)]'} bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-inverse)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-brand-primary)] focus-visible:ring-offset-2`}
+          className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 ${shape === 'subtle' ? 'mt-[var(--tm-layout-card-gap)] rounded-[var(--tm-radius-control-compact)]' : 'mt-5 rounded-[var(--tm-radius-control)]'} bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-brand-primary)] focus-visible:ring-offset-2`}
         >
           <Download className="h-5 w-5" />保存二维码
         </a>

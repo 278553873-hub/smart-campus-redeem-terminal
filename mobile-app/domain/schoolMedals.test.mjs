@@ -74,7 +74,7 @@ const rule = { resultMedalId: 'combined', requiredMedalIds: [first, second] };
 const advancedRule = { resultMedalId: 'advanced', requiredMedalIds: ['combined', third] };
 const settings = {
   ...createDefaultSchoolMedalSettings(),
-  availableMedalIds: [first, second, third, ...customMedals.map(medal => medal.id)],
+  availableMedalIds: [first, second, third],
   customMedals,
   rules: [advancedRule, rule],
 };
@@ -97,7 +97,8 @@ assert.deepEqual(readSchoolMedalSettings('legacy-school'), defaults);
 await issueSchoolMedals('legacy-school', subjectTeacher, 'class-one', ['legacy-student'], [first]);
 assert.equal(readSchoolStudentMedals('legacy-school', 'legacy-student', readSchoolMedalSettings('legacy-school'))[0].quantity, 1);
 await assert.rejects(issueSchoolMedals('legacy-school', subjectTeacher, 'class-two', ['legacy-student'], [first]), /权限/);
-assert.deepEqual(getManuallyIssuableMedals(settings).map(medal => medal.id), [first, second, third, 'school-reading']);
+const customMedalIds = customMedals.map(medal => medal.id);
+assert.deepEqual(getManuallyIssuableMedals(settings).map(medal => medal.id), [first, second, third, ...customMedalIds]);
 assert.match(validateMedalCompositionRule(settings, rule), /已有合成规则/);
 assert.match(validateMedalCompositionRule(settings, { ...rule, requiredMedalIds: ['advanced', first] }, rule.resultMedalId), /循环依赖/);
 assert.match(validateMedalCompositionRule(settings, { ...rule, requiredMedalIds: [first, '未启用'] }, rule.resultMedalId), /已启用/);
@@ -113,13 +114,17 @@ assert.deepEqual(rewards.map(award => [award.studentId, award.medalId]), [['stud
 assert.deepEqual(await issueSchoolMedals(schoolId, subjectTeacher, 'class-one', ['student-one'], [second]), []);
 assert.deepEqual((await issueSchoolMedals(schoolId, subjectTeacher, 'class-one', ['student-two'], [second])).map(award => award.medalId), ['combined', 'advanced']);
 await assert.rejects(issueSchoolMedals(schoolId, homeroomTeacher, 'class-two', ['student-one'], [first]), /权限/);
-await assert.rejects(issueSchoolMedals(schoolId, homeroomTeacher, 'class-one', ['student-one'], ['combined']), /重新选择/);
+assert.deepEqual(await issueSchoolMedals(schoolId, homeroomTeacher, 'class-one', ['direct-student'], customMedalIds), []);
+assert.deepEqual(
+  readSchoolStudentMedals(schoolId, 'direct-student', settings).map(medal => medal.definition.id).sort(),
+  [...customMedalIds].sort(),
+);
 const historicalAwards = storage.get('campus-school-medal-awards:v1:' + schoolId);
 await updateSchoolMedalAvailability(schoolId, 'remove', [first, third, first]);
-assert.deepEqual(getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).map(medal => medal.id), [second, 'school-reading']);
+assert.deepEqual(getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).map(medal => medal.id), [second, ...customMedalIds]);
 await assert.rejects(issueSchoolMedals(schoolId, homeroomTeacher, 'class-one', ['student-one'], [first]), /重新选择/);
 await updateSchoolMedalAvailability(schoolId, 'add', [third, 'combined', first]);
-assert.deepEqual(getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).map(medal => medal.id), [first, second, third, 'school-reading']);
+assert.deepEqual(getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).map(medal => medal.id), [first, second, third, ...customMedalIds]);
 assert.equal(storage.get('campus-school-medal-awards:v1:' + schoolId), historicalAwards);
 writeSchoolMedalSettings(schoolId, { ...settings, enabled: false });
 await assert.rejects(issueSchoolMedals(schoolId, homeroomTeacher, 'class-one', ['student-one'], [first]), /权限/);
@@ -140,14 +145,12 @@ await assert.rejects(saveSchoolCustomMedal(schoolId, { name: ' ', icon: 'book' }
 await issueSchoolMedals(schoolId, homeroomTeacher, 'class-one', ['student-one'], [created.id]);
 const awardsWithCustom = storage.get('campus-school-medal-awards:v1:' + schoolId);
 assert.ok(JSON.parse(awardsWithCustom).some(award => award.medalId === created.id));
-await saveSchoolCustomMedal(schoolId, { id: created.id, name: '校园悦读之星', icon: 'star', available: false });
+await saveSchoolCustomMedal(schoolId, { id: created.id, name: '校园悦读之星', icon: 'star' });
 assert.deepEqual(readSchoolMedalSettings(schoolId).customMedals.find(medal => medal.id === created.id), {
   ...created, name: '校园悦读之星', icon: 'star',
 });
-assert.ok(!getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).some(medal => medal.id === created.id));
-assert.equal(storage.get('campus-school-medal-awards:v1:' + schoolId), awardsWithCustom);
-await saveSchoolCustomMedal(schoolId, { id: created.id, name: '校园悦读之星', icon: 'star', available: true });
 assert.ok(getManuallyIssuableMedals(readSchoolMedalSettings(schoolId)).some(medal => medal.id === created.id));
+assert.equal(storage.get('campus-school-medal-awards:v1:' + schoolId), awardsWithCustom);
 
 const beforeDeletion = readSchoolMedalSettings(schoolId);
 const medalsBeforeDeletion = readSchoolStudentMedals(schoolId, 'student-one', beforeDeletion);

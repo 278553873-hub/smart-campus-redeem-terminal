@@ -398,7 +398,7 @@ const StudentArchiveView: React.FC<StudentArchiveViewProps> = ({
                           {item?.recordedAt && <span className="mt-0.5 block text-[11px] font-medium text-[var(--tm-text-tertiary)]">{item.recordedAt} · {item.sourceLabel}</span>}
                         </span>
                         {!item?.value && definition && (
-                          <button type="button" onClick={() => openGrowthFieldEditor(config.key)} className="flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--tm-brand-primary)]">
+                          <button type="button" onClick={() => openGrowthFieldEditor(config.key)} className="flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)]">
                             填写<ChevronRight className="h-4 w-4" />
                           </button>
                         )}

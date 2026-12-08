@@ -24,6 +24,6 @@ export default function AirecDeviceStatus({ controller }: { controller: AirecDev
             {!hasDevice && <Plus className="absolute bottom-0.5 right-0 h-3 w-3 rounded-full bg-[var(--tm-bg-page)]" aria-hidden="true" />}
             {connected && !hasProgress && pending === 0 && <Check className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-[var(--tm-bg-page)] text-[var(--tm-status-positive-strong)]" aria-hidden="true" />}
         </span>
-        <span className={hasProgress ? 'tabular-nums text-[var(--tm-brand-primary)]' : ''}>{label}</span>
+        <span className={hasProgress ? 'tabular-nums text-[var(--tm-brand-primary-strong)]' : ''}>{label}</span>
     </div>;
 }

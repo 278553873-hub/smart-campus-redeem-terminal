@@ -108,7 +108,7 @@ const StudentTeamInfoView: React.FC<StudentTeamInfoViewProps> = ({
           <button
             type="button"
             onClick={() => setShowEditSheet(true)}
-            className={`${iconButtonClass} absolute right-[var(--tm-space-3)] top-[var(--tm-space-3)] text-[var(--tm-brand-primary)]`}
+            className={`${iconButtonClass} absolute right-[var(--tm-space-3)] top-[var(--tm-space-3)] text-[var(--tm-brand-primary-strong)]`}
             aria-label="编辑社团信息"
           >
             <Pencil className="h-[18px] w-[18px]" />
@@ -116,7 +116,7 @@ const StudentTeamInfoView: React.FC<StudentTeamInfoViewProps> = ({
         )}
         <div className={`flex items-center gap-[var(--tm-space-2)] ${canManage ? 'pr-[calc(var(--tm-size-touch)+var(--tm-space-2))]' : ''}`}>
           <h2 className="min-w-0 truncate text-[length:var(--tm-class-info-title-font-size)] font-bold leading-tight text-[var(--tm-text-primary)]">{team.name}</h2>
-          <span className={`inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[11px] font-semibold ${isPublic ? 'bg-[var(--tm-brand-secondary-soft)] text-[var(--tm-brand-secondary-strong)]' : 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]'}`}>{isPublic ? '公开' : '私密'}</span>
+          <span className={`inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[11px] font-semibold ${isPublic ? 'bg-[var(--tm-brand-secondary-soft)] text-[var(--tm-brand-secondary-strong)]' : 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]'}`}>{isPublic ? '公开' : '私密'}</span>
         </div>
         <div className="mt-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] items-center justify-end gap-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]">
           <span className="shrink-0 tabular-nums text-[var(--tm-text-primary)]">{team.memberIds.length}人</span>

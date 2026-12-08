@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toStudentTermWheelOption, type StudentTermOption } from '../../domain/studentTerms';
-import { teacherMobileYellowSheetVariables } from '../../styles/teacherMobileYellowTheme';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import MobileTermWheel from '../ui/MobileTermWheel';
@@ -102,7 +101,6 @@ const StudentTermPickerSheet: React.FC<StudentTermPickerSheetProps> = ({
             open={open}
             title={title}
             sheetClassName="tm-gold-sheet"
-            themeVariables={teacherMobileYellowSheetVariables as React.CSSProperties}
             showHandle={false}
             contentInset="none"
             flushContentBottom

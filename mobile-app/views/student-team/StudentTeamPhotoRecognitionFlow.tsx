@@ -32,7 +32,7 @@ export const StudentTeamPhotoRecognitionButton: React.FC<{ onClick: () => void }
   <button
     type="button"
     onClick={onClick}
-    className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-3 text-[13px] font-semibold text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)] active:bg-[var(--tm-bg-surface-soft)]"
+    className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-3 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)] active:bg-[var(--tm-bg-surface-soft)]"
   >
     <Camera className="h-4 w-4" aria-hidden="true" />
     拍照识别
@@ -242,7 +242,7 @@ const StudentTeamPhotoRecognitionFlow: React.FC<StudentTeamPhotoRecognitionFlowP
       {isReview && (
         <footer className="shrink-0 bg-[var(--tm-bg-surface)] px-4 pb-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] pt-3">
         <div className="space-y-[var(--tm-space-2)]">
-          <button type="button" disabled={confirmedIds.size === 0} onClick={handleConfirm} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">
+          <button type="button" disabled={confirmedIds.size === 0} onClick={handleConfirm} className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:cursor-not-allowed disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]">
             确认添加 {confirmedIds.size} 人
           </button>
           <button type="button" onClick={handleRetake} className="flex min-h-11 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]">

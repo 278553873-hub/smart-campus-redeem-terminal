@@ -841,7 +841,7 @@ const FormBuilder = <TType extends string>({
                       }}
                       className="ml-8 mt-1 flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]"
                     >
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-[5px] border ${subField.required ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-[5px] border ${subField.required ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-transparent'}`}><Check className="h-3.5 w-3.5" /></span>
                       必填
                     </button>
                   </div>
@@ -1089,7 +1089,7 @@ const FormBuilder = <TType extends string>({
         {sectionDraft && (
           <>
             <label className="block text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">分组名称<input value={sectionDraft.label} onChange={event => setSectionDraft({ ...sectionDraft, label: event.target.value })} className={`${inputClass} mt-2 h-12`} /></label>
-            <button type="button" disabled={!sectionDraft.label.trim()} onClick={saveSection} className={`mt-4 inline-flex min-h-[52px] w-full items-center justify-center ${shapeClasses.control} bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-card-title)] font-bold text-[var(--tm-text-inverse)] disabled:opacity-45`}>完成</button>
+            <button type="button" disabled={!sectionDraft.label.trim()} onClick={saveSection} className={`mt-4 inline-flex min-h-[52px] w-full items-center justify-center ${shapeClasses.control} bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-card-title)] font-bold text-[var(--tm-brand-primary-foreground)] disabled:opacity-45`}>完成</button>
           </>
         )}
       </BottomSheet>

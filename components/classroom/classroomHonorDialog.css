@@ -1,10 +1,181 @@
-.classroom-honor-dialog .arco-modal-content { max-height:calc(100vh - 142px); max-height:calc(100dvh - 142px); overflow:auto }
-.classroom-honor-dialog .arco-modal-footer .arco-btn { min-height:44px }
-.classroom-honor-panel {
-  --grade-font:19px; --face:60px; --row-font:18px;
-  padding:2px; border-radius:24px; background:linear-gradient(145deg,#4d98df,#c9faff);
-  color:#101d25; font:700 18px/1.2 'PingFang SC','Microsoft YaHei',sans-serif;
-  font-variant-numeric:tabular-nums;
+.classroom-honor-dialog.arco-modal {
+  padding: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  background: transparent;
+  box-shadow: 0 24px 64px rgba(14, 52, 108, 0.28);
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
 }
-.classroom-honor-panel .honor-grade-card { height:510px; border-radius:22px }
-.classroom-honor-empty { padding:24px 0; color:#475569; text-align:center }
+
+.classroom-honor-dialog .arco-modal-content {
+  padding: 0;
+  background: transparent;
+}
+
+.classroom-honor-shell {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+  background: linear-gradient(160deg, #2d7fda 0%, #5cb0eb 48%, #c4ecff 100%);
+}
+
+.classroom-honor-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 4px 14px;
+}
+
+.classroom-honor-heading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(18, 59, 128, 0.45);
+}
+
+.classroom-honor-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(16, 48, 96, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.classroom-honor-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.classroom-honor-tab:hover {
+  color: #ffffff;
+}
+
+.classroom-honor-tab.is-active {
+  background: #ffffff;
+  color: #1d5fb8;
+  box-shadow: 0 2px 8px rgba(15, 42, 84, 0.16);
+}
+
+.classroom-honor-close {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background-color 160ms ease;
+}
+
+.classroom-honor-close:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.classroom-honor-plan-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 2px 12px;
+  scrollbar-width: none;
+}
+
+.classroom-honor-plan-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.classroom-honor-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.classroom-honor-plan-pill:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.classroom-honor-plan-pill.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1d5fb8;
+  box-shadow: 0 2px 8px rgba(15, 42, 84, 0.14);
+}
+
+.classroom-honor-plan-count {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.classroom-honor-body {
+  min-height: 0;
+}
+
+.classroom-honor-panel {
+  --grade-font: 20px;
+  --face: 64px;
+  --row-font: 17px;
+  color: #101d25;
+  font: 700 18px/1.2 "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.classroom-honor-panel .honor-grade-card {
+  height: min(560px, calc(100dvh - 180px));
+  min-height: 440px;
+  border-radius: 18px;
+}
+
+.classroom-honor-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 340px;
+  padding: 36px 24px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+
+.classroom-honor-empty-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.classroom-honor-empty-desc {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: #64748b;
+}

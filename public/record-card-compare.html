@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教师手机端记录页 · 晨光晴金同源精修版</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "OPPO Sans", "vivo Sans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
+      background: #E6EBF1;
+      color: #262D34;
+      -webkit-font-smoothing: antialiased;
+      padding: 18px 16px 48px;
+    }
+    button { font-family: inherit; border: none; background: none; cursor: pointer; color: inherit; }
+    svg.ic { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+    .num { font-family: "DIN Alternate", "SF Pro Rounded", "HarmonyOS Sans SC", system-ui, sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+    .topbar {
+      max-width: 900px; margin: 0 auto 16px; background: #FFFFFF; border-radius: 14px;
+      padding: 13px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; box-shadow: 0 2px 12px rgba(38, 45, 52, 0.05);
+    }
+    .topbar h1 { font-size: 15px; font-weight: 700; color: #262D34; }
+    .topbar p { margin-top: 3px; font-size: 12px; color: #646E7A; line-height: 1.5; }
+    .topbar strong { color: #262D34; font-weight: 600; }
+    .tabs { display: inline-flex; background: #F3F6FA; padding: 3px; border-radius: 9px; gap: 2px; }
+    .tab-btn { padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 600; color: #646E7A; }
+    .tab-btn.active { background: #FFFFFF; color: #262D34; box-shadow: 0 1px 3px rgba(38, 45, 52, 0.08); }
+
+    .stage {
+      max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 390px);
+      gap: 28px; justify-content: center; overflow-x: auto; padding-bottom: 16px;
+    }
+    .stage.single { grid-template-columns: minmax(0, 393px); }
+    @media (max-width: 840px) { .stage { grid-template-columns: minmax(0, 393px); } }
+
+    .col { display: flex; flex-direction: column; gap: 10px; }
+    .col-head { background: #FFFFFF; border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(38, 45, 52, 0.04); min-height: 92px; }
+    .col-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .col-head-title { font-size: 14px; font-weight: 700; color: #262D34; }
+    .col-pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #F3F6FA; color: #646E7A; }
+    .col-pill.gold { background: #FFF5C8; color: #9E5D00; }
+    .col-head-desc { margin-top: 5px; font-size: 12px; line-height: 1.5; color: #646E7A; }
+
+    /* 手机壳：晴空冷灰底 #F7F9FB + 晨光晴金柔光顶 */
+    .phone {
+      position: relative; width: 100%; height: 840px; background: #F7F9FB; border-radius: 34px;
+      box-shadow: 0 18px 44px -14px rgba(38, 45, 52, 0.16);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .phone-sunlit-silk {
+      position: absolute; inset: 0 0 auto; height: 150px;
+      background:
+        radial-gradient(ellipse 90% 70% at 18% -10%, rgba(255, 206, 38, 0.42) 0%, rgba(255, 232, 133, 0.16) 46%, transparent 74%),
+        radial-gradient(ellipse 75% 60% at 88% -8%, rgba(255, 219, 77, 0.28) 0%, rgba(255, 245, 200, 0.12) 48%, transparent 72%),
+        linear-gradient(180deg, #FFF4C7 0%, #FFFAEA 38%, rgba(247, 249, 251, 0) 100%);
+      pointer-events: none;
+    }
+    .status { position: relative; z-index: 2; height: 34px; padding: 10px 22px 0; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: #262D34; flex-shrink: 0; }
+    .nav { position: relative; z-index: 2; padding: 8px 14px 6px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .seg { display: inline-flex; background: rgba(255, 255, 255, 0.88); padding: 3px; border-radius: 999px; box-shadow: 0 2px 8px rgba(38, 45, 52, 0.05); }
+    .seg-item { padding: 5px 15px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #646E7A; transition: background 0.15s ease, color 0.15s ease; }
+    .seg-item.on { background: #FFCE26; color: #4A2B04; }
+    .subbar { position: relative; z-index: 2; padding: 2px 16px 8px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #8792A0; flex-shrink: 0; }
+    .subbar-link { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; color: #4D5661; }
+    .feed { position: relative; z-index: 2; flex: 1; overflow-y: auto; padding: 0 14px 36px; display: flex; flex-direction: column; gap: 12px; }
+    .feed::-webkit-scrollbar { width: 0; height: 0; }
+
+    /* ===================== 左列：线上开发原版 ===================== */
+    .dev-card { flex-shrink: 0; background: #FFFFFF; border-radius: 14px; padding: 12px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04); }
+    .dev-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .dev-title { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: #1D2129; }
+    .dev-title::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: #D9383A; }
+    .dev-audio-pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; background: #F3F4F6; color: #4E5969; font-size: 12px; }
+    .dev-raw { background: #F7F8FA; border-radius: 8px; padding: 10px 11px; font-size: 14px; line-height: 1.55; color: #1D2129; font-weight: 500; margin-bottom: 7px; }
+    .dev-time { font-size: 12px; color: #8C95A2; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+    .dev-evt { border-radius: 10px; padding: 10px 11px; margin-top: 8px; }
+    .dev-evt.neg { background: #FFF4F5; }
+    .dev-evt.pos { background: #F1FBF4; }
+    .dev-evt-h { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: 14px; font-weight: 600; line-height: 1.45; color: #1D2129; }
+    .dev-grid { display: grid; grid-template-columns: 50px minmax(0, 1fr); row-gap: 6px; column-gap: 8px; align-items: center; font-size: 12px; }
+    .dev-lbl { color: #8C95A2; font-size: 12px; }
+    .dev-target-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .dev-chip { display: inline-flex; align-items: center; height: 23px; padding: 0 8px; border-radius: 5px; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; }
+    .dev-evt.neg .dev-chip { background: #FFE3E7; color: #D92D42; }
+    .dev-evt.pos .dev-chip { background: #DCF5E6; color: #15803D; }
+    .dev-mini-btn { width: 22px; height: 22px; border-radius: 50%; background: rgba(15, 23, 42, 0.05); color: #646E7A; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .dev-score { display: flex; justify-content: space-between; align-items: center; padding: 4px 9px; border-radius: 5px; font-size: 12px; color: #262D34; font-weight: 500; }
+    .dev-evt.neg .dev-score { background: #FFEBEF; }
+    .dev-evt.pos .dev-score { background: #E3F6EA; }
+
+    /* =========================================================================
+       右列：晨光晴金 + 晴空冷灰 · 同源精修版
+       严格字号字重统一规范：
+         - 全部正文文案（原文 / 对象 / 指标路径 / AI 评语）：统一 13px / font-weight: 500
+         - 全部辅助元信息（顶眉日期与类型 / 录入时间 / 语音 / 分排标签 / 配图说明）：统一 12px / font-weight: 500
+         - 指标分值数字：唯一强调 14px / font-weight: 700（仅在指标行展示，顶眉不重复展示）
+       ========================================================================= */
+
+    .tm-record-card {
+      flex-shrink: 0;
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 10px 10px 13px;
+      box-shadow: 0 1px 3px rgba(38, 45, 52, 0.04), 0 8px 20px -12px rgba(38, 45, 52, 0.10);
+    }
+
+    /* 原始录入（总）：宽幅晴空冷灰块，字重统一 500，靠颜色退后 */
+    .tm-raw-box { background: #F3F6FA; border-radius: 10px; padding: 9px 12px; }
+    .tm-raw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .tm-voice-pill {
+      display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px;
+      background: #FFFFFF; color: #4D5661; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+      box-shadow: 0 1px 2px rgba(38, 45, 52, 0.06);
+    }
+    .tm-voice-pill.playing { background: #FFCE26; color: #4A2B04; }
+    .tm-raw-more {
+      width: 24px; height: 24px; margin-right: -4px; border-radius: 6px; color: #8792A0;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .tm-raw-more:hover { background: #EAEFF5; color: #262D34; }
+    .tm-raw-text { font-size: 13px; line-height: 1.56; color: #646E7A; font-weight: 500; }
+    .tm-raw-time { margin-top: 5px; font-size: 12px; color: #8792A0; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+    /* 识别结果（分）：左右额外内收，窄于上方总录入 */
+    .tm-events { padding: 10px 6px 0; display: flex; flex-direction: column; gap: 10px; }
+    .tm-evt-card { flex-shrink: 0; border-radius: 12px; overflow: hidden; background: #FFFFFF; }
+    .tm-evt-card.pos { box-shadow: inset 0 0 0 1px #E0F5E6, 0 2px 8px -4px rgba(22, 152, 74, 0.08); }
+    .tm-evt-card.neg { box-shadow: inset 0 0 0 1px #FDE2DF, 0 2px 8px -4px rgba(238, 71, 67, 0.08); }
+
+    /* 语义顶眉：左端圆点 + 静默日期 · 评价类型 | 右端仅保留轻巧编辑图标（不重复展示分数） */
+    .tm-evt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; padding: 0 10px 0 12px; }
+    .tm-evt-card.pos .tm-evt-bar { background: #F3FFF6; }
+    .tm-evt-card.neg .tm-evt-bar { background: #FFF4F2; }
+
+    .tm-evt-bar-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 500; color: #646E7A; }
+    .tm-sem-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+    .tm-sem-dot.pos { background: #5BD65D; }
+    .tm-sem-dot.neg { background: #FF5C58; }
+
+    .tm-date-trigger { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: #646E7A; }
+    .tm-date-trigger:hover { color: #262D34; }
+    .tm-backdate-tag {
+      display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: 4px;
+      background: #FFF5C8; color: #9E5D00; font-size: 12px; font-weight: 500;
+      transform: scale(0.9); transform-origin: left center;
+    }
+    .tm-bar-sep { color: #C3CCD6; }
+    .tm-kind-txt { font-size: 12px; font-weight: 500; color: #4D5661; }
+
+    /* 右上角仅保留编辑图标按钮，极简不挤占空间 */
+    .tm-edit-icon-btn {
+      width: 28px; height: 28px; margin-right: -4px; border-radius: 7px;
+      color: #697380; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .tm-edit-icon-btn:hover { background: rgba(38, 45, 52, 0.06); color: #262D34; }
+
+    /* 主体内容区：全部文案严格统一 13px / 500 */
+    .tm-evt-body { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 9px; }
+
+    /* 1. 对象区 */
+    .tm-target-area { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+    .tm-target-single { font-size: 13px; font-weight: 500; color: #262D34; line-height: 1.5; }
+    .tm-target-sub { font-size: 12px; font-weight: 500; color: #8792A0; margin-left: 6px; }
+    .tm-roster-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tm-roster-chip {
+      display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border-radius: 6px;
+      background: #F3F6FA; color: #262D34; font-size: 13px; font-weight: 500; line-height: 1.4;
+    }
+
+    /* 评价小组专用 2 排清晰结构：第 1 排小组，第 2 排具体学生（清楚区分仅评小组 vs 小组与学生都加分） */
+    .tm-group-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .tm-group-row {
+      display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 8px; align-items: start;
+    }
+    .tm-group-lbl { font-size: 12px; font-weight: 500; color: #8792A0; line-height: 24px; }
+    .tm-group-muted { font-size: 13px; font-weight: 500; color: #8792A0; line-height: 24px; }
+
+    /* 2. 指标区：分值仅在指标行展示（14px/700），指标路径一二三级完全统一 13px/500 */
+    .tm-ind-list { display: flex; flex-direction: column; gap: 5px; }
+    .tm-ind-row {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: #F3F6FA; border-radius: 7px; padding: 6px 10px; text-align: left;
+    }
+    .tm-ind-row:hover { background: #EAEFF5; }
+    .tm-ind-path {
+      font-size: 13px; font-weight: 500; color: #262D34; line-height: 1.45;
+      min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tm-ind-val { font-size: 14px; font-weight: 700; flex-shrink: 0; line-height: 1; }
+    .tm-ind-val.pos { color: #16984A; }
+    .tm-ind-val.neg { color: #EE4743; }
+
+    /* 3. 条件展示：实拍图 */
+    .tm-proof { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+    .tm-proof-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tm-proof-pic {
+      aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 500; color: #9E5D00;
+      background: linear-gradient(135deg, #FFF5C8, #FFE885);
+    }
+    .tm-proof-pic.sky { background: linear-gradient(135deg, #E1F0FF, #C2E1FF); color: #145AB0; }
+    .tm-proof-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 500; color: #8792A0; }
+    .tm-proof-link { color: #9E5D00; }
+
+    /* 4. AI 评语置底：与对象、指标完全统一的 13px / 500，行高舒展 */
+    .tm-comment-btn { width: 100%; text-align: left; }
+    .tm-comment-txt { font-size: 13px; font-weight: 500; line-height: 1.6; color: #262D34; }
+
+    /* 底部编辑抽屉（简单操作即时生效、支持轻撤销，无需繁琐二次确认） */
+    .sheet-mask {
+      position: absolute; inset: 0; background: rgba(38, 45, 52, 0.42);
+      display: none; flex-direction: column; justify-content: flex-end; z-index: 60;
+    }
+    .sheet-mask.open { display: flex; }
+    .sheet {
+      background: #FFFFFF; border-radius: 22px 22px 0 0; max-height: 86%;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sheet-hd {
+      padding: 16px 16px 10px;
+      background: linear-gradient(180deg, #FFFDF3 0%, #FFFFFF 100%);
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .sheet-hd h3 { font-size: 16px; font-weight: 600; color: #262D34; line-height: 22px; }
+    .sheet-hd p { margin-top: 2px; font-size: 12px; font-weight: 500; color: #8792A0; line-height: 16px; }
+    .sheet-close {
+      width: 28px; height: 28px; border-radius: 50%; background: #F3F6FA; color: #646E7A;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .sheet-body { padding: 8px 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .sheet-body > * { flex-shrink: 0; }
+    .edit-row {
+      background: #F7F9FB; border-radius: 10px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      text-align: left; width: 100%;
+    }
+    .edit-row:hover { background: #F3F6FA; }
+    .edit-row-lbl { font-size: 12px; font-weight: 500; color: #8792A0; margin-bottom: 2px; }
+    .edit-row-val { font-size: 13px; font-weight: 500; color: #262D34; line-height: 1.45; }
+    .edit-row-go { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 500; color: #9E5D00; flex-shrink: 0; }
+    .panel-box { background: #F7F9FB; border-radius: 10px; padding: 11px 12px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 500; color: #262D34; }
+    .toggle-pill {
+      display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; background: #EAEFF5; color: #4D5661;
+    }
+    .toggle-pill.on { background: #FFCE26; color: #4A2B04; }
+    .date-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .date-opt { height: 36px; border-radius: 8px; background: #FFFFFF; font-size: 12px; font-weight: 500; color: #4D5661; }
+    .date-opt.on { background: #FFCE26; color: #4A2B04; }
+    .roster-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .stu-chip {
+      min-height: 30px; padding: 4px 6px; border-radius: 7px; background: #FFFFFF;
+      font-size: 12px; font-weight: 500; color: #4D5661; display: flex; align-items: center; justify-content: center;
+    }
+    .stu-chip.on { background: #FFCE26; color: #4A2B04; }
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sec-btn {
+      height: 36px; border-radius: 8px; background: #F3F6FA; color: #262D34;
+      font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .sec-btn.danger { background: #FFF4F2; color: #D13232; }
+    .gold-btn { width: 100%; height: 42px; border-radius: 10px; background: #FFCE26; color: #4A2B04; font-size: 14px; font-weight: 600; }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(38, 45, 52, 0.94); color: #FFFFFF; padding: 8px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 500; z-index: 300; display: none; align-items: center; gap: 10px;
+    }
+    .toast-undo { color: #FFCE26; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <g id="ic-play"><polygon points="6,4 18,12 6,20" fill="currentColor"/></g>
+      <g id="ic-pause"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></g>
+      <g id="ic-mic"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></g>
+      <g id="ic-more"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></g>
+      <g id="ic-more-v"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></g>
+      <g id="ic-swap"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4 4-4-4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-edit"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-chev"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-refresh"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.3 6.4L3 16M3 21v-5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-trash"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-img"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="10" r="1.5" fill="currentColor"/><path d="m21 15-5-5-6 6-2-2-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g id="ic-close"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+    </defs>
+  </svg>
+
+  <div class="topbar">
+    <div>
+      <h1>线上开发版 vs 「晨光晴金 + 晴空冷灰」同源精修版</h1>
+      <p>① 编辑仅留图标 ② 全卡文案统一 <strong>13px / 500</strong>（元信息统一 <strong>12px / 500</strong>）③ 分数仅留指标行 ④ 切换顶部<strong>记录学生 / 德育管理</strong>可看全场景 ⑤ 评价小组固定 <strong>2 排（小组 + 学生）</strong> ⑥ 简单操作免二次确认。</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setView('all', this)">1:1 并排对比</button>
+      <button class="tab-btn" onclick="setView('dev', this)">仅看开发原版</button>
+      <button class="tab-btn" onclick="setView('up', this)">仅看同源新版</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <!-- 左列：线上开发原版 -->
+    <div class="col" data-col="dev">
+      <div class="col-head">
+        <div class="col-head-top">
+          <span class="col-head-title">线上开发原版</span>
+          <span class="col-pill">现状基线</span>
+        </div>
+        <p class="col-head-desc">结构整齐，但废话多、无总分层次、整块红绿涂底套娃，缺少多指标、多人全量、小组双排与补图闭环。</p>
+      </div>
+      <div class="phone">
+        <div class="status"><span>09:41</span><span>5G 100%</span></div>
+        <div class="nav"><div class="seg"><span class="seg-item on">记录学生</span><span class="seg-item">德育管理</span></div></div>
+        <div class="subbar"><span class="subbar-link">指标 <svg class="ic" width="12" height="12" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span><span>内容由AI生成</span></div>
+        <div class="feed">
+          <div class="dev-card">
+            <div class="dev-top">
+              <span class="dev-title">老师记录</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="dev-audio-pill"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-mic"/></svg>原录音 3秒</span>
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="color:#9AA3AF"><use href="#ic-more-v"/></svg>
+              </div>
+            </div>
+            <div class="dev-raw">赵小美下课的时候欺负同学殴打了李小明，张子彤看见后进行了劝阻，并安慰李小明。</div>
+            <div class="dev-time">2026-11-30 09:21</div>
+            <div class="dev-evt neg">
+              <div class="dev-evt-h"><span>你下课殴打同学行为恶劣，需深刻反省并改正。</span><svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="color:#9AA3AF"><use href="#ic-more-v"/></svg></div>
+              <div class="dev-grid">
+                <span class="dev-lbl">发生时间</span><span class="num">2026-11-30</span>
+                <span class="dev-lbl">记录对象</span>
+                <div class="dev-target-wrap">
+                  <span class="dev-chip">赵小美(小2026级1班)</span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-swap"/></svg></span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-trash"/></svg></span>
+                </div>
+                <span class="dev-lbl">详细分数</span>
+                <div class="dev-score"><span>德育 &gt; 文明守纪 &gt; 遵守纪律</span><b class="num" style="color:#D92D42">-2分</b></div>
+              </div>
+            </div>
+            <div class="dev-evt pos">
+              <div class="dev-evt-h"><span>你看见同学被欺负主动劝阻并安慰，这份正义与温暖值得点赞。</span><svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="color:#9AA3AF"><use href="#ic-more-v"/></svg></div>
+              <div class="dev-grid">
+                <span class="dev-lbl">发生时间</span><span class="num">2026-11-30</span>
+                <span class="dev-lbl">记录对象</span>
+                <div class="dev-target-wrap">
+                  <span class="dev-chip">张子同(小2025级2班)</span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-swap"/></svg></span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-trash"/></svg></span>
+                </div>
+                <span class="dev-lbl">详细分数</span>
+                <div class="dev-score"><span>德育 &gt; 守正求是 &gt; 守正修身</span><b class="num" style="color:#15803D">+2分</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dev-card">
+            <div class="dev-top">
+              <span class="dev-title">老师记录</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="dev-audio-pill"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-mic"/></svg>原录音 5秒</span>
+                <svg class="ic" width="15" height="15" viewBox="0 0 24 24" style="color:#9AA3AF"><use href="#ic-more-v"/></svg>
+              </div>
+            </div>
+            <div class="dev-raw">第一探索小组在科学实验课独立改良串联电路装置，组员分工高效，获科技创新二等奖。</div>
+            <div class="dev-time">2026-11-29 15:40</div>
+            <div class="dev-evt pos">
+              <div class="dev-evt-h"><span>小组成员合作改良电路装置，展现出色的求知探索与创新实践能力。</span><svg class="ic" width="14" height="14" viewBox="0 0 24 24" style="color:#9AA3AF"><use href="#ic-more-v"/></svg></div>
+              <div class="dev-grid">
+                <span class="dev-lbl">发生时间</span><span class="num">2026-11-29</span>
+                <span class="dev-lbl">记录对象</span>
+                <div class="dev-target-wrap">
+                  <span class="dev-chip">第一探索小组(4人)...</span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-swap"/></svg></span>
+                  <span class="dev-mini-btn"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-trash"/></svg></span>
+                </div>
+                <span class="dev-lbl">详细分数</span>
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div class="dev-score"><span>求知 &gt; 学科评价 &gt; 科学学科</span><b class="num" style="color:#15803D">+2分</b></div>
+                  <div class="dev-score"><span>乐创 &gt; 善思乐创 &gt; 思创实践</span><b class="num" style="color:#15803D">+2分</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右列：晨光晴金 + 晴空冷灰 同源精修版 -->
+    <div class="col" data-col="up">
+      <div class="col-head">
+        <div class="col-head-top">
+          <span class="col-head-title">晨光晴金 · 同源精修定稿</span>
+          <span class="col-pill gold">可切换上方两页签体验</span>
+        </div>
+        <p class="col-head-desc">点击手机顶部<strong>「记录学生 / 德育管理」</strong>可分别查看学生、小组（含 2 排对象：小组+具体学生 / 仅评小组）与班评场景；点编辑图标或卡片块可实时交互。</p>
+      </div>
+      <div class="phone" id="phone-up">
+        <div class="phone-sunlit-silk"></div>
+        <div class="status"><span>09:41</span><span>5G 100%</span></div>
+        <div class="nav">
+          <div class="seg">
+            <button class="seg-item on" id="seg-student" onclick="switchMode('student')">记录学生</button>
+            <button class="seg-item" id="seg-class" onclick="switchMode('class')">德育管理</button>
+          </div>
+        </div>
+        <div class="subbar"><span class="subbar-link">指标 <svg class="ic" width="12" height="12" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span><span>内容由AI生成</span></div>
+        <div class="feed" id="up-feed"></div>
+
+        <div class="sheet-mask" id="up-mask" onclick="closeSheet()">
+          <div class="sheet" onclick="event.stopPropagation()">
+            <div class="sheet-hd">
+              <div><h3 id="sh-title">编辑事件</h3><p id="sh-sub">修改后即时生效</p></div>
+              <button class="sheet-close" onclick="closeSheet()"><svg class="ic" width="14" height="14" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button>
+            </div>
+            <div class="sheet-body" id="sh-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let currentMode = 'student';
+    let lastDeletedSnapshot = null;
+
+    const RECORDS = [
+      /* ========== 记录学生页签：仅出现「学生」或「小组（含2排：小组+学生）」 ========== */
+      {
+        id: 'split2',
+        mode: 'student',
+        audio: '3秒',
+        raw: '赵小美下课的时候欺负同学殴打了李小明，张子彤看见后进行了劝阻，并安慰李小明。',
+        submitTime: '2026-11-30 09:21',
+        submitDate: '2026-11-30',
+        events: [
+          {
+            id: 'e1',
+            pol: 'neg',
+            comment: '你下课殴打同学行为恶劣，需深刻反省并改正。',
+            desc: '赵小美下课欺负同学并殴打了李小明',
+            date: '2026-11-30',
+            targetKind: 'student',
+            students: ['赵小美(小2026级1班)'],
+            absentNames: [],
+            inds: [{ path: '德育 > 文明守纪 > 遵守纪律', v: -2 }],
+            photos: 0
+          },
+          {
+            id: 'e2',
+            pol: 'pos',
+            comment: '你看见同学被欺负主动劝阻并安慰，这份正义与温暖值得点赞。',
+            desc: '张子同看见同学被欺负后主动劝阻并安慰李小明',
+            date: '2026-11-30',
+            targetKind: 'student',
+            students: ['张子同(小2025级2班)'],
+            absentNames: [],
+            inds: [{ path: '德育 > 守正求是 > 守正修身', v: 2 }],
+            photos: 0
+          }
+        ]
+      },
+      {
+        id: 'groupBoth',
+        mode: 'student',
+        audio: '5秒',
+        raw: '第一探索小组在科学实验课独立改良串联电路装置，组员分工高效，小组和组内同学都加分。',
+        submitTime: '2026-11-29 15:40',
+        submitDate: '2026-11-29',
+        events: [
+          {
+            id: 'e3',
+            pol: 'pos',
+            comment: '小组成员合作改良电路装置，展现出色的求知探索与创新实践能力。',
+            desc: '第一探索小组合作改良电路装置，小组和成员均加分',
+            date: '2026-11-29',
+            targetKind: 'group',
+            groupLabel: '第一探索小组(小2025级1班)',
+            includeMembers: true,
+            members: ['张子轩(小2025级1班)', '林小杰(小2025级1班)', '周雨晴(小2025级1班)', '陈子涵(小2025级1班)'],
+            absentNames: [],
+            inds: [
+              { path: '求知 > 学科评价 > 科学学科', v: 2 },
+              { path: '乐创 > 善思乐创 > 思创实践', v: 2 }
+            ],
+            photos: 2
+          }
+        ]
+      },
+      {
+        id: 'groupOnly',
+        mode: 'student',
+        audio: null,
+        raw: '第二科创小组本周值日区域最整洁，只给小组加分，不给学生个人加分。',
+        submitTime: '2026-11-28 17:15',
+        submitDate: '2026-11-28',
+        events: [
+          {
+            id: 'e3b',
+            pol: 'pos',
+            comment: '小组值日区域整洁有序，集体责任感强，值得肯定。',
+            desc: '第二科创小组值日区域整洁，仅给小组加分',
+            date: '2026-11-28',
+            targetKind: 'group',
+            groupLabel: '第二科创小组(小2025级1班)',
+            includeMembers: false,
+            members: ['王一鸣(小2025级1班)', '李宇轩(小2025级1班)', '孙思涵(小2025级1班)', '刘浩然(小2025级1班)'],
+            absentNames: [],
+            inds: [{ path: '躬行 > 劳动习惯 > 卫生值日', v: 1 }],
+            photos: 0
+          }
+        ]
+      },
+      {
+        id: 'multiStudents',
+        mode: 'student',
+        audio: null,
+        raw: '林小杰、赵小美、王一鸣、周雨晴、陈子涵午休主动帮老师整理图书角。',
+        submitTime: '2026-11-28 13:10',
+        submitDate: '2026-11-28',
+        events: [
+          {
+            id: 'e4',
+            pol: 'pos',
+            comment: '午休主动整理班级图书角，热心服务集体，值得表扬。',
+            desc: '5名同学午休主动帮老师整理班级图书角',
+            date: '2026-11-28',
+            targetKind: 'student',
+            students: [
+              '林小杰(小2025级1班)',
+              '赵小美(小2025级1班)',
+              '王一鸣(小2025级1班)',
+              '周雨晴(小2025级1班)',
+              '陈子涵(小2025级1班)'
+            ],
+            absentNames: [],
+            inds: [{ path: '躬行 > 劳动习惯 > 服务集体', v: 1 }],
+            photos: 0
+          }
+        ]
+      },
+      {
+        id: 'wholeClassStudents',
+        mode: 'student',
+        audio: '4秒',
+        raw: '小2025级1班全体同学昨天下午积极参加大扫除，分工明确，教室焕然一新，所有学生加1分。',
+        submitTime: '2026-11-30 09:25',
+        submitDate: '2026-11-30',
+        events: [
+          {
+            id: 'e5',
+            pol: 'pos',
+            comment: '全班同学积极投入大扫除，分工协作有序，教室环境焕然一新。',
+            desc: '小2025级1班全体学生积极参加大扫除，所有学生加1分',
+            date: '2026-11-29',
+            targetKind: 'all-students',
+            classLabel: '小2025级1班',
+            totalCount: 39,
+            sampleRoster: [
+              '张子轩(小2025级1班)', '林小杰(小2025级1班)', '赵小美(小2025级1班)',
+              '王一鸣(小2025级1班)', '周雨晴(小2025级1班)', '陈子涵(小2025级1班)',
+              '李宇轩(小2025级1班)', '孙思涵(小2025级1班)', '刘浩然(小2025级1班)'
+            ],
+            absentNames: [],
+            inds: [{ path: '崇德 > 责任担当 > 集体劳动', v: 1 }],
+            photos: 0
+          }
+        ]
+      },
+
+      /* ========== 德育管理页签：全部为「评价班级」 ========== */
+      {
+        id: 'classPos',
+        mode: 'class',
+        audio: '4秒',
+        raw: '小2025级1班本周课间操队列整齐、口号洪亮，获得流动红旗。',
+        submitTime: '2026-11-30 10:15',
+        submitDate: '2026-11-30',
+        events: [
+          {
+            id: 'c1',
+            pol: 'pos',
+            comment: '课间操队列整齐划一、精神饱满，展现良好的班风班貌。',
+            desc: '小2025级1班本周课间操队列整齐获流动红旗',
+            date: '2026-11-30',
+            targetKind: 'class',
+            classLabel: '小2025级1班',
+            absentNames: [],
+            inds: [{ path: '德育 > 班级风貌 > 集会仪态', v: 3 }],
+            photos: 1
+          }
+        ]
+      },
+      {
+        id: 'classNeg',
+        mode: 'class',
+        audio: null,
+        raw: '昨天放学巡查发现小2025级2班教室后排地面纸屑较多，桌椅未摆放整齐。',
+        submitTime: '2026-11-30 08:20',
+        submitDate: '2026-11-30',
+        events: [
+          {
+            id: 'c2',
+            pol: 'neg',
+            comment: '放学前需做好教室后排保洁与桌椅归位，保持整洁学习环境。',
+            desc: '小2025级2班放学后地面纸屑较多且桌椅未归位',
+            date: '2026-11-29',
+            targetKind: 'class',
+            classLabel: '小2025级2班',
+            absentNames: [],
+            inds: [{ path: '德育 > 卫生常规 > 教室保洁', v: -1 }],
+            photos: 0
+          }
+        ]
+      }
+    ];
+
+    function fmtScore(v) { return v > 0 ? `+${v}` : `${v}`; }
+
+    function getKindTag(ev) {
+      if (ev.targetKind === 'student') {
+        const active = ev.students.filter((s) => !ev.absentNames.includes(s));
+        return active.length > 1 ? `评价学生 · ${active.length}人` : '评价学生';
+      }
+      if (ev.targetKind === 'all-students') {
+        const activeCount = ev.totalCount - ev.absentNames.length;
+        return ev.absentNames.length === 0 ? `评价学生 · 全班${activeCount}人` : `评价学生 · ${activeCount}/${ev.totalCount}人`;
+      }
+      if (ev.targetKind === 'group') {
+        const active = ev.members.filter((m) => !ev.absentNames.includes(m));
+        return ev.includeMembers && active.length > 0 ? `评价小组和学生` : '评价小组';
+      }
+      return '评价班级';
+    }
+
+    function renderTargetSection(rec, ev) {
+      let content = '';
+      if (ev.targetKind === 'student') {
+        const active = ev.students.filter((s) => !ev.absentNames.includes(s));
+        if (active.length === 1) {
+          content = `<div class="tm-target-single">${active[0]}</div>`;
+        } else {
+          content = `<div class="tm-roster-chips">${active.map((s) => `<span class="tm-roster-chip">${s}</span>`).join('')}</div>`;
+        }
+      } else if (ev.targetKind === 'all-students') {
+        const activeCount = ev.totalCount - ev.absentNames.length;
+        content = `<div class="tm-target-single">${ev.classLabel} 全体学生<span class="tm-target-sub num">${ev.absentNames.length === 0 ? `共 ${activeCount} 人` : `已选 ${activeCount}/${ev.totalCount} 人`}</span></div>`;
+      } else if (ev.targetKind === 'group') {
+        /* 评价小组固定展示 2 排：第 1 排小组，第 2 排具体学生（清晰体现仅评小组 vs 小组与学生都加分） */
+        const activeMembers = ev.members.filter((m) => !ev.absentNames.includes(m));
+        const studentRowHtml = ev.includeMembers && activeMembers.length > 0
+          ? `<div class="tm-roster-chips">${activeMembers.map((m) => `<span class="tm-roster-chip">${m}</span>`).join('')}</div>`
+          : `<span class="tm-group-muted">未同步计入学生个人</span>`;
+        content = `
+          <div class="tm-group-rows">
+            <div class="tm-group-row">
+              <span class="tm-group-lbl">小组</span>
+              <div class="tm-roster-chips"><span class="tm-roster-chip">${ev.groupLabel}</span></div>
+            </div>
+            <div class="tm-group-row">
+              <span class="tm-group-lbl">学生</span>
+              ${studentRowHtml}
+            </div>
+          </div>
+        `;
+      } else {
+        content = `<div class="tm-target-single">${ev.classLabel}</div>`;
+      }
+      return `<button class="tm-target-area" onclick="openEventSheet('${rec.id}', '${ev.id}', 'target')">${content}</button>`;
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('seg-student').classList.toggle('on', mode === 'student');
+      document.getElementById('seg-class').classList.toggle('on', mode === 'class');
+      closeSheet();
+      renderUpFeed();
+    }
+
+    function renderUpFeed() {
+      const feed = document.getElementById('up-feed');
+      const list = RECORDS.filter((r) => r.mode === currentMode && r.events.length > 0);
+      feed.innerHTML = list.map((rec) => {
+        const rawTop = rec.audio
+          ? `<div class="tm-raw-head">
+               <button class="tm-voice-pill" onclick="toggleAudio(this, '${rec.audio}')"><svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>${rec.audio}</span></button>
+               <button class="tm-raw-more" onclick="openRawMenu('${rec.id}')" aria-label="原始录入操作"><svg class="ic" width="16" height="16" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
+             </div>`
+          : `<div class="tm-raw-head">
+               <span class="tm-raw-time" style="margin-top:0;">${rec.submitTime}</span>
+               <button class="tm-raw-more" onclick="openRawMenu('${rec.id}')" aria-label="原始录入操作"><svg class="ic" width="16" height="16" viewBox="0 0 24 24"><use href="#ic-more"/></svg></button>
+             </div>`;
+        const rawTimeRow = rec.audio ? `<div class="tm-raw-time">${rec.submitTime}</div>` : '';
+
+        const eventsHtml = rec.events.map((ev) => {
+          const isBackdate = ev.date !== rec.submitDate;
+          const indsHtml = ev.inds.map((ind) => `
+            <button class="tm-ind-row" onclick="openEventSheet('${rec.id}', '${ev.id}', 'overview')">
+              <span class="tm-ind-path">${ind.path}</span>
+              <span class="tm-ind-val ${ev.pol} num">${fmtScore(ind.v)}</span>
+            </button>
+          `).join('');
+
+          const proofHtml = ev.photos > 0 ? `
+            <button class="tm-proof" onclick="openEventSheet('${rec.id}', '${ev.id}', 'overview')">
+              <div class="tm-proof-grid">
+                ${Array.from({ length: Math.min(ev.photos, 4) }).map((_, idx) => `<span class="tm-proof-pic ${idx % 2 ? 'sky' : ''}">图${idx + 1}</span>`).join('')}
+              </div>
+              <div class="tm-proof-meta">
+                <span>现场照片 · 共 ${ev.photos} 张</span>
+                <span class="tm-proof-link">管理 ›</span>
+              </div>
+            </button>
+          ` : '';
+
+          return `
+            <div class="tm-evt-card ${ev.pol}">
+              <div class="tm-evt-bar">
+                <div class="tm-evt-bar-left">
+                  <span class="tm-sem-dot ${ev.pol}"></span>
+                  <button class="tm-date-trigger num" onclick="openEventSheet('${rec.id}', '${ev.id}', 'date')">
+                    <span>${ev.date}</span>
+                    ${isBackdate ? `<span class="tm-backdate-tag">补录</span>` : ''}
+                  </button>
+                  <span class="tm-bar-sep">·</span>
+                  <span class="tm-kind-txt">${getKindTag(ev)}</span>
+                </div>
+                <button class="tm-edit-icon-btn" onclick="openEventSheet('${rec.id}', '${ev.id}', 'overview')" aria-label="编辑本事件">
+                  <svg class="ic" width="14" height="14" viewBox="0 0 24 24"><use href="#ic-edit"/></svg>
+                </button>
+              </div>
+
+              <div class="tm-evt-body">
+                ${renderTargetSection(rec, ev)}
+                <div class="tm-ind-list">${indsHtml}</div>
+                ${proofHtml}
+                <button class="tm-comment-btn" onclick="openEventSheet('${rec.id}', '${ev.id}', 'overview')">
+                  <p class="tm-comment-txt">${ev.comment}</p>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="tm-record-card">
+            <div class="tm-raw-box">
+              ${rawTop}
+              <p class="tm-raw-text">${rec.raw}</p>
+              ${rawTimeRow}
+            </div>
+            <div class="tm-events">${eventsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setView(mode, btn) {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const stage = document.getElementById('stage');
+      stage.classList.toggle('single', mode !== 'all');
+      document.querySelectorAll('.col').forEach((c) => {
+        c.style.display = (mode === 'all' || c.dataset.col === mode) ? 'flex' : 'none';
+      });
+    }
+
+    function toggleAudio(btn, sec) {
+      const playing = btn.classList.toggle('playing');
+      btn.innerHTML = playing
+        ? `<svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-pause"/></svg><span>播放中</span>`
+        : `<svg class="ic" width="11" height="11" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>${sec}</span>`;
+    }
+
+    function findEv(recId, evId) {
+      const rec = RECORDS.find((r) => r.id === recId);
+      const ev = rec ? rec.events.find((e) => e.id === evId) : null;
+      return { rec, ev };
+    }
+
+    function openEventSheet(recId, evId, focus) {
+      const { rec, ev } = findEv(recId, evId);
+      if (!ev) return;
+      const title = document.getElementById('sh-title');
+      const sub = document.getElementById('sh-sub');
+      const body = document.getElementById('sh-body');
+
+      if (focus === 'date') {
+        title.textContent = '修改发生日期';
+        sub.textContent = '点选即生效，跨天自动标注「补录」';
+        const dates = ['2026-11-30', '2026-11-29', '2026-11-28', '2026-11-27', '2026-11-26', '2026-11-25'];
+        body.innerHTML = `
+          <div class="panel-box">
+            <div class="panel-head"><span>选择发生日期</span><span class="num" style="color:#9E5D00">当前：${ev.date}</span></div>
+            <div class="date-grid">
+              ${dates.map((d) => `<button class="date-opt num ${ev.date === d ? 'on' : ''}" onclick="setEvDate('${recId}','${evId}','${d}')">${d.slice(5)}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      } else if (focus === 'target' && (ev.targetKind === 'group' || ev.targetKind === 'all-students' || (ev.targetKind === 'student' && ev.students.length > 1))) {
+        const list = ev.targetKind === 'group' ? ev.members : (ev.targetKind === 'all-students' ? ev.sampleRoster : ev.students);
+        const activeCount = ev.targetKind === 'all-students' ? (ev.totalCount - ev.absentNames.length) : (list.length - ev.absentNames.length);
+        title.textContent = ev.targetKind === 'group' ? '调整小组与学生对象' : (ev.targetKind === 'all-students' ? '调整全班学生名单' : '调整本事件学生名单');
+        sub.textContent = '点选即生效，无需二次确认';
+        const groupSwitchHtml = ev.targetKind === 'group' ? `
+          <div class="panel-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-size:13px;font-weight:500;color:#262D34;">同时给组内学生个人加扣分</div>
+              <div style="font-size:12px;color:#8792A0;margin-top:2px;">关闭后仅给小组计分，不计入个人</div>
+            </div>
+            <button class="toggle-pill ${ev.includeMembers ? 'on' : ''}" onclick="toggleGroupMembers('${recId}','${evId}')">${ev.includeMembers ? '已开启' : '仅评小组'}</button>
+          </div>
+        ` : '';
+        const rosterHtml = (ev.targetKind !== 'group' || ev.includeMembers) ? `
+          <div class="panel-box">
+            <div class="panel-head"><span>${ev.targetKind === 'all-students' ? `${ev.classLabel}（示例前 9 人）` : '学生名单'}</span><span class="num" style="color:#9E5D00">已选 ${activeCount} 人</span></div>
+            <div class="roster-grid">
+              ${list.map((full) => {
+                const shortName = full.split('(')[0];
+                const on = !ev.absentNames.includes(full);
+                return `<button class="stu-chip ${on ? 'on' : ''}" onclick="toggleStudent('${recId}','${evId}','${full}')">${shortName}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : '';
+        body.innerHTML = `${groupSwitchHtml}${rosterHtml}<button class="gold-btn" onclick="closeSheet()">完成</button>`;
+      } else {
+        title.textContent = '编辑事件';
+        sub.textContent = '所有修改即时生效，简单操作无需二次确认';
+        let targetSummary = '';
+        if (ev.targetKind === 'student') targetSummary = ev.students.filter((s) => !ev.absentNames.includes(s)).join('、');
+        else if (ev.targetKind === 'all-students') targetSummary = `${ev.classLabel} 全体学生（已选 ${ev.totalCount - ev.absentNames.length} 人）`;
+        else if (ev.targetKind === 'group') {
+          const cnt = ev.members.length - ev.absentNames.length;
+          targetSummary = ev.includeMembers ? `${ev.groupLabel} + 组内 ${cnt} 名学生` : `${ev.groupLabel}（仅评小组）`;
+        } else targetSummary = ev.classLabel;
+
+        body.innerHTML = `
+          <button class="edit-row" onclick="openEventSheet('${recId}','${evId}','date')">
+            <div><div class="edit-row-lbl">发生日期</div><div class="edit-row-val num">${ev.date}${ev.date !== rec.submitDate ? '（补录）' : ''}</div></div>
+            <span class="edit-row-go">修改 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+          </button>
+          <button class="edit-row" onclick="openEventSheet('${recId}','${evId}','target')">
+            <div><div class="edit-row-lbl">${ev.targetKind === 'class' ? '评价班级' : (ev.targetKind === 'group' ? '评价小组与学生' : '评价学生')}</div><div class="edit-row-val">${targetSummary}</div></div>
+            <span class="edit-row-go">修改 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+          </button>
+          <button class="edit-row" onclick="toast('进入指标与分数配置：支持单事件挂载多个指标')">
+            <div><div class="edit-row-lbl">评分指标与分值（支持多指标）</div><div class="edit-row-val">${ev.inds.map((i) => `${i.path}  ${fmtScore(i.v)}`).join('<br>')}</div></div>
+            <span class="edit-row-go">增改 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+          </button>
+          <button class="edit-row" onclick="toast('编辑该事件的 AI 评语')">
+            <div><div class="edit-row-lbl">AI 评语</div><div class="edit-row-val">${ev.comment}</div></div>
+            <span class="edit-row-go">编辑 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+          </button>
+          <button class="edit-row" onclick="addDemoPhoto('${recId}','${evId}')">
+            <div><div class="edit-row-lbl">现场配图</div><div class="edit-row-val">${ev.photos > 0 ? `已附 ${ev.photos} 张照片（点击继续补图）` : '暂未配图，点击补传现场照片'}</div></div>
+            <span class="edit-row-go"><svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-img"/></svg> ${ev.photos > 0 ? '补图' : '添加'}</span>
+          </button>
+          <button class="edit-row" onclick="toast('打开本事件拆解描述编辑器，仅重分析当前子事件')">
+            <div><div class="edit-row-lbl">事件描述（AI 纠偏拆分后的原意）</div><div class="edit-row-val" style="color:#646E7A;">${ev.desc}</div></div>
+            <span class="edit-row-go">修改重分析 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+          </button>
+          <div class="action-grid">
+            <button class="sec-btn" onclick="closeSheet();toast('已单独重新分析本事件')"><svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>单独重新分析</button>
+            <button class="sec-btn danger" onclick="deleteEventDirect('${recId}','${evId}')"><svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-trash"/></svg>删除本事件</button>
+          </div>
+        `;
+      }
+      document.getElementById('up-mask').classList.add('open');
+    }
+
+    function setEvDate(recId, evId, newDate) {
+      const { ev } = findEv(recId, evId);
+      ev.date = newDate;
+      renderUpFeed();
+      closeSheet();
+      toast(`已更新发生日期为 ${newDate}`);
+    }
+
+    function toggleGroupMembers(recId, evId) {
+      const { ev } = findEv(recId, evId);
+      ev.includeMembers = !ev.includeMembers;
+      renderUpFeed();
+      openEventSheet(recId, evId, 'target');
+    }
+
+    function toggleStudent(recId, evId, full) {
+      const { ev } = findEv(recId, evId);
+      const idx = ev.absentNames.indexOf(full);
+      if (idx >= 0) ev.absentNames.splice(idx, 1);
+      else ev.absentNames.push(full);
+      renderUpFeed();
+      openEventSheet(recId, evId, 'target');
+    }
+
+    function addDemoPhoto(recId, evId) {
+      const { ev } = findEv(recId, evId);
+      ev.photos += 1;
+      renderUpFeed();
+      openEventSheet(recId, evId, 'overview');
+      toast('已补传 1 张现场图');
+    }
+
+    function deleteEventDirect(recId, evId) {
+      const rec = RECORDS.find((r) => r.id === recId);
+      const idx = rec.events.findIndex((e) => e.id === evId);
+      if (idx < 0) return;
+      const [removed] = rec.events.splice(idx, 1);
+      lastDeletedSnapshot = { type: 'event', recId, idx, item: removed };
+      closeSheet();
+      renderUpFeed();
+      toast('已删除该事件', true);
+    }
+
+    function deleteRecordDirect(recId) {
+      const idx = RECORDS.findIndex((r) => r.id === recId);
+      if (idx < 0) return;
+      const [removed] = RECORDS.splice(idx, 1);
+      lastDeletedSnapshot = { type: 'record', idx, item: removed };
+      closeSheet();
+      renderUpFeed();
+      toast('已删除本次录入', true);
+    }
+
+    function undoLastDelete() {
+      if (!lastDeletedSnapshot) return;
+      if (lastDeletedSnapshot.type === 'event') {
+        const rec = RECORDS.find((r) => r.id === lastDeletedSnapshot.recId);
+        if (rec) rec.events.splice(lastDeletedSnapshot.idx, 0, lastDeletedSnapshot.item);
+      } else {
+        RECORDS.splice(lastDeletedSnapshot.idx, 0, lastDeletedSnapshot.item);
+      }
+      lastDeletedSnapshot = null;
+      renderUpFeed();
+      toast('已恢复');
+    }
+
+    function openRawMenu(recId) {
+      const rec = RECORDS.find((r) => r.id === recId);
+      document.getElementById('sh-title').textContent = '原始录入操作';
+      document.getElementById('sh-sub').textContent = '作用于本次完整录入及其拆出的全部事件';
+      document.getElementById('sh-body').innerHTML = `
+        <div class="panel-box" style="font-size:13px;font-weight:500;color:#646E7A;line-height:1.55;">${rec.raw}</div>
+        <button class="edit-row" onclick="closeSheet();toast('编辑原始文案并重新拆分分析')">
+          <div><div class="edit-row-lbl">整条纠偏</div><div class="edit-row-val">修改文案并重新分析</div></div>
+          <span class="edit-row-go">去修改 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+        </button>
+        <button class="edit-row" onclick="closeSheet();toast('已对本次录入直接重新分析')">
+          <div><div class="edit-row-lbl">重新拆事件</div><div class="edit-row-val">直接重新分析</div></div>
+          <span class="edit-row-go">重分析 <svg class="ic" width="13" height="13" viewBox="0 0 24 24"><use href="#ic-chev"/></svg></span>
+        </button>
+        <button class="sec-btn danger" style="width:100%;height:40px;margin-top:2px;" onclick="deleteRecordDirect('${recId}')">
+          <svg class="ic" width="14" height="14" viewBox="0 0 24 24"><use href="#ic-trash"/></svg>删除本次录入
+        </button>
+      `;
+      document.getElementById('up-mask').classList.add('open');
+    }
+
+    function closeSheet() { document.getElementById('up-mask').classList.remove('open'); }
+
+    let toastTimer = null;
+    function toast(msg, withUndo = false) {
+      const el = document.getElementById('toast');
+      el.innerHTML = withUndo
+        ? `<span>${msg}</span><button class="toast-undo" onclick="undoLastDelete()">撤销</button>`
+        : `<span>${msg}</span>`;
+      el.style.display = 'inline-flex';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, withUndo ? 3200 : 1800);
+    }
+
+    renderUpFeed();
+  </script>
+</body>
+</html>

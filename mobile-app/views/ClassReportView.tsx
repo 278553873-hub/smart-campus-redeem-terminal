@@ -280,7 +280,7 @@ const StudentCoverageList = ({
                             onClick={() => onSort(column.key)}
                             className={`flex h-full w-full items-center justify-center gap-1 px-1 font-semibold transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.96] active:bg-[var(--tm-bg-surface-muted)] ${
                                 selected
-                                    ? 'text-[var(--tm-brand-primary)]'
+                                    ? 'text-[var(--tm-brand-primary-strong)]'
                                     : 'text-[var(--tm-text-secondary)]'
                             }`}
                         >
@@ -675,7 +675,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                                         >
                                             <span className={`inline-flex h-[var(--tm-report-source-pill-height)] items-center rounded-full px-[var(--tm-report-source-pill-inline)] font-semibold transition-[background-color,color,box-shadow] [transition-duration:var(--tm-duration-standard)] ${
                                                 selected
-                                                    ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-control)] active:bg-[var(--tm-brand-primary-pressed)]'
+                                                    ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-control)] active:bg-[var(--tm-brand-primary-pressed)]'
                                                     : 'text-[var(--tm-text-secondary)] active:text-[var(--tm-text-primary)]'
                                             }`}>
                                                 {item.label}
@@ -739,7 +739,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                         <button
                             type="button"
                             onClick={() => openIndicatorDrilldown('score')}
-                            className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                            className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
                             aria-label="查看五育得分二级和三级指标明细"
                         >
                             查看明细
@@ -782,7 +782,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                         <button
                             type="button"
                             onClick={() => openIndicatorDrilldown('event')}
-                            className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                            className="-my-2 flex min-h-[var(--tm-size-touch)] items-center gap-0.5 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
                             aria-label="查看五育事件二级和三级指标明细"
                         >
                             查看明细
@@ -831,7 +831,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                                 type="button"
                                 onClick={() => setShowAllRanking(true)}
                                 aria-haspopup="dialog"
-                                className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                                className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
                             >
                                 {`查看全部${rankingRows.length}名学生`}
                                 <ChevronRight aria-hidden="true" className="h-4 w-4" />
@@ -896,7 +896,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                         <button
                             type="button"
                             onClick={() => setShowAllCoverage(true)}
-                            className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                            className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
                         >
                             查看全部{sortedCoverageRows.length}名学生
                             <ChevronRight aria-hidden="true" className="h-4 w-4" />
@@ -908,7 +908,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                 )}>
                     <ReportEvaluationRecordList records={evaluationRecords.slice(0, 5)} onSelect={setSelectedEvaluationRecord} />
                     {evaluationRecords.length > 5 && <button type="button" onClick={() => setShowAllEvaluationRecords(true)}
-                        className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)] transition-colors active:text-[var(--tm-brand-primary-pressed)]">
+                        className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]">
                         查看全部{evaluationRecords.length}条记录
                         <ChevronRight aria-hidden="true" className="h-4 w-4" />
                     </button>}

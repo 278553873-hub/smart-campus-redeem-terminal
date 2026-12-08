@@ -445,7 +445,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
   );
 
   if (processingLabel) {
-    return <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent">{renderHeader('作业录入', onBack)}<main className="flex min-h-0 flex-1 flex-col items-center justify-center px-[var(--tm-space-5)] text-center" role="status" aria-live="polite"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]"><FileImage className="h-7 w-7 motion-safe:animate-pulse" /></span><h2 className="mt-[var(--tm-space-4)] text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{processingLabel}</h2><p className="mt-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]">正在检查图片并匹配班级学生</p></main></div>;
+    return <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent">{renderHeader('作业录入', onBack)}<main className="flex min-h-0 flex-1 flex-col items-center justify-center px-[var(--tm-space-5)] text-center" role="status" aria-live="polite"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><FileImage className="h-7 w-7 motion-safe:animate-pulse" /></span><h2 className="mt-[var(--tm-space-4)] text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{processingLabel}</h2><p className="mt-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]">正在检查图片并匹配班级学生</p></main></div>;
   }
 
   if (stagedImages.length > 0) {
@@ -460,7 +460,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
           <div className="mb-[var(--tm-space-3)] flex min-h-[var(--tm-size-touch)] items-center justify-between">
             <strong className="text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">已选择 {stagedImages.length}/{maxImagesPerRecognition} 张</strong>
             {stagedImages.length < maxImagesPerRecognition && (
-              <button type="button" onClick={continueSelecting} className="min-h-[var(--tm-size-touch)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">
+              <button type="button" onClick={continueSelecting} className="min-h-[var(--tm-size-touch)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
                 {stagingSource === 'camera' ? '继续拍照' : '继续选择'}
               </button>
             )}
@@ -476,7 +476,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
           </div>
         </main>
         <footer className="shrink-0 bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] pb-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] pt-[var(--tm-space-3)]">
-          <button type="button" onClick={startRecognition} className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] active:bg-[var(--tm-brand-primary-pressed)]">开始识别（{stagedImages.length}张）</button>
+          <button type="button" onClick={startRecognition} className="h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-pressed)]">开始识别（{stagedImages.length}张）</button>
         </footer>
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={event => stageFiles(event.target.files, 'camera')} />
         <input ref={galleryInputRef} type="file" accept="image/*" multiple className="hidden" onChange={event => stageFiles(event.target.files, 'gallery')} />
@@ -574,7 +574,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
                               <option value="">选择班级</option>
                               {currentRosters.map(roster => <option key={roster.id} value={roster.id}>{getRosterClassLabel(roster)}</option>)}
                             </select>
-                            <button type="button" disabled={!classMatchSelections[issue.id]} onClick={() => matchDraftToRoster(issue.id, classMatchSelections[issue.id])} className="h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-inverse)] disabled:bg-[var(--tm-bg-disabled)]">匹配</button>
+                            <button type="button" disabled={!classMatchSelections[issue.id]} onClick={() => matchDraftToRoster(issue.id, classMatchSelections[issue.id])} className="h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-bg-disabled)]">匹配</button>
                           </div>
                         )}
                         {issue.type === 'student_mismatch' && assignment && issue.studentId && (
@@ -583,11 +583,11 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
                               <option value="">选择学生</option>
                               {classStudents.map(student => <option key={student.studentId} value={student.studentId}>{student.studentNo} {student.name}</option>)}
                             </select>
-                            <button type="button" disabled={!studentMatchSelections[issue.id]} onClick={() => matchDraftStudent(issue.id, assignment.id, issue.studentId!, studentMatchSelections[issue.id])} className="h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-inverse)] disabled:bg-[var(--tm-bg-disabled)]">匹配</button>
+                            <button type="button" disabled={!studentMatchSelections[issue.id]} onClick={() => matchDraftStudent(issue.id, assignment.id, issue.studentId!, studentMatchSelections[issue.id])} className="h-[var(--tm-size-touch)] shrink-0 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-bg-disabled)]">匹配</button>
                           </div>
                         )}
-                        {issue.type === 'missing_metadata' && <button type="button" onClick={() => setActiveAssignmentDetailId(issue.assignmentId ?? null)} className="mt-[var(--tm-space-2)] min-h-[var(--tm-size-touch)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">进入补全</button>}
-                        {issue.type !== 'low_confidence' && issue.type !== 'class_mismatch' && issue.type !== 'student_mismatch' && issue.type !== 'missing_metadata' && <button type="button" onClick={() => resolveIssue(issue.id, issue.type === 'conflict' ? issue.assignmentId : undefined)} className="mt-[var(--tm-space-2)] min-h-[var(--tm-size-touch)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary)]">{issue.type === 'conflict' ? '保留原记录' : '确认继续使用'}</button>}
+                        {issue.type === 'missing_metadata' && <button type="button" onClick={() => setActiveAssignmentDetailId(issue.assignmentId ?? null)} className="mt-[var(--tm-space-2)] min-h-[var(--tm-size-touch)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">进入补全</button>}
+                        {issue.type !== 'low_confidence' && issue.type !== 'class_mismatch' && issue.type !== 'student_mismatch' && issue.type !== 'missing_metadata' && <button type="button" onClick={() => resolveIssue(issue.id, issue.type === 'conflict' ? issue.assignmentId : undefined)} className="mt-[var(--tm-space-2)] min-h-[var(--tm-size-touch)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">{issue.type === 'conflict' ? '保留原记录' : '确认继续使用'}</button>}
                       </div>
                     </div>
                   </div>
@@ -614,7 +614,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
               <section className="mt-[var(--tm-layout-card-gap)] space-y-[var(--tm-layout-card-gap)]" aria-label="完整识别结果">
                 {activeDraft.assignments.filter(assignment => !skippedAssignmentIds.has(assignment.id)).map(assignment => (
                   <button key={assignment.id} type="button" onClick={() => setActiveAssignmentDetailId(assignment.id)} className="flex min-h-[72px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] text-left [box-shadow:var(--tm-shadow-card)]">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]"><FileText className="h-5 w-5" /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><FileText className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1"><strong className="block truncate text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">{assignment.title || '待补充作业主题'}</strong><span className="mt-1 block text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-tertiary)]">{assignment.date || '待补充日期'} · {assignment.results.length}人</span></span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-[var(--tm-text-disabled)]" />
                   </button>
@@ -630,7 +630,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
           footer={(
             <div className="grid grid-cols-2 gap-[var(--tm-space-2)]">
               <button type="button" onClick={() => setPendingRosterId(null)} className="h-[var(--tm-size-touch)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-secondary)]">取消</button>
-              <button type="button" onClick={() => pendingRosterId && selectDraftRoster(activeDraft.id, pendingRosterId)} className="h-[var(--tm-size-touch)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)]">重新匹配</button>
+              <button type="button" onClick={() => pendingRosterId && selectDraftRoster(activeDraft.id, pendingRosterId)} className="h-[var(--tm-size-touch)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)]">重新匹配</button>
             </div>
           )}
         >
@@ -679,11 +679,11 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
           )}
         </div>
       </main>
-      <button type="button" onClick={() => setUploadSheetOpen(true)} className="absolute bottom-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] right-[var(--tm-space-4)] flex h-14 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-card-raised)] active:scale-95"><FileImage className="h-5 w-5" />识别作业表</button>
+      <button type="button" onClick={() => setUploadSheetOpen(true)} className="absolute bottom-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] right-[var(--tm-space-4)] flex h-14 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-card-raised)] active:scale-95"><FileImage className="h-5 w-5" />识别作业表</button>
       <MobileBottomSheet open={uploadSheetOpen} title="识别作业表" onClose={() => setUploadSheetOpen(false)} contentTone="plain">
         <div className="space-y-[var(--tm-layout-list-gap-compact)] pt-[var(--tm-space-3)]">
-          <button type="button" onClick={() => cameraInputRef.current?.click()} className="flex min-h-[60px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] text-left [box-shadow:var(--tm-shadow-card-on-white)]"><span className="flex h-10 w-10 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]"><Camera className="h-5 w-5" /></span><strong className="text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">拍照</strong></button>
-          <button type="button" onClick={() => galleryInputRef.current?.click()} className="flex min-h-[60px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] text-left [box-shadow:var(--tm-shadow-card-on-white)]"><span className="flex h-10 w-10 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary)]"><Image className="h-5 w-5" /></span><strong className="text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">从相册选择</strong></button>
+          <button type="button" onClick={() => cameraInputRef.current?.click()} className="flex min-h-[60px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] text-left [box-shadow:var(--tm-shadow-card-on-white)]"><span className="flex h-10 w-10 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><Camera className="h-5 w-5" /></span><strong className="text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">拍照</strong></button>
+          <button type="button" onClick={() => galleryInputRef.current?.click()} className="flex min-h-[60px] w-full items-center gap-[var(--tm-space-3)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-3)] text-left [box-shadow:var(--tm-shadow-card-on-white)]"><span className="flex h-10 w-10 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><Image className="h-5 w-5" /></span><strong className="text-[length:var(--tm-font-size-body)] text-[var(--tm-text-primary)]">从相册选择</strong></button>
         </div>
       </MobileBottomSheet>
       <MobileBottomSheet
@@ -701,7 +701,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
           </header>
         ) : undefined}
         footer={templatePreviewPageSize ? (
-          <button type="button" onClick={() => downloadPrintTemplate(templatePreviewPageSize)} className="flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-control)] transition-[transform,background-color] [transition-duration:var(--tm-duration-fast)] active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2">
+          <button type="button" onClick={() => downloadPrintTemplate(templatePreviewPageSize)} className="flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-control)] transition-[transform,background-color] [transition-duration:var(--tm-duration-fast)] active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2">
             <Printer className="h-5 w-5" aria-hidden="true" />下载 {templatePreviewPageSize} 模版
           </button>
         ) : undefined}
@@ -729,7 +729,7 @@ const HomeworkBatchImportView: React.FC<HomeworkBatchImportViewProps> = ({
                     <h3 className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">{pageSize} 横向</h3>
                     <p className="mt-[var(--tm-space-1)] text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-tertiary)]">{HOMEWORK_TEMPLATE_CAPACITY[pageSize]}人 · {templateSequenceRange[pageSize]}</p>
                   </div>
-                  <button type="button" onClick={() => downloadPrintTemplate(pageSize)} className="flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-inverse)] transition-[transform,background-color] [transition-duration:var(--tm-duration-fast)] active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2"><Printer className="h-4 w-4" aria-hidden="true" />下载 {pageSize} 模版</button>
+                  <button type="button" onClick={() => downloadPrintTemplate(pageSize)} className="flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-2)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-[transform,background-color] [transition-duration:var(--tm-duration-fast)] active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2"><Printer className="h-4 w-4" aria-hidden="true" />下载 {pageSize} 模版</button>
                 </div>
               </article>
             ))}

@@ -188,7 +188,7 @@ const WeeklyDutyScheduleView: React.FC<WeeklyDutyScheduleViewProps> = ({ onBack 
                     onClick={() => openTeacherSheet(week)}
                     aria-pressed={selected}
                     aria-label={`${formatDutyWeekRange(week)}，${renderTeacherSummary(week)}`}
-                    className={`flex h-[var(--tm-duty-week-tile-height)] min-w-0 flex-col items-center justify-center rounded-[var(--tm-duty-week-tile-radius)] px-[var(--tm-space-2)] text-center transition-[scale,background-color,color,box-shadow,opacity] duration-150 ease-out active:scale-[0.96] ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)] [box-shadow:var(--tm-duty-week-selected-shadow)]' : assigned ? 'bg-[var(--tm-duty-week-assigned-bg)] text-[var(--tm-text-primary)]' : 'bg-[var(--tm-duty-week-unassigned-bg)] text-[var(--tm-text-primary)]'} ${dimmed ? '[opacity:var(--tm-duty-week-dimmed-opacity)]' : 'opacity-100'}`}
+                    className={`flex h-[var(--tm-duty-week-tile-height)] min-w-0 flex-col items-center justify-center rounded-[var(--tm-duty-week-tile-radius)] px-[var(--tm-space-2)] text-center transition-[scale,background-color,color,box-shadow,opacity] duration-150 ease-out active:scale-[0.96] ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-duty-week-selected-shadow)]' : assigned ? 'bg-[var(--tm-duty-week-assigned-bg)] text-[var(--tm-text-primary)]' : 'bg-[var(--tm-duty-week-unassigned-bg)] text-[var(--tm-text-primary)]'} ${dimmed ? '[opacity:var(--tm-duty-week-dimmed-opacity)]' : 'opacity-100'}`}
                   >
                     <span className="whitespace-nowrap text-[length:var(--tm-font-size-card-title)] font-bold tabular-nums leading-none">
                       {formatDutyWeekRange(week)}
@@ -213,7 +213,7 @@ const WeeklyDutyScheduleView: React.FC<WeeklyDutyScheduleViewProps> = ({ onBack 
           <button
             type="button"
             onClick={saveTeacherSelection}
-            className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-inverse)] transition-[scale,background-color] duration-150 ease-out active:scale-[0.96] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+            className="flex min-h-[52px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-[scale,background-color] duration-150 ease-out active:scale-[0.96] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
           >
             {draftTeacherIds.length > 0 ? `保存（${draftTeacherIds.length}人）` : '保存'}
           </button>
@@ -298,7 +298,7 @@ const WeeklyDutyScheduleView: React.FC<WeeklyDutyScheduleViewProps> = ({ onBack 
                 >
                   <img src={teacher.avatar} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover outline outline-1 -outline-offset-1 outline-black/10" />
                   <span className="min-w-0 flex-1 truncate text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{teacher.name}</span>
-                  {active && <Check className="h-5 w-5 shrink-0 text-[var(--tm-brand-primary)]" strokeWidth={2.4} aria-hidden="true" />}
+                  {active && <Check className="h-5 w-5 shrink-0 text-[var(--tm-brand-primary-strong)]" strokeWidth={2.4} aria-hidden="true" />}
                 </button>
               );
             }) : (

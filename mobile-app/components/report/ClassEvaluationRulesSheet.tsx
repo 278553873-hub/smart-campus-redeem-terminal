@@ -1,5 +1,4 @@
 import React from "react";
-import { teacherMobileYellowSheetVariables } from "../../styles/teacherMobileYellowTheme";
 import MobileBottomSheet from "../ui/MobileBottomSheet";
 import MobileSunlitSheetHeader from "../ui/MobileSunlitSheetHeader";
 
@@ -54,7 +53,6 @@ const ClassEvaluationRulesSheet: React.FC<ClassEvaluationRulesSheetProps> = ({
 }) => (
   <MobileBottomSheet
     sheetClassName="class-report-v2-sheet tm-gold-sheet"
-    themeVariables={teacherMobileYellowSheetVariables as React.CSSProperties}
     showHandle={false}
     contentLayout="scroll"
     contentInset="none"

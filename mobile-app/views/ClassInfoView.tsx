@@ -101,7 +101,7 @@ const createDraft = (classInfo: ClassInfo): EditDraft => ({
 const fieldClass = 'h-[var(--tm-size-touch)] w-full rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-input-text)] outline-none transition placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)] disabled:cursor-not-allowed disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] disabled:opacity-100 read-only:border-[var(--tm-input-readonly-border)] read-only:bg-[var(--tm-input-readonly-bg)] read-only:text-[var(--tm-input-readonly-text)]';
 const iconButtonClass = 'flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]';
 const secondaryButtonClass = 'flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-soft)]';
-const primaryButtonClass = 'flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-inverse)] active:bg-[var(--tm-brand-primary-strong)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]';
+const primaryButtonClass = 'flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-strong)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]';
 const dangerButtonClass = 'flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-status-negative)] px-[var(--tm-space-4)] text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-inverse)] active:bg-[var(--tm-status-negative-strong)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]';
 const fixedFooterClass = 'shrink-0 border-t border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-glass)] px-[var(--tm-space-5)] pb-[calc(var(--tm-space-4)+env(safe-area-inset-bottom))] pt-[var(--tm-space-3)]';
 
@@ -426,7 +426,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
           <button
             type="button"
             onClick={openEditSheet}
-            className={`${iconButtonClass} absolute right-[var(--tm-space-3)] top-[var(--tm-space-3)] text-[var(--tm-brand-primary)]`}
+            className={`${iconButtonClass} absolute right-[var(--tm-space-3)] top-[var(--tm-space-3)] text-[var(--tm-brand-primary-strong)]`}
             aria-label="编辑班级信息"
           >
             <Pencil className="h-[18px] w-[18px]" />
@@ -446,7 +446,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
             <span className="truncate font-semibold tabular-nums text-[var(--tm-text-primary)]">{classInfo.classCode}</span>
             {toast?.success && toast.message === '班级号已复制'
               ? <Check className="h-4 w-4 shrink-0 text-[var(--tm-status-positive)]" />
-              : <Copy className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary)]" />}
+              : <Copy className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />}
           </button>
           <span className="shrink-0 tabular-nums">{classInfo.studentCount}人</span>
         </div>
@@ -579,16 +579,16 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
       <div className="space-y-[var(--tm-space-2)] pb-[var(--tm-space-2)]">
         {inviteAudience === 'teacher' && (
           <button type="button" onClick={shareInvite} className={`${secondaryButtonClass} justify-between`}>
-            <span className="flex items-center gap-[var(--tm-space-3)]"><Share2 className="h-5 w-5 text-[var(--tm-brand-primary)]" />发送给微信好友</span>
+            <span className="flex items-center gap-[var(--tm-space-3)]"><Share2 className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" />发送给微信好友</span>
             <ChevronRight className="h-5 w-5 text-[var(--tm-text-tertiary)]" />
           </button>
         )}
         <button type="button" onClick={() => setInviteStep('qr')} className={`${secondaryButtonClass} justify-between`}>
-          <span className="flex items-center gap-[var(--tm-space-3)]"><QrCode className="h-5 w-5 text-[var(--tm-brand-primary)]" />二维码邀请</span>
+          <span className="flex items-center gap-[var(--tm-space-3)]"><QrCode className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" />二维码邀请</span>
           <ChevronRight className="h-5 w-5 text-[var(--tm-text-tertiary)]" />
         </button>
         <button type="button" onClick={() => setInviteStep('copy')} className={`${secondaryButtonClass} justify-between`}>
-          <span className="flex items-center gap-[var(--tm-space-3)]"><Copy className="h-5 w-5 text-[var(--tm-brand-primary)]" />{inviteAudience === 'teacher' ? '复制邀请文案' : '通过链接邀请'}</span>
+          <span className="flex items-center gap-[var(--tm-space-3)]"><Copy className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" />{inviteAudience === 'teacher' ? '复制邀请文案' : '通过链接邀请'}</span>
           <ChevronRight className="h-5 w-5 text-[var(--tm-text-tertiary)]" />
         </button>
       </div>
@@ -675,7 +675,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
                   type="button"
                   onClick={() => updateEducationStage(option.value)}
                   aria-pressed={draft.educationStage === option.value}
-                  className={`min-h-[var(--tm-size-touch)] rounded-[var(--tm-form-segment-active-radius)] text-[length:var(--tm-font-size-body)] font-semibold transition ${draft.educationStage === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
+                  className={`min-h-[var(--tm-size-touch)] rounded-[var(--tm-form-segment-active-radius)] text-[length:var(--tm-font-size-body)] font-semibold transition ${draft.educationStage === option.value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
                 >
                   {option.label}
                 </button>
@@ -716,7 +716,7 @@ const ClassInfoView: React.FC<ClassInfoViewProps> = ({
               <div className={`mt-[var(--tm-space-1)] ${phoneText.meta} text-[var(--tm-text-secondary)]`}>{getRoleLabel(activeTeacher.role)} · {activeTeacher.subjects.join('、')}</div>
             </div>
             <button type="button" onClick={toggleDeputyRole} className={`${secondaryButtonClass} justify-between`}>
-              <span className="flex items-center gap-[var(--tm-space-3)]"><UserCog className="h-5 w-5 text-[var(--tm-brand-primary)]" />{activeTeacher.role === 'deputyHeadTeacher' ? '取消副班主任' : '设为副班主任'}</span>
+              <span className="flex items-center gap-[var(--tm-space-3)]"><UserCog className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" />{activeTeacher.role === 'deputyHeadTeacher' ? '取消副班主任' : '设为副班主任'}</span>
               <ChevronRight className="h-5 w-5 text-[var(--tm-text-tertiary)]" />
             </button>
             <button type="button" onClick={() => { setRemoveTeacherTarget(activeTeacher); setActiveTeacher(null); }} className={`${secondaryButtonClass} justify-between text-[var(--tm-status-negative-strong)]`}>

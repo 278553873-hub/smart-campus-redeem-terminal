@@ -1,9 +1,111 @@
-import { teacherBrandPalette, teacherBrandSemantic } from '../../mobile-app/styles/teacherMobileTokens';
+import { questionnaireThemePalette } from '../../shared/questionnaireThemeTokens';
+import { overlaySemantic } from '../../shared/overlayTokens';
 
-/** 基础色板继承教师端；家长端只提取成长页方案二的颜色，不提取字号、尺寸或布局。 */
-export const parentMobilePalette = teacherBrandPalette;
+/** 家长手机端独立色板与语义（与教师手机端晨光晴金体系解耦，保持家长端原有暖红橙视觉）。 */
+export const parentMobilePalette = {
+  red: {
+    ...questionnaireThemePalette.red,
+    300: '#F99A98',
+    400: '#EE615F',
+    800: '#92221F',
+    900: '#731B1A',
+  },
+  orange: {
+    50: '#FFF5EC',
+    100: '#FFE8D4',
+    200: '#FFD0A5',
+    300: '#FFB56F',
+    400: '#FF8B33',
+    500: '#F75C03',
+    600: '#D94E00',
+    700: '#B83F00',
+    800: '#913406',
+    900: '#762D0B',
+  },
+  gold: {
+    50: '#FFF8E5',
+    100: '#FFEFC2',
+    200: '#FFE294',
+    300: '#FFD56A',
+    400: '#FDB63A',
+    500: '#FA9C00',
+    600: '#C88100',
+    700: '#9A5B00',
+    800: '#7A4900',
+    900: '#5C3800',
+  },
+  jade: {
+    50: '#ECF8F6',
+    100: '#D4EEE9',
+    200: '#ADDCD4',
+    300: '#79C3B7',
+    400: '#2CCBA3',
+    500: '#278779',
+    600: '#1C7167',
+    700: '#155B54',
+    800: '#124943',
+    900: '#103D38',
+  },
+  blue: {
+    50: '#EEF5FA',
+    100: '#DCEAF4',
+    500: '#477EAE',
+    700: '#315F88',
+  },
+  neutral: {
+    ...questionnaireThemePalette.neutral,
+    25: '#FFFCFA',
+    300: '#D2CBC7',
+    475: '#88817D',
+    700: '#403C3A',
+  },
+  green: {
+    ...questionnaireThemePalette.green,
+    100: '#D4EAD5',
+  },
+} as const;
+
 const palette = parentMobilePalette;
-const teacher = teacherBrandSemantic;
+const teacher = {
+  primary: palette.red[500],
+  primaryStrong: palette.red[700],
+  primaryHover: palette.red[600],
+  primaryPressed: palette.red[700],
+  primarySoft: palette.red[50],
+  primarySoftStrong: palette.red[100],
+  secondary: palette.orange[500],
+  secondaryStrong: palette.orange[700],
+  secondarySoft: palette.orange[50],
+  reward: palette.gold[500],
+  rewardStrong: palette.gold[700],
+  rewardSoft: palette.gold[50],
+  positive: palette.green[500],
+  positiveStrong: palette.green[700],
+  positiveSoft: palette.green[50],
+  negative: palette.red[500],
+  negativeStrong: palette.red[700],
+  negativeSoft: palette.red[50],
+  page: '#F6F8F9',
+  pageMid: '#FBFAF9',
+  pageLow: '#F6F4F3',
+  surface: palette.neutral[0],
+  surfaceSoft: palette.neutral[50],
+  surfaceMuted: palette.neutral[100],
+  pageGlass: 'rgba(255, 249, 246, 0.92)',
+  surfaceGlass: 'rgba(255, 255, 255, 0.96)',
+  textPrimary: palette.neutral[900],
+  textSecondary: palette.neutral[500],
+  textAction: palette.neutral[500],
+  historyMeta: palette.neutral[475],
+  textTertiary: palette.neutral[550],
+  textDisabled: palette.neutral[400],
+  border: palette.neutral[200],
+  borderControl: palette.neutral[450],
+  gridLine: palette.neutral[100],
+  mask: overlaySemantic.mask,
+  chartTooltip: 'rgba(23, 21, 19, 0.92)',
+  chartHover: 'rgba(224, 39, 39, 0.06)',
+} as const;
 
 export const parentMobileColorSemantic = {
   ...teacher,

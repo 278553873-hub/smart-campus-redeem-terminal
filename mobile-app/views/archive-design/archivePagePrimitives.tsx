@@ -6,7 +6,7 @@ import MobileToast from '../../components/ui/MobileToast';
 export const pageBackground = 'bg-transparent';
 const sectionSurfaceBase = 'bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-card)]';
 export const sectionSurface = `rounded-[var(--tm-radius-card)] ${sectionSurfaceBase}`;
-const primaryButtonBase = 'inline-flex min-h-[52px] items-center justify-center gap-2 bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-card-title)] font-bold text-[var(--tm-text-inverse)] [box-shadow:var(--tm-shadow-card)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none';
+const primaryButtonBase = 'inline-flex min-h-[52px] items-center justify-center gap-2 bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-card-title)] font-bold text-[var(--tm-brand-primary-foreground)] [box-shadow:var(--tm-shadow-card)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-strong)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none';
 export const primaryButton = `rounded-[var(--tm-radius-control)] ${primaryButtonBase}`;
 const secondaryButtonBase = 'inline-flex min-h-11 items-center justify-center gap-2 border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-4 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-secondary)] [box-shadow:var(--tm-shadow-control)] transition active:scale-[0.98] active:bg-[var(--tm-bg-surface-soft)] disabled:opacity-45';
 export const secondaryButton = `rounded-[var(--tm-radius-control)] ${secondaryButtonBase}`;
