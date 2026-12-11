@@ -7,6 +7,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+PUBLISH_HEAD=false
+case "${1:-}" in
+  --publish-head) PUBLISH_HEAD=true ;;
+  '') ;;
+  *) printf '用法：%s [--publish-head]\n' "$0" >&2; exit 1 ;;
+esac
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
@@ -22,7 +29,7 @@ warn() {
 
 fail() {
   echo -e "${RED}$1${NC}"
-  read -p "按回车键关闭窗口..."
+  if ! $PUBLISH_HEAD && [ -t 0 ]; then read -r -p "按回车键关闭窗口..."; fi
   exit 1
 }
 
@@ -32,51 +39,39 @@ require_command() {
   fi
 }
 
-run_expect() {
-  local remote_command="$1"
-  DEPLOY_PASSWORD="$DEPLOY_PASSWORD" \
-  DEPLOY_REMOTE_COMMAND="$remote_command" \
-  expect <<EOF_EXPECT
-set timeout 120
-set cmd \$env(DEPLOY_REMOTE_COMMAND)
-spawn ssh -p $DEPLOY_SSH_PORT -o PubkeyAuthentication=no -o PreferredAuthentications=password -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST \$cmd
+with_deploy_auth() {
+  if [ -n "${DEPLOY_KEY_FILE:-}" ]; then
+    "$@"
+    return
+  fi
+  DEPLOY_PASSWORD="$DEPLOY_PASSWORD" expect -f /dev/stdin "$@" <<'EOF_EXPECT'
+set timeout 180
+set sent 0
+spawn -noecho {*}$argv
 expect {
-  -re "(?i)password:" { send "\$env(DEPLOY_PASSWORD)\r"; exp_continue }
+  -re "(?i)password:" {
+    if {$sent} { exit 1 }
+    send -- "$env(DEPLOY_PASSWORD)\r"
+    set sent 1
+    exp_continue
+  }
+  timeout { exit 124 }
   eof
 }
 catch wait result
-exit [lindex \$result 3]
+exit [lindex $result 3]
 EOF_EXPECT
 }
 
-rsync_with_password() {
+run_remote() {
+  with_deploy_auth "${SSH_COMMAND[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "$1"
+}
+
+upload() {
   local source_path="$1"
   local target_path="$2"
-  DEPLOY_PASSWORD="$DEPLOY_PASSWORD" expect <<EOF_EXPECT
-set timeout -1
-set env(RSYNC_RSH) "ssh -p $DEPLOY_SSH_PORT -o PubkeyAuthentication=no -o PreferredAuthentications=password -o StrictHostKeyChecking=accept-new"
-spawn rsync -az --delete --partial $source_path $DEPLOY_USER@$DEPLOY_HOST:$target_path
-expect {
-  -re "(?i)password:" { send "\$env(DEPLOY_PASSWORD)\r"; exp_continue }
-  eof
-}
-catch wait result
-exit [lindex \$result 3]
-EOF_EXPECT
-}
-
-append_deploy_log() {
-  mkdir -p logs/agent_detail
-  cat >> logs/agent_detail/deployment.md <<EOF_LOG
-
-## $(date '+%Y-%m-%d %H:%M:%S') 一键提交并部署
-- 动作：执行 \`一键同步代码到Github.command\`。
-- 分支：$(git branch --show-current 2>/dev/null || echo unknown)。
-- 提交：$(git rev-parse --short HEAD 2>/dev/null || echo unknown)。
-- 构建：\`npm run build\` 已完成。
-- 部署目录：\`$DEPLOY_APP_DIR\`。
-- 访问地址：$DEPLOY_PUBLIC_URL
-EOF_LOG
+  shift 2
+  with_deploy_auth rsync -az --delete --partial "$@" -e "${SSH_COMMAND[*]}" "$source_path" "$DEPLOY_USER@$DEPLOY_HOST:$target_path"
 }
 
 log "========================================"
@@ -88,18 +83,9 @@ for cmd in git npm node rsync expect ssh curl shasum; do
 done
 
 if [ ! -f ".deploy.local" ]; then
-  cat > .deploy.local <<'EOF_CONFIG'
-# 本地一键提交并部署配置；此文件被 *.local 忽略，不要提交到 GitHub。
-DEPLOY_HOST=8.137.11.220
-DEPLOY_SSH_PORT=58385
-DEPLOY_USER=yangyang
-DEPLOY_PASSWORD=YOUR_SERVER_PASSWORD
-DEPLOY_APP_DIR=/home/yangyang/campus-smart-points
-DEPLOY_WEB_PORT=9001
-DEPLOY_PUBLIC_URL=http://8.137.11.220:9001/
-EOF_CONFIG
+  sed -n 's/^# \(DEPLOY_.*\)$/\1/p' .env.example > .deploy.local
   chmod 600 .deploy.local
-  fail "[错误] 已创建 .deploy.local 模板，请先填入服务器密码后再重新运行。"
+  fail "[错误] 已创建 .deploy.local 模板，请填写旧机密码和新机私钥路径后重试。"
 fi
 
 # shellcheck disable=SC1091
@@ -112,66 +98,125 @@ source .deploy.local
 : "${DEPLOY_APP_DIR:?缺少 DEPLOY_APP_DIR}"
 : "${DEPLOY_WEB_PORT:?缺少 DEPLOY_WEB_PORT}"
 : "${DEPLOY_PUBLIC_URL:?缺少 DEPLOY_PUBLIC_URL}"
+: "${DEPLOY_NEXT_HOST:?缺少 DEPLOY_NEXT_HOST}"
+: "${DEPLOY_NEXT_SSH_PORT:?缺少 DEPLOY_NEXT_SSH_PORT}"
+: "${DEPLOY_NEXT_USER:?缺少 DEPLOY_NEXT_USER}"
+: "${DEPLOY_NEXT_KEY_FILE:?缺少 DEPLOY_NEXT_KEY_FILE}"
+: "${DEPLOY_NEXT_APP_DIR:?缺少 DEPLOY_NEXT_APP_DIR}"
+: "${DEPLOY_NEXT_WEB_PORT:?缺少 DEPLOY_NEXT_WEB_PORT}"
+: "${DEPLOY_NEXT_PUBLIC_URL:?缺少 DEPLOY_NEXT_PUBLIC_URL}"
+[ -r "$DEPLOY_NEXT_KEY_FILE" ] || fail "[错误] 无法读取新机私钥，请检查 .deploy.local。"
 
 CURRENT_BRANCH="$(git branch --show-current)"
 if [ -z "$CURRENT_BRANCH" ]; then
   fail "[错误] 当前不在有效 Git 分支上。"
 fi
 
-warn "[提示] 这个脚本会把当前所有改动提交到 GitHub，并同步更新演示服务器。"
-read -p "请输入提交说明（直接回车使用默认说明）：" COMMIT_MESSAGE
-if [ -z "$COMMIT_MESSAGE" ]; then
-  COMMIT_MESSAGE="更新演示版本 $(date '+%Y-%m-%d %H:%M')"
-fi
+DEPLOY_TMP_DIR="$(mktemp -d /tmp/campus-deploy.XXXXXXXX)"
+trap 'rm -r -- "$DEPLOY_TMP_DIR"' EXIT
+install -m 600 "$DEPLOY_NEXT_KEY_FILE" "$DEPLOY_TMP_DIR/identity"
 
-log "[1/7] 安装依赖检查..."
-if [ ! -d "node_modules" ]; then
-  npm install
-fi
-
-log "[2/7] 构建生产版本..."
-npm run build
-find dist -name .DS_Store -delete
-
-log "[3/7] 准备 Git 提交..."
-git add -A
-if git diff --cached --quiet; then
-  warn "[提示] 没有检测到需要提交的新改动，将直接推送并部署当前版本。"
+log "[1/4] 构建发布版本..."
+if $PUBLISH_HEAD; then
+  # 只使用已提交文件，避免带入工作区的其他任务改动和私密配置。
+  BUILD_DIR="$DEPLOY_TMP_DIR/build"
+  mkdir "$BUILD_DIR"
+  git archive HEAD | tar -x -C "$BUILD_DIR"
+  (cd "$BUILD_DIR" && npm ci --no-audit --no-fund && GEMINI_API_KEY= npm run build)
 else
-  git commit -m "$COMMIT_MESSAGE"
+  warn "[提示] 一键模式会提交当前全部改动，并同步更新两台演示服务器。"
+  read -r -p "请输入提交说明（直接回车使用默认说明）：" COMMIT_MESSAGE
+  if [ -z "$COMMIT_MESSAGE" ]; then
+    COMMIT_MESSAGE="更新演示版本 $(date '+%Y-%m-%d %H:%M')"
+  fi
+  if [ ! -d node_modules ]; then npm ci; fi
+  npm run build
+  git add -A
+  if ! git diff --cached --quiet; then git commit -m "$COMMIT_MESSAGE"; fi
+  BUILD_DIR="$PWD"
 fi
+find "$BUILD_DIR/dist" -name .DS_Store -delete
 
-log "[4/7] 推送到 GitHub..."
+log "[2/4] 推送到 GitHub..."
 git push origin "$CURRENT_BRANCH"
 
-log "[5/7] 同步构建产物到服务器..."
-TMP_REMOTE_DEPLOY_FILE="/tmp/campus-smart-points-remote-deploy-$$.sh"
+deploy_target() (
+if [ "$1" = new ]; then
+  DEPLOY_HOST="$DEPLOY_NEXT_HOST"
+  DEPLOY_SSH_PORT="$DEPLOY_NEXT_SSH_PORT"
+  DEPLOY_USER="$DEPLOY_NEXT_USER"
+  DEPLOY_KEY_FILE="$DEPLOY_TMP_DIR/identity"
+  DEPLOY_APP_DIR="$DEPLOY_NEXT_APP_DIR"
+  DEPLOY_WEB_PORT="$DEPLOY_NEXT_WEB_PORT"
+  DEPLOY_PUBLIC_URL="$DEPLOY_NEXT_PUBLIC_URL"
+fi
+
+SSH_COMMAND=(ssh -p "$DEPLOY_SSH_PORT" -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
+if [ -n "${DEPLOY_KEY_FILE:-}" ]; then
+  SSH_COMMAND+=(-i "$DEPLOY_KEY_FILE" -o IdentitiesOnly=yes -o BatchMode=yes -o PreferredAuthentications=publickey)
+else
+  SSH_COMMAND+=(-o PubkeyAuthentication=no -o PreferredAuthentications=password)
+fi
+
+REMOTE_STAGE="$DEPLOY_APP_DIR/.release-${DEPLOY_TMP_DIR##*.}"
+REMOTE_DEPLOY_FILE="$REMOTE_STAGE/deploy.sh"
+TMP_REMOTE_DEPLOY_FILE="$DEPLOY_TMP_DIR/deploy-$1.sh"
 cat > "$TMP_REMOTE_DEPLOY_FILE" <<EOF_REMOTE_DEPLOY
 #!/bin/bash
 set -euo pipefail
 APP_DIR="$DEPLOY_APP_DIR"
 WEB_PORT="$DEPLOY_WEB_PORT"
 MODE="\${1:-restart}"
+STAGE_DIR="$REMOTE_STAGE"
+PREVIOUS_DIR="\$APP_DIR/.previous"
 mkdir -p "\$APP_DIR/logs"
-if [ "\$MODE" = "prepare" ]; then
-  rm -rf "\$APP_DIR/dist.next"
-  mkdir -p "\$APP_DIR/dist.next"
-  exit 0
+if [ "\$MODE" = "activate" ] || [ "\$MODE" = "rollback" ]; then
+  exec 9>"\$APP_DIR/.deploy.lock"
+  flock 9
+fi
+if [ "\$MODE" = "activate" ]; then
+  rm -rf "\$PREVIOUS_DIR"
+  mkdir "\$PREVIOUS_DIR"
+  for entry in dist server.mjs schoolPcDemoScan.mjs; do
+    if [ -e "\$APP_DIR/\$entry" ]; then mv "\$APP_DIR/\$entry" "\$PREVIOUS_DIR/\$entry"; fi
+    mv "\$STAGE_DIR/\$entry" "\$APP_DIR/\$entry"
+  done
+elif [ "\$MODE" = "rollback" ]; then
+  # 检查活跃版本，避免回退同一服务器上后来完成的发布。
+  ACTIVE_SHA="\$(sha256sum "\$APP_DIR/dist/index.html" | awk '{print \$1}')"
+  if [ "\$ACTIVE_SHA" != "\$2" ] || [ ! -f "\$PREVIOUS_DIR/dist/index.html" ]; then exit 1; fi
+  for entry in dist server.mjs schoolPcDemoScan.mjs; do
+    mv "\$APP_DIR/\$entry" "\$STAGE_DIR/\$entry"
+    if [ -e "\$PREVIOUS_DIR/\$entry" ]; then mv "\$PREVIOUS_DIR/\$entry" "\$APP_DIR/\$entry"; fi
+  done
 fi
 cd "\$APP_DIR"
-# 用户服务在开机时启动，且不依赖 SSH 登录会话持续存在。
-loginctl enable-linger "\$(id -un)"
-test "\$(loginctl show-user "\$(id -un)" -p Linger --value)" = yes
 NODE_BIN="\$(command -v node)"
 SERVICE_NAME="campus-smart-points-\$WEB_PORT.service"
-mkdir -p "\$HOME/.config/systemd/user"
-cat > "\$HOME/.config/systemd/user/\$SERVICE_NAME" <<EOF_SERVICE
+if [ "\$(id -u)" -eq 0 ]; then
+  SYSTEMCTL=(systemctl)
+  JOURNALCTL=(journalctl)
+  SERVICE_DIR=/etc/systemd/system
+  WANTED_BY=multi-user.target
+  SERVICE_USER=DynamicUser=yes
+else
+  loginctl enable-linger "\$(id -un)"
+  test "\$(loginctl show-user "\$(id -un)" -p Linger --value)" = yes
+  SYSTEMCTL=(systemctl --user)
+  JOURNALCTL=(journalctl --user)
+  SERVICE_DIR="\$HOME/.config/systemd/user"
+  WANTED_BY=default.target
+  SERVICE_USER=
+fi
+mkdir -p "\$SERVICE_DIR"
+cat > "\$SERVICE_DIR/\$SERVICE_NAME" <<EOF_SERVICE
 [Unit]
 Description=Campus Smart Points web service on port \$WEB_PORT
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
+\$SERVICE_USER
 WorkingDirectory=\$APP_DIR
 Environment="PORT=\$WEB_PORT" "WEB_ROOT=\$APP_DIR/dist"
 ExecStart="\$NODE_BIN" "\$APP_DIR/server.mjs"
@@ -179,10 +224,10 @@ Restart=always
 RestartSec=3
 
 [Install]
-WantedBy=default.target
+WantedBy=\$WANTED_BY
 EOF_SERVICE
-systemctl --user daemon-reload
-systemctl --user enable "\$SERVICE_NAME"
+"\${SYSTEMCTL[@]}" daemon-reload
+"\${SYSTEMCTL[@]}" enable "\$SERVICE_NAME"
 # 迁移旧的后台进程前核对命令，避免服务器重启后误杀复用同一编号的进程。
 if [ -f app.pid ]; then
   OLD_PID="\$(cat app.pid)"
@@ -195,26 +240,17 @@ if [ -f app.pid ]; then
   fi
   rm -f app.pid
 fi
-systemctl --user restart "\$SERVICE_NAME"
+"\${SYSTEMCTL[@]}" restart "\$SERVICE_NAME"
 for ATTEMPT in {1..10}; do
-  if systemctl --user is-active --quiet "\$SERVICE_NAME" && curl --noproxy '*' --fail --silent --show-error --max-time 2 "http://127.0.0.1:\$WEB_PORT/" -o /dev/null; then
-    systemctl --user status "\$SERVICE_NAME" --no-pager --lines=5
+  if "\${SYSTEMCTL[@]}" is-active --quiet "\$SERVICE_NAME" && curl --noproxy '*' --fail --silent --show-error --max-time 2 "http://127.0.0.1:\$WEB_PORT/" -o /dev/null; then
     exit 0
   fi
   sleep 1
 done
-journalctl --user -u "\$SERVICE_NAME" --no-pager -n 30
+"\${JOURNALCTL[@]}" -u "\$SERVICE_NAME" --no-pager -n 20
 exit 1
 EOF_REMOTE_DEPLOY
-chmod +x "$TMP_REMOTE_DEPLOY_FILE"
-rsync_with_password "$TMP_REMOTE_DEPLOY_FILE" "/home/$DEPLOY_USER/campus-smart-points-remote-deploy.sh"
-run_expect "bash /home/$DEPLOY_USER/campus-smart-points-remote-deploy.sh prepare"
-rsync_with_password "dist/" "$DEPLOY_APP_DIR/dist.next/"
-
-LOCAL_INDEX_SHA="$(shasum -a 256 dist/index.html | awk '{print $1}')"
-run_expect "REMOTE_INDEX_SHA=\$(sha256sum '$DEPLOY_APP_DIR/dist.next/index.html' | awk '{print \$1}'); test \"\$REMOTE_INDEX_SHA\" = '$LOCAL_INDEX_SHA'; rm -rf '$DEPLOY_APP_DIR/dist.prev'; if [ -d '$DEPLOY_APP_DIR/dist' ]; then mv '$DEPLOY_APP_DIR/dist' '$DEPLOY_APP_DIR/dist.prev'; fi; mv '$DEPLOY_APP_DIR/dist.next' '$DEPLOY_APP_DIR/dist'"
-
-TMP_SERVER_FILE="/tmp/campus-smart-points-server-$$.mjs"
+TMP_SERVER_FILE="$DEPLOY_TMP_DIR/server-$1.mjs"
 cat > "$TMP_SERVER_FILE" <<'EOF_SERVER'
 import http from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -278,21 +314,47 @@ server.listen(port, '0.0.0.0', () => {
 });
 EOF_SERVER
 
-rsync_with_password "services/schoolPcDemoScan.mjs" "$DEPLOY_APP_DIR/schoolPcDemoScan.mjs"
-rsync_with_password "$TMP_SERVER_FILE" "$DEPLOY_APP_DIR/server.mjs"
-rm -f "$TMP_SERVER_FILE" "$TMP_REMOTE_DEPLOY_FILE"
-
-log "[6/7] 重启服务器演示服务..."
-run_expect "bash /home/$DEPLOY_USER/campus-smart-points-remote-deploy.sh restart"
-
-log "[7/7] 验证公网访问..."
-if curl -I --max-time 15 "$DEPLOY_PUBLIC_URL" | grep -q "200 OK"; then
-  run_expect "rm -rf '$DEPLOY_APP_DIR/dist.prev'"
-  append_deploy_log
-  log "✅ 已提交到 GitHub，并成功部署到服务器。"
-  log "访问地址：$DEPLOY_PUBLIC_URL"
+log "同步并核验 $DEPLOY_PUBLIC_URL"
+if ! run_remote "command -v node >/dev/null && mkdir -p '$REMOTE_STAGE/dist'"; then
+  warn "[错误] $DEPLOY_PUBLIC_URL 的远程预检失败，请检查登录和 Node.js 运行环境。"
+  exit 1
+fi
+upload "$TMP_REMOTE_DEPLOY_FILE" "$REMOTE_DEPLOY_FILE"
+upload "$BUILD_DIR/dist/" "$REMOTE_STAGE/dist/" "--link-dest=$DEPLOY_APP_DIR/dist"
+LOCAL_INDEX_SHA="$(shasum -a 256 "$BUILD_DIR/dist/index.html" | awk '{print $1}')"
+run_remote "set -e; REMOTE_INDEX_SHA=\$(sha256sum '$REMOTE_STAGE/dist/index.html' | awk '{print \$1}'); test \"\$REMOTE_INDEX_SHA\" = '$LOCAL_INDEX_SHA'"
+upload "$BUILD_DIR/services/schoolPcDemoScan.mjs" "$REMOTE_STAGE/schoolPcDemoScan.mjs"
+upload "$TMP_SERVER_FILE" "$REMOTE_STAGE/server.mjs"
+if run_remote "bash '$REMOTE_DEPLOY_FILE' activate" &&
+  curl --noproxy '*' --fail --silent --show-error --retry 2 --max-time 15 "$DEPLOY_PUBLIC_URL" -o "$DEPLOY_TMP_DIR/public-$1.html" &&
+  [ "$(shasum -a 256 "$DEPLOY_TMP_DIR/public-$1.html" | awk '{print $1}')" = "$LOCAL_INDEX_SHA" ]; then
+  log "已核对公网版本：$DEPLOY_PUBLIC_URL"
+  run_remote "rm '$REMOTE_DEPLOY_FILE' && rmdir '$REMOTE_STAGE'" || warn "[提示] 发布成功，暂存目录可稍后清理。"
 else
-  fail "[错误] 服务器已重启，但公网访问验证失败，请检查端口或服务器安全组。"
+  warn "[错误] $DEPLOY_PUBLIC_URL 未通过发布验证。"
+  if run_remote "bash '$REMOTE_DEPLOY_FILE' rollback '$LOCAL_INDEX_SHA'"; then
+    warn "已恢复上一版。"
+  fi
+  exit 1
+fi
+)
+
+log "[3/4] 发布旧演示服务器..."
+set +e
+(set -e; deploy_target old)
+OLD_STATUS=$?
+log "[4/4] 发布新演示服务器..."
+(set -e; deploy_target new)
+NEW_STATUS=$?
+set -e
+
+if [ "$OLD_STATUS" -ne 0 ] || [ "$NEW_STATUS" -ne 0 ]; then
+  fail "[错误] GitHub 已同步。旧站：$( [ "$OLD_STATUS" -eq 0 ] && echo 已验证 || echo 未验证 )；新站：$( [ "$NEW_STATUS" -eq 0 ] && echo 已验证 || echo 未验证 )。"
 fi
 
-read -p "按回车键关闭窗口..."
+mkdir -p logs/agent_detail
+printf '\n## %s 双站发布\n- 提交：%s\n- 旧站：%s\n- 新站：%s\n' \
+  "$(date '+%Y-%m-%d %H:%M:%S')" "$(git rev-parse --short HEAD)" "$DEPLOY_PUBLIC_URL" "$DEPLOY_NEXT_PUBLIC_URL" \
+  >> logs/agent_detail/deployment.md
+log "已同步 GitHub，两个演示地址均已验证为本次发布版本。"
+if ! $PUBLISH_HEAD && [ -t 0 ]; then read -r -p "按回车键关闭窗口..."; fi
