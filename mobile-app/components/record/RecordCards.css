@@ -1,0 +1,567 @@
+/* ============================================================================
+ * 教师手机端记录页 · 方案 1（晶透玻璃母卡包裹窄子卡 + 透光磨砂玻璃 S 曲线角标）
+ * - 母卡四周 8px 包裹子卡，多事件子卡间距 8px，全卡间距遵循 2px/4px 栅格规范；
+ * - 所有颜色、圆角与间距变量统一来自 mobile-app/styles/teacherMobileTokens.ts。
+ * ============================================================================ */
+
+.tm-rec-card {
+  position: relative;
+  border-radius: var(--tm-record-card-radius, 20px);
+  padding: 0;
+  background: var(--tm-record-card-surface);
+  border: 1.5px solid var(--tm-record-card-border);
+  box-shadow: var(--tm-record-card-shadow);
+  overflow: hidden;
+  contain: layout style;
+}
+
+/* 1. 原始录入弱层级溯源区 */
+.tm-rec-raw-box {
+  padding: 12px 16px 10px;
+}
+
+.tm-rec-raw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  min-height: 20px;
+}
+
+.tm-rec-voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 21px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background: var(--tm-record-audio-bg);
+  color: var(--tm-record-audio-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--tm-duration-fast, 150ms) ease, color var(--tm-duration-fast, 150ms) ease;
+}
+
+.tm-rec-voice-btn--playing {
+  background: var(--tm-record-audio-active-bg);
+  color: var(--tm-record-audio-active-text);
+}
+
+.tm-rec-raw-more {
+  width: 24px;
+  height: 22px;
+  margin-right: -4px;
+  border-radius: 6px;
+  color: var(--tm-record-raw-meta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tm-rec-raw-text-wrap {
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+
+.tm-rec-raw-text-wrap--collapsible {
+  cursor: pointer;
+}
+
+.tm-rec-raw-text {
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--tm-record-raw-text);
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.tm-rec-raw-text-wrap--collapsed .tm-rec-raw-text {
+  max-height: 38px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, 0.34) 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, 0.34) 100%);
+}
+
+.tm-rec-raw-foot {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+
+.tm-rec-raw-time {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--tm-record-raw-meta);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-rec-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+  color: #7C8797;
+  margin-left: auto;
+  padding: 0;
+}
+
+.tm-rec-expand-icon {
+  transition: transform 0.16s ease;
+}
+
+.tm-rec-expand-btn--expanded .tm-rec-expand-icon {
+  transform: rotate(180deg);
+}
+
+/* 2. 子事件列表容器：四周 8px 包裹 + 多事件间距 8px */
+.tm-rec-events {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 var(--tm-record-events-inset, 8px) var(--tm-record-events-inset, 8px);
+  gap: var(--tm-record-events-gap, 8px);
+}
+
+/* 3. 子事件卡片：14px 苹果同心圆角 + 同色系极光贯通到底 + 顶边无缝接棒纯白高光（左右底无框） */
+.tm-rec-evt-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--tm-record-event-radius, 14px);
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: var(--tm-record-event-shadow);
+}
+
+.tm-rec-evt-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0px, transparent 74px, #000 84px, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0px, transparent 74px, #000 84px, #000 100%);
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] {
+  background: var(--tm-record-positive-surface);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] {
+  background: var(--tm-record-negative-surface);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] {
+  background: var(--tm-record-unmatched-surface);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] {
+  background: var(--tm-bg-surface-soft);
+}
+
+/* 4. 透光磨砂玻璃 S 曲线角标（精准 S 曲线彩标 + 羽化柔光雾 + 中层径向渐隐真毛玻璃罩 + 顶层无缝接棒折边高光） */
+.tm-rec-glass-emitter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210px;
+  height: 92px;
+  z-index: 1;
+  border-top-left-radius: var(--tm-record-event-radius, 14px);
+  pointer-events: none;
+}
+
+.tm-rec-glass-core {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 80px;
+  height: 28px;
+  z-index: 2;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+  -webkit-mask-size: 80px 28px;
+  -webkit-mask-repeat: no-repeat;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+  mask-size: 80px 28px;
+  mask-repeat: no-repeat;
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] .tm-rec-glass-core {
+  background: var(--tm-record-positive-glass-core);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] .tm-rec-glass-core {
+  background: var(--tm-record-negative-glass-core);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-core,
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-core {
+  background: var(--tm-record-unmatched-glass-core);
+}
+
+.tm-rec-glass-bloom {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  width: 196px;
+  height: 88px;
+  z-index: 1;
+  border-radius: 999px;
+  filter: blur(10px);
+  opacity: 0.72;
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] .tm-rec-glass-bloom {
+  background: var(--tm-record-positive-glass-bloom);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] .tm-rec-glass-bloom {
+  background: var(--tm-record-negative-glass-bloom);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-bloom,
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-bloom {
+  background: var(--tm-record-unmatched-glass-bloom);
+}
+
+.tm-rec-glass-veil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 248px;
+  height: 104px;
+  z-index: 2;
+  border-top-left-radius: var(--tm-record-event-radius, 14px);
+  pointer-events: none;
+  backdrop-filter: blur(12px) saturate(108%);
+  -webkit-backdrop-filter: blur(12px) saturate(108%);
+  -webkit-mask-image:
+    radial-gradient(ellipse 74% 76% at 16% 14%, #000 0%, rgba(0, 0, 0, 0.72) 28%, rgba(0, 0, 0, 0.32) 52%, rgba(0, 0, 0, 0.08) 76%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+  -webkit-mask-position: 0 0, 0 0;
+  -webkit-mask-size: 100% 100%, 80px 28px;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-composite: source-out;
+  mask-image:
+    radial-gradient(ellipse 74% 76% at 16% 14%, #000 0%, rgba(0, 0, 0, 0.72) 28%, rgba(0, 0, 0, 0.32) 52%, rgba(0, 0, 0, 0.08) 76%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+  mask-position: 0 0, 0 0;
+  mask-size: 100% 100%, 80px 28px;
+  mask-repeat: no-repeat, no-repeat;
+  mask-composite: subtract;
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] .tm-rec-glass-veil {
+  background: var(--tm-record-positive-glass-veil);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] .tm-rec-glass-veil {
+  background: var(--tm-record-negative-glass-veil);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-veil,
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-veil {
+  background: var(--tm-record-unmatched-glass-veil);
+}
+
+.tm-rec-glass-rim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: block;
+}
+
+.tm-rec-glass-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  height: 21px;
+  padding: 0 10px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+/* 5. 顶边带右侧 2 个轻图标（图片 + 更多），彻底让位下方全字段右箭头 › 对齐 */
+.tm-rec-evt-top-ops {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  z-index: 5;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tm-rec-evt-icon-btn {
+  width: 24px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--tm-record-row-label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 6. 内容本体：激光级双列网格（左文本与右 › 均 0.0px 垂直齐边） */
+.tm-rec-evt-body {
+  position: relative;
+  z-index: 4;
+  padding: 28px 14px 14px;
+}
+
+.tm-rec-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-rec-kv-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+}
+
+.tm-rec-kv-row--score .tm-rec-kv-label {
+  padding-top: 8px;
+}
+
+.tm-rec-kv-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--tm-record-row-label);
+  user-select: none;
+}
+
+.tm-rec-kv-val {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--tm-text-primary);
+  word-break: break-word;
+}
+
+.tm-rec-kv-val--center {
+  align-items: center;
+}
+
+.tm-rec-kv-val--muted .tm-rec-kv-val-txt {
+  color: var(--tm-record-row-label);
+}
+
+.tm-rec-kv-val-txt {
+  flex: 1;
+  min-width: 0;
+}
+
+.tm-rec-row-chev {
+  color: var(--tm-record-row-chev);
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.tm-rec-kv-val--center .tm-rec-row-chev,
+.tm-rec-ind-bar .tm-rec-row-chev,
+.tm-rec-more-bar .tm-rec-row-chev {
+  margin-top: 0;
+}
+
+/* 7. 学生名单：行内 ⇄ / × 快改 + 多人满宽「等共N名学生 ›」条（左右 0.0px 齐边） */
+.tm-rec-stu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.tm-rec-stu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 22px;
+}
+
+.tm-rec-stu-name-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--tm-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-rec-stu-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tm-rec-micro-op {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tm-record-micro-op-text);
+  background: var(--tm-record-micro-op-bg);
+}
+
+.tm-rec-more-bar {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: left;
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] .tm-rec-more-bar {
+  background: var(--tm-record-positive-more-bg);
+  color: var(--tm-record-positive-more-text);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] .tm-rec-more-bar {
+  background: var(--tm-record-negative-more-bg);
+  color: var(--tm-record-negative-more-text);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-more-bar,
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-more-bar {
+  background: var(--tm-record-unmatched-bar-bg);
+  color: var(--tm-record-unmatched-text);
+}
+
+/* 8. 得分指标条：光学负边距（-8px），与上下字段左右 0.0px 严丝合缝 */
+.tm-rec-ind-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.tm-rec-ind-bar {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+
+.tm-rec-evt-card[data-event-tone='positive'] .tm-rec-ind-bar {
+  background: var(--tm-record-positive-bar-bg);
+}
+
+.tm-rec-evt-card[data-event-tone='negative'] .tm-rec-ind-bar {
+  background: var(--tm-record-negative-bar-bg);
+}
+
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-ind-bar,
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-ind-bar {
+  background: var(--tm-record-unmatched-bar-bg);
+}
+
+.tm-rec-ind-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.tm-rec-ind-val {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.tm-rec-ind-val--pos {
+  color: var(--tm-record-positive-chip-text);
+}
+
+.tm-rec-ind-val--neg {
+  color: var(--tm-record-negative-chip-text);
+}
+
+.tm-rec-ind-val--zero {
+  color: var(--tm-text-secondary);
+}
+
+/* 9. 事件配图缩略图（仅在有图时呈现） */
+.tm-rec-proof-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.tm-rec-proof-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.tm-rec-proof-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-rec-voice-btn,
+  .tm-rec-expand-icon {
+    transition: none;
+  }
+}

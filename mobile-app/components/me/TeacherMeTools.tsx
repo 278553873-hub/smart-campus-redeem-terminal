@@ -6,7 +6,6 @@ export interface MenuEntry<TId extends string = string> {
     title: string;
     labelLines?: readonly string[];
     icon?: LucideIcon;
-    iconColorClassName?: string;
     imageSrc?: string;
     imageAlt?: string;
     imageClassName?: string;
@@ -35,18 +34,19 @@ export const ToolSection: React.FC<ToolSectionProps> = ({ title, children }) => 
     </section>
 );
 
-export const ToolGrid: React.FC<{ items: MenuEntry[]; columns?: 2 | 3 | 4; variant?: 'primary' | 'secondary' }> = ({ items, columns = 4, variant = 'primary' }) => (
-    <div className={`teacher-me-tool-grid mt-4 grid ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-x-3 ${variant === 'secondary' ? 'gap-y-3' : 'gap-y-4'} mb-[var(--tm-space-1)]`}>
+export const ToolGrid: React.FC<{ items: MenuEntry[]; columns?: 2 | 3 | 4; variant?: 'primary' | 'secondary' | 'outline' }> = ({ items, columns = 4, variant = 'primary' }) => (
+    <div className={`teacher-me-tool-grid mt-4 grid ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-x-3 ${variant === 'primary' ? 'gap-y-4' : 'gap-y-3'} mb-[var(--tm-space-1)]`}>
         {items.map(item => {
             const Icon = item.icon;
-            const isSecondary = variant === 'secondary';
+            const isSecondary = variant !== 'primary';
+            const isOutline = variant === 'outline';
             return (
                 <button
                     key={item.id}
                     type="button"
                     aria-label={item.title}
                     onClick={item.onClick}
-                    className={`${isSecondary ? 'min-h-[72px]' : 'min-h-[82px]'} group flex flex-col items-center justify-start gap-2 rounded-[var(--tm-radius-control-compact)] py-1 text-center`}
+                    className={`${isSecondary ? 'min-h-[72px]' : 'min-h-[82px]'} group flex flex-col items-center justify-start gap-2 rounded-[var(--tm-radius-control-compact)] py-1 text-center ${isOutline ? 'active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]' : ''}`}
                 >
                     {item.imageSrc ? (
                         <span className="relative flex h-12 w-12 items-center justify-center overflow-visible rounded-[var(--tm-radius-inner)]">
@@ -70,17 +70,22 @@ export const ToolGrid: React.FC<{ items: MenuEntry[]; columns?: 2 | 3 | 4; varia
                             )}
                         </span>
                     ) : isSecondary && Icon ? (
-                        <span className={`flex h-[38px] w-[38px] items-center justify-center rounded-full ${item.iconColorClassName ?? secondaryIconClass}`}>
-                            <Icon className="h-[19px] w-[19px]" strokeWidth={2.35} aria-hidden="true" />
+                        <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center ${isOutline ? 'text-[var(--tm-action-icon-neutral)]' : `rounded-full ${secondaryIconClass}`}`}>
+                            <Icon
+                                size={isOutline ? 22 : 19}
+                                strokeWidth={isOutline ? 2 : 2.35}
+                                absoluteStrokeWidth={isOutline}
+                                aria-hidden="true"
+                            />
                         </span>
                     ) : Icon ? (
-                        <span className={`relative flex h-12 w-12 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${item.iconColorClassName ?? secondaryIconClass}`}>
+                        <span className={`relative flex h-12 w-12 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${secondaryIconClass}`}>
                             <Icon className="relative h-[23px] w-[23px]" strokeWidth={2.15} />
                         </span>
                     ) : (
                         null
                     )}
-                    <span className={`max-w-[72px] whitespace-nowrap text-[12px] font-medium leading-[18px] text-[#595451]`}>
+                    <span className={`max-w-[72px] text-[12px] font-medium leading-[18px] ${isOutline ? 'w-[calc(100%_+_8px)] whitespace-normal text-[var(--tm-text-primary)]' : 'whitespace-nowrap text-[#595451]'}`}>
                         {item.labelLines?.map(line => <span key={line} className="block">{line}</span>) ?? item.title}
                     </span>
                 </button>

@@ -31,7 +31,7 @@ import ClassDetailView from './views/ClassDetailView';
 import AddStudentView, { type AddStudentDraft } from './views/AddStudentView';
 import RecordInputView from './views/RecordInputView';
 import ClassRecordLogView, { INITIAL_LOGS, type TeacherRecordLog, type TeacherRecordSubmission } from './views/ClassRecordLogView';
-import { getEventTotalScore, getRecordEvents, getRecordEventStudents, type RecordTarget } from './domain/teacherRecordLogModel';
+import { getEventTotalScore, getRecordEvents, getRecordEventStudents, validateRecordSubmissionText, type RecordTarget } from './domain/teacherRecordLogModel';
 import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGroupPerformance } from './domain/groupPerformance';
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
 import { DEFAULT_STUDENT_LIST_DEMO_LOAD_MS } from '../shared/studentListLoadingSession';
@@ -982,8 +982,8 @@ const App: React.FC<MobileAppProps> = ({
 
     const [activeLogTab, setActiveLogTab] = useState<'student' | 'class'>('class');
     const [recordGuidePending, setRecordGuidePending] = useState<Record<'student' | 'class', boolean>>({
-        student: true,
-        class: true,
+        student: false,
+        class: false,
     });
     const [recordContextToast, setRecordContextToast] = useState('');
     const [pendingRecordData, setPendingRecordData] = useState<(TeacherRecordSubmission & { requestId: string; owner: string })[]>([]);
@@ -1039,7 +1039,7 @@ const App: React.FC<MobileAppProps> = ({
 
     useEffect(() => {
         if (!recordContextToast) return;
-        const timer = window.setTimeout(() => setRecordContextToast(''), 1800);
+        const timer = window.setTimeout(() => setRecordContextToast(''), 2400);
         return () => window.clearTimeout(timer);
     }, [recordContextToast]);
 
@@ -1558,23 +1558,47 @@ const App: React.FC<MobileAppProps> = ({
                 };
             });
     };
-    const activeTeacherClassIds = new Set([
+    const activeTeacherClassIds = useMemo(() => new Set([
         ...teacherProfile.teachingAssignments.map(item => item.classId),
         ...teacherProfile.homeroomClassIds,
         ...(teacherProfile.deputyHomeroomClassIds ?? []),
-    ]);
-    const studentTeamEditableClasses = isSchoolManager
-        ? activeSpaceClasses
-        : activeSpaceClasses.filter(classInfo => activeTeacherClassIds.has(classInfo.id));
+    ]), [teacherProfile.teachingAssignments, teacherProfile.homeroomClassIds, teacherProfile.deputyHomeroomClassIds]);
+    const studentTeamEditableClasses = useMemo(() => (
+        isSchoolManager
+            ? activeSpaceClasses
+            : activeSpaceClasses.filter(classInfo => activeTeacherClassIds.has(classInfo.id))
+    ), [isSchoolManager, activeSpaceClasses, activeTeacherClassIds]);
     const activeSpaceStudentById = useMemo(
         () => new Map(activeSpaceStudents.map(student => [student.id, student])),
         [activeSpaceStudents],
     );
-    const getGroupRecordTargets = (classInfo: ClassInfo): RecordTarget[] => {
+    const hasSchoolWideRecordAccess = activeTeacherSpace.type === 'school'
+        && (
+            activeTeacherSpace.role === 'leader'
+            || activeTeacherSpace.role === 'administrator'
+            || isSchoolManager
+        );
+    const recordAuthorizedClasses = useMemo(() => (
+        hasSchoolWideRecordAccess || activeTeacherSpace.type !== 'school'
+            ? activeSpaceClasses
+            : activeSpaceClasses.filter(classInfo => activeTeacherClassIds.has(classInfo.id))
+    ), [hasSchoolWideRecordAccess, activeTeacherSpace.type, activeSpaceClasses, activeTeacherClassIds]);
+    const recordAuthorizedClassNames = useMemo(
+        () => new Set(recordAuthorizedClasses.map(classInfo => classInfo.name)),
+        [recordAuthorizedClasses],
+    );
+    const recordStudentTargets = useMemo<RecordTarget[]>(
+        () => activeSpaceStudents
+            .filter(student => recordAuthorizedClassNames.has(student.class))
+            .map(student => ({ id: student.id, name: student.name, className: student.class })),
+        [activeSpaceStudents, recordAuthorizedClassNames],
+    );
+    const getGroupRecordTargets = useCallback((classInfo: ClassInfo): RecordTarget[] => {
+        const { plans } = readClassGrouping<GroupPlan>(getClassGroupingStorageKey('teacher-mobile', activeTeacherSpace.id, classInfo.id));
+        if (plans.length === 0) return [];
         const members = new Map(getMergedStudentsForClass(classInfo.id)
             .filter(student => (student.status ?? 'active') === 'active')
             .map(student => [student.id, { id: student.id, name: student.name, className: classInfo.name }] as const));
-        const { plans } = readClassGrouping<GroupPlan>(getClassGroupingStorageKey('teacher-mobile', activeTeacherSpace.id, classInfo.id));
         return plans.flatMap(plan => plan.groups.map(group => ({
             id: group.id,
             name: group.name,
@@ -1585,7 +1609,13 @@ const App: React.FC<MobileAppProps> = ({
                 members: group.memberIds.flatMap(id => members.get(id) ?? []),
             },
         }))).filter(target => target.group.memberIds.length > 0);
-    };
+    }, [activeTeacherSpace.id, getMergedStudentsForClass]);
+    const recordGroupTargets = useMemo<RecordTarget[]>(
+        () => activeSpaceClasses
+            .filter(classInfo => activeTeacherSpace.type !== 'school' || isSchoolManager || activeTeacherClassIds.has(classInfo.id))
+            .flatMap(getGroupRecordTargets),
+        [activeSpaceClasses, activeTeacherSpace.type, isSchoolManager, activeTeacherClassIds, getGroupRecordTargets, selectedClassGroupPlans],
+    );
     const getSelectedRecordGroups = () => {
         if (currentView === 'class_detail' && recordPhotoDraft.photos.length && groupPhotoTarget.current?.group?.classId === selectedClassId) {
             return [groupPhotoTarget.current];
@@ -2029,6 +2059,14 @@ const App: React.FC<MobileAppProps> = ({
         const shouldReturnToStudentTeam = currentView === 'student_team_detail'
             || (currentView === 'record_input' && history[history.length - 1] === 'student_team_detail');
         const photos = recordPhotoDraft.photos.map(photo => photo.file);
+        const validation = validateRecordSubmissionText(result.text ?? '', {
+            hasPhotos: photos.length > 0,
+            type: result.type,
+        });
+        if (!validation.ok) {
+            setRecordContextToast(validation.message);
+            return;
+        }
         const scope = result.groupTargets?.length || (photos.length && currentView !== 'home_log') ? 'student' : activeLogTab;
         const submission = {
             ...result,
@@ -2574,10 +2612,10 @@ const App: React.FC<MobileAppProps> = ({
                                     canRecordClass={canRecordClassForActiveSpace}
                                     availableRecordScopes={resolveTeacherAppRecordScopes(edition, activeTeacherSpace)}
                                     onViewIndicators={() => navigateTo('indicator_catalog')}
-                                    classes={activeSpaceClasses}
+                                    classes={recordAuthorizedClasses}
                                     currentSpace={activeTeacherSpace}
-                                    studentTargets={activeSpaceStudents.map(student => ({ id: student.id, name: student.name, className: student.class }))}
-                                    groupTargets={activeSpaceClasses.filter(classInfo => activeTeacherSpace.type !== 'school' || isSchoolManager || activeTeacherClassIds.has(classInfo.id)).flatMap(getGroupRecordTargets)}
+                                    studentTargets={recordStudentTargets}
+                                    groupTargets={recordGroupTargets}
                                 />
                                 </div>
                             )}
@@ -2974,6 +3012,9 @@ const App: React.FC<MobileAppProps> = ({
                                 <DashboardView
                                     student={activeStudent}
                                     classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
+                                    onUpdateStudentCardDisplaySettings={activeStudentClassId
+                                        ? settings => handleUpdateStudentCardDisplaySettings(activeStudentClassId, settings)
+                                        : undefined}
                                     currentSpace={activeTeacherSpace}
                                     scores={MOCK_SCORES}
                                     growthReports={MOCK_GROWTH_REPORTS}

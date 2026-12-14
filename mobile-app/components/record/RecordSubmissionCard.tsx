@@ -1,16 +1,27 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, FileText, Loader2, MoreHorizontal, Pause, Play, RefreshCw, SquarePen } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+    AlertCircle,
+    ChevronDown,
+    FileText,
+    Loader2,
+    MoreHorizontal,
+    Pause,
+    Play,
+    RefreshCw,
+    WifiOff,
+} from 'lucide-react';
 import { ImageGallery, ImagePreview } from '../../../components/media/ImageGallery';
 import {
     formatAudioSeconds,
-    formatCompactCardTime,
     formatTargetFullLabel,
     getRecordEvents,
+    type RecordTarget,
     type RecordTargetKind,
     type TeacherRecordEvent,
     type TeacherRecordLog,
 } from '../../domain/teacherRecordLogModel';
 import RecordEventCard from './RecordEventCard';
+import './RecordCards.css';
 
 interface RecordSubmissionCardProps {
     log: TeacherRecordLog;
@@ -19,13 +30,18 @@ interface RecordSubmissionCardProps {
     onToggleAudio: (log: TeacherRecordLog) => void;
     onOpenParentActions: (log: TeacherRecordLog) => void;
     onEditEventTargets: (log: TeacherRecordLog, event: TeacherRecordEvent, targetKind?: RecordTargetKind) => void;
+    onViewAllEventStudents?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onAddEventStudents?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onQuickSwapStudent?: (log: TeacherRecordLog, event: TeacherRecordEvent, student: RecordTarget) => void;
+    onQuickRemoveStudent?: (log: TeacherRecordLog, event: TeacherRecordEvent, student: RecordTarget) => void;
     onEditEventScores: (log: TeacherRecordLog, event: TeacherRecordEvent, focusScoreIndex?: number) => void;
     onEditEventComment: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventDate: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventPhotos: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onOpenEventActions: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onReanalyze: (log: TeacherRecordLog) => void;
-    onManualCompleteFailed: (log: TeacherRecordLog) => void;
+    onEditRawText?: (log: TeacherRecordLog) => void;
+    onManualCompleteFailed?: (log: TeacherRecordLog) => void;
     onCancelProcessing: (log: TeacherRecordLog) => void;
 }
 
@@ -57,9 +73,9 @@ const RecordPhotoGallery: React.FC<{ photos: File[] }> = ({ photos }) => {
 };
 
 /**
- * 晨光微透白玻璃评价卡片：
- * - 顶部收拢为清晰的冷灰底「原始录入溯源区」（零冗余前缀文案，次级灰字弱化视觉层级，右上角「···」明确仅管原始录入 3 项操作）；
- * - 下方重点突出 AI 拆分出的正/负柔光玻璃子事件色块，一眼区分事件数量与加扣分极性。
+ * 方案 1 · 晶透玻璃母卡片：
+ * - 外壳为纯白高光描边的晶透磨砂玻璃容器，顶部弱层级呈现原始语音/文案与时间，超过 2 行自然淡出折叠并配「展开 / 收起」；
+ * - 下方四周缩进 8px 完整包裹窄子卡，多事件子卡间拉开 8px 晶透玻璃间距，总分归属一目了然。
  */
 const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     log,
@@ -68,21 +84,43 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     onToggleAudio,
     onOpenParentActions,
     onEditEventTargets,
+    onViewAllEventStudents,
+    onAddEventStudents,
+    onQuickSwapStudent,
+    onQuickRemoveStudent,
     onEditEventScores,
     onEditEventComment,
     onEditEventDate,
     onEditEventPhotos,
     onOpenEventActions,
     onReanalyze,
-    onManualCompleteFailed,
+    onEditRawText,
     onCancelProcessing,
 }) => {
     const [rawExpanded, setRawExpanded] = useState(false);
+    const [isOverflowing, setIsOverflowing] = useState(false);
+    const rawTextRef = useRef<HTMLParagraphElement | null>(null);
+
     const displayContent = formatClassReferences ? formatClassReferences(log.content) : log.content;
     const events = getRecordEvents(log);
-    const hasLongRawText = displayContent.length > 46;
     const isPhotoOnly = Boolean(log.photos?.length) && !displayContent && events.length === 0 && log.status === 'done';
     const hasRawSection = log.type !== 'file' && Boolean(displayContent || log.type === 'voice' || log.photos?.length);
+    const isVoice = log.type === 'voice';
+    const fallbackCollapsible = displayContent.length > 46;
+    const isCollapsible = isOverflowing || fallbackCollapsible;
+
+    useEffect(() => {
+        const el = rawTextRef.current;
+        if (!el) return;
+        const measure = () => {
+            if (el.scrollHeight > 40) {
+                setIsOverflowing(true);
+            } else {
+                setIsOverflowing(false);
+            }
+        };
+        measure();
+    }, [displayContent]);
 
     const renderParentActionControl = () => (
         log.status !== 'processing' ? (
@@ -90,210 +128,277 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                 type="button"
                 onClick={() => onOpenParentActions(log)}
                 aria-label="原始录入操作"
-                className="-mr-2 -mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--tm-raw-action-color,var(--tm-text-tertiary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                className="tm-rec-raw-more focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
             >
-                <MoreHorizontal className="h-[17px] w-[17px]" aria-hidden="true" />
+                <MoreHorizontal className="h-[15px] w-[15px]" aria-hidden="true" />
             </button>
         ) : (
             <button
                 type="button"
                 onClick={() => onCancelProcessing(log)}
-                className="-mr-1.5 -mt-2 inline-flex min-h-10 shrink-0 items-center px-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                className="inline-flex h-6 shrink-0 items-center px-1.5 text-[11px] font-medium text-[var(--tm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
             >
                 取消
             </button>
         )
     );
 
+    const showRawFooter = isVoice || isCollapsible;
+
     return (
         <section
             data-record-submission-card
             data-record-status={log.status}
-            className="relative rounded-[var(--tm-radius-inner)] border border-[var(--tm-record-card-border)] p-3 backdrop-blur-md [background:var(--tm-record-card-surface)] [box-shadow:var(--tm-record-card-shadow)]"
+            className="tm-rec-card"
         >
-            {/* 1. 原始录入灰底溯源区（清晰灰底、弱化文字层级、收拢语音秒数/原文/时间与原始录入「···」） */}
+            {/* 1. 原始录入弱层级溯源区 */}
             {hasRawSection ? (
-                <div
-                    data-record-raw-box
-                    className="mb-2.5 rounded-[10px] border border-[var(--tm-record-raw-border)] bg-[var(--tm-record-raw-bg)] px-2.5 py-2"
-                >
+                <div data-record-raw-box className="tm-rec-raw-box">
                     {log.photos && log.photos.length > 0 && <RecordPhotoGallery photos={log.photos} />}
 
-                    <div className="flex items-start justify-between gap-1.5">
-                        <div className="flex min-w-0 flex-1 items-start gap-2">
-                            {log.type === 'voice' && (
-                                <button
-                                    type="button"
-                                    onClick={() => onToggleAudio(log)}
-                                    aria-pressed={isPlayingAudio}
-                                    aria-label={isPlayingAudio ? '暂停语音' : `播放语音，时长${formatAudioSeconds(log.audioDuration)}`}
-                                    className="-my-2.5 -ml-1.5 inline-flex min-h-11 shrink-0 items-center px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <span
-                                        className={`inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[length:var(--tm-font-size-badge)] font-semibold tabular-nums transition-colors [transition-duration:var(--tm-duration-fast)] ${
-                                            isPlayingAudio
-                                                ? 'bg-[var(--tm-record-audio-active-bg)] text-[var(--tm-record-audio-active-text)]'
-                                                : 'border border-[var(--tm-record-audio-border)] bg-[var(--tm-record-audio-bg)] text-[var(--tm-record-audio-text)]'
-                                        }`}
-                                    >
-                                        {isPlayingAudio ? (
-                                            <Pause className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                                        ) : (
-                                            <Play className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                                        )}
-                                        <span>{formatAudioSeconds(log.audioDuration)}</span>
-                                    </span>
-                                </button>
-                            )}
-
-                            {displayContent ? (
-                                hasLongRawText ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => setRawExpanded(current => !current)}
-                                        aria-expanded={rawExpanded}
-                                        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                    >
-                                        <p className={`text-[length:var(--tm-font-size-compact)] tm-font-regular leading-[1.48] text-[var(--tm-record-raw-text)] ${rawExpanded ? '' : 'line-clamp-2'}`}>
-                                            {displayContent}
-                                        </p>
-                                    </button>
+                    <div className="tm-rec-raw-head">
+                        {isVoice ? (
+                            <button
+                                type="button"
+                                onClick={() => onToggleAudio(log)}
+                                aria-pressed={isPlayingAudio}
+                                aria-label={isPlayingAudio ? '暂停语音' : `播放语音，时长${formatAudioSeconds(log.audioDuration)}`}
+                                className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                    isPlayingAudio ? 'tm-rec-voice-btn--playing' : ''
+                                }`}
+                            >
+                                {isPlayingAudio ? (
+                                    <Pause className="h-[9px] w-[9px] fill-current" aria-hidden="true" />
                                 ) : (
-                                    <p className="min-w-0 flex-1 text-[length:var(--tm-font-size-compact)] tm-font-regular leading-[1.48] text-[var(--tm-record-raw-text)]">
-                                        {displayContent}
-                                    </p>
-                                )
-                            ) : (
-                                <span className="pt-0.5 text-[length:var(--tm-font-size-meta)] tm-font-regular text-[var(--tm-record-raw-meta)]">
-                                    图片录入
+                                    <Play className="h-[10px] w-[10px] fill-current" aria-hidden="true" />
+                                )}
+                                <span>
+                                    {isPlayingAudio
+                                        ? `播放中 · ${formatAudioSeconds(log.audioDuration)}`
+                                        : formatAudioSeconds(log.audioDuration)}
                                 </span>
-                            )}
-                        </div>
+                            </button>
+                        ) : (
+                            <time className="tm-rec-raw-time">{log.time}</time>
+                        )}
 
                         {renderParentActionControl()}
                     </div>
 
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px] font-medium tabular-nums text-[var(--tm-record-raw-meta)]">
-                        <time>{formatCompactCardTime(log.time)}</time>
-                        {log.status === 'done' && events.length > 1 && (
-                            <span>· {events.length}个事件</span>
-                        )}
-                    </div>
+                    {displayContent ? (
+                        isCollapsible ? (
+                            <div
+                                role="button"
+                                tabIndex={0}
+                                aria-expanded={rawExpanded}
+                                onClick={() => setRawExpanded(current => !current)}
+                                onKeyDown={e => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        setRawExpanded(current => !current);
+                                    }
+                                }}
+                                className={`tm-rec-raw-text-wrap tm-rec-raw-text-wrap--collapsible focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                    rawExpanded ? '' : 'tm-rec-raw-text-wrap--collapsed'
+                                }`}
+                            >
+                                <p ref={rawTextRef} className="tm-rec-raw-text">
+                                    {displayContent}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="tm-rec-raw-text-wrap">
+                                <p ref={rawTextRef} className="tm-rec-raw-text">
+                                    {displayContent}
+                                </p>
+                            </div>
+                        )
+                    ) : (
+                        <span className="text-[12px] font-medium text-[var(--tm-record-raw-meta)]">
+                            图片录入
+                        </span>
+                    )}
+
+                    {showRawFooter && (
+                        <div className="tm-rec-raw-foot">
+                            {isVoice ? <time className="tm-rec-raw-time">{log.time}</time> : <span />}
+                            {isCollapsible && (
+                                <button
+                                    type="button"
+                                    onClick={() => setRawExpanded(current => !current)}
+                                    aria-expanded={rawExpanded}
+                                    className={`tm-rec-expand-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                        rawExpanded ? 'tm-rec-expand-btn--expanded' : ''
+                                    }`}
+                                >
+                                    <span>{rawExpanded ? '收起' : '展开'}</span>
+                                    <ChevronDown className="tm-rec-expand-icon h-[11px] w-[11px]" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
             ) : (
-                <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5 text-[length:var(--tm-font-size-meta)] font-medium tabular-nums text-[var(--tm-text-tertiary)]">
-                        <time>{formatCompactCardTime(log.time)}</time>
-                        {log.status === 'done' && events.length > 1 && (
-                            <span>· {events.length}个事件</span>
-                        )}
+                <div className="tm-rec-raw-box">
+                    <div className="tm-rec-raw-head mb-0">
+                        <time className="tm-rec-raw-time">{log.time}</time>
+                        {renderParentActionControl()}
                     </div>
-                    {renderParentActionControl()}
                 </div>
             )}
 
             {isPhotoOnly && log.students && log.students.length > 0 && (
-                <p className="flex items-baseline gap-2.5 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
-                    <span className="shrink-0" data-record-target-kind={log.scope}>{log.scope === 'class' ? '记录班级' : '记录学生'}</span>
-                    <span>{log.students.map(target => formatTargetFullLabel(target, formatClassReferences)).join('、')}</span>
-                </p>
-            )}
-
-            {/* 2A. 识别中状态（保留原文 + 晴空冷灰骨架） */}
-            {log.status === 'processing' && (
-                <div
-                    role="status"
-                    aria-live="polite"
-                    className="rounded-[12px] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5"
-                >
-                    <div className="mb-2 flex items-center gap-2 text-[var(--tm-brand-primary-strong)]">
-                        <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
-                        <span className="text-[length:var(--tm-font-size-compact)] font-semibold">
-                            AI 正在识别并拆分事件…
+                <div className="px-[15px] pb-3">
+                    <p className="flex items-baseline gap-2.5 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                        <span className="shrink-0" data-record-target-kind={log.scope}>
+                            {log.scope === 'class' ? '班级' : '学生'}
                         </span>
-                    </div>
-                    <div className="space-y-1.5" aria-hidden="true">
-                        <div className="h-2.5 w-3/4 rounded-full bg-[var(--tm-bg-surface-muted)] motion-safe:animate-pulse" />
-                        <div className="h-2.5 w-1/2 rounded-full bg-[var(--tm-bg-surface-muted)] motion-safe:animate-pulse" />
+                        <span>{log.students.map(target => formatTargetFullLabel(target, formatClassReferences)).join('、')}</span>
+                    </p>
+                </div>
+            )}
+
+            {/* 2A. 识别中状态 */}
+            {log.status === 'processing' && (
+                <div className="tm-rec-events">
+                    <div
+                        role="status"
+                        aria-live="polite"
+                        className="rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface)] px-3.5 py-3 [box-shadow:var(--tm-record-event-shadow)]"
+                    >
+                        <div className="mb-2 flex items-center gap-2 text-[var(--tm-brand-primary-strong)]">
+                            <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+                            <span className="text-[12px] font-semibold">
+                                AI 正在识别并拆分事件…
+                            </span>
+                        </div>
+                        <div className="space-y-1.5" aria-hidden="true">
+                            <div className="h-2.5 w-3/4 rounded-full bg-[var(--tm-bg-surface-muted)] motion-safe:animate-pulse" />
+                            <div className="h-2.5 w-1/2 rounded-full bg-[var(--tm-bg-surface-muted)] motion-safe:animate-pulse" />
+                        </div>
                     </div>
                 </div>
             )}
 
-            {/* 2B. 识别失败状态 */}
+            {/* 2B. 阻断与异常状态（语义不完整仅提示编辑文案；网络/服务异常仅提供单一重新分析按钮） */}
             {log.status === 'failed' && (
-                <div
-                    role="alert"
-                    className="relative rounded-[12px] border border-[var(--tm-record-unmatched-card-border)] px-3 py-2.5 [background:var(--tm-record-unmatched-surface)] [box-shadow:var(--tm-record-card-highlight)]"
-                >
-                    <div className="flex items-start gap-2">
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tm-record-unmatched-text)]" aria-hidden="true" />
-                        <div className="min-w-0 flex-1">
-                            <p className="text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-record-unmatched-text)]">
-                                识别未完成
-                            </p>
-                            <p className="mt-0.5 text-[length:var(--tm-font-size-meta)] font-medium leading-5 text-[var(--tm-text-secondary)]">
-                                {log.errorMessage || '未能解析出有效评价事件，可重新分析或手动补充。'}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => onReanalyze(log)}
-                            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-3 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                <div className="tm-rec-events">
+                    {log.failureKind === 'incomplete' ? (
+                        <div
+                            role="alert"
+                            data-record-incomplete-block
+                            className="flex items-center justify-between gap-2.5 rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5"
                         >
-                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>重新分析</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onManualCompleteFailed(log)}
-                            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-record-field-glass-border)] bg-[var(--tm-record-field-glass-bg)] px-3 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                            <div className="flex min-w-0 items-start gap-2">
+                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
+                                <p className="text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
+                                    {log.errorMessage || '未识别到具体评价表现，补充经过后即可生成记录'}
+                                </p>
+                            </div>
+                            {onEditRawText && (
+                                <button
+                                    type="button"
+                                    onClick={() => onEditRawText(log)}
+                                    className="inline-flex h-[30px] shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-bg-surface)] px-3 text-[12px] font-semibold text-[var(--tm-text-primary)] shadow-[0_1px_3px_rgba(31,45,65,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                >
+                                    编辑文案
+                                </button>
+                            )}
+                        </div>
+                    ) : (
+                        <div
+                            role="alert"
+                            data-record-network-error
+                            className="rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface-soft)] px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
                         >
-                            <SquarePen className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>手动补充</span>
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* 2C. 文件记录卡 */}
-            {log.status === 'done' && log.type === 'file' && (
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2.5 rounded-[10px] border border-[var(--tm-record-raw-border)] bg-[var(--tm-record-raw-bg)] p-2.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft-strong)] text-[var(--tm-brand-primary-strong)]">
-                            <FileText className="h-4.5 w-4.5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <div className="truncate text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">
-                                {displayContent}
+                            <div className="flex items-start gap-2">
+                                <span
+                                    className="mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[rgba(100,110,122,0.10)] text-[var(--tm-text-secondary)]"
+                                    aria-hidden="true"
+                                >
+                                    <WifiOff className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[13px] font-semibold leading-[19px] text-[var(--tm-text-primary)]">
+                                        网络开小差了，暂未完成识别
+                                    </p>
+                                    <p className="mt-0.5 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
+                                        {log.errorMessage || '原始内容已为你妥善保留，请检查网络后重试。'}
+                                    </p>
+                                </div>
                             </div>
-                            <div className="text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-secondary)]">
-                                文件记录
+                            <div className="mt-2.5">
+                                <button
+                                    type="button"
+                                    onClick={() => onReanalyze(log)}
+                                    className="inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-brand-primary)] px-3.5 text-[12px] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                >
+                                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>重新分析</span>
+                                </button>
                             </div>
-                        </div>
-                    </div>
-                    {log.aiSummary && (
-                        <div className="rounded-[12px] border border-[var(--tm-brand-primary-soft-strong)] bg-[var(--tm-record-tag-bg)] px-3 py-2.5">
-                            <p className="text-[length:var(--tm-font-size-compact)] font-medium leading-[1.48] text-[var(--tm-text-primary)]">
-                                {log.aiSummary}
-                            </p>
                         </div>
                     )}
                 </div>
             )}
 
-            {/* 2D. 识别完成：高辨识度正/负柔光玻璃事件卡列表 */}
+            {/* 2C. 文件记录卡 */}
+            {log.status === 'done' && log.type === 'file' && (
+                <div className="tm-rec-events">
+                    <div className="rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface)] p-3 [box-shadow:var(--tm-record-event-shadow)]">
+                        <div className="flex items-center gap-2.5">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft-strong)] text-[var(--tm-brand-primary-strong)]">
+                                <FileText className="h-4.5 w-4.5" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-[13px] font-semibold text-[var(--tm-text-primary)]">
+                                    {displayContent}
+                                </div>
+                                <div className="text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                                    文件记录
+                                </div>
+                            </div>
+                        </div>
+                        {log.aiSummary && (
+                            <p className="mt-2.5 text-[12px] font-medium leading-[20px] text-[var(--tm-text-primary)]">
+                                {log.aiSummary}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {/* 2D. 识别完成：四周 8px 包裹、多事件间距 8px 的透光玻璃 S 标子卡列表 */}
             {log.status === 'done' && log.type !== 'file' && events.length > 0 && (
-                <div className="space-y-2.5">
-                    {events.map(event => (
+                <div className="tm-rec-events" data-record-events-list>
+                    {events.map((event, index) => (
                         <RecordEventCard
                             key={event.id}
                             event={event}
+                            eventIndex={index}
                             scope={log.scope}
-                            submissionTime={log.time}
                             formatClassReferences={formatClassReferences}
                             onEditTargets={(targetEvent, targetKind) => onEditEventTargets(log, targetEvent, targetKind)}
+                            onViewAllStudents={
+                                onViewAllEventStudents
+                                    ? targetEvent => onViewAllEventStudents(log, targetEvent)
+                                    : undefined
+                            }
+                            onAddStudents={
+                                onAddEventStudents
+                                    ? targetEvent => onAddEventStudents(log, targetEvent)
+                                    : undefined
+                            }
+                            onQuickSwapStudent={
+                                onQuickSwapStudent
+                                    ? (targetEvent, student) => onQuickSwapStudent(log, targetEvent, student)
+                                    : undefined
+                            }
+                            onQuickRemoveStudent={
+                                onQuickRemoveStudent
+                                    ? (targetEvent, student) => onQuickRemoveStudent(log, targetEvent, student)
+                                    : undefined
+                            }
                             onEditScores={(targetEvent, focusScoreIndex) => onEditEventScores(log, targetEvent, focusScoreIndex)}
                             onEditComment={targetEvent => onEditEventComment(log, targetEvent)}
                             onEditDate={targetEvent => onEditEventDate(log, targetEvent)}

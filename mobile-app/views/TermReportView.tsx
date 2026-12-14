@@ -44,6 +44,13 @@ import SubjectGradesChart from '../components/SubjectGradesChart';
 import FiveEducationRadarSimple from '../components/FiveEducationRadarSimple';
 import GrowthRadianceChart from '../components/GrowthRadianceChart';
 import {
+    getTermReportNebulaPreviewSnapshot,
+    registerTermReportNebulaHost,
+    subscribeTermReportNebulaPreview,
+    updateTermReportNebulaDefaultRows,
+    type NebulaPreviewDimensionRow,
+} from '../../shared/termReportNebulaPreviewStore';
+import {
     CornerDownLeft,
     BookOpen, Calendar, TrendingUp, Home, Palmtree,
     PenTool, Star, MapPin, BrainCircuit, HeartHandshake, Map, Clock, Target,
@@ -453,10 +460,10 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
         classAverageDimensions: radarDimensions.map(item => ({ label: item.label, score: item.classAverageScore })),
     } : null;
 
-    const resolvedDimensions = schoolRadar
+    const baseResolvedDimensions = schoolRadar
         ? schoolRadar.dimensions
         : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.dimensionScores : MOCK_TERM_REPORT_AI_DATA.dimensionScores);
-    const resolvedStartDimensions = schoolRadar
+    const baseResolvedStartDimensions = schoolRadar
         ? schoolRadar.startDimensions
         : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.startDimensionScores : MOCK_TERM_REPORT_AI_DATA.startDimensionScores);
     const resolvedClassAverageDimensions = schoolRadar
@@ -469,30 +476,88 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             { label: '躬行', score: 80 }
         ]);
     const useRadianceChart = portraitChartStyle === 'radiance' && !configuredOverviewHeader;
+
+    const [nebulaPreviewSnapshot, setNebulaPreviewSnapshot] = useState(
+        () => getTermReportNebulaPreviewSnapshot(),
+    );
+    const nebulaPreviewOverride = nebulaPreviewSnapshot.overrideRows;
+    const nebulaBackdrop = nebulaPreviewSnapshot.backdrop;
+    const nebulaArmShape = nebulaPreviewSnapshot.armShape;
+
+    const defaultNebulaRowsKey = baseResolvedDimensions
+        .map((dim, idx) => `${dim.label}:${baseResolvedStartDimensions[idx]?.score ?? 60}:${dim.score}`)
+        .join('|');
+
+    useEffect(() => {
+        if (mode !== 'mobile' || !useRadianceChart || typeof window === 'undefined') return;
+        const initialRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
+            label: dim.label,
+            baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
+            score: dim.score,
+        }));
+        const unregister = registerTermReportNebulaHost(initialRows);
+        const unsubscribe = subscribeTermReportNebulaPreview(() => {
+            setNebulaPreviewSnapshot(getTermReportNebulaPreviewSnapshot());
+        });
+        setNebulaPreviewSnapshot(getTermReportNebulaPreviewSnapshot());
+        return () => {
+            unsubscribe();
+            unregister();
+        };
+    }, [mode, useRadianceChart]);
+
+    useEffect(() => {
+        if (mode !== 'mobile' || !useRadianceChart || typeof window === 'undefined') return;
+        const nextDefaultRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
+            label: dim.label,
+            baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
+            score: dim.score,
+        }));
+        updateTermReportNebulaDefaultRows(nextDefaultRows);
+    }, [defaultNebulaRowsKey, mode, useRadianceChart]);
+
+    const resolvedDimensions = (useRadianceChart && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
+        ? nebulaPreviewOverride.map(row => ({
+            label: row.label,
+            score: row.score,
+            baseScore: row.baseScore,
+            referenceMedian: row.referenceMedian,
+            referenceMax: row.referenceMax,
+        }))
+        : baseResolvedDimensions;
+    const resolvedStartDimensions = (useRadianceChart && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
+        ? nebulaPreviewOverride.map(row => ({
+            label: row.label,
+            score: row.baseScore,
+        }))
+        : baseResolvedStartDimensions;
     const portraitCardTitle = useRadianceChart
-        ? '成长光芒图'
+        ? (nebulaArmShape === 'radial' ? '太阳光谱图' : '成长星云')
         : (schoolRadar ? '五育发展对比图' : '5维度发展对比图');
 
     const radarBody = (
         <div className="flex flex-col items-center w-full">
-            {useRadianceChart ? (
-                <GrowthRadianceChart
-                    dimensions={resolvedDimensions}
-                    startDimensions={resolvedStartDimensions}
-                    studentName={student.name}
-                    interactive={mode === 'mobile'}
-                />
-            ) : (
-                <FiveEducationRadarSimple
-                    dimensions={resolvedDimensions}
-                    startDimensions={resolvedStartDimensions}
-                    classAverageDimensions={resolvedClassAverageDimensions}
-                />
-            )}
+            <FiveEducationRadarSimple
+                dimensions={resolvedDimensions}
+                startDimensions={resolvedStartDimensions}
+                classAverageDimensions={resolvedClassAverageDimensions}
+            />
         </div>
     );
     const radarCard = configuredOverviewHeader ? (
         <ConfiguredSectionCard title="五育雷达图" icon={TrendingUp}>{radarBody}</ConfiguredSectionCard>
+    ) : useRadianceChart ? (
+        <div className={`report-page-container tm-sr-nebula-host ${nebulaBackdrop === 'light' ? 'tm-sr-nebula-host--light' : ''}`.trim()}>
+            <GrowthRadianceChart
+                dimensions={resolvedDimensions}
+                startDimensions={resolvedStartDimensions}
+                studentName={student.name}
+                title={portraitCardTitle}
+                interactive={mode === 'mobile'}
+                backdrop={nebulaBackdrop}
+                armShape={nebulaArmShape}
+            />
+        </div>
     ) : (
         <ReportCard className="bg-gradient-to-b from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] pb-6">
             <div className="text-[14px] font-bold text-[var(--tm-text-primary,#262D34)] mb-5 text-center tracking-tight">{portraitCardTitle}</div>
@@ -594,9 +659,21 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 title={TERM_REPORT_CATEGORY_MAP.overview.title}
             >
                 {showRadar && (
-                    <ReportSectionCard title={portraitCardTitle}>
-                        {radarBody}
-                    </ReportSectionCard>
+                    useRadianceChart ? (
+                        <GrowthRadianceChart
+                            dimensions={resolvedDimensions}
+                            startDimensions={resolvedStartDimensions}
+                            studentName={student.name}
+                            title={portraitCardTitle}
+                            interactive
+                            backdrop={nebulaBackdrop}
+                            armShape={nebulaArmShape}
+                        />
+                    ) : (
+                        <ReportSectionCard title={portraitCardTitle}>
+                            {radarBody}
+                        </ReportSectionCard>
+                    )
                 )}
                 {showSubjectResults && (
                     <ReportSectionCard title="学科成绩分布">
@@ -622,9 +699,21 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 />
                 <div className="tm-sr-a4-card-stack">
                     {showRadar && (
-                        <ReportSectionCard title={portraitCardTitle}>
-                            {radarBody}
-                        </ReportSectionCard>
+                        useRadianceChart ? (
+                            <GrowthRadianceChart
+                                dimensions={resolvedDimensions}
+                                startDimensions={resolvedStartDimensions}
+                                studentName={student.name}
+                                title={portraitCardTitle}
+                                interactive={false}
+                                backdrop={nebulaBackdrop}
+                                armShape={nebulaArmShape}
+                            />
+                        ) : (
+                            <ReportSectionCard title={portraitCardTitle}>
+                                {radarBody}
+                            </ReportSectionCard>
+                        )
                     )}
                     {showSubjectResults && (
                         <ReportSectionCard title="学科成绩分布">
@@ -719,23 +808,17 @@ const TermOverallEvaluationCard = ({ student, id = 'section-overall', showEdit =
     const overallHtml = (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment : MOCK_TERM_REPORT_AI_DATA.overallAssessment)
         .replace(/{name}/g, student.name.length > 2 ? student.name.substring(student.name.length - 2) : student.name);
     return (
-        <article id={id} className="tm-sr-letter-card scroll-mt-[100px]" data-term-card="overall">
-            <header className="tm-sr-card__header" style={{ marginBottom: 0 }}>
-                <h3 className="tm-sr-card__title">总体评价</h3>
-                {showEdit && (
-                    <button
-                        type="button"
-                        onClick={() => {}}
-                        aria-label="编辑总体评价"
-                        className="tm-sr-edit-btn"
-                    >
-                        <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>编辑</span>
-                    </button>
-                )}
-            </header>
+        <ReportSectionCard
+            id={id}
+            title="总体评价"
+            surface="highlight"
+            dataTermCard="overall"
+            onEdit={showEdit ? () => {} : undefined}
+            editAriaLabel="编辑总体评价"
+            className="scroll-mt-[100px]"
+        >
             <RichTextDisplay html={overallHtml} className="tm-sr-rich-prose" />
-        </article>
+        </ReportSectionCard>
     );
 };
 
@@ -1829,12 +1912,11 @@ const PageSubjectReportDetail = ({ student, activeSubject }: { student: Student,
 
             {/* 学科分析分类（单层卡片，零白卡套娃） */}
             <ReportCategory title="学科分析">
-                <article className="tm-sr-letter-card">
-                    <h3 className="tm-sr-card__title">学科评价</h3>
+                <ReportSectionCard title="学科评价" surface="highlight">
                     <p className="m-0 text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]">
                         {getContent('学科评价') || getContent('总体评价')}
                     </p>
-                </article>
+                </ReportSectionCard>
 
                 <ReportSectionCard title="表现亮点">
                     <p className="m-0 text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]">
@@ -1842,14 +1924,11 @@ const PageSubjectReportDetail = ({ student, activeSubject }: { student: Student,
                     </p>
                 </ReportSectionCard>
 
-                <article className="tm-sr-callout-card">
-                    <header className="tm-sr-inline-head tm-sr-callout-card__head">
-                        <h3 className="tm-sr-callout-card__title">提升建议</h3>
-                    </header>
+                <ReportSectionCard title="提升建议" surface="accent" accentTone="teal">
                     <p className="tm-sr-callout-card__body">
                         {getContent('提升建议') || getContent('发展与提升')}
                     </p>
-                </article>
+                </ReportSectionCard>
             </ReportCategory>
         </div>
     );

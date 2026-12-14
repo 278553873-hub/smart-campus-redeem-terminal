@@ -266,6 +266,31 @@ export default function StudentDetailTimeline({
         : term.endDate;
     const weekRange = useMemo(() => resolveTimelineWeekRange(term, today), [term, today]);
 
+    const typeCounts = useMemo(() => {
+        const schoolFilter: StudentTimelineFilterState = {
+            ...effectiveFilter,
+            type: 'school',
+            authorId: effectiveFilter.authorId.startsWith('family:') ? 'all' : effectiveFilter.authorId,
+        };
+        const familyFilter: StudentTimelineFilterState = {
+            type: 'family',
+            time: effectiveFilter.time,
+            result: 'all',
+            authorId: effectiveFilter.authorId.startsWith('family:') ? effectiveFilter.authorId : 'all',
+            indicatorPath: [],
+        };
+        let school = 0;
+        let family = 0;
+        for (const record of termRecords) {
+            if (record.source === 'parent') {
+                if (matchesRecordFilter(record, familyFilter, indicators, weekRange)) family += 1;
+            } else if (matchesRecordFilter(record, schoolFilter, indicators, weekRange)) {
+                school += 1;
+            }
+        }
+        return { school, family };
+    }, [effectiveFilter, indicators, termRecords, weekRange]);
+
     const datePickerPresets = useMemo(() => {
         const currentTermRange: MobileDateRange = { start: term.startDate, end: termMaxDate };
         if (term.isCurrent) {
@@ -611,12 +636,18 @@ export default function StudentDetailTimeline({
     const renderTypePills = () => (
         typeOptions.map(option => {
             const isActive = effectiveFilter.type === option.key;
+            const count = option.key === 'school'
+                ? typeCounts.school
+                : option.key === 'family'
+                    ? typeCounts.family
+                    : undefined;
             return (
                 <button
                     key={option.key}
                     type="button"
                     className="student-detail-timeline-filter"
                     aria-pressed={isActive}
+                    aria-label={count !== undefined ? `${option.label} ${count} 条` : option.label}
                     onClick={() => handleTypeSelect(option.key)}
                 >
                     <span className="student-detail-timeline-filter-pill">
@@ -624,6 +655,11 @@ export default function StudentDetailTimeline({
                             <Sparkles size={11} strokeWidth={2.2} aria-hidden="true" />
                         )}
                         <span>{option.label}</span>
+                        {count !== undefined && (
+                            <span className="student-detail-timeline-filter-count" aria-hidden="true">
+                                {count}
+                            </span>
+                        )}
                     </span>
                 </button>
             );
@@ -704,11 +740,6 @@ export default function StudentDetailTimeline({
                 <div className="student-detail-timeline-controls">
                     <div className="student-detail-timeline-title-wrap">
                         <h2 id="student-detail-timeline-title" className="student-detail-timeline-title">动态</h2>
-                        {totalTermCount > 0 && (
-                            <span className="student-detail-timeline-total" aria-label={`共 ${filteredItems.length} 条`}>
-                                {filteredItems.length}
-                            </span>
-                        )}
                     </div>
                 </div>
 

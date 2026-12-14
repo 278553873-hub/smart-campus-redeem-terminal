@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Avatar, Breadcrumb, Menu } from '@arco-design/web-react';
 import PlatformBrandMark from '../PlatformBrandMark';
+import OperationsAdvertising from './OperationsAdvertising';
 import OperationsCustomerList from './OperationsCustomerList';
+import OperationsPromptManagement from './OperationsPromptManagement';
 import OperationsTeacherSupportAccess from './OperationsTeacherSupportAccess';
 import { operationsNavigation, operationsPages } from './operationsNavigation';
 import { confirmDiscardOperationsDraft } from './operationsDialogs';
@@ -9,6 +11,8 @@ import './operationsTokens.css';
 import './operationsPc.css';
 
 const pageComponents = {
+  'advertising': OperationsAdvertising,
+  'prompts': OperationsPromptManagement,
   'school-list': OperationsCustomerList,
   'teacher-support-access': OperationsTeacherSupportAccess,
 };

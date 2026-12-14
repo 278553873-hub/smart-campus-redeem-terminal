@@ -1,4 +1,8 @@
 import type { CSSProperties } from 'react';
+import {
+  EDUCATION_CATEGORY_CHART_SERIES,
+  EDUCATION_NEBULA_PALETTE,
+} from '../../shared/educationCategoryPalette';
 import { evaluationScoreSemantic } from '../../shared/evaluationScoreTokens';
 import { overlaySemantic } from '../../shared/overlayTokens';
 
@@ -140,21 +144,22 @@ const sunlitSky = teacherMobileSunlitAccentPalettes.sky;
 const sunlitTeal = teacherMobileSunlitAccentPalettes.teal;
 const sunlitApricot = teacherMobileSunlitAccentPalettes.apricot;
 
-/** 8 色无红清透分类板（用于环形占比图等无正负语义对比，第 9 项起用晴空冷灰独立分段）。 */
+/**
+ * 8 色无红清透分类板（学生评价报表、指标画布与成长星云共用唯一色相源）：
+ * - 1~5 对应五育（德/智/体/美/劳）；
+ * - 第 6 位启用星云玫粉 #E074C8，确保六育学校在环形图与成长星云闭环中与第 1 位晴空蓝绝不相邻撞色；
+ * - 第 9 项起在环形图中使用晴空冷灰独立分段。
+ */
 export const teacherMobileSunlitCategoryPalette = {
-  series: [
-    '#3B9EF5',
-    '#FFCE26',
-    '#2EC2A4',
-    '#8B7CF6',
-    '#FF9240',
-    '#5B7CFA',
-    '#0FAFD6',
-    '#E074C8',
-  ],
+  series: EDUCATION_CATEGORY_CHART_SERIES,
   other: sunlitNeutral[300],
   otherActive: '#6E8EAE',
 } as const;
+
+/**
+ * 深空成长星云 12 色发光色盘（前 8 色严格与 teacherMobileSunlitCategoryPalette 同源对应色相）。
+ */
+export const teacherMobileNebulaPalette = EDUCATION_NEBULA_PALETTE;
 
 export const teacherBrandPalette = {
   gold: sunlitGold,
@@ -1472,7 +1477,7 @@ export const recordHomeScreenBackgroundVariables = {
   '--tm-glow-secondary-subtle': 'rgba(67, 168, 245, 0.06)',
 } as const;
 
-/** 记录首页多事件玻璃拆分卡专属差异变量。 */
+/** 记录首页多事件玻璃拆分卡专属差异变量（方案 1：晶透母卡 8px 四周包裹 + 8px 多事件间距 + 14px 圆角子卡 + 透光玻璃 S 标）。 */
 export const recordHomePageVariables = {
   ...recordHomeScreenBackgroundVariables,
   '--tm-text-disabled': sunlitNeutral[550],
@@ -1480,44 +1485,69 @@ export const recordHomePageVariables = {
   '--tm-shadow-control': '0 4px 14px -6px rgba(74, 43, 4, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.92)',
   '--tm-record-student-soft': sunlitGold[100],
   '--tm-record-class-soft': sunlitGold[100],
-  '--tm-record-card-surface': 'linear-gradient(180deg, rgba(255, 254, 249, 0.94) 0%, rgba(255, 255, 255, 0.97) 32%, rgba(255, 255, 255, 0.99) 100%)',
-  '--tm-record-card-border': 'rgba(255, 255, 255, 0.96)',
-  '--tm-record-card-shadow': '0 1px 3px rgba(64, 52, 28, 0.05), 0 12px 28px -16px rgba(38, 45, 52, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96)',
+  '--tm-record-card-surface': 'radial-gradient(ellipse 85% 65% at 14% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(240, 247, 255, 0.46) 48%, rgba(232, 241, 252, 0.56) 100%)',
+  '--tm-record-card-border': 'rgba(255, 255, 255, 0.94)',
+  '--tm-record-card-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 10px 26px -12px rgba(31, 45, 65, 0.13), 0 2px 6px rgba(31, 45, 65, 0.04)',
+  '--tm-record-card-radius': '20px',
+  '--tm-record-events-inset': '8px',
+  '--tm-record-events-gap': '8px',
+  '--tm-record-event-radius': '14px',
+  '--tm-record-event-shadow': '0 2px 10px -4px rgba(31, 45, 65, 0.08)',
   '--tm-record-raw-border': 'rgba(195, 204, 214, 0.46)',
-  '--tm-record-raw-text': '#525D6B',
-  '--tm-record-raw-meta': '#697380',
-  '--tm-record-audio-bg': 'rgba(255, 255, 255, 0.92)',
-  '--tm-record-audio-border': 'rgba(195, 204, 214, 0.68)',
-  '--tm-record-audio-active-bg': sunlitGold[400],
-  '--tm-record-audio-text': sunlitNeutral[800],
-  '--tm-record-audio-active-text': sunlitGold[900],
-  '--tm-record-positive-surface': 'linear-gradient(180deg, #E6F9EC 0%, #F2FCF5 100%)',
+  '--tm-record-raw-text': '#6B7685',
+  '--tm-record-raw-meta': '#8E98A6',
+  '--tm-record-audio-bg': 'rgba(38, 45, 52, 0.055)',
+  '--tm-record-audio-border': 'transparent',
+  '--tm-record-audio-active-bg': sunlitGold[100],
+  '--tm-record-audio-text': '#4E5969',
+  '--tm-record-audio-active-text': sunlitGold[700],
+  '--tm-record-row-label': '#86909C',
+  '--tm-record-row-chev': '#B8C3D0',
+  '--tm-record-micro-op-bg': 'rgba(38, 45, 52, 0.045)',
+  '--tm-record-micro-op-text': '#8893A2',
+  '--tm-record-positive-surface': 'linear-gradient(180deg, #E5FAED 0%, #F1FCF5 48%, #F8FEFA 100%)',
   '--tm-record-positive-card-border': '#C3ECCF',
   '--tm-record-positive-border': sunlitPositive.fill,
   '--tm-record-positive-text': sunlitPositive.textContrast,
-  '--tm-record-positive-chip-bg': 'rgba(255, 255, 255, 0.88)',
-  '--tm-record-positive-chip-border': 'rgba(22, 152, 74, 0.22)',
-  '--tm-record-positive-chip-text': '#11753A',
-  '--tm-record-negative-surface': 'linear-gradient(180deg, #FFE8E5 0%, #FFF5F4 100%)',
+  '--tm-record-positive-chip-bg': '#DFF7E7',
+  '--tm-record-positive-chip-border': 'transparent',
+  '--tm-record-positive-chip-text': '#11823C',
+  '--tm-record-positive-bar-bg': '#DFF7E7',
+  '--tm-record-positive-more-bg': '#DFF6E7',
+  '--tm-record-positive-more-text': '#137D3E',
+  '--tm-record-positive-glass-core': 'linear-gradient(128deg, #43CA7A 0%, #27B260 68%, #1FA356 100%)',
+  '--tm-record-positive-glass-bloom': 'radial-gradient(ellipse 68% 68% at 24% 22%, rgba(55, 194, 112, 0.34) 0%, rgba(55, 194, 112, 0.12) 45%, rgba(55, 194, 112, 0) 78%)',
+  '--tm-record-positive-glass-veil': 'radial-gradient(ellipse 84% 84% at 18% 16%, rgba(235, 251, 241, 0.42) 0%, rgba(241, 252, 245, 0.14) 52%, rgba(241, 252, 245, 0) 100%)',
+  '--tm-record-negative-surface': 'linear-gradient(180deg, #FFEAE7 0%, #FFF4F2 48%, #FFF9F8 100%)',
   '--tm-record-negative-card-border': '#FFD0CA',
   '--tm-record-negative-border': sunlitNegative.fill,
   '--tm-record-negative-text': sunlitNegative.textContrast,
-  '--tm-record-negative-chip-bg': 'rgba(255, 255, 255, 0.88)',
-  '--tm-record-negative-chip-border': 'rgba(209, 50, 50, 0.22)',
-  '--tm-record-negative-chip-text': '#C42525',
+  '--tm-record-negative-chip-bg': '#FFE5E2',
+  '--tm-record-negative-chip-border': 'transparent',
+  '--tm-record-negative-chip-text': '#D62D2A',
+  '--tm-record-negative-bar-bg': '#FFE5E2',
+  '--tm-record-negative-more-bg': '#FFE4E1',
+  '--tm-record-negative-more-text': '#C9312E',
+  '--tm-record-negative-glass-core': 'linear-gradient(128deg, #F87B75 0%, #E75550 68%, #DF4843 100%)',
+  '--tm-record-negative-glass-bloom': 'radial-gradient(ellipse 68% 68% at 24% 22%, rgba(242, 99, 93, 0.30) 0%, rgba(242, 99, 93, 0.10) 45%, rgba(242, 99, 93, 0) 78%)',
+  '--tm-record-negative-glass-veil': 'radial-gradient(ellipse 84% 84% at 18% 16%, rgba(255, 238, 235, 0.42) 0%, rgba(255, 244, 242, 0.14) 52%, rgba(255, 244, 242, 0) 100%)',
   '--tm-score-negative': sunlitNegative.textContrast,
   '--tm-status-negative': sunlitNegative.textContrast,
   '--tm-action-icon-danger': sunlitNegative.textContrast,
-  '--tm-record-unmatched-surface': 'linear-gradient(180deg, #FFF0E0 0%, #FFF9F2 100%)',
+  '--tm-record-unmatched-surface': 'linear-gradient(180deg, #FFF2E3 0%, #FFF8F0 48%, #FFFCF8 100%)',
   '--tm-record-unmatched-card-border': '#FFDCB8',
   '--tm-record-unmatched-text': sunlitApricot[700],
-  '--tm-record-unmatched-chip-bg': 'rgba(255, 255, 255, 0.90)',
-  '--tm-record-unmatched-chip-border': 'rgba(191, 83, 6, 0.24)',
+  '--tm-record-unmatched-chip-bg': '#FFECD8',
+  '--tm-record-unmatched-chip-border': 'transparent',
   '--tm-record-unmatched-chip-text': '#9A4000',
+  '--tm-record-unmatched-bar-bg': '#FFECD8',
+  '--tm-record-unmatched-glass-core': 'linear-gradient(128deg, #FFA257 0%, #EB7216 68%, #E0660C 100%)',
+  '--tm-record-unmatched-glass-bloom': 'radial-gradient(ellipse 68% 68% at 24% 22%, rgba(255, 146, 64, 0.32) 0%, rgba(255, 146, 64, 0.11) 45%, rgba(255, 146, 64, 0) 78%)',
+  '--tm-record-unmatched-glass-veil': 'radial-gradient(ellipse 84% 84% at 18% 16%, rgba(255, 244, 231, 0.42) 0%, rgba(255, 248, 240, 0.14) 52%, rgba(255, 248, 240, 0) 100%)',
   '--tm-record-field-glass-bg': 'rgba(255, 255, 255, 0.88)',
   '--tm-record-field-glass-border': 'rgba(38, 45, 52, 0.09)',
   '--tm-record-field-glass-shadow': '0 1px 2px rgba(38, 45, 52, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92)',
-  '--tm-record-card-highlight': 'inset 0 1px 0 rgba(255, 255, 255, 0.86)',
+  '--tm-record-card-highlight': 'inset 0 1px 0 rgba(255, 255, 255, 0.94)',
   '--tm-record-indicator-sep': sunlitNeutral[400],
 } as const;
 

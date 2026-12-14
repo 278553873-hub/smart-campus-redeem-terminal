@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { createOperationsCustomers, organizationKindLabels, type OperationsCustomers } from './operationsCustomers';
+import { normalizeSchoolFeatures, sanitizeSchoolBrandCustomization, sanitizeSchoolServiceConfig } from './operationsSchoolConfig';
 
 const storageKey = 'letu-operations-customers:v1';
 
 const load = (): OperationsCustomers => {
   try {
     const value = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
-    if ([2, 3, 4].includes(value?.version) && Array.isArray(value.data?.organizations) && Array.isArray(value.data?.schools)) {
+    if ([2, 3, 4, 5, 6].includes(value?.version) && Array.isArray(value.data?.organizations) && Array.isArray(value.data?.schools)) {
       const seed = createOperationsCustomers();
       const organizations = value.data.organizations.filter((item: any) => (
         item && typeof item.id === 'string' && typeof item.name === 'string' &&
@@ -23,10 +24,25 @@ const load = (): OperationsCustomers => {
           authorizationEndsAt: typeof item.authorizationEndsAt === 'string' ? item.authorizationEndsAt : seeded?.authorizationEndsAt ?? '',
         };
       });
-      const schools = seed.schools.map(school => ({
-        ...school,
-        indicatorId: value.data.schools.find((item: any) => item?.id === school.id && typeof item.indicatorId === 'string')?.indicatorId ?? school.indicatorId,
-      }));
+      const schools = seed.schools.map(school => {
+        const stored = value.data.schools.find((item: any) => item?.id === school.id);
+        const migratedServiceConfig = stored?.serviceConfig
+          ? sanitizeSchoolServiceConfig(stored.serviceConfig, school.serviceConfig)
+          : Array.isArray(stored?.enabledFeatures)
+            ? {
+              ...school.serviceConfig,
+              enabledFeatures: normalizeSchoolFeatures(stored.enabledFeatures.filter((id: unknown): id is string => typeof id === 'string')),
+            }
+            : school.serviceConfig;
+        return {
+          ...school,
+          indicatorId: typeof stored?.indicatorId === 'string' ? stored.indicatorId : school.indicatorId,
+          serviceConfig: migratedServiceConfig,
+          brandCustomization: stored?.brandCustomization
+            ? sanitizeSchoolBrandCustomization(stored.brandCustomization, school.name)
+            : school.brandCustomization,
+        };
+      });
       return { ...seed, schools, organizations };
     }
   } catch { /* 存储不可用或旧数据损坏时仍能打开演示页面。 */ }
@@ -36,7 +52,7 @@ const load = (): OperationsCustomers => {
 export default function useOperationsCustomers() {
   const [data, setData] = useState(load);
   const save = (next: OperationsCustomers) => {
-    try { window.localStorage.setItem(storageKey, JSON.stringify({ version: 4, data: next })); }
+    try { window.localStorage.setItem(storageKey, JSON.stringify({ version: 6, data: next })); }
     catch { throw new Error('保存失败，请检查浏览器存储空间后重试，当前输入已保留。'); }
     setData(next);
   };

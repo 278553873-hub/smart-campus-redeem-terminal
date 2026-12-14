@@ -6,6 +6,7 @@ import type { ClassInfo } from '../types';
 import { resolveGroupMemberSubset } from '../../shared/groupEvaluationTargets';
 
 export type LogStatus = 'processing' | 'done' | 'failed';
+export type RecordFailureKind = 'incomplete' | 'network';
 export type LogType = 'file' | 'voice' | 'camera' | 'text';
 
 export interface RecordTarget {
@@ -90,6 +91,7 @@ export interface TeacherRecordLog {
     photos?: File[];
     events?: TeacherRecordEvent[];
     errorMessage?: string;
+    failureKind?: RecordFailureKind;
     reported?: boolean;
     // 兼容旧单事件结构的只读投影字段，与 events 同步维护。
     aiSummary?: string;
@@ -103,13 +105,23 @@ export interface TeacherRecordLog {
     scope: 'student' | 'class';
 }
 
-/** 学生快换与演示识别候选池，包含典型语音同音字示例（张子同 / 张子彤 / 张志同）。 */
+/** 学生快换与演示识别候选池，包含典型语音同音字示例与多班级花名册。 */
 export const RECORD_DEMO_STUDENT_POOL: RecordTarget[] = [
     { id: 'stu_zxm', name: '赵小美', className: '小2026级1班' },
+    { id: 'stu_zxm_xiao', name: '赵晓美', className: '小2026级1班' },
+    { id: 'stu_zxm_mei', name: '赵小梅', className: '小2026级1班' },
+    { id: 'stu_lxm', name: '李小明', className: '小2026级1班' },
+    { id: 'stu_lxm_xiao', name: '李晓明', className: '小2026级1班' },
+    { id: 'stu_czh_26', name: '陈梓涵', className: '小2026级1班' },
+    { id: 'stu_ssh_26', name: '孙思涵', className: '小2026级1班' },
     { id: 'stu_zzt_tong', name: '张子彤', className: '小2025级2班' },
     { id: 'stu_zzt_same', name: '张子同', className: '小2025级2班' },
     { id: 'stu_zzt_zhi', name: '张志同', className: '小2025级2班' },
-    { id: 'stu_lxm', name: '李小明', className: '小2026级1班' },
+    { id: 'stu_zzt_zi', name: '张梓桐', className: '小2025级2班' },
+    { id: 'stu_zzt_child', name: '张子童', className: '小2025级2班' },
+    { id: 'stu_lxj_25', name: '林晓杰', className: '小2025级2班' },
+    { id: 'stu_zyq_25', name: '周语晴', className: '小2025级2班' },
+    { id: 'stu_wym_25', name: '王艺鸣', className: '小2025级2班' },
     { id: 'stu_lxj', name: '林小杰', className: '2025级1班' },
     { id: 'stu_zzx', name: '张子轩', className: '2025级1班' },
     ...MOCK_STUDENTS_CLASS_1.map(student => ({
@@ -122,7 +134,7 @@ export const RECORD_DEMO_STUDENT_POOL: RecordTarget[] = [
 const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
     ['张子同', '张子彤', '张志同', '张梓桐', '张子童'],
     ['林小杰', '林晓杰', '林小洁'],
-    ['赵小美', '赵晓美'],
+    ['赵小美', '赵晓美', '赵小梅'],
     ['李小明', '李晓明'],
     ['张子轩', '张梓轩'],
 ];
@@ -143,8 +155,17 @@ export const normalizeIndicatorParts = (label: string): string[] => {
 export const formatIndicatorPath = (parts: readonly string[]): string =>
     parts.map(part => part.trim()).filter(Boolean).join('-');
 
-export const formatScoreValue = (value: number): string =>
-    value > 0 ? `+${value}` : `${value}`;
+export const normalizeScoreValue = (value: number): number => {
+    if (!Number.isFinite(value)) return 0;
+    const rounded = Math.round(value * 100) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
+};
+
+export const formatScoreValue = (value: number): string => {
+    const normalized = normalizeScoreValue(value);
+    if (normalized === 0) return '0';
+    return normalized > 0 ? `+${normalized}` : `${normalized}`;
+};
 
 export const formatAudioSeconds = (duration?: string): string => {
     if (!duration) return '6秒';
@@ -212,7 +233,7 @@ export const formatTargetFullLabel = (
 };
 
 export const getEventTotalScore = (event: Pick<TeacherRecordEvent, 'scores'>): number =>
-    event.scores.reduce((sum, item) => sum + item.value, 0);
+    normalizeScoreValue(event.scores.reduce((sum, item) => sum + item.value, 0));
 
 export const resolveEventTone = (
     event: Pick<TeacherRecordEvent, 'scores' | 'theme'>,
@@ -221,6 +242,7 @@ export const resolveEventTone = (
         const total = getEventTotalScore(event);
         if (total < 0) return 'negative';
         if (total > 0) return 'positive';
+        return 'neutral';
     }
     return event.theme ?? 'neutral';
 };
@@ -379,6 +401,196 @@ export const rankSwapCandidates = (
     return { recommended, others };
 };
 
+export interface AiSwapRecommendation {
+    target: RecordTarget;
+    /** 整数匹配度百分比（1–99，不带小数） */
+    matchPercent: number;
+    alreadyInEvent: boolean;
+}
+
+export interface StudentClassGroup {
+    className: string;
+    students: RecordTarget[];
+}
+
+const getStableNameHash = (value: string): number => {
+    let hash = 0;
+    for (let index = 0; index < value.length; index += 1) {
+        hash = (hash * 31 + value.charCodeAt(index)) % 997;
+    }
+    return hash;
+};
+
+const isSameRecordStudent = (left: RecordTarget, right: RecordTarget): boolean => {
+    if (left.id === right.id) return true;
+    const leftParsed = parseTargetDisplay(left);
+    const rightParsed = parseTargetDisplay(right);
+    return leftParsed.primary === rightParsed.primary
+        && (leftParsed.secondary ?? '') === (rightParsed.secondary ?? '');
+};
+
+const zhCollator = typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
+    ? new Intl.Collator('zh-CN')
+    : null;
+
+const getStudentDedupeKey = (target: RecordTarget): string => {
+    const parsed = parseTargetDisplay(target);
+    return `${parsed.primary}\u0000${parsed.secondary ?? ''}`;
+};
+
+/** O(N) 学生去重（按 id 及姓名+班级去重，避免大规模名册 O(N^2) 卡顿）。 */
+export const dedupeStudentTargets = (list: readonly RecordTarget[]): RecordTarget[] => {
+    const seenIds = new Set<string>();
+    const seenLabels = new Set<string>();
+    const result: RecordTarget[] = [];
+    for (const item of list) {
+        if (item.group) continue;
+        if (seenIds.has(item.id)) continue;
+        const labelKey = getStudentDedupeKey(item);
+        if (seenLabels.has(labelKey)) continue;
+        seenIds.add(item.id);
+        seenLabels.add(labelKey);
+        result.push(item);
+    }
+    return result;
+};
+
+/**
+ * 为「替换学生」弹窗生成 AI 推荐 Top 10 高匹配学生：
+ * - 排除当前被替换学生自身，避免占用推荐名额；
+ * - 返回不含小数的整数匹配度百分比（如 97%、88%），并标注是否已在当前事件名单中。
+ */
+export const buildAiSwapRecommendations = ({
+    currentTarget,
+    pool,
+    existingTargets = [],
+    limit = 10,
+}: {
+    currentTarget: RecordTarget;
+    pool: readonly RecordTarget[];
+    existingTargets?: readonly RecordTarget[];
+    limit?: number;
+}): AiSwapRecommendation[] => {
+    const currentParsed = parseTargetDisplay(currentTarget);
+    const currentPrimary = currentParsed.primary;
+    const currentClass = (currentTarget.className ?? currentParsed.secondary?.replace(/[()]/g, '') ?? '').trim();
+    const currentLabelKey = `${currentPrimary}\u0000${currentParsed.secondary ?? ''}`;
+    const homophoneGroup = HOMOPHONE_GROUPS.find(group => group.includes(currentPrimary));
+    const currentSurname = currentPrimary.charAt(0);
+    const currentChars = new Set(currentPrimary.split(''));
+
+    const existingIds = new Set<string>();
+    const existingLabelKeys = new Set<string>();
+    for (const existing of existingTargets) {
+        if (existing.group) continue;
+        existingIds.add(existing.id);
+        existingLabelKeys.add(getStudentDedupeKey(existing));
+    }
+
+    const seenIds = new Set<string>([currentTarget.id]);
+    const seenLabels = new Set<string>([currentLabelKey]);
+    const scored: Array<AiSwapRecommendation & { sameClass: boolean }> = [];
+
+    for (const candidate of pool) {
+        if (candidate.group || seenIds.has(candidate.id)) continue;
+        const candidateParsed = parseTargetDisplay(candidate);
+        const candidateLabelKey = `${candidateParsed.primary}\u0000${candidateParsed.secondary ?? ''}`;
+        if (seenLabels.has(candidateLabelKey)) continue;
+        seenIds.add(candidate.id);
+        seenLabels.add(candidateLabelKey);
+
+        const candidatePrimary = candidateParsed.primary;
+        const candidateClass = (candidate.className ?? candidateParsed.secondary?.replace(/[()]/g, '') ?? '').trim();
+        const sameClass = Boolean(currentClass && candidateClass && currentClass === candidateClass);
+        const hashOffset = getStableNameHash(`${currentPrimary}:${candidatePrimary}:${candidateClass}`) % 5;
+
+        let sharedCharCount = 0;
+        for (const ch of candidatePrimary) {
+            if (currentChars.has(ch)) sharedCharCount += 1;
+        }
+
+        let rawScore = 46 + (hashOffset * 2);
+        if (homophoneGroup?.includes(candidatePrimary)) {
+            const groupIndex = homophoneGroup.indexOf(candidatePrimary);
+            rawScore = (sameClass ? 97 : 92) - Math.min(groupIndex * 3, 9);
+        } else if (candidatePrimary === currentPrimary) {
+            rawScore = 95;
+        } else if (sharedCharCount >= 2) {
+            rawScore = (sameClass ? 86 : 81) - (hashOffset % 3);
+        } else if (currentSurname && candidatePrimary.startsWith(currentSurname)) {
+            rawScore = (sameClass ? 78 : 68) - (hashOffset % 4);
+        } else if (sameClass) {
+            rawScore = 58 - hashOffset;
+        }
+
+        const matchPercent = Math.max(40, Math.min(99, Math.round(rawScore)));
+        const alreadyInEvent = existingIds.has(candidate.id) || existingLabelKeys.has(candidateLabelKey);
+
+        scored.push({
+            target: candidate,
+            matchPercent,
+            alreadyInEvent,
+            sameClass,
+        });
+    }
+
+    scored.sort((left, right) => {
+        if (right.matchPercent !== left.matchPercent) return right.matchPercent - left.matchPercent;
+        if (left.sameClass !== right.sameClass) return left.sameClass ? -1 : 1;
+        return zhCollator
+            ? zhCollator.compare(left.target.name, right.target.name)
+            : left.target.name.localeCompare(right.target.name);
+    });
+
+    return scored.slice(0, limit).map(({ target, matchPercent, alreadyInEvent }) => ({
+        target,
+        matchPercent,
+        alreadyInEvent,
+    }));
+};
+
+/** 按班级分组候选学生，并将原学生所在班级排在首位，便于「按班级选」直达。 */
+export const groupStudentsByClass = (
+    pool: readonly RecordTarget[],
+    preferredClassName?: string,
+    formatClassRef?: (value: string) => string,
+): StudentClassGroup[] => {
+    const classMap = new Map<string, RecordTarget[]>();
+    const preferredLabel = preferredClassName
+        ? (formatClassRef ? formatClassRef(preferredClassName) : preferredClassName).trim()
+        : '';
+
+    for (const candidate of pool) {
+        if (candidate.group) continue;
+        const parsed = parseTargetDisplay(candidate, formatClassRef);
+        const classLabel = (
+            candidate.className
+                ? (formatClassRef ? formatClassRef(candidate.className) : candidate.className)
+                : parsed.secondary?.replace(/[()]/g, '') ?? ''
+        ).trim() || '未分班';
+        const bucket = classMap.get(classLabel) ?? [];
+        if (!bucket.some(existing => isSameRecordStudent(existing, candidate))) {
+            bucket.push(candidate);
+        }
+        classMap.set(classLabel, bucket);
+    }
+
+    const groups: StudentClassGroup[] = Array.from(classMap.entries()).map(([className, students]) => ({
+        className,
+        students,
+    }));
+
+    groups.sort((left, right) => {
+        if (preferredLabel) {
+            if (left.className === preferredLabel && right.className !== preferredLabel) return -1;
+            if (right.className === preferredLabel && left.className !== preferredLabel) return 1;
+        }
+        return left.className.localeCompare(right.className, 'zh-CN');
+    });
+
+    return groups;
+};
+
 const NEGATIVE_KEYWORDS = /欺负|殴打|打架|违纪|没有|未佩戴|不整齐|不规范|追逐|打闹|迟到|垃圾|扣分|讲话|吵闹/;
 const POSITIVE_KEYWORDS = /劝阻|安慰|表扬|积极|主动|整齐|规范|获奖|二等奖|一等奖|干净|整洁|帮助|认真|点赞|改良|创新|演示|实验|电路|编程/;
 
@@ -516,7 +728,53 @@ export const buildDemoSingleEventAnalysis = ({
     };
 };
 
-/** 演示用智能分析器：支持单事件及多子句自动拆分为多事件，并模拟未匹配对象与识别失败。 */
+const MEANINGLESS_SHORT_RE = /^(测试|测试一下|试试|试一下|你好|您好|嗯+|啊+|哦+|哈+|呵呵|好的|收到|ok|test)$/i;
+
+/**
+ * 录入提交前的前端格式拦截（0 Token）：
+ * 拦截纯数字（如 441234131）、纯符号/空白、过短文本与无意义短词，
+ * 避免生成垃圾记录卡与无效的“重新分析/手动补录”按钮。
+ */
+export const validateRecordSubmissionText = (
+    text: string,
+    options?: { hasPhotos?: boolean; type?: LogType },
+): { ok: true } | { ok: false; message: string } => {
+    if (options?.hasPhotos || options?.type === 'file') {
+        return { ok: true };
+    }
+    const trimmed = text.trim();
+    if (!trimmed) {
+        return {
+            ok: false,
+            message: options?.type === 'voice'
+                ? '没听清，请靠近麦克风重新说一遍'
+                : '请输入包含学生和具体表现的完整内容',
+        };
+    }
+    const cleaned = refineCampusEventDescription(trimmed);
+    const isInvalidFormat =
+        !cleaned
+        || cleaned.length < 2
+        || /^[\d\s.,，。!?！？\-_+=/\\:;'"()（）【】\[\]~`@#$%^&*]+$/.test(cleaned);
+    if (isInvalidFormat) {
+        return {
+            ok: false,
+            message: options?.type === 'voice'
+                ? '没听清，请靠近麦克风重新说一遍'
+                : '请输入包含学生和具体表现的完整内容',
+        };
+    }
+    const strippedForMeaningless = cleaned.replace(/^[\s.,，。!?！？\-_+=/\\:;'"()（）【】\[\]]+|[\s.,，。!?！？\-_+=/\\:;'"()（）【】\[\]]+$/g, '');
+    if (options?.type !== 'voice' && MEANINGLESS_SHORT_RE.test(strippedForMeaningless)) {
+        return {
+            ok: false,
+            message: '请输入包含学生和具体表现的完整内容',
+        };
+    }
+    return { ok: true };
+};
+
+/** 演示用智能分析器：先校验语义完整，再找对象（找不到对象即中止不跑指标与评语以省 Token），找到对象必出指标与评语。 */
 export const buildDemoRecordEvents = ({
     logId,
     text,
@@ -539,13 +797,20 @@ export const buildDemoRecordEvents = ({
     preferredTargets?: RecordTarget[];
     availableGroups?: readonly RecordTarget[];
     retainSelectedGroups?: boolean;
-}): { status: 'done' | 'failed'; events: TeacherRecordEvent[]; errorMessage?: string } => {
+}): { status: 'done' | 'failed'; failureKind?: RecordFailureKind; events: TeacherRecordEvent[]; errorMessage?: string } => {
     const cleaned = refineCampusEventDescription(text);
-    if (!cleaned || cleaned.length < 2 || /^[\d\s.,，。!?！？]+$/.test(cleaned)) {
+    const strippedForMeaningless = cleaned.replace(/^[\s.,，。!?！？\-_+=/\\:;'"()（）【】\[\]]+|[\s.,，。!?！？\-_+=/\\:;'"()（）【】\[\]]+$/g, '');
+    if (
+        !cleaned
+        || cleaned.length < 2
+        || /^[\d\s.,，。!?！？\-_+=/\\]+$/.test(cleaned)
+        || MEANINGLESS_SHORT_RE.test(strippedForMeaningless)
+    ) {
         return {
             status: 'failed',
+            failureKind: 'incomplete',
             events: [],
-            errorMessage: '录音或文字信息不足，未能识别出有效评价事件，请编辑内容或重新分析。',
+            errorMessage: '未识别到具体评价表现，补充经过后即可生成记录',
         };
     }
 
@@ -632,20 +897,23 @@ export const buildDemoRecordEvents = ({
                     occurredDate: dateStr,
                     eventDescription: negativeDesc,
                     targets: negTarget,
-                    scores: [{ id: `${logId}_s_0`, label: '崇德-文明守纪-遵守纪律', value: -2 }],
-                    aiSummary: `在「${negativeRaw}」中违反了校园纪律，需及时反思并改正行为。`,
-                    theme: 'negative',
+                    // 找不到对象时立即中止，不生成指标与评语以节省 Token
+                    scores: negTarget.length ? [{ id: `${logId}_s_0`, label: '崇德-文明守纪-遵守纪律', value: -2 }] : [],
+                    aiSummary: negTarget.length ? `在「${negativeRaw}」中违反了校园纪律，需及时反思并改正行为。` : '',
+                    theme: negTarget.length ? 'negative' : 'neutral',
                 },
                 {
                     id: `${logId}_evt_1`,
                     occurredDate: dateStr,
                     eventDescription: positiveDesc,
                     targets: posTarget,
-                    scores: posResult.scores.length > 1
-                        ? posResult.scores
-                        : [{ id: `${logId}_s_1`, label: '崇德-品格涵养-友善交往', value: 2 }],
-                    aiSummary: `在「${positiveRaw}」中主动关怀同伴、传递正向能量，值得表扬。`,
-                    theme: 'positive',
+                    scores: posTarget.length
+                        ? (posResult.scores.length > 1
+                            ? posResult.scores
+                            : [{ id: `${logId}_s_1`, label: '崇德-品格涵养-友善交往', value: 2 }])
+                        : [],
+                    aiSummary: posTarget.length ? `在「${positiveRaw}」中主动关怀同伴、传递正向能量，值得表扬。` : '',
+                    theme: posTarget.length ? 'positive' : 'neutral',
                 },
             ],
         };
@@ -653,6 +921,21 @@ export const buildDemoRecordEvents = ({
 
     const isNegative = NEGATIVE_KEYWORDS.test(cleaned) && !POSITIVE_KEYWORDS.test(cleaned);
     const targets = resolveTargets(cleaned) ?? (/全班|全体/.test(cleaned) ? studentPool.slice(0, 12) : []);
+    if (!targets.length) {
+        // 找不到学生/对象：立即中止后续指标匹配与评语生成（省 Token）
+        return {
+            status: 'done',
+            events: [{
+                id: `${logId}_evt_0`,
+                occurredDate: dateStr,
+                eventDescription: cleaned,
+                targets: [],
+                scores: [],
+                aiSummary: '',
+                theme: 'neutral',
+            }],
+        };
+    }
     const { scores, aiSummary } = inferStudentScoresAndSummary(logId, cleaned, isNegative);
 
     return {
@@ -844,7 +1127,52 @@ const buildStudentInitialLogs = (): TeacherRecordLog[] => {
         },
     ]);
 
-    return [multiEventLog, singleTextLog, multiStudentLog];
+    // 4. 评价小组与学生（双排：小组 + 学生，支持演示同步计入 / 仅给小组）
+    const groupDemoMembers: RecordTarget[] = [
+        { id: 'stu_zzx', name: '张子轩', className: '2025级1班' },
+        { id: 'stu_lxj', name: '林小杰', className: '2025级1班' },
+        { id: 's5', name: '周雨晴', className: '2025级1班' },
+        { id: 's6', name: '陈子涵', className: '2025级1班' },
+    ];
+    const groupEvalLog = syncLogWithEvents({
+        id: 'rec_s_group_1',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-28 15:40',
+        content: '下午科学实验课上，第一探索小组的几位同学独立改良了串联电路演示装置，组内分工非常默契，上台演示讲解也很清晰，这次小组和组内同学都加分表扬。',
+        audioDuration: '6s',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s_group_1_evt_0',
+            occurredDate: '2026-11-28',
+            eventDescription: '第一探索小组合作改良串联电路装置，小组和成员均加分。',
+            targetKind: 'group',
+            targets: [
+                {
+                    id: 'grp_explore_1',
+                    name: '第一探索小组',
+                    className: '2025级1班',
+                    group: {
+                        classId: 'c_2025_1',
+                        planId: 'plan_science',
+                        planName: '科学实验分组',
+                        memberIds: groupDemoMembers.map(member => member.id),
+                        members: groupDemoMembers,
+                    },
+                },
+            ],
+            studentTargets: groupDemoMembers,
+            scores: [
+                { id: 'g1_sc1', label: '求知-学科评价-科学学科', value: 2 },
+                { id: 'g1_sc2', label: '乐创-善思乐创-思创实践', value: 2 },
+            ],
+            aiSummary: '小组成员合作改良电路装置，展现出色的求知探索与创新实践能力。',
+            theme: 'positive',
+        },
+    ]);
+
+    return [multiEventLog, multiStudentLog, singleTextLog, groupEvalLog];
 };
 
 export const INITIAL_TEACHER_RECORD_LOGS: TeacherRecordLog[] = [

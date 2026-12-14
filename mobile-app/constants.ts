@@ -155,12 +155,13 @@ export const GET_MOCK_CAMPUS_COIN_DETAIL = (
 };
 
 
+// 各一级指标当前学期净得分（不含学校基础分；含基础分总分由各指标 baseScore + 净得分汇总）。
 export const MOCK_SCORES: ScoreItem[] = [
-  { label: '德育', score: 75, category: 'moral' },
-  { label: '智育', score: 73, category: 'intellectual' },
-  { label: '体育', score: 60, category: 'physical' },
-  { label: '美育', score: 68, category: 'aesthetic' },
-  { label: '劳育', score: 60, category: 'labor' },
+  { label: '德育', score: 15, category: 'moral' },
+  { label: '智育', score: 13, category: 'intellectual' },
+  { label: '体育', score: 0, category: 'physical' },
+  { label: '美育', score: 8, category: 'aesthetic' },
+  { label: '劳育', score: 0, category: 'labor' },
   { label: '创造', score: 0, category: 'creativity' },
 ];
 

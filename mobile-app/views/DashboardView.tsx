@@ -5,6 +5,10 @@ import StudentGrowthReportSection from '../components/student-detail/StudentGrow
 import StudentTermPickerSheet, { formatCompactStudentTermLabel } from '../components/student-detail/StudentTermPickerSheet';
 import type { MedalSummary, StudentMedalTerm } from '../domain/medal';
 import { getStudentDetailScores, getStudentIndicatorScores } from '../domain/studentDetailGrowth';
+import {
+    shouldIncludeStudentBaseScore,
+    withStudentScoreBasePreference,
+} from '../domain/studentCardDisplay';
 import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../domain/studentTerms';
 import { teacherIndicatorCatalogs } from '../data/teacherIndicatorCatalog';
 import { studentDetailPageVariables } from '../styles/teacherMobileTokens';
@@ -13,7 +17,7 @@ import './DashboardView.css';
 import '../components/student-detail/StudentDetailYellowTheme.css';
 import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Student, ScoreItem, GrowthReportItem, CampusCoinDetail, ClassInfo } from '../types';
+import { Student, ScoreItem, GrowthReportItem, CampusCoinDetail, ClassInfo, type StudentCardDisplaySettings } from '../types';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
 import { BadgeCheck, ChevronDown, ChevronLeft, Pencil, X } from 'lucide-react';
 import { MOCK_BEHAVIOR_RECORDS } from '../constants';
@@ -40,6 +44,7 @@ import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 interface DashboardViewProps {
     student: Student;
     classInfo?: ClassInfo;
+    onUpdateStudentCardDisplaySettings?: (settings: StudentCardDisplaySettings) => void;
     currentSpace: TeacherSpaceOption;
     scores: ScoreItem[];
     growthReports: GrowthReportItem[];
@@ -147,6 +152,7 @@ const StudentDetailHeader = ({ title, onBack, titleRef, bordered = false }: {
 const DashboardView: React.FC<DashboardViewProps> = ({
     student,
     classInfo,
+    onUpdateStudentCardDisplaySettings,
     currentSpace,
     scores,
     growthReports,
@@ -179,6 +185,21 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         initialSection === 'evaluation' ? 'overview' : initialSection,
     );
     const [selectedTerm, setSelectedTerm] = useState(initialTerm ?? CURRENT_STUDENT_TERM.value);
+    const [fallbackIncludeBaseScore, setFallbackIncludeBaseScore] = useState(() =>
+        shouldIncludeStudentBaseScore(classInfo?.studentCardDisplaySettings),
+    );
+    const includeBaseScore = onUpdateStudentCardDisplaySettings
+        ? shouldIncludeStudentBaseScore(classInfo?.studentCardDisplaySettings)
+        : fallbackIncludeBaseScore;
+    const handleToggleIncludeBaseScore = (nextIncludeBaseScore: boolean) => {
+        if (onUpdateStudentCardDisplaySettings) {
+            onUpdateStudentCardDisplaySettings(
+                withStudentScoreBasePreference(classInfo?.studentCardDisplaySettings, nextIncludeBaseScore),
+            );
+            return;
+        }
+        setFallbackIncludeBaseScore(nextIncludeBaseScore);
+    };
     const titleRef = useRef<HTMLHeadingElement>(null);
     const focusSectionTitle = useRef(false);
 
@@ -230,8 +251,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     }), [evaluationRecords, scores, selectedTermOption.value]);
     const studentIndicators = teacherIndicatorCatalogs.student.levels;
     const indicatorScores = useMemo(
-        () => getStudentIndicatorScores(currentScores, studentIndicators),
-        [currentScores, studentIndicators],
+        () => getStudentIndicatorScores(currentScores, studentIndicators, { includeBaseScore }),
+        [currentScores, includeBaseScore, studentIndicators],
     );
     const totalScore = Number(indicatorScores.reduce((total, item) => total + item.score, 0).toFixed(10));
     const selectedReports = growthReports.filter(report => report.date.slice(0, 7) >= selectedTermOption.startDate.slice(0, 7)
@@ -396,6 +417,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                             records={evaluationRecords}
                             term={selectedTermOption}
                             totalScore={totalScore}
+                            includeBaseScore={includeBaseScore}
+                            onIncludeBaseScoreChange={handleToggleIncludeBaseScore}
                         />
                         <StudentDetailTimeline
                             indicators={teacherIndicatorCatalogs.student.levels}

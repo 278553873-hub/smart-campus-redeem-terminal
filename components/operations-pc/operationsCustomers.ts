@@ -1,3 +1,17 @@
+import {
+  allSchoolFeatureIds,
+  baseSchoolFeatureIds,
+  createDefaultBottomNav,
+  createDefaultSchoolBrandCustomization,
+  createDefaultSchoolServiceConfig,
+  sanitizeSchoolBrandCustomization,
+  sanitizeSchoolServiceConfig,
+  validateSchoolBrandCustomization,
+  validateSchoolServiceConfig,
+  type SchoolBrandCustomization,
+  type SchoolServiceConfig,
+} from './operationsSchoolConfig';
+
 export type CustomerEdition = 'personal' | 'school' | 'organization';
 export type OrganizationKind = 'city' | 'district' | 'group';
 export const schoolTypes = ['小学', '初中', '高中', '九年一贯制', '十二年一贯制', '幼儿园'] as const;
@@ -38,6 +52,8 @@ export interface SchoolCustomer {
   authorizationEndsAt: string;
   indicatorId: string;
   status: '已开通' | '已停用';
+  serviceConfig: SchoolServiceConfig;
+  brandCustomization: SchoolBrandCustomization;
 }
 
 export interface OrganizationCustomer extends AuthorizationPeriod {
@@ -113,13 +129,99 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     { id: 'U10018', adminAccount: '13800000004', name: '许老师', schoolName: '青禾第二小学', statistics: { createdClassCount: 0, createdStudentCount: 0, evaluationRecordCount: 0 }, registeredAt: '2026-11-11 16:25', status: '已停用' },
   ],
   schools: [
-    { id: '1053', name: '青禾实验小学', region: '四川省 / 成都市 / 高新区', administrator: '李老师', phone: '13900000001', schoolType: '小学', level: 5, teacherCount: 86, classCount: 36, studentCount: 1620, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通' },
-    { id: '1052', name: '青禾第二小学', region: '四川省 / 成都市 / 高新区', administrator: '王老师', phone: '13900000002', schoolType: '小学', level: 4, teacherCount: 62, classCount: 24, studentCount: 1080, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通' },
-    { id: '1051', name: '明远小学', region: '四川省 / 成都市 / 锦江区', administrator: '赵老师', phone: '13900000003', schoolType: '小学', level: 3, teacherCount: 48, classCount: 18, studentCount: 756, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通' },
-    { id: '1050', name: '明远第二小学', region: '四川省 / 成都市 / 武侯区', administrator: '孙老师', phone: '13900000004', schoolType: '小学', level: 3, teacherCount: 52, classCount: 20, studentCount: 840, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通' },
-    { id: '1049', name: '云川中学', region: '四川省 / 成都市 / 青羊区', administrator: '吴老师', phone: '13900000005', schoolType: '初中', level: 4, teacherCount: 96, classCount: 30, studentCount: 1380, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'secondary-v1', status: '已开通' },
-    { id: '1048', name: '梧桐实验学校', region: '四川省 / 成都市 / 成华区', administrator: '郑老师', phone: '13900000006', schoolType: '九年一贯制', level: 2, teacherCount: 72, classCount: 27, studentCount: 1188, authorizationStartsAt: '2027-02-01', authorizationEndsAt: '2028-01-31', indicatorId: 'primary-v1', status: '已开通' },
-    { id: '1047', name: '青禾第三小学', region: '四川省 / 成都市 / 金牛区', administrator: '钱老师', phone: '13900000007', schoolType: '小学', level: 1, teacherCount: 28, classCount: 12, studentCount: 480, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'primary-v1', status: '已停用' },
+    {
+      id: '1053', name: '青禾实验小学', region: '四川省 / 成都市 / 高新区', administrator: '李老师', phone: '13900000001', schoolType: '小学', level: 5, teacherCount: 86, classCount: 36, studentCount: 1620, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: [...allSchoolFeatureIds],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'week',
+        vending: {
+          allowedLoginMethods: ['password', 'face'],
+          lowStockAlertEnabled: true,
+        },
+      }),
+      brandCustomization: {
+        enabled: true,
+        splash: {
+          enabled: true,
+          mode: 'preset',
+          presetKey: 'campus-green',
+          imageDataUrl: '',
+          imageName: '',
+          slogan: '青禾向阳 · 看见每一次成长',
+        },
+        bottomNavEnabled: true,
+        bottomNav: createDefaultBottomNav().map(item => (
+          item.id === 'record' ? { ...item, label: '成长记录', iconKey: 'sparkles' }
+            : item.id === 'class' ? { ...item, label: '青禾班', iconKey: 'school' }
+              : item
+        )),
+        theme: {
+          enabled: true,
+          presetKey: 'campus-green',
+          backgroundColor: '#F4F9F6',
+          primaryColor: '#198754',
+        },
+      },
+    },
+    {
+      id: '1052', name: '青禾第二小学', region: '四川省 / 成都市 / 高新区', administrator: '王老师', phone: '13900000002', schoolType: '小学', level: 4, teacherCount: 62, classCount: 24, studentCount: 1080, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: [...baseSchoolFeatureIds, 'ai_headteacher_assistant', 'ai_principal_assistant', 'monthly_report', 'questionnaire_collection', 'growth_archive'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'month',
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('青禾第二小学'),
+    },
+    {
+      id: '1051', name: '明远小学', region: '四川省 / 成都市 / 锦江区', administrator: '赵老师', phone: '13900000003', schoolType: '小学', level: 3, teacherCount: 48, classCount: 18, studentCount: 756, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: [...baseSchoolFeatureIds, 'ai_headteacher_assistant'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'week',
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('明远小学'),
+    },
+    {
+      id: '1050', name: '明远第二小学', region: '四川省 / 成都市 / 武侯区', administrator: '孙老师', phone: '13900000004', schoolType: '小学', level: 3, teacherCount: 52, classCount: 20, studentCount: 840, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: ['student_evaluation'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'week',
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('明远第二小学'),
+    },
+    {
+      id: '1049', name: '云川中学', region: '四川省 / 成都市 / 青羊区', administrator: '吴老师', phone: '13900000005', schoolType: '初中', level: 4, teacherCount: 96, classCount: 30, studentCount: 1380, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'secondary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: ['class_evaluation'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'month',
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('云川中学'),
+    },
+    {
+      id: '1048', name: '梧桐实验学校', region: '四川省 / 成都市 / 成华区', administrator: '郑老师', phone: '13900000006', schoolType: '九年一贯制', level: 2, teacherCount: 72, classCount: 27, studentCount: 1188, authorizationStartsAt: '2027-02-01', authorizationEndsAt: '2028-01-31', indicatorId: 'primary-v1', status: '已开通',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: [...baseSchoolFeatureIds, 'vending_terminal'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'week',
+        vending: {
+          allowedLoginMethods: ['password'],
+          lowStockAlertEnabled: true,
+        },
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('梧桐实验学校'),
+    },
+    {
+      id: '1047', name: '青禾第三小学', region: '四川省 / 成都市 / 金牛区', administrator: '钱老师', phone: '13900000007', schoolType: '小学', level: 1, teacherCount: 28, classCount: 12, studentCount: 480, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'primary-v1', status: '已停用',
+      serviceConfig: createDefaultSchoolServiceConfig({
+        enabledFeatures: ['student_evaluation'],
+        studentEvaluationCycle: 'term',
+        classEvaluationCycle: 'week',
+      }),
+      brandCustomization: createDefaultSchoolBrandCustomization('青禾第三小学'),
+    },
   ],
   organizations: [
     { id: 'Q1003', name: '成都市教育局', kind: 'city', administrator: '刘主任', phone: '13700000003', schoolIds: ['1053', '1052', '1051', '1050'], indicatorId: 'primary-v1', authorizationStartsAt: '2026-11-16', authorizationEndsAt: '2027-11-15', status: '已开通', createdAt: '2026-11-16' },
@@ -244,5 +346,41 @@ export const saveOrganization = (
     organizations: [organization, ...data.organizations.filter(item => item.id !== id).map(item => (
       options.activate && conflicts.organizations.some(related => related.id === item.id) ? { ...item, indicatorId: draft.indicatorId } : item
     ))],
+  };
+};
+
+export const updateSchoolServiceConfig = (
+  data: OperationsCustomers,
+  schoolId: string,
+  config: SchoolServiceConfig,
+): OperationsCustomers => {
+  const target = data.schools.find(item => item.id === schoolId);
+  if (!target) throw new Error('未找到对应的学校记录');
+  const errors = validateSchoolServiceConfig(config);
+  if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
+  const sanitized = sanitizeSchoolServiceConfig(config, target.serviceConfig);
+  return {
+    ...data,
+    schools: data.schools.map(item => (
+      item.id === schoolId ? { ...item, serviceConfig: sanitized } : item
+    )),
+  };
+};
+
+export const updateSchoolBrandCustomization = (
+  data: OperationsCustomers,
+  schoolId: string,
+  customization: SchoolBrandCustomization,
+): OperationsCustomers => {
+  const target = data.schools.find(item => item.id === schoolId);
+  if (!target) throw new Error('未找到对应的学校记录');
+  const errors = validateSchoolBrandCustomization(customization);
+  if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
+  const sanitized = sanitizeSchoolBrandCustomization(customization, target.name);
+  return {
+    ...data,
+    schools: data.schools.map(item => (
+      item.id === schoolId ? { ...item, brandCustomization: sanitized } : item
+    )),
   };
 };

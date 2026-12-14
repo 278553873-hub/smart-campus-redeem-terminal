@@ -166,13 +166,6 @@
     content: '';
 }
 
-.student-detail-timeline-total {
-    color: var(--tm-text-tertiary);
-    font-size: 12px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-}
-
 /* 左月份 · 右筛选工具行（卡内原位与吸顶栏结构对称） */
 .student-detail-timeline-toolbar {
     display: flex;
@@ -240,7 +233,7 @@
     opacity: 0.68;
 }
 
-/* 单排动态筛选轻胶囊（纯净实色 #FFCE26，无弱化小数字干扰） */
+/* 单排动态筛选轻胶囊（纯净实色 #FFCE26；学校/家庭展示对应统计数字） */
 .student-detail-timeline-filters {
     display: flex;
     flex-wrap: wrap;
@@ -279,6 +272,18 @@
     color: var(--tm-gold-pill-active-text, #4A2B04);
     font-weight: 600;
     box-shadow: var(--tm-student-detail-pill-active-shadow, none);
+}
+
+.student-detail-timeline-filter-count {
+    color: var(--tm-text-secondary);
+    font-family: var(--tm-student-detail-metric-font, var(--tm-font-family-numeral, inherit));
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+.student-detail-timeline-filter[aria-pressed='true'] .student-detail-timeline-filter-count {
+    color: var(--tm-gold-pill-active-text, var(--tm-brand-primary-foreground));
 }
 
 .student-detail-timeline-filter:active .student-detail-timeline-filter-pill {

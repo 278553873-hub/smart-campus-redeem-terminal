@@ -1,162 +1,210 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Moon, Play, Sparkles, Sun } from 'lucide-react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import {
   buildGrowthRadianceModel,
+  GROWTH_NEBULA_RADIAL_REF_RADIUS,
+  resolveGrowthSolarBeamSpec,
   type GrowthRadianceDimensionInput,
   type GrowthRadianceRay,
 } from '../domain/growthRadianceChart';
 import {
-  createGrowthRadianceWebGL2Engine,
-  type GrowthRadianceVisualTheme,
-  type GrowthRadianceWebGL2Controller,
-  type RadianceWebGL2RaySpec,
-  type RadianceWebGL2State,
-} from './growth-radiance/growthRadianceWebGL2';
+  createGrowthNebulaWebGL2Engine,
+  type GrowthNebulaArmShape,
+  type GrowthNebulaArmSpec,
+  type GrowthNebulaBackdrop,
+  type GrowthNebulaProjectedTip,
+  type GrowthNebulaState,
+  type GrowthNebulaWebGL2Controller,
+} from './growth-nebula/growthNebulaWebGL2';
 
 export interface GrowthRadianceChartProps {
   dimensions: readonly GrowthRadianceDimensionInput[];
   startDimensions?: readonly GrowthRadianceDimensionInput[];
   studentName?: string;
-  /** 手机端开启实时 WebGL2 光学光瀑与交互；A4 打印版保持高精度静态矢量呈现 */
+  /** 卡片主标题（默认「成长星云」） */
+  title?: string;
+  /** 手机端开启实时 WebGL2 3D 星云与复合手势；A4 打印版保持高精度静态矢量呈现 */
   interactive?: boolean;
-  /** 默认视觉方案：cosmic（方案A 深穹光瀑）或 morning（方案B 晨曦浅底） */
-  defaultVisualTheme?: GrowthRadianceVisualTheme;
+  /** 画布背景风格：黑色（默认）或白色 */
+  backdrop?: GrowthNebulaBackdrop;
+  /** 维度线条形态：弯曲螺旋（默认）或垂直放射 */
+  armShape?: GrowthNebulaArmShape;
 }
 
-const STAGE_SIZE = 320;
-const HALF_STAGE = STAGE_SIZE / 2;
-const CX = HALF_STAGE;
-const CY = HALF_STAGE;
-const SUN_R = 22;
-const CORONA_MIN_R = 66;
-const CORONA_MAX_R = 114;
-const LABEL_RADIUS_PCT = 43.2;
+type NebulaPeriod = 'end' | 'start';
 
-const mapRatioToRadius = (ratio: number) =>
-  CORONA_MIN_R + ((ratio - 0.48) / (1 - 0.48)) * (CORONA_MAX_R - CORONA_MIN_R);
+const SVG_W = 360;
+const SVG_H = 368;
+const INITIAL_TILT = 0.24;
+const INITIAL_SPIN = -0.22;
+const ROLL = -0.06;
+const ROLL_X = Math.cos(ROLL);
+const ROLL_Y = Math.sin(ROLL);
 
-const mapStartRatioToRadius = (ray: GrowthRadianceRay) => {
-  const endR = mapRatioToRadius(ray.endRatio);
-  const startRatio = ray.startRatio ?? Math.max(0.32, ray.endRatio - 0.24);
-  const growthGap = Math.max(0.12, ray.endRatio - startRatio);
-  const visualDelta = Math.min(38, Math.max(18, growthGap * 110));
-  return Math.max(SUN_R + 12, endR - visualDelta);
-};
-
-const sampleCoronaRadius = (
-  theta: number,
-  rays: readonly GrowthRadianceRay[],
-  radiusGetter: (ray: GrowthRadianceRay) => number,
-  valleyFloorFactor = 0.7,
-): number => {
-  if (rays.length === 0) return CORONA_MIN_R;
-  const n = rays.length;
-  const step = (Math.PI * 2) / n;
-  let rel = (theta + Math.PI / 2) % (Math.PI * 2);
-  if (rel < 0) rel += Math.PI * 2;
-
-  const idx = Math.floor(rel / step) % n;
-  const nextIdx = (idx + 1) % n;
-  const t = (rel - idx * step) / step;
-
-  const rA = radiusGetter(rays[idx]);
-  const rB = radiusGetter(rays[nextIdx]);
-  const interp = rA + (rB - rA) * (0.5 - 0.5 * Math.cos(t * Math.PI));
-  const valleyDip = Math.sin(t * Math.PI);
-  const harmonicScale = 1 - (1 - valleyFloorFactor) * Math.pow(valleyDip, 1.45);
-  return interp * harmonicScale;
-};
-
-const buildSmoothCoronaPath = (
-  rays: readonly GrowthRadianceRay[],
-  radiusGetter: (ray: GrowthRadianceRay) => number,
-  valleyFloorFactor: number,
-  samples = 96,
-): string => {
-  if (rays.length === 0) return '';
-  const parts: string[] = [];
-  for (let i = 0; i < samples; i += 1) {
-    const theta = (Math.PI * 2 * i) / samples - Math.PI / 2;
-    const r = sampleCoronaRadius(theta, rays, radiusGetter, valleyFloorFactor);
-    const x = CX + r * Math.cos(theta);
-    const y = CY + r * Math.sin(theta);
-    parts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`);
-  }
-  return `${parts.join(' ')} Z`;
-};
-
-const buildFourPointStar = (cx: number, cy: number, outerR: number, innerR: number): string => {
-  const pts: string[] = [];
-  for (let i = 0; i < 8; i += 1) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const a = (Math.PI / 4) * i - Math.PI / 2;
-    pts.push(`${i === 0 ? 'M' : 'L'} ${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`);
-  }
-  return `${pts.join(' ')} Z`;
-};
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const createSeededRandom = (seed: number) => {
   let state = seed >>> 0 || 1;
   return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 4294967296;
   };
 };
 
+/** 静态 SVG 同源 3D 银河投影，与 WebGL2 着色器保持高占比与四维差异完全一致 */
+const projectStaticPoint = (x: number, y: number, z: number) => {
+  const camCos = Math.cos(INITIAL_SPIN);
+  const camSin = Math.sin(INITIAL_SPIN);
+  const tiltCos = Math.cos(INITIAL_TILT);
+  const tiltSin = Math.sin(INITIAL_TILT);
+  const radius = Math.min(SVG_W * 0.60, (SVG_H * 0.54) / Math.max(0.54, tiltCos + tiltSin * 0.08));
+  const centerX = SVG_W * 0.5;
+  const centerY = SVG_H * 0.53;
+
+  const turnedX = x * camCos - y * camSin;
+  const turnedY = x * camSin + y * camCos;
+  const vertical = turnedY * tiltCos - z * tiltSin;
+  const depth = turnedY * tiltSin + z * tiltCos;
+  const zoom = 1 / (1 - depth * 0.28);
+  const scale = radius * zoom;
+  return {
+    x: centerX + (turnedX * ROLL_X - vertical * ROLL_Y) * scale,
+    y: centerY + (turnedX * ROLL_Y + vertical * ROLL_X) * scale,
+    zoom,
+    radius,
+  };
+};
+
+const sampleStaticArmPoint = (
+  armAngle: number,
+  armCount: number,
+  weight: number,
+  phase: number,
+  scatter: number,
+  elevation: number,
+  armShape: GrowthNebulaArmShape,
+) => {
+  const w = clamp(weight, 0, 1);
+  const isRadial = armShape === 'radial';
+  const armReach = 0.6 + (1.1 - 0.6) * Math.pow(w, 0.95);
+  const armWidth = 0.28 + (1.72 - 0.28) * Math.pow(w, 1.15);
+
+  if (isRadial) {
+    const solarSpec = resolveGrowthSolarBeamSpec(w, armCount);
+    const innerWorld = solarSpec.innerWidthPx / GROWTH_NEBULA_RADIAL_REF_RADIUS;
+    const outerWorld = solarSpec.outerWidthPx / GROWTH_NEBULA_RADIAL_REF_RADIUS;
+    const lineRadius = 0.10 + 1.02 * solarSpec.reachRatio * phase;
+    const dirX = Math.cos(armAngle);
+    const dirY = Math.sin(armAngle);
+    const orthoX = -dirY;
+    const orthoY = dirX;
+    const trapWidth = innerWorld * 0.84 + (outerWorld - innerWorld * 0.84) * phase;
+    const halfWidth = trapWidth * 0.54;
+    return {
+      ...projectStaticPoint(
+        dirX * lineRadius + orthoX * scatter * halfWidth,
+        dirY * lineRadius + orthoY * scatter * halfWidth,
+        elevation * Math.min(0.08, trapWidth * 0.2),
+      ),
+      armWidth,
+      weight: w,
+    };
+  }
+
+  const armTwist = 2.45 + (3.38 - 2.45) * w;
+  const radius = 0.14 + 0.83 * armReach * Math.pow(phase, 0.84);
+  const lane = Math.pow(Math.max(0, Math.sin(Math.PI * phase)), 0.52);
+  const angle = armAngle - (1 - Math.pow(phase, 0.72)) * armTwist;
+  const thickness = Math.min(1, 7.6 / Math.max(1, armCount)) * armWidth;
+  const distance = radius + 0.145 * scatter * lane * thickness;
+  const ripple = angle + 0.25 * scatter * lane * thickness;
+  return {
+    ...projectStaticPoint(
+      Math.cos(ripple) * distance,
+      Math.sin(ripple) * distance,
+      elevation * 0.095 * lane * armWidth,
+    ),
+    armWidth,
+    weight: w,
+  };
+};
+
 /**
- * 成长光芒图（Lightfall 灵感 · 原生 WebGL2 双主题光瀑版）：
- * - 支持「方案 A · 深穹光瀑」与「方案 B · 晨曦浅底」实时无损切换对比；
- * - 完整融入 Lightfall 的放射丝绸光瀑通道、入场高速减速、光学水晶透镜与长按光瀑跃迁交互；
- * - 期初轮廓内呈静谧晴空蓝微流，跨过期初环向外瞬间加速绽放为炽热晨光暖金光瀑。
+ * 成长星云（整张深空沉浸卡片 · 原生 WebGL2 3D 螺旋星系版）：
+ * - 直接作为独立深空艺术卡片融入报告流，最大化星云主体视觉占比；
+ * - 操作指引收纳进标题旁极轻的「?」点击浮层，卡面零常驻说明噪音、零 AI 风格图标/emoji；
+ * - 未放大时点击具体维度丝滑推近至 1.34× 聚焦，已放大时尊重当前倍率仅优雅转正。
  */
 const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
   dimensions,
   startDimensions,
+  title,
   interactive = true,
-  defaultVisualTheme = 'cosmic',
+  backdrop = 'dark',
+  armShape = 'spiral',
 }) => {
   const uid = useId().replace(/:/g, '');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<GrowthRadianceWebGL2Controller | null>(null);
-  const [webglActive, setWebglActive] = useState(false);
-  const [visualTheme, setVisualTheme] = useState<GrowthRadianceVisualTheme>(defaultVisualTheme);
-  const [showStartAura, setShowStartAura] = useState(true);
-  const [isReplaying, setIsReplaying] = useState(false);
-  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const engineRef = useRef<GrowthNebulaWebGL2Controller | null>(null);
+  const solarLabelRefs = useRef<Array<HTMLSpanElement | null>>([]);
 
-  const isMorning = visualTheme === 'morning';
+  const [webglActive, setWebglActive] = useState(false);
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const [period, setPeriod] = useState<NebulaPeriod>('end');
+  const [viewDirty, setViewDirty] = useState(false);
+  const [isFreeOrbit, setIsFreeOrbit] = useState(false);
+
+  const isSolar = armShape === 'radial';
+  const resolvedTitle = title ?? (isSolar ? '太阳光谱图' : '成长星云');
 
   const model = useMemo(
-    () => buildGrowthRadianceModel(dimensions, startDimensions),
-    [dimensions, startDimensions],
+    () => buildGrowthRadianceModel(dimensions, startDimensions, { visualStyle: isSolar ? 'solar' : 'nebula' }),
+    [dimensions, isSolar, startDimensions],
   );
 
   const hasStartData = model.rays.some(ray => ray.startRatio !== null);
-  const activeRay = selectedLabel
-    ? model.rays.find(ray => ray.label === selectedLabel) ?? null
-    : null;
-  const selectedIndex = selectedLabel
+  const activeIndex = selectedLabel
     ? model.rays.findIndex(ray => ray.label === selectedLabel)
     : -1;
+  const activeRay: GrowthRadianceRay | null = activeIndex >= 0 ? model.rays[activeIndex] : null;
 
-  const webglState = useMemo<RadianceWebGL2State>(() => {
-    const rays: RadianceWebGL2RaySpec[] = model.rays.map(ray => ({
-      angle: ray.angle,
-      endRadiusNorm: mapRatioToRadius(ray.endRatio) / HALF_STAGE,
-      startRadiusNorm: mapStartRatioToRadius(ray) / HALF_STAGE,
-      isCore: ray.isCoreHighlight,
-    }));
+  const isLightBg = backdrop === 'light';
+
+  const nebulaState = useMemo<GrowthNebulaState>(() => {
+    const arms: GrowthNebulaArmSpec[] = model.rays.map(ray => {
+      const startW = ray.startWeight ?? Math.max(0.04, ray.endWeight - 0.35);
+      return {
+        angle: ray.angle,
+        level: period === 'start' && hasStartData ? startW : ray.endWeight,
+        startLevel: startW,
+        colorRgb: ray.colorRgb,
+      };
+    });
     return {
-      rays,
-      hasStartData,
-      showStartAura,
-      selectedIndex,
-      theme: visualTheme,
+      arms,
+      activeIndex,
+      backdrop,
+      armShape,
     };
-  }, [hasStartData, model.rays, selectedIndex, showStartAura, visualTheme]);
+  }, [activeIndex, armShape, backdrop, hasStartData, model.rays, period]);
 
-  const latestWebglStateRef = useRef(webglState);
-  latestWebglStateRef.current = webglState;
+  const latestStateRef = useRef(nebulaState);
+  latestStateRef.current = nebulaState;
+
+  const handleCanvasTap = useCallback(() => {
+    setSelectedLabel(prev => (prev ? null : prev));
+  }, []);
+
+  const handleProjectArmTips = useCallback((tips: readonly GrowthNebulaProjectedTip[]) => {
+    for (let i = 0; i < tips.length; i += 1) {
+      const node = solarLabelRefs.current[i];
+      if (!node) continue;
+      const tip = tips[i];
+      node.style.transform = `translate3d(${tip.x.toFixed(1)}px, ${tip.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      const clampedOpacity = clamp(tip.emphasis, 0.14, 1);
+      node.style.opacity = clampedOpacity.toFixed(3);
+    }
+  }, []);
 
   useEffect(() => {
     if (!interactive || typeof window === 'undefined') {
@@ -166,7 +214,12 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const controller = createGrowthRadianceWebGL2Engine(canvas, latestWebglStateRef.current);
+    const controller = createGrowthNebulaWebGL2Engine(canvas, latestStateRef.current, {
+      onViewDirtyChange: setViewDirty,
+      onFreeOrbitChange: setIsFreeOrbit,
+      onCanvasTap: handleCanvasTap,
+      onProjectArmTips: handleProjectArmTips,
+    });
     engineRef.current = controller;
     setWebglActive(Boolean(controller));
 
@@ -175,360 +228,444 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
       engineRef.current = null;
       setWebglActive(false);
     };
-  }, [interactive]);
+  }, [handleCanvasTap, handleProjectArmTips, interactive]);
 
   useEffect(() => {
-    engineRef.current?.updateState(webglState);
-  }, [webglState]);
+    engineRef.current?.updateState(nebulaState);
+  }, [nebulaState]);
 
-  const staticCoronaPaths = useMemo(() => {
-    const outerGlow = buildSmoothCoronaPath(
-      model.rays,
-      ray => mapRatioToRadius(ray.endRatio) * 1.08,
-      0.74,
-    );
-    const mainBody = buildSmoothCoronaPath(
-      model.rays,
-      ray => mapRatioToRadius(ray.endRatio),
-      0.7,
-    );
-    const innerHot = buildSmoothCoronaPath(
-      model.rays,
-      ray => mapRatioToRadius(ray.endRatio) * 0.72,
-      0.78,
-    );
-    const startRing = hasStartData
-      ? buildSmoothCoronaPath(
-          model.rays,
-          ray => mapStartRatioToRadius(ray),
-          0.85,
-        )
-      : '';
-    return { outerGlow, mainBody, innerHot, startRing };
-  }, [hasStartData, model.rays]);
+  const handleHoldStartDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setPeriod('start');
+  };
 
-  const staticStardust = useMemo(() => {
-    const rand = createSeededRandom(20261208 + model.rays.length * 97);
-    const dots: Array<{ x: number; y: number; r: number; opacity: number; star?: boolean }> = [];
-    model.rays.forEach(ray => {
-      const rEnd = mapRatioToRadius(ray.endRatio);
-      const count = ray.isCoreHighlight ? 14 : 9;
-      for (let i = 0; i < count; i += 1) {
-        const dist = SUN_R + 10 + rand() * (rEnd - SUN_R + 4);
-        const spread = (rand() - 0.5) * (ray.isCoreHighlight ? 0.52 : 0.4);
-        const a = ray.angle + spread;
-        dots.push({
-          x: CX + dist * Math.cos(a),
-          y: CY + dist * Math.sin(a),
-          r: 0.9 + rand() * 1.6,
-          opacity: 0.35 + rand() * 0.55,
-          star: i === 0 && ray.isCoreHighlight,
+  const handleHoldStartRelease = () => {
+    setPeriod('end');
+  };
+
+  const handleHoldKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    if (event.repeat) return;
+    event.preventDefault();
+    setPeriod('start');
+  };
+
+  const handleHoldKeyUp = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    setPeriod('end');
+  };
+
+  // 静态高精度 3D 星云矢量数据（供 A4 打印、SSR 冒烟与首帧 0ms 呈现）
+  const staticNebula = useMemo(() => {
+    const armCount = model.rays.length;
+    const solarBeams: Array<{
+      key: string;
+      points: string;
+      gradId: string;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      opacity: number;
+      tipX: number;
+      tipY: number;
+      label: string;
+      labelOpacity: number;
+    }> = [];
+    const hazeNodes: Array<{
+      key: string;
+      x: number;
+      y: number;
+      r: number;
+      opacity: number;
+      gradId: string;
+    }> = [];
+    const dustNodes: Array<{
+      key: string;
+      x: number;
+      y: number;
+      r: number;
+      color: string;
+      opacity: number;
+    }> = [];
+
+    model.rays.forEach((ray, armIdx) => {
+      const w = period === 'start' && hasStartData
+        ? (ray.startWeight ?? Math.max(0.04, ray.endWeight - 0.35))
+        : ray.endWeight;
+      const emphasis = activeIndex < 0 ? 1 : (activeIndex === armIdx ? 1.24 : 0.14);
+      const rgbStr = isSolar
+        ? (isLightBg ? '#E59000' : '#FFD449')
+        : `rgb(${ray.colorRgb[0]}, ${ray.colorRgb[1]}, ${ray.colorRgb[2]})`;
+
+      if (isSolar) {
+        const solarSpec = resolveGrowthSolarBeamSpec(w, armCount);
+        const innerHalf = (solarSpec.innerWidthPx / GROWTH_NEBULA_RADIAL_REF_RADIUS) * 0.42;
+        const outerHalf = (solarSpec.outerWidthPx / GROWTH_NEBULA_RADIAL_REF_RADIUS) * 0.56;
+        const rStart = 0.06;
+        const rEnd = rStart + 1.04 * solarSpec.reachRatio;
+        const labelR = 0.44 + 0.2 * w;
+        const dirX = Math.cos(ray.angle);
+        const dirY = Math.sin(ray.angle);
+        const orthoX = -dirY;
+        const orthoY = dirX;
+        const p1 = projectStaticPoint(dirX * rStart - orthoX * innerHalf, dirY * rStart - orthoY * innerHalf, 0);
+        const p2 = projectStaticPoint(dirX * rStart + orthoX * innerHalf, dirY * rStart + orthoY * innerHalf, 0);
+        const p3 = projectStaticPoint(dirX * rEnd + orthoX * outerHalf, dirY * rEnd + orthoY * outerHalf, 0);
+        const p4 = projectStaticPoint(dirX * rEnd - orthoX * outerHalf, dirY * rEnd - orthoY * outerHalf, 0);
+        const pStart = projectStaticPoint(dirX * rStart, dirY * rStart, 0);
+        const pEnd = projectStaticPoint(dirX * rEnd, dirY * rEnd, 0);
+        const pLabel = projectStaticPoint(dirX * labelR, dirY * labelR, 0);
+        solarBeams.push({
+          key: `beam-${armIdx}`,
+          points: `${p1.x.toFixed(1)},${p1.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${p3.x.toFixed(1)},${p3.y.toFixed(1)} ${p4.x.toFixed(1)},${p4.y.toFixed(1)}`,
+          gradId: `${uid}-solar-beam-${armIdx}`,
+          x1: pStart.x,
+          y1: pStart.y,
+          x2: pEnd.x,
+          y2: pEnd.y,
+          opacity: Math.min(0.96, (0.66 + 0.34 * w) * emphasis * (isLightBg ? 0.84 : 0.94)),
+          tipX: clamp(pLabel.x, 24, SVG_W - 24),
+          tipY: clamp(pLabel.y, 50, SVG_H - 16),
+          label: ray.label,
+          labelOpacity: clamp(emphasis, 0.22, 0.96),
+        });
+      } else {
+        for (let sample = 3; sample <= 24; sample += 2) {
+          const phase = sample / 27;
+          const pt = sampleStaticArmPoint(ray.angle, armCount, w, phase, 0, 0, armShape);
+          const fade = Math.sin(Math.PI * phase);
+          const densityBoost = 0.16 + (1.24 - 0.16) * Math.pow(pt.weight, 1.28);
+          const radius = pt.radius * (0.075 + fade * 0.135) * pt.armWidth * pt.zoom;
+          const opacity = Math.min(0.68, densityBoost * emphasis * fade * (isLightBg ? 0.48 : 0.62));
+          hazeNodes.push({
+            key: `h-${armIdx}-${sample}`,
+            x: pt.x,
+            y: pt.y,
+            r: radius,
+            opacity,
+            gradId: `${uid}-arm-${armIdx}`,
+          });
+        }
+      }
+
+      const rand = createSeededRandom(9301 + armIdx * 1177);
+      const bell = () => (rand() + rand() + rand() - 1.5) / 1.5;
+      const total = Math.round(108 * Math.min(1, 6 / Math.max(1, armCount)));
+      const visibleCount = Math.max(10, Math.round(total * (0.12 + 0.88 * Math.pow(w, 1.18))));
+
+      for (let i = 0; i < visibleCount; i += 1) {
+        const phase = rand();
+        const spread = bell();
+        const elevation = bell();
+        const size = 0.56 + Math.pow(rand(), 2.2) * 1.44;
+        const sparkle = rand();
+        const dotStrength = 0.26 + rand() * 0.72;
+        const pt = sampleStaticArmPoint(ray.angle, armCount, w, phase, spread, elevation, armShape);
+        const fade = isSolar
+          ? Math.min(1, phase / 0.08) * Math.pow(Math.max(0, 1 - Math.max(0, (phase - 0.3) / 0.7)), 1.15)
+          : Math.pow(Math.max(0, Math.sin(Math.PI * phase)), 0.48);
+        const brightness = (0.32 + (1.18 - 0.32) * Math.pow(w, 1.12)) * emphasis;
+        const alpha = Math.min(1, brightness * dotStrength * fade * (0.68 + 0.29 * pt.zoom));
+        const starCutoff = 0.992 - (0.992 - 0.93) * w;
+        dustNodes.push({
+          key: `d-${armIdx}-${i}`,
+          x: pt.x,
+          y: pt.y,
+          r: sparkle > starCutoff ? size * 1.48 : size * 0.76 * pt.zoom,
+          color: sparkle > starCutoff && !isLightBg ? '#FFF9EF' : rgbStr,
+          opacity: alpha,
         });
       }
     });
-    for (let i = 0; i < 28; i += 1) {
-      const a = rand() * Math.PI * 2;
-      const dist = SUN_R + 16 + rand() * 94;
-      dots.push({
-        x: CX + dist * Math.cos(a),
-        y: CY + dist * Math.sin(a),
-        r: 0.7 + rand() * 1.2,
-        opacity: 0.22 + rand() * 0.45,
-      });
-    }
-    return dots;
-  }, [model.rays]);
 
-  const handleToggleRay = (label: string) => {
+    const coreCenter = projectStaticPoint(0, 0, 0);
+    return { solarBeams, hazeNodes, dustNodes, coreCenter };
+  }, [activeIndex, armShape, hasStartData, isLightBg, isSolar, model.rays, period, uid]);
+
+  const handleToggleDimension = (label: string) => {
     if (!interactive) return;
     setSelectedLabel(prev => (prev === label ? null : label));
   };
 
-  const handleReplayGrowth = () => {
-    if (!interactive || !hasStartData) return;
-    setShowStartAura(true);
+  const handleResetView = () => {
+    if (!interactive) return;
     setSelectedLabel(null);
-    if (!engineRef.current) return;
-    setIsReplaying(true);
-    engineRef.current.triggerReplay(() => {
-      setIsReplaying(false);
-    });
+    engineRef.current?.resetView();
+    setViewDirty(false);
   };
 
-  return (
-    <div
-      className="tm-sr-radiance"
-      data-growth-radiance-chart=""
-      data-renderer={webglActive ? 'webgl2' : 'svg'}
-      data-visual-theme={visualTheme}
-    >
-      {/* 方案对比分段切换（仅交互演示态显示，打印自动隐藏） */}
-      {interactive && (
-        <div className="tm-sr-radiance__theme-bar" role="tablist" aria-label="光芒图视觉方案对比">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isMorning}
-            onClick={() => setVisualTheme('cosmic')}
-            className={`tm-sr-radiance__theme-pill ${!isMorning ? 'tm-sr-radiance__theme-pill--active' : ''}`.trim()}
-          >
-            <Moon className="h-3 w-3" aria-hidden="true" />
-            <span>方案A · 深穹光瀑</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isMorning}
-            onClick={() => setVisualTheme('morning')}
-            className={`tm-sr-radiance__theme-pill ${isMorning ? 'tm-sr-radiance__theme-pill--active' : ''}`.trim()}
-          >
-            <Sun className="h-3 w-3" aria-hidden="true" />
-            <span>方案B · 晨曦浅底</span>
-          </button>
-        </div>
-      )}
+  const showResetAction = interactive && (viewDirty || Boolean(selectedLabel));
 
-      {/* WebGL2 光芒舞台 */}
+  return (
+    <section
+      className={`tm-sr-nebula-card ${interactive ? 'tm-sr-nebula-card--live' : 'tm-sr-nebula-card--print'} ${isLightBg ? 'tm-sr-nebula-card--light' : ''} ${isSolar ? 'tm-sr-nebula-card--solar' : ''}`.trim()}
+      data-growth-radiance-chart=""
+      data-growth-nebula=""
+      data-nebula-backdrop={backdrop}
+      data-nebula-shape={armShape}
+      data-renderer={webglActive ? 'webgl2' : 'svg'}
+      aria-label={resolvedTitle}
+    >
+      {/* 1. 上半区完整深空/亮白画报视窗：铺满卡片顶部承接极简标题与对比钮，画布饱满大气 */}
       <div
-        className={`tm-sr-radiance__stage ${interactive ? 'tm-sr-radiance__stage--live' : 'tm-sr-radiance__stage--print'} ${isMorning ? 'tm-sr-radiance__stage--morning' : 'tm-sr-radiance__stage--cosmic'}`.trim()}
+        className={`tm-sr-nebula__stage ${interactive ? 'tm-sr-nebula__stage--live' : 'tm-sr-nebula__stage--print'}`.trim()}
         role="img"
-        aria-label={`成长光芒图：${model.summaryText}`}
+        aria-label={
+          isSolar
+            ? `太阳光谱图。中央太阳代表学生，金色梯形光芒对应各育人维度。${model.summaryText}`
+            : `成长星云。中央星核代表学生，彩色星臂对应各育人维度。${model.summaryText}`
+        }
       >
-        {/* 高精静态矢量层：保障 A4 打印、服务端冒烟、首帧 0ms 呈现及非 WebGL2 兜底 */}
         <svg
-          viewBox={`0 0 ${STAGE_SIZE} ${STAGE_SIZE}`}
-          className="tm-sr-radiance__fallback-svg"
+          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+          className="tm-sr-nebula__fallback-svg"
           aria-hidden="true"
         >
           <defs>
-            <radialGradient id={`${uid}-bg`} cx="50%" cy="50%" r="54%">
-              {isMorning ? (
+            <radialGradient id={`${uid}-core-outer`} cx="50%" cy="50%" r="50%">
+              {isLightBg ? (
                 <>
-                  <stop offset="0%" stopColor="#FFFDF2" />
-                  <stop offset="56%" stopColor="#FFFDF8" />
-                  <stop offset="100%" stopColor="#FFFFFF" />
+                  <stop offset="0%" stopColor="#FFF7D6" stopOpacity="1" />
+                  <stop offset="38%" stopColor="#FFCE26" stopOpacity="0.96" />
+                  <stop offset="56%" stopColor="#F5A600" stopOpacity="0.48" />
+                  <stop offset="100%" stopColor="#FFCE26" stopOpacity="0" />
+                </>
+              ) : isSolar ? (
+                <>
+                  <stop offset="0%" stopColor="#FFFDF2" stopOpacity="1" />
+                  <stop offset="30%" stopColor="#FFD84D" stopOpacity="0.92" />
+                  <stop offset="62%" stopColor="#F59E0B" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
                 </>
               ) : (
                 <>
-                  <stop offset="0%" stopColor="#4F3009" />
-                  <stop offset="40%" stopColor="#331F09" />
-                  <stop offset="76%" stopColor="#21160E" />
-                  <stop offset="100%" stopColor="#18110C" />
+                  <stop offset="0%" stopColor="#FFF9EF" stopOpacity="0.98" />
+                  <stop offset="28%" stopColor="#FFDFB4" stopOpacity="0.78" />
+                  <stop offset="60%" stopColor="#FFDFB4" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#FFDFB4" stopOpacity="0" />
                 </>
               )}
             </radialGradient>
-            <radialGradient id={`${uid}-corona-outer`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={isMorning ? '#FFD84D' : '#FFDE6A'} stopOpacity={isMorning ? '0.46' : '0.62'} />
-              <stop offset="56%" stopColor={isMorning ? '#FFB319' : '#FFAE12'} stopOpacity={isMorning ? '0.24' : '0.28'} />
-              <stop offset="100%" stopColor="#FF9500" stopOpacity="0.02" />
-            </radialGradient>
-            <radialGradient id={`${uid}-corona-main`} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={isMorning ? '#FFE270' : '#FFF8D2'} stopOpacity={isMorning ? '0.78' : '0.88'} />
-              <stop offset="52%" stopColor={isMorning ? '#FFA800' : '#FFCE26'} stopOpacity={isMorning ? '0.48' : '0.54'} />
-              <stop offset="100%" stopColor={isMorning ? '#F58200' : '#F5A600'} stopOpacity="0.12" />
-            </radialGradient>
-            <radialGradient id={`${uid}-sun`} cx="38%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="40%" stopColor="#FFF9D6" />
-              <stop offset="78%" stopColor="#FFD43B" />
-              <stop offset="100%" stopColor="#F59E00" />
-            </radialGradient>
+            {staticNebula.solarBeams.map(beam => (
+              <linearGradient
+                key={beam.gradId}
+                id={beam.gradId}
+                gradientUnits="userSpaceOnUse"
+                x1={beam.x1}
+                y1={beam.y1}
+                x2={beam.x2}
+                y2={beam.y2}
+              >
+                {isLightBg ? (
+                  <>
+                    <stop offset="0%" stopColor="#FFCE26" stopOpacity="0.88" />
+                    <stop offset="52%" stopColor="#F5A600" stopOpacity="0.54" />
+                    <stop offset="100%" stopColor="#E67E00" stopOpacity="0" />
+                  </>
+                ) : (
+                  <>
+                    <stop offset="0%" stopColor="#FFF6CC" stopOpacity="0.95" />
+                    <stop offset="46%" stopColor="#FFCE26" stopOpacity="0.62" />
+                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                  </>
+                )}
+              </linearGradient>
+            ))}
+            {model.rays.map((ray, idx) => (
+              <radialGradient key={`grad-${ray.label}`} id={`${uid}-arm-${idx}`} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={`rgb(${ray.colorRgb[0]},${ray.colorRgb[1]},${ray.colorRgb[2]})`} stopOpacity="0.46" />
+                <stop offset="45%" stopColor={`rgb(${ray.colorRgb[0]},${ray.colorRgb[1]},${ray.colorRgb[2]})`} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={`rgb(${ray.colorRgb[0]},${ray.colorRgb[1]},${ray.colorRgb[2]})`} stopOpacity="0" />
+              </radialGradient>
+            ))}
           </defs>
 
-          <rect x="0" y="0" width={STAGE_SIZE} height={STAGE_SIZE} fill={`url(#${uid}-bg)`} />
-          <path d={staticCoronaPaths.outerGlow} fill={`url(#${uid}-corona-outer)`} />
-          <path d={staticCoronaPaths.mainBody} fill={`url(#${uid}-corona-main)`} />
-          <path d={staticCoronaPaths.innerHot} fill={isMorning ? '#FFE88A' : '#FFF7CC'} opacity="0.34" />
+          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill={isLightBg ? '#FFFFFF' : '#04050A'} />
 
-          {model.rays.map(ray => {
-            const rEnd = mapRatioToRadius(ray.endRatio);
-            const pEnd = { x: CX + rEnd * Math.cos(ray.angle), y: CY + rEnd * Math.sin(ray.angle) };
-            return (
-              <g key={`static-ray-${ray.label}`}>
-                <line
-                  x1={CX}
-                  y1={CY}
-                  x2={pEnd.x}
-                  y2={pEnd.y}
-                  stroke={isMorning
-                    ? (ray.isCoreHighlight ? '#E67E00' : '#F5A600')
-                    : (ray.isCoreHighlight ? '#FFF7CC' : '#FFE066')}
-                  strokeWidth={ray.isCoreHighlight ? '3.4' : '2.1'}
-                  strokeLinecap="round"
-                  opacity={ray.isCoreHighlight ? '0.9' : '0.68'}
-                />
-                {ray.isCoreHighlight ? (
-                  <path
-                    d={buildFourPointStar(pEnd.x, pEnd.y, 6.4, 1.9)}
-                    fill={isMorning ? '#EA7600' : '#FFFDF2'}
-                  />
-                ) : (
-                  <circle cx={pEnd.x} cy={pEnd.y} r="2.6" fill={isMorning ? '#F59E00' : '#FFF7CC'} />
-                )}
-              </g>
-            );
-          })}
+          {staticNebula.solarBeams.map(beam => (
+            <polygon
+              key={beam.key}
+              points={beam.points}
+              fill={`url(#${beam.gradId})`}
+              opacity={beam.opacity.toFixed(3)}
+            />
+          ))}
 
-          {hasStartData && showStartAura && staticCoronaPaths.startRing && (
-            <g>
-              <path
-                d={staticCoronaPaths.startRing}
-                fill={isMorning ? 'rgba(14, 165, 233, 0.14)' : 'rgba(24, 62, 108, 0.28)'}
-                stroke={isMorning ? 'rgba(14, 165, 233, 0.24)' : 'rgba(56, 189, 248, 0.36)'}
-                strokeWidth="4.5"
-              />
-              <path
-                d={staticCoronaPaths.startRing}
-                fill="none"
-                stroke={isMorning ? '#0EA5E9' : '#93E2FF'}
-                strokeWidth="1.6"
-                strokeDasharray="5 4"
-              />
-              {model.rays.map(ray => {
-                const rStart = mapStartRatioToRadius(ray);
-                const sx = CX + rStart * Math.cos(ray.angle);
-                const sy = CY + rStart * Math.sin(ray.angle);
-                return (
-                  <circle
-                    key={`static-start-${ray.label}`}
-                    cx={sx}
-                    cy={sy}
-                    r="3.1"
-                    fill="#F0FAFF"
-                    stroke={isMorning ? '#0284C7' : '#38BDF8'}
-                    strokeWidth="1.5"
-                  />
-                );
-              })}
-            </g>
-          )}
+          {staticNebula.hazeNodes.map(node => (
+            <circle
+              key={node.key}
+              cx={node.x.toFixed(1)}
+              cy={node.y.toFixed(1)}
+              r={node.r.toFixed(1)}
+              fill={`url(#${node.gradId})`}
+              opacity={node.opacity.toFixed(3)}
+            />
+          ))}
 
-          {staticStardust.map((dot, idx) =>
-            dot.star ? (
-              <path
-                key={`sd-${idx}`}
-                d={buildFourPointStar(dot.x, dot.y, dot.r * 2.2, dot.r * 0.7)}
-                fill={isMorning ? '#EA7A00' : '#FFFBE6'}
-                opacity={dot.opacity}
-              />
-            ) : (
-              <circle
-                key={`sd-${idx}`}
-                cx={dot.x}
-                cy={dot.y}
-                r={dot.r}
-                fill={isMorning ? '#F59E0B' : '#FFE89E'}
-                opacity={dot.opacity * (isMorning ? 0.72 : 1)}
-              />
-            ),
-          )}
+          {staticNebula.dustNodes.map(dot => (
+            <circle
+              key={dot.key}
+              cx={dot.x.toFixed(1)}
+              cy={dot.y.toFixed(1)}
+              r={dot.r.toFixed(2)}
+              fill={dot.color}
+              opacity={dot.opacity.toFixed(3)}
+            />
+          ))}
 
-          <circle cx={CX} cy={CY} r={SUN_R + 12} fill="#FFCE26" opacity="0.28" />
-          <circle cx={CX} cy={CY} r={SUN_R} fill={`url(#${uid}-sun)`} />
+          <circle
+            cx={staticNebula.coreCenter.x.toFixed(1)}
+            cy={staticNebula.coreCenter.y.toFixed(1)}
+            r={(staticNebula.coreCenter.radius * (isSolar ? 0.38 : 0.34)).toFixed(1)}
+            fill={`url(#${uid}-core-outer)`}
+          />
+
+          {isSolar && (!interactive || !webglActive) && staticNebula.solarBeams.map(beam => (
+            <text
+              key={`lbl-${beam.key}`}
+              x={beam.tipX.toFixed(1)}
+              y={beam.tipY.toFixed(1)}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#4A2B04"
+              stroke={isLightBg ? 'rgba(255,250,230,0.92)' : 'rgba(255,222,102,0.88)'}
+              strokeWidth="2.6"
+              paintOrder="stroke"
+              opacity={beam.labelOpacity.toFixed(2)}
+              fontSize="11"
+              fontWeight="700"
+            >
+              {beam.label}
+            </text>
+          ))}
         </svg>
 
-        {/* 手机端原生 WebGL2 实时着色器与 GPU 粒子画布（支持滑动折射与长按光瀑跃迁） */}
         {interactive && (
           <canvas
             ref={canvasRef}
-            className="tm-sr-radiance__live-canvas"
+            tabIndex={0}
+            className="tm-sr-nebula__live-canvas"
             style={webglActive ? undefined : { opacity: 0 }}
-            aria-hidden="true"
+            aria-label={`${resolvedTitle}画布，可横滑旋转、按住调整角度或双指缩放`}
           />
         )}
 
-        {/* 外圈悬浮维度光标（高清排版，零裁切，轻点可聚焦该束光芒） */}
-        <div className="tm-sr-radiance__labels">
+        {/* 太阳光谱图模式下，各金黄梯形光芒外端的实时跟随维度标注（纯零重渲染直驱 DOM） */}
+        {isSolar && interactive && webglActive && (
+          <div className="tm-sr-nebula__solar-labels" aria-hidden="true">
+            {model.rays.map((ray, idx) => (
+              <span
+                key={`solar-tip-${ray.label}`}
+                ref={el => {
+                  solarLabelRefs.current[idx] = el;
+                }}
+                className={`tm-sr-nebula__solar-label ${selectedLabel === ray.label ? 'tm-sr-nebula__solar-label--active' : ''}`.trim()}
+              >
+                {ray.label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* 极简透明顶栏：直接落在深空/白底画报顶部，无割裂横条 */}
+        <header className="tm-sr-nebula-card__header">
+          <div className="tm-sr-nebula-card__title-group">
+            <h3 className="tm-sr-nebula-card__title">{resolvedTitle}</h3>
+          </div>
+          {hasStartData && interactive && (
+            <button
+              type="button"
+              onPointerDown={handleHoldStartDown}
+              onPointerUp={handleHoldStartRelease}
+              onPointerCancel={handleHoldStartRelease}
+              onLostPointerCapture={handleHoldStartRelease}
+              onKeyDown={handleHoldKeyDown}
+              onKeyUp={handleHoldKeyUp}
+              onContextMenu={event => event.preventDefault()}
+              aria-pressed={period === 'start'}
+              className={`tm-sr-nebula__hold-btn ${period === 'start' ? 'tm-sr-nebula__hold-btn--active' : ''}`.trim()}
+            >
+              对比学期开始
+            </button>
+          )}
+        </header>
+
+        {interactive && isFreeOrbit && (
+          <span className="tm-sr-nebula__badge" aria-live="polite">
+            自由视角
+          </span>
+        )}
+
+        {/* 统一重置按钮：单维度聚焦或拖动/缩放视角后即浮现，一键恢复全量维度与默认视角 */}
+        {showResetAction && (
+          <button
+            type="button"
+            onClick={handleResetView}
+            className="tm-sr-nebula__reset-view"
+            aria-label="重置为全部维度与默认视角"
+          >
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <span>重置</span>
+          </button>
+        )}
+      </div>
+
+      {/* 2. 下半区纯白托盘：维度图例 + 轻量成长解读（彻底请出黑区，聚焦画布主角） */}
+      <div className="tm-sr-nebula-card__footer">
+        <div className="tm-sr-nebula__legend" aria-label="育人维度">
           {model.rays.map(ray => {
-            const leftPct = 50 + LABEL_RADIUS_PCT * Math.cos(ray.angle);
-            const topPct = 50 + LABEL_RADIUS_PCT * Math.sin(ray.angle);
             const isSelected = selectedLabel === ray.label;
             const isDimmed = Boolean(selectedLabel && !isSelected);
             const Tag = interactive ? 'button' : 'span';
-
             return (
               <Tag
                 key={ray.label}
                 {...(interactive
                   ? {
                       type: 'button' as const,
-                      onClick: () => handleToggleRay(ray.label),
+                      onClick: () => handleToggleDimension(ray.label),
                       'aria-pressed': isSelected,
                     }
                   : {})}
-                className={`tm-sr-radiance__chip ${isMorning ? 'tm-sr-radiance__chip--morning' : ''} ${ray.isCoreHighlight ? 'tm-sr-radiance__chip--core' : ''} ${isSelected ? 'tm-sr-radiance__chip--selected' : ''} ${isDimmed ? 'tm-sr-radiance__chip--dimmed' : ''}`.trim()}
+                className={`tm-sr-nebula__dim ${isSelected ? 'tm-sr-nebula__dim--active' : ''} ${isDimmed ? 'tm-sr-nebula__dim--dimmed' : ''}`.trim()}
                 style={{
-                  left: `${leftPct.toFixed(2)}%`,
-                  top: `${topPct.toFixed(2)}%`,
-                }}
+                  '--nebula-tint': isSolar ? '#FFD84D' : ray.tint,
+                  '--nebula-dot-light': isSolar
+                    ? '#F2B807'
+                    : `rgb(${ray.colorRgb[0]}, ${ray.colorRgb[1]}, ${ray.colorRgb[2]})`,
+                } as React.CSSProperties}
               >
-                {ray.isCoreHighlight && (
-                  <span className="tm-sr-radiance__chip-star" aria-hidden="true">✦</span>
-                )}
-                <span>{ray.label}</span>
+                <span className="tm-sr-nebula__dim-pill">
+                  <span className="tm-sr-nebula__swatch" aria-hidden="true" />
+                  <span className="tm-sr-nebula__dim-name">{ray.label}</span>
+                </span>
               </Tag>
             );
           })}
         </div>
-      </div>
 
-      {/* 极简轻图例 + 一键成长过程回放 */}
-      <div className="tm-sr-radiance__legend">
-        <span className="tm-sr-radiance__legend-item">
-          <span className="tm-sr-radiance__legend-swatch tm-sr-radiance__legend-swatch--end" aria-hidden="true" />
-          <span>期末绽放</span>
-        </span>
-        {hasStartData && (
-          interactive ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowStartAura(prev => !prev)}
-                aria-pressed={showStartAura}
-                className={`tm-sr-radiance__legend-btn ${showStartAura ? '' : 'tm-sr-radiance__legend-btn--muted'}`.trim()}
-              >
-                <span className="tm-sr-radiance__legend-swatch tm-sr-radiance__legend-swatch--ring" aria-hidden="true" />
-                <span>期初微光</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleReplayGrowth}
-                className={`tm-sr-radiance__replay-btn ${isReplaying ? 'tm-sr-radiance__replay-btn--active' : ''}`.trim()}
-              >
-                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-                <span>{isReplaying ? '绽放中' : '看成长'}</span>
-              </button>
-            </>
-          ) : (
-            <span className="tm-sr-radiance__legend-item">
-              <span className="tm-sr-radiance__legend-swatch tm-sr-radiance__legend-swatch--ring" aria-hidden="true" />
-              <span>期初微光</span>
-            </span>
-          )
-        )}
+        <div
+          className={`tm-sr-nebula-card__summary ${activeRay ? 'tm-sr-nebula-card__summary--focused' : ''}`.trim()}
+          style={activeRay ? ({
+            '--nebula-tint': isSolar ? '#FFD84D' : activeRay.tint,
+            '--nebula-dot-light': isSolar
+              ? '#F2B807'
+              : `rgb(${activeRay.colorRgb[0]}, ${activeRay.colorRgb[1]}, ${activeRay.colorRgb[2]})`,
+          } as React.CSSProperties) : undefined}
+          aria-live="polite"
+        >
+          {activeRay && (
+            <span className="tm-sr-nebula-card__accent-bar" aria-hidden="true" />
+          )}
+          <p className="tm-sr-nebula-card__summary-text">
+            {activeRay ? activeRay.note : model.summaryText}
+          </p>
+        </div>
       </div>
-
-      {interactive && (
-        <p className="tm-sr-radiance__gesture-hint">滑动可折射光丝 · 长按太阳可加速流光</p>
-      )}
-
-      {/* 正向光芒小结微语 */}
-      <div className="tm-sr-radiance__summary" aria-live="polite">
-        <Sparkles className="tm-sr-radiance__summary-icon" aria-hidden="true" />
-        <p className="tm-sr-radiance__summary-text">
-          {activeRay ? activeRay.note : model.summaryText}
-        </p>
-        {interactive && activeRay && (
-          <button
-            type="button"
-            onClick={() => setSelectedLabel(null)}
-            className="tm-sr-radiance__summary-reset"
-          >
-            全部
-          </button>
-        )}
-      </div>
-    </div>
+    </section>
   );
 };
 

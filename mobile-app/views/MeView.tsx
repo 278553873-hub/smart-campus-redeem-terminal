@@ -230,7 +230,6 @@ const MeView: React.FC<MeViewProps> = ({
             id: 'bluetoothDevices',
             title: '蓝牙设备',
             icon: Bluetooth,
-            iconColorClassName: 'bg-[var(--tm-platform-bluetooth)] text-[var(--tm-text-inverse)]',
             onClick: onOpenBluetoothDevices,
         },
         {
@@ -406,7 +405,7 @@ const MeView: React.FC<MeViewProps> = ({
 
                 {moreTools.length > 0 && (
                     <ToolSection title="更多工具">
-                        <ToolGrid items={moreTools} columns={4} variant="secondary" />
+                        <ToolGrid items={moreTools} columns={4} variant="outline" />
                     </ToolSection>
                 )}
             </div>

@@ -8,7 +8,12 @@ export {
   type ReportStudentSwitcherProps,
 } from './ReportStudentSwitcherBar';
 export { ReportCategory, type ReportCategoryProps } from './ReportCategory';
-export { ReportSectionCard, type ReportSectionCardProps } from './ReportSectionCard';
+export {
+  ReportSectionCard,
+  type ReportSectionCardProps,
+  type ReportCardSurface,
+  type ReportCardAccentTone,
+} from './ReportSectionCard';
 export { ReportCoverCard, type ReportCoverCardProps } from './ReportCoverCard';
 export {
   ReportMatrixCard,

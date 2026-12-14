@@ -40,6 +40,30 @@ export const STUDENT_SCORE_DISPLAY_OPTIONS = [
   { value: 'scoreWithBase', label: '净得分 + 基础分' },
 ] as const;
 
+export type StudentScoreLevelForm = (typeof STUDENT_SCORE_DISPLAY_OPTIONS)[number]['value'];
+
+export const DEFAULT_STUDENT_SCORE_LEVEL_FORM: StudentScoreLevelForm = 'scoreWithBase';
+
+export const resolveStudentScoreLevelForm = (
+  levelForm?: StudentCardDisplaySettings['levelForm'],
+): StudentScoreLevelForm => (
+  levelForm === 'score' ? 'score' : DEFAULT_STUDENT_SCORE_LEVEL_FORM
+);
+
+export const shouldIncludeStudentBaseScore = (
+  settings?: Partial<Pick<StudentCardDisplaySettings, 'levelForm'>>,
+): boolean => resolveStudentScoreLevelForm(settings?.levelForm) === 'scoreWithBase';
+
+/** 仅同步计分口径（含基础分 / 仅净得分），保留班级原本的卡片展示总开关与其他身份项配置。 */
+export const withStudentScoreBasePreference = (
+  settings: Partial<StudentCardDisplaySettings> | undefined,
+  includeBaseScore: boolean,
+): StudentCardDisplaySettings => getStudentCardDisplaySettings({
+  ...(settings ?? { showEvaluation: false }),
+  showLevel: settings?.showLevel ?? false,
+  levelForm: includeBaseScore ? 'scoreWithBase' : 'score',
+});
+
 export const STUDENT_PREVIEW_DISPLAY_OPTIONS = [
   { value: 'icon', label: '图标' },
   ...STUDENT_SCORE_DISPLAY_OPTIONS,

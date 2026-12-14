@@ -89,6 +89,27 @@ const analyzedFail = model.buildDemoRecordEvents({
     classes: [],
 });
 assert.equal(analyzedFail.status, 'failed', '信息不足的无效输入应返回 failed 失败态');
+assert.equal(analyzedFail.failureKind, 'incomplete', '语义或信息不足应标记为 incomplete 阻断类型');
+
+// 5.1 前端格式拦截（0 Token 秒拦纯数字、纯符号、单字、无意义短词）
+assert.equal(model.validateRecordSubmissionText('441234131', { type: 'text' }).ok, false, '纯数字输入应直接拦截');
+assert.equal(model.validateRecordSubmissionText('。。。', { type: 'text' }).ok, false, '纯标点输入应直接拦截');
+assert.equal(model.validateRecordSubmissionText('测试一下', { type: 'text' }).ok, false, '无意义短词应直接拦截');
+assert.equal(model.validateRecordSubmissionText('赵小美主动整理教室', { type: 'text' }).ok, true, '完整评价内容应放行');
+
+// 5.2 未匹配到学生时立即中止，不生成指标与评语（省 Token）
+const unmatchedAnalysis = model.buildDemoRecordEvents({
+    logId: 'test_unmatched_token_save',
+    text: '王小花放学主动关好教室门窗',
+    scope: 'student',
+    dateStr: '2026-12-02',
+    classes: [],
+});
+assert.equal(unmatchedAnalysis.status, 'done');
+assert.equal(unmatchedAnalysis.events.length, 1);
+assert.deepEqual(unmatchedAnalysis.events[0].targets, [], '花名册查无此人应返回空对象');
+assert.deepEqual(unmatchedAnalysis.events[0].scores, [], '找不到学生时不应消耗 Token 生成指标得分');
+assert.equal(unmatchedAnalysis.events[0].aiSummary, '', '找不到学生时不应消耗 Token 生成评语');
 
 const members = [{ id: 'stu_1', name: '张三' }, { id: 'stu_2', name: '李四' }];
 const sunshineGroup = {
@@ -114,12 +135,55 @@ assert.deepEqual(groupEvaluation('张三积极发言', [sunshineGroup, riverGrou
 assert.equal(model.getRecordTargetKind({ targets: [], targetKind: 'group' }, 'student'), 'group');
 assert.equal(model.getRecordTargetKind({ targets: [{ id: 'class_1', name: '2025级1班' }] }, 'class'), 'class');
 
-// 6. 指标路径分隔符兼容与真实目录级联选项
+// 6. 指标路径分隔符兼容与真实目录级联选项，及 0 分/小数分值格式化
 assert.deepEqual(model.normalizeIndicatorParts('德育 > 文明守纪 > 遵守纪律'), ['德育', '文明守纪', '遵守纪律']);
 assert.deepEqual(model.normalizeIndicatorParts('崇德-责任担当-集体劳动'), ['崇德', '责任担当', '集体劳动']);
+assert.equal(model.formatScoreValue(0), '0', '0 分不应带正负号');
+assert.equal(model.formatScoreValue(-0), '0', '-0 应归一化为 0');
+assert.equal(model.formatScoreValue(0.5), '+0.5', '正小数应正确展示');
+assert.equal(model.formatScoreValue(-1.25), '-1.25', '负小数应正确展示');
+assert.equal(model.getEventTotalScore({ scores: [{ id: 'a', label: 'x', value: 0.1 }, { id: 'b', label: 'y', value: 0.2 }] }), 0.3, '小数汇总应避免浮点误差');
+assert.equal(model.resolveEventTone({ scores: [{ id: 'a', label: 'x', value: 0 }] }), 'neutral', '0 分事件应回落中性极性');
 const treePaths = model.getIndicatorTreePaths('student', ['德育-文明守纪-遵守纪律']);
 const [l1, l2, l3] = model.getIndicatorCascadeOptions(treePaths, ['德育', '文明守纪', '遵守纪律']);
 assert.ok(l1.includes('德育') && l2.includes('文明守纪') && l3.includes('遵守纪律'), '当前记录已有指标应保留在级联目录中以确保高亮');
+
+// 7. 方案 A 替换学生弹窗：AI Top 10 高匹配整数百分数 & 班级分组优先当前班
+const swapCurrent = { id: 'stu_zzt_same', name: '张子同', className: '小2025级2班' };
+const existingInEvent = [
+    swapCurrent,
+    { id: 'stu_zxm', name: '赵小美', className: '小2026级1班' },
+];
+const aiTop10 = model.buildAiSwapRecommendations({
+    currentTarget: swapCurrent,
+    pool: model.RECORD_DEMO_STUDENT_POOL,
+    existingTargets: existingInEvent,
+    limit: 10,
+});
+assert.equal(aiTop10.length, 10, 'AI 推荐应稳定返回前 10 位高匹配学生');
+assert.ok(
+    aiTop10.every(item => item.target.id !== swapCurrent.id),
+    'AI 推荐列表不应包含正在被替换的当前学生',
+);
+assert.ok(
+    aiTop10.every(item => Number.isInteger(item.matchPercent) && item.matchPercent >= 1 && item.matchPercent <= 99),
+    '匹配度必须为 1–99 的整数百分数，不含小数',
+);
+for (let i = 1; i < aiTop10.length; i += 1) {
+    assert.ok(aiTop10[i - 1].matchPercent >= aiTop10[i].matchPercent, 'AI 推荐列表必须按匹配度降序排列');
+}
+assert.ok(
+    ['张子彤', '张志同', '张梓童'].includes(aiTop10[0].target.name),
+    '首推学生应为高匹配同音/近音学生',
+);
+const alreadyInEventItem = aiTop10.find(item => item.target.name === '赵小美');
+if (alreadyInEventItem) {
+    assert.equal(alreadyInEventItem.alreadyInEvent, true, '已在当前事件中的学生应标记 alreadyInEvent');
+}
+
+const classGroups = model.groupStudentsByClass(model.RECORD_DEMO_STUDENT_POOL, '小2025级2班');
+assert.ok(classGroups.length >= 2, '按班级选应包含多个班级分组');
+assert.equal(classGroups[0].className, '小2025级2班', '按班级选应优先定位原学生所在班级');
 
 fs.rmSync(tempDir, { recursive: true, force: true });
 console.log('teacherRecordLogModel unit tests passed');

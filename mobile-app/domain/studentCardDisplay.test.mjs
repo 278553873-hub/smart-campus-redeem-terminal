@@ -11,7 +11,15 @@ const bundle = await build({
   platform: 'node',
   format: 'esm',
 });
-const { getStudentCardDisplaySettings, getStudentCardTotalScore, getVisibleStudentCardDisplaySettings, STUDENT_SCORE_DISPLAY_OPTIONS } =
+const {
+  getStudentCardDisplaySettings,
+  getStudentCardTotalScore,
+  getVisibleStudentCardDisplaySettings,
+  resolveStudentScoreLevelForm,
+  shouldIncludeStudentBaseScore,
+  withStudentScoreBasePreference,
+  STUDENT_SCORE_DISPLAY_OPTIONS,
+} =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 
 assert.deepEqual(STUDENT_SCORE_DISPLAY_OPTIONS.map(item => item.label), [
@@ -40,6 +48,18 @@ assert.equal(getStudentCardTotalScore(15, 'scoreWithBase', 100), 115);
 assert.equal(getStudentCardTotalScore(0, 'scoreWithBase', 60), 60);
 assert.equal(getStudentCardTotalScore(-105, 'scoreWithBase', 100), -5);
 assert.equal(getStudentCardTotalScore(2.5, 'scoreWithBase', 60), 62.5);
+assert.equal(resolveStudentScoreLevelForm(undefined), 'scoreWithBase', '正式模式未配置时默认含基础分');
+assert.equal(resolveStudentScoreLevelForm('icon'), 'scoreWithBase', '正式模式旧图标配置默认回落为含基础分');
+assert.equal(resolveStudentScoreLevelForm('score'), 'score', '保留净得分选择');
+assert.equal(shouldIncludeStudentBaseScore(undefined), true, '详情页与列表默认口径一致为含基础分');
+assert.equal(shouldIncludeStudentBaseScore({ levelForm: 'score' }), false, '切换为净得分后详情页同步不含基础分');
+const toggledFromEmpty = withStudentScoreBasePreference(undefined, false);
+assert.equal(toggledFromEmpty.levelForm, 'score', '详情页关闭含基础分应回写为净得分');
+assert.equal(toggledFromEmpty.showLevel, false, '详情页切换口径不应误开学生卡片总分总开关');
+const toggledFromShown = withStudentScoreBasePreference({ showLevel: true, levelForm: 'score', showFullStudentNo: true }, true);
+assert.equal(toggledFromShown.levelForm, 'scoreWithBase', '详情页开启含基础分应同步为含基础分');
+assert.equal(toggledFromShown.showLevel, true, '同步口径时保留已开启的卡片总分开关');
+assert.equal(toggledFromShown.showFullStudentNo, true, '同步口径时保留完整学号设置');
 console.log('学生卡片总分口径、基础分、负分与配置兼容检查通过');
 
 const renderBundle = await build({
@@ -96,10 +116,10 @@ const hiddenScoreSettingsHtml = render('Settings', { showLevel: false, levelForm
 assert.ok(hiddenScoreSettingsHtml.includes('显示总分') && !hiddenScoreSettingsHtml.includes('净得分'));
 const previewScoreSettingsHtml = render('Settings', { showLevel: true, levelForm: 'icon', allowLevelIcons: true, onChange });
 assert.ok(previewScoreSettingsHtml.includes('图标') && (previewScoreSettingsHtml.match(/aria-pressed=/g) ?? []).length === 3);
-assert.deepEqual(toggleStudentScore({ showLevel: false, levelForm: 'icon' }), { showLevel: true, levelForm: 'score' }, '首次开启显示总分默认选择净得分');
-const savedScoreMode = toggleStudentScore({ showLevel: true, levelForm: 'scoreWithBase' });
-assert.deepEqual(savedScoreMode, { showLevel: false, levelForm: 'scoreWithBase' });
-assert.deepEqual(toggleStudentScore(savedScoreMode), { showLevel: true, levelForm: 'scoreWithBase' }, '再次开启保留含基础分的方式');
+assert.deepEqual(toggleStudentScore({ showLevel: false, levelForm: 'icon' }), { showLevel: true, levelForm: 'scoreWithBase' }, '首次开启显示总分默认选择净得分 + 基础分');
+const savedScoreMode = toggleStudentScore({ showLevel: true, levelForm: 'score' });
+assert.deepEqual(savedScoreMode, { showLevel: false, levelForm: 'score' });
+assert.deepEqual(toggleStudentScore(savedScoreMode), { showLevel: true, levelForm: 'score' }, '再次开启保留净得分的方式');
 assert.ok(!render('Settings', { target: 'group', showLevel: true, levelForm: 'score', onChange }).includes('含基础分'));
 for (const name of ['MobileCard', 'DesktopCard']) {
   const props = {

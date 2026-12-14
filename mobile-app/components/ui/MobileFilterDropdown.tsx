@@ -8,11 +8,12 @@ interface Props {
   label: string;
   triggerRef: { readonly current: HTMLButtonElement | null };
   onClose: () => void;
+  panelClassName?: string;
   children: React.ReactNode;
 }
 
 /** 放在筛选栏下方的相对定位容器内；保留入口，只遮罩下方内容。 */
-export default function MobileFilterDropdown({ open, id, label, triggerRef, onClose, children }: Props) {
+export default function MobileFilterDropdown({ open, id, label, triggerRef, onClose, panelClassName = '', children }: Props) {
   const panelRef = useRef<HTMLElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -47,7 +48,7 @@ export default function MobileFilterDropdown({ open, id, label, triggerRef, onCl
       onBlur={event => {
         if (event.relatedTarget && event.relatedTarget !== triggerRef.current && !event.currentTarget.contains(event.relatedTarget as Node)) onClose();
       }}
-      className="relative flex max-h-[min(100%,var(--tm-filter-dropdown-max-height))] min-h-0 flex-col overflow-y-auto overscroll-contain bg-[var(--tm-filter-dropdown-bg)] outline-none no-scrollbar">
+      className={`relative flex max-h-[min(100%,var(--tm-filter-dropdown-max-height))] min-h-0 flex-col overflow-y-auto overscroll-contain bg-[var(--tm-filter-dropdown-bg)] outline-none no-scrollbar ${panelClassName}`}>
       {children}
     </section>
   </div>;

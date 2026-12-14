@@ -3,16 +3,20 @@ import {
     Camera,
     Check,
     ImagePlus,
+    ListPlus,
     Minus,
     Plus,
     RefreshCw,
     Search,
     SquarePen,
     Trash2,
+    UserPlus,
+    Users,
     X,
 } from 'lucide-react';
 import { ImagePreview } from '../../../components/media/ImageGallery';
 import EvaluationIndicatorCascadePicker from '../evaluation/EvaluationIndicatorCascadePicker';
+import CompactSegmentedControl from '../ui/CompactSegmentedControl';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { mobileSheetActionClass } from '../ui/mobileSheetActionStyles';
@@ -24,6 +28,7 @@ import {
     getIndicatorCascadeOptions,
     getIndicatorTreePaths,
     normalizeIndicatorParts,
+    normalizeScoreValue,
     parseTargetDisplay,
     rankSwapCandidates,
     RECORD_PROOF_SAMPLE_PHOTOS,
@@ -37,7 +42,35 @@ import RecordIndicatorPath from './RecordIndicatorPath';
 
 const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 const MAX_EVENT_PHOTOS = 6;
-const SCORE_PRESETS = [-5, -3, -2, -1, 1, 2, 3, 5] as const;
+const QUICK_SCORE_MAGNITUDES = [0, 0.5, 1, 2, 3, 5] as const;
+const SCORE_DIRECTION_ITEMS = [
+    { value: 'positive' as const, label: '加分' },
+    { value: 'negative' as const, label: '扣分' },
+];
+
+const sanitizeDecimalInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^\d.]/g, '');
+    const firstDot = cleaned.indexOf('.');
+    if (firstDot === -1) return cleaned.slice(0, 3);
+    const integerPart = cleaned.slice(0, firstDot).slice(0, 3);
+    const decimalPart = cleaned.slice(firstDot + 1).replace(/\./g, '').slice(0, 2);
+    return `${integerPart || '0'}.${decimalPart}`;
+};
+
+const parseDecimalMagnitude = (raw: string): number | null => {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '.') return null;
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < 0) return null;
+    return normalizeScoreValue(num);
+};
+
+export { default as RecordStudentSwapSheet } from './RecordStudentSwapSheet';
+export type { RecordStudentSwapSheetProps } from './RecordStudentSwapSheet';
+export { default as RecordStudentAddSheet } from './RecordStudentAddSheet';
+export type { RecordStudentAddSheetProps } from './RecordStudentAddSheet';
+export { default as RecordStudentListSheet } from './RecordStudentListSheet';
+export type { RecordStudentListSheetProps } from './RecordStudentListSheet';
 
 /* ============================================================================
  * 1. 父级「原始录入操作」抽屉（严格收敛为 3 项：修改文案并重新分析 / 直接重新分析 / 删除本次录入）
@@ -335,6 +368,7 @@ interface RecordTargetEditSheetProps {
     scope: 'student' | 'class' | 'group';
     targets: readonly RecordTarget[];
     candidates: readonly RecordTarget[];
+    swapTarget?: RecordTarget | null;
     allowEmpty?: boolean;
     formatClassReferences?: (value: string) => string;
     onClose: () => void;
@@ -346,6 +380,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     scope,
     targets,
     candidates,
+    swapTarget = null,
     allowEmpty = false,
     formatClassReferences,
     onClose,
@@ -355,37 +390,57 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     const [multiMode, setMultiMode] = useState(false);
     const [query, setQuery] = useState('');
     const searchId = useId();
-    const groupMode = scope === 'group';
-    const isMultiSelect = groupMode || allowEmpty || multiMode;
+    const isSwapMode = Boolean(swapTarget);
+    const groupMode = scope === 'group' && !isSwapMode;
+    const isMultiSelect = !isSwapMode && (groupMode || allowEmpty || multiMode);
 
     useEffect(() => {
         if (!open) return;
-        setDraftTargets([...targets]);
-        setMultiMode(scope === 'student' && targets.length > 1);
+        setDraftTargets(isSwapMode && swapTarget ? [swapTarget] : [...targets]);
+        setMultiMode(!isSwapMode && scope === 'student' && targets.length > 1);
         setQuery('');
-    }, [open, targets, scope]);
+    }, [open, targets, scope, isSwapMode, swapTarget]);
 
     const entityLabel = groupMode ? '小组' : scope === 'class' ? '班级' : '学生';
     const unit = groupMode ? '组' : '人';
-    const primaryTarget = !groupMode && targets.length === 1 ? targets[0] : null;
+    const primaryTarget = isSwapMode
+        ? swapTarget
+        : !groupMode && targets.length === 1
+            ? targets[0]
+            : null;
     const sameTarget = (left: RecordTarget, right: RecordTarget) => left.id === right.id && (groupMode || left.name === right.name);
 
     const mergedPool = useMemo(() => {
-        const list = [...targets, ...candidates];
-        return list.filter(
-            (item, index, arr) => arr.findIndex(other => other.id === item.id && (groupMode || other.name === item.name)) === index,
-        );
-    }, [targets, candidates, groupMode]);
+        if (!open) return [];
+        const seen = new Set<string>();
+        const result: RecordTarget[] = [];
+        for (const item of [...targets, ...candidates]) {
+            const key = groupMode ? item.id : `${item.id}\u0000${item.name}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            result.push(item);
+        }
+        return result;
+    }, [open, targets, candidates, groupMode]);
 
     const { recommended, others } = useMemo(
-        () => rankSwapCandidates(primaryTarget, mergedPool, query),
-        [primaryTarget, mergedPool, query],
+        () => (open ? rankSwapCandidates(primaryTarget, mergedPool, query) : { recommended: [], others: [] }),
+        [open, primaryTarget, mergedPool, query],
     );
 
     const isSelected = (candidate: RecordTarget) =>
         draftTargets.some(item => sameTarget(item, candidate));
 
     const handlePickCandidate = (candidate: RecordTarget) => {
+        if (isSwapMode && swapTarget) {
+            // 行内 ⇄ 单人快换：仅替换被点选的这 1 位学生，保留同事件其余学生并去重
+            const replaced = targets.map(item => (sameTarget(item, swapTarget) ? candidate : item));
+            const deduped = replaced.filter(
+                (item, index, arr) => arr.findIndex(other => sameTarget(other, item)) === index,
+            );
+            onSave(deduped);
+            return;
+        }
         if (!isMultiSelect || scope === 'class') {
             // 单人快换或班级单选：点选一步立即完成，极致减负
             onSave([candidate]);
@@ -399,11 +454,15 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
         });
     };
 
-    const subtitle = groupMode ? undefined : primaryTarget
-        ? `当前识别：${formatTargetFullLabel(primaryTarget, formatClassReferences)}`
-        : targets.length > 1
-            ? `当前已选 ${targets.length} 名学生，可直接勾选增删`
-            : `请选择本次事件对应的${entityLabel}`;
+    const subtitle = isSwapMode && swapTarget
+        ? `当前：${formatTargetFullLabel(swapTarget, formatClassReferences)}，点选立即替换`
+        : groupMode
+            ? undefined
+            : primaryTarget
+                ? `当前识别：${formatTargetFullLabel(primaryTarget, formatClassReferences)}`
+                : targets.length > 1
+                    ? `当前已选 ${targets.length} 名学生，可直接勾选增删`
+                    : `请选择本次事件对应的${entityLabel}`;
 
     const renderCandidateRow = (candidate: RecordTarget, highlightRecommended = false) => {
         const { primary, secondary } = parseTargetDisplay(candidate, formatClassReferences);
@@ -470,9 +529,15 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title={isMultiSelect ? `涉及${entityLabel}（${draftTargets.length}${unit}）` : `修改记录${entityLabel}`}
+                    title={
+                        isSwapMode
+                            ? '快速替换学生'
+                            : isMultiSelect
+                                ? `涉及${entityLabel}（${draftTargets.length}${unit}）`
+                                : `修改记录${entityLabel}`
+                    }
                     subtitle={subtitle}
-                    rightAction={scope === 'student' && !allowEmpty ? (
+                    rightAction={!isSwapMode && scope === 'student' && !allowEmpty ? (
                         <button
                             type="button"
                             onClick={() => setMultiMode(prev => !prev)}
@@ -563,11 +628,12 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
 };
 
 /* ============================================================================
- * 5. 独立修改「指标与分值」抽屉（三级级联 + 快速分值/步进 + 支持添加多指标）
+ * 5. 单条聚焦「修改指标 / 追加指标」抽屉（三级级联直出 + 加/扣分切换 + 自由小数/0分输入）
  * ========================================================================== */
 
 interface RecordScoreEditSheetProps {
     open: boolean;
+    mode?: 'edit' | 'add';
     scope: 'student' | 'class';
     scores: readonly RecordScoreItem[];
     focusScoreIndex?: number;
@@ -575,23 +641,63 @@ interface RecordScoreEditSheetProps {
     onSave: (nextScores: RecordScoreItem[]) => void;
 }
 
-export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
+const useRecordScoreEditorModel = ({
     open,
+    mode = 'edit',
     scope,
     scores,
     focusScoreIndex = 0,
-    onClose,
     onSave,
-}) => {
-    const [draftScores, setDraftScores] = useState<RecordScoreItem[]>([]);
-    const [activeScoreIndex, setActiveScoreIndex] = useState<number | null>(null);
-    const [cascadeSelection, setCascadeSelection] = useState<[string, string, string]>(['', '', '']);
+}: Omit<RecordScoreEditSheetProps, 'onClose'>) => {
+    const safeIdx = Math.min(Math.max(0, focusScoreIndex), Math.max(0, scores.length - 1));
+    const editingItem = mode === 'edit' ? (scores[safeIdx] ?? null) : null;
 
-    const extraPaths = useMemo(() => draftScores.map(item => item.label), [draftScores]);
+    const resolveInitialState = () => {
+        const treePaths = getIndicatorTreePaths(scope, scores.map(item => item.label));
+        if (mode === 'add') {
+            const usedLevelOnes = new Set(scores.map(item => normalizeIndicatorParts(item.label)[0]));
+            const existingLabels = new Set(scores.map(item => formatIndicatorPath(normalizeIndicatorParts(item.label))));
+            const distinctPath = treePaths.find(path => !usedLevelOnes.has(path[0]))
+                ?? treePaths.find(path => !existingLabels.has(formatIndicatorPath(path)))
+                ?? treePaths[0]
+                ?? ['', '', ''];
+            const defaultDirection: 'positive' | 'negative' = (scores[0]?.value ?? 1) < 0 ? 'negative' : 'positive';
+            return {
+                path: [distinctPath[0], distinctPath[1], distinctPath[2]] as [string, string, string],
+                direction: defaultDirection,
+                magnitudeText: '1',
+            };
+        }
+        const initialParts = normalizeIndicatorParts(editingItem?.label ?? '');
+        const fallback = treePaths[0] ?? ['', '', ''];
+        const rawValue = normalizeScoreValue(editingItem?.value ?? 1);
+        return {
+            path: [
+                initialParts[0] ?? fallback[0],
+                initialParts[1] ?? fallback[1],
+                initialParts[2] ?? fallback[2],
+            ] as [string, string, string],
+            direction: (rawValue < 0 ? 'negative' : 'positive') as 'positive' | 'negative',
+            magnitudeText: String(Math.abs(rawValue)),
+        };
+    };
+
+    const initial = resolveInitialState();
+    const [cascadeSelection, setCascadeSelection] = useState<[string, string, string]>(initial.path);
+    const [direction, setDirection] = useState<'positive' | 'negative'>(initial.direction);
+    const [magnitudeText, setMagnitudeText] = useState<string>(initial.magnitudeText);
+    const scoreInputId = useId();
+
+    const extraPaths = useMemo(() => {
+        const currentPath = formatIndicatorPath(cascadeSelection);
+        return currentPath ? [...scores.map(item => item.label), currentPath] : scores.map(item => item.label);
+    }, [scores, cascadeSelection]);
+
     const indicatorTreePaths = useMemo(
         () => getIndicatorTreePaths(scope, extraPaths),
         [scope, extraPaths],
     );
+
     const cascadeOptions = useMemo(
         () => getIndicatorCascadeOptions(indicatorTreePaths, cascadeSelection),
         [indicatorTreePaths, cascadeSelection],
@@ -599,36 +705,13 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
 
     useEffect(() => {
         if (!open) return;
-        const cloned = scores.map(item => ({ ...item }));
-        setDraftScores(cloned);
-        const safeIdx = Math.min(Math.max(0, focusScoreIndex), Math.max(0, cloned.length - 1));
-        setActiveScoreIndex(cloned.length === 1 ? 0 : safeIdx);
-        const initialParts = normalizeIndicatorParts(cloned[safeIdx]?.label ?? '');
-        const fallback = getIndicatorTreePaths(scope, cloned.map(item => item.label))[0] ?? ['', '', ''];
-        setCascadeSelection([
-            initialParts[0] ?? fallback[0],
-            initialParts[1] ?? fallback[1],
-            initialParts[2] ?? fallback[2],
-        ]);
-    }, [open, scores, focusScoreIndex, scope]);
-
-    const openCascadeForScore = (index: number) => {
-        if (activeScoreIndex === index) {
-            setActiveScoreIndex(null);
-            return;
-        }
-        const parts = normalizeIndicatorParts(draftScores[index]?.label ?? '');
-        const fallbackPath = indicatorTreePaths[0] ?? ['', '', ''];
-        setCascadeSelection([
-            parts[0] ?? fallbackPath[0],
-            parts[1] ?? fallbackPath[1],
-            parts[2] ?? fallbackPath[2],
-        ]);
-        setActiveScoreIndex(index);
-    };
+        const next = resolveInitialState();
+        setCascadeSelection(next.path);
+        setDirection(next.direction);
+        setMagnitudeText(next.magnitudeText);
+    }, [open, mode, scope, scores, focusScoreIndex]);
 
     const handleCascadeChange = (depth: number, value: string) => {
-        if (activeScoreIndex === null) return;
         const nextPath: [string, string, string] = [...cascadeSelection] as [string, string, string];
         nextPath[depth] = value;
 
@@ -644,48 +727,219 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
         }
 
         setCascadeSelection(nextPath);
-        if (nextPath[0] && nextPath[1] && nextPath[2]) {
-            const formatted = formatIndicatorPath(nextPath);
-            setDraftScores(prev => prev.map((item, idx) => idx === activeScoreIndex ? { ...item, label: formatted } : item));
+    };
+
+    const parsedMagnitude = parseDecimalMagnitude(magnitudeText);
+    const signedValue = parsedMagnitude === null
+        ? null
+        : parsedMagnitude === 0
+            ? 0
+            : direction === 'negative'
+                ? normalizeScoreValue(-parsedMagnitude)
+                : parsedMagnitude;
+    const currentLabel = formatIndicatorPath(cascadeSelection);
+    const canSave = Boolean(currentLabel) && signedValue !== null;
+    const canDelete = mode === 'edit' && scores.length > 1;
+
+    const handleSaveClick = () => {
+        if (!canSave || signedValue === null) return;
+        if (mode === 'add') {
+            const newItem: RecordScoreItem = {
+                id: `score_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                label: currentLabel,
+                value: signedValue,
+            };
+            onSave([...scores, newItem]);
+            return;
         }
+        if (scores.length === 0) {
+            onSave([{
+                id: `score_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                label: currentLabel,
+                value: signedValue,
+            }]);
+            return;
+        }
+        onSave(scores.map((item, idx) => idx === safeIdx ? {
+            ...item,
+            label: currentLabel,
+            value: signedValue,
+        } : item));
     };
 
-    const handleScoreValueChange = (index: number, nextValue: number) => {
-        if (nextValue === 0) return;
-        setDraftScores(prev => prev.map((item, idx) => idx === index ? { ...item, value: nextValue } : item));
+    const handleDeleteClick = () => {
+        if (!canDelete) return;
+        onSave(scores.filter((_, idx) => idx !== safeIdx));
     };
 
-    const handleAddIndicator = () => {
-        const usedLevelOnes = new Set(draftScores.map(item => normalizeIndicatorParts(item.label)[0]));
-        const distinctLevelPath = indicatorTreePaths.find(path => !usedLevelOnes.has(path[0]));
-        const existingLabels = new Set(draftScores.map(item => formatIndicatorPath(normalizeIndicatorParts(item.label))));
-        const unusedPath = indicatorTreePaths.find(path => !existingLabels.has(formatIndicatorPath(path)));
-        const defaultPath = distinctLevelPath ?? unusedPath ?? indicatorTreePaths[0];
-        if (!defaultPath) return;
-        const referenceSign = draftScores[0]?.value !== undefined && draftScores[0].value < 0 ? -1 : 1;
-        const newItem: RecordScoreItem = {
-            id: `score_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            label: formatIndicatorPath(defaultPath),
-            value: referenceSign,
-        };
-        setDraftScores(prev => {
-            const next = [...prev, newItem];
-            setActiveScoreIndex(next.length - 1);
-            setCascadeSelection([defaultPath[0], defaultPath[1], defaultPath[2]]);
-            return next;
-        });
-    };
+    const title = mode === 'add' ? '追加指标' : '修改指标';
 
-    const handleRemoveIndicator = (index: number) => {
-        if (draftScores.length <= 1) return;
-        setDraftScores(prev => prev.filter((_, idx) => idx !== index));
-        setActiveScoreIndex(null);
-    };
+    const renderBody = () => (
+        <div className="tm-gold-sheet-body space-y-4 pb-4 pt-1" data-record-score-editor-body>
+            <div className="space-y-2">
+                <div className="flex min-h-9 items-center justify-between gap-2 rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3 py-1.5">
+                    <RecordIndicatorPath label={currentLabel} className="min-w-0 flex-1" />
+                    <span
+                        data-score-live-preview
+                        className={`tm-numeral shrink-0 text-[length:var(--tm-font-size-card-title)] font-bold ${
+                            signedValue === null || signedValue === 0
+                                ? 'text-[var(--tm-text-secondary)]'
+                                : signedValue < 0
+                                    ? 'text-[var(--tm-record-negative-text)]'
+                                    : 'text-[var(--tm-record-positive-text)]'
+                        }`}
+                    >
+                        {signedValue === null ? '—' : formatScoreValue(signedValue)}
+                    </span>
+                </div>
+                <EvaluationIndicatorCascadePicker
+                    value={cascadeSelection}
+                    options={cascadeOptions}
+                    onChange={handleCascadeChange}
+                />
+            </div>
+
+            <div className="space-y-2.5 rounded-[12px] bg-[var(--tm-bg-surface-soft)] p-3">
+                <div className="flex items-center gap-2.5">
+                    <CompactSegmentedControl
+                        value={direction}
+                        items={SCORE_DIRECTION_ITEMS}
+                        onChange={setDirection}
+                        ariaLabel="加分或扣分"
+                        shape="subtle"
+                        density="compact"
+                        motion="sliding"
+                        className="w-[124px] shrink-0"
+                    />
+                    <div className="relative flex min-w-0 flex-1 items-center">
+                        <label htmlFor={scoreInputId} className="sr-only">输入分值（支持0和小数）</label>
+                        <input
+                            id={scoreInputId}
+                            data-score-decimal-input
+                            type="text"
+                            inputMode="decimal"
+                            value={magnitudeText}
+                            onChange={event => setMagnitudeText(sanitizeDecimalInput(event.target.value))}
+                            placeholder="0"
+                            aria-label="输入分值"
+                            className="tm-numeral h-10 w-full rounded-[8px] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] pl-3 pr-8 text-[16px] font-bold text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)]"
+                        />
+                        <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute right-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]"
+                        >
+                            分
+                        </span>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="快捷分值">
+                    {QUICK_SCORE_MAGNITUDES.map(preset => {
+                        const active = parsedMagnitude !== null && parsedMagnitude === preset;
+                        return (
+                            <button
+                                key={preset}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setMagnitudeText(String(preset))}
+                                className={`tm-numeral flex h-9 items-center justify-center rounded-[8px] text-[length:var(--tm-font-size-compact)] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                    active
+                                        ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
+                                        : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)]'
+                                }`}
+                            >
+                                {preset}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+
+    const renderFooter = () => (
+        canDelete ? (
+            <div className="grid grid-cols-[104px_1fr] gap-2.5">
+                <button
+                    type="button"
+                    onClick={handleDeleteClick}
+                    className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-semibold text-[var(--tm-status-negative)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                >
+                    删除
+                </button>
+                <button
+                    type="button"
+                    disabled={!canSave}
+                    onClick={handleSaveClick}
+                    className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                >
+                    保存
+                </button>
+            </div>
+        ) : (
+            <button
+                type="button"
+                disabled={!canSave}
+                onClick={handleSaveClick}
+                className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+            >
+                {mode === 'add' ? '确认追加' : '保存'}
+            </button>
+        )
+    );
+
+    return { title, renderBody, renderFooter };
+};
+
+export const RecordScoreEditContent: React.FC<Omit<RecordScoreEditSheetProps, 'open'>> = ({
+    mode = 'edit',
+    scope,
+    scores,
+    focusScoreIndex = 0,
+    onClose,
+    onSave,
+}) => {
+    const { title, renderBody, renderFooter } = useRecordScoreEditorModel({
+        open: true,
+        mode,
+        scope,
+        scores,
+        focusScoreIndex,
+        onSave,
+    });
+    return (
+        <div className="tm-gold-sheet flex flex-col bg-[var(--tm-bg-surface)]" style={sunlitSheetTheme}>
+            <MobileSunlitSheetHeader title={title} onClose={onClose} />
+            {renderBody()}
+            <div className="px-[var(--tm-space-4)] pb-4 pt-2">
+                {renderFooter()}
+            </div>
+        </div>
+    );
+};
+
+export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
+    open,
+    mode = 'edit',
+    scope,
+    scores,
+    focusScoreIndex = 0,
+    onClose,
+    onSave,
+}) => {
+    const { title, renderBody, renderFooter } = useRecordScoreEditorModel({
+        open,
+        mode,
+        scope,
+        scores,
+        focusScoreIndex,
+        onSave,
+    });
 
     return (
         <MobileBottomSheet
             open={open}
-            title="修改指标与分值"
+            title={title}
             size="tall"
             showHandle={false}
             contentInset="none"
@@ -693,148 +947,14 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="修改指标与分值"
-                    subtitle="支持三级级联切换指标、增删指标与加扣分调整"
-                    rightAction={(
-                        <button
-                            type="button"
-                            onClick={handleAddIndicator}
-                            className="inline-flex min-h-11 items-center gap-0.5 px-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>加指标</span>
-                        </button>
-                    )}
+                    title={title}
                     onClose={onClose}
                 />
             )}
-            footer={(
-                <div className="grid grid-cols-2 gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                    >
-                        取消
-                    </button>
-                    <button
-                        type="button"
-                        disabled={draftScores.length === 0}
-                        onClick={() => onSave(draftScores)}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                    >
-                        保存修改
-                    </button>
-                </div>
-            )}
+            footer={renderFooter()}
             onClose={onClose}
         >
-            <div className="tm-gold-sheet-body space-y-3 pb-4">
-                {draftScores.map((scoreItem, index) => {
-                    const isPickerOpen = activeScoreIndex === index;
-                    const isNeg = scoreItem.value < 0;
-                    return (
-                        <div
-                            key={scoreItem.id}
-                            className="space-y-2.5 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] p-3"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => openCascadeForScore(index)}
-                                    aria-expanded={isPickerOpen}
-                                    className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] bg-white px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <RecordIndicatorPath label={scoreItem.label} className="min-w-0 flex-1" />
-                                    <span className="shrink-0 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">
-                                        {isPickerOpen ? '收起' : '切换'}
-                                    </span>
-                                </button>
-                                {draftScores.length > 1 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemoveIndicator(index)}
-                                        aria-label={`移除第${index + 1}条指标`}
-                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-white text-[var(--tm-status-negative)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                    >
-                                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                                    </button>
-                                )}
-                            </div>
-
-                            {isPickerOpen && (
-                                <EvaluationIndicatorCascadePicker
-                                    value={cascadeSelection}
-                                    options={cascadeOptions}
-                                    onChange={handleCascadeChange}
-                                />
-                            )}
-
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="grid flex-1 grid-cols-4 gap-1.5">
-                                    {SCORE_PRESETS.map(preset => {
-                                        const active = scoreItem.value === preset;
-                                        const presetNeg = preset < 0;
-                                        return (
-                                            <button
-                                                key={preset}
-                                                type="button"
-                                                aria-pressed={active}
-                                                onClick={() => handleScoreValueChange(index, preset)}
-                                                className={`tm-numeral flex min-h-11 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[length:var(--tm-font-size-compact)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                                    active
-                                                        ? presetNeg
-                                                            ? 'bg-[var(--tm-record-negative-text)] text-white'
-                                                            : 'bg-[var(--tm-record-positive-text)] text-white'
-                                                        : presetNeg
-                                                            ? 'bg-white text-[var(--tm-record-negative-text)]'
-                                                            : 'bg-white text-[var(--tm-record-positive-text)]'
-                                                }`}
-                                            >
-                                                {formatScoreValue(preset)}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <div className="flex shrink-0 items-center gap-1 rounded-[var(--tm-radius-control-compact)] bg-white p-1">
-                                    <button
-                                        type="button"
-                                        aria-label="分值减1"
-                                        onClick={() => handleScoreValueChange(index, scoreItem.value === 1 ? -1 : scoreItem.value - 1)}
-                                        className="flex h-11 w-9 items-center justify-center rounded-[6px] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)]"
-                                    >
-                                        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                    <span
-                                        className={`tm-numeral min-w-[30px] text-center text-[length:var(--tm-font-size-card-title)] font-bold ${
-                                            isNeg ? 'text-[var(--tm-record-negative-text)]' : 'text-[var(--tm-record-positive-text)]'
-                                        }`}
-                                    >
-                                        {formatScoreValue(scoreItem.value)}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        aria-label="分值加1"
-                                        onClick={() => handleScoreValueChange(index, scoreItem.value === -1 ? 1 : scoreItem.value + 1)}
-                                        className="flex h-11 w-9 items-center justify-center rounded-[6px] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)]"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })}
-
-                <button
-                    type="button"
-                    onClick={handleAddIndicator}
-                    className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-card-compact)] border border-dashed border-[var(--tm-border-control)] bg-white py-2.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>添加另一条评价指标</span>
-                </button>
-            </div>
+            {renderBody()}
         </MobileBottomSheet>
     );
 };
@@ -1143,117 +1263,175 @@ export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
 };
 
 /* ============================================================================
- * 8. 单条拆分事件「子事件操作 ⋮」抽屉（修改事件描述并重分析 / 单独重分析 / 补充图片 / 删除本事件）
+ * 8. 单条事件「更多操作 ⋮」精简分组抽屉
+ *    - 顶部快捷追加区：追加学生 / 追加小组（小组事件）/ 追加指标；
+ *    - 下方分组列表：修改描述重分析 / 重新分析 / 删除事件（外层卡片已有 📷 入口，不再重复放补图）。
  * ========================================================================== */
 
 interface RecordEventActionSheetProps {
     open: boolean;
     event: TeacherRecordEvent | null;
-    isOnlyEvent: boolean;
+    scope: 'student' | 'class';
+    isGroupEvent?: boolean;
     onClose: () => void;
+    onAddStudents?: () => void;
+    onAddGroups?: () => void;
+    onAddIndicator: () => void;
     onEditDescriptionAndReanalyze: () => void;
     onReanalyzeEvent: () => void;
-    onEditPhotos: () => void;
     onDeleteEvent: () => void;
 }
 
-export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
-    open,
-    event,
-    isOnlyEvent,
+export const RecordEventActionContent: React.FC<Omit<RecordEventActionSheetProps, 'open' | 'event'>> = ({
+    scope,
+    isGroupEvent = false,
     onClose,
+    onAddStudents,
+    onAddGroups,
+    onAddIndicator,
     onEditDescriptionAndReanalyze,
     onReanalyzeEvent,
-    onEditPhotos,
     onDeleteEvent,
 }) => {
-    const photoCount = event?.photos?.length ?? 0;
-    const actions = [
+    const quickAddActions = [
+        ...(scope === 'student' && isGroupEvent && onAddGroups
+            ? [{ id: 'add-groups', label: '追加小组', icon: Users, onSelect: onAddGroups }]
+            : []),
+        ...(scope === 'student' && onAddStudents
+            ? [{ id: 'add-students', label: '追加学生', icon: UserPlus, onSelect: onAddStudents }]
+            : []),
+        { id: 'add-indicator', label: '追加指标', icon: ListPlus, onSelect: onAddIndicator },
+    ];
+
+    const listActions = [
         {
             id: 'edit-desc-reanalyze',
-            label: '修改事件描述并重分析',
+            label: '修改描述重分析',
             icon: SquarePen,
             danger: false,
             onSelect: onEditDescriptionAndReanalyze,
         },
         {
             id: 'reanalyze-event',
-            label: '单独重新分析本事件',
+            label: '重新分析',
             icon: RefreshCw,
             danger: false,
             onSelect: onReanalyzeEvent,
         },
         {
-            id: 'photos',
-            label: photoCount > 0 ? `管理事件图片（已传 ${photoCount} 张）` : '补充事件图片',
-            icon: Camera,
-            danger: false,
-            onSelect: onEditPhotos,
-        },
-        {
             id: 'delete-event',
-            label: isOnlyEvent ? '删除本事件（同步删除本次录入）' : '删除本事件',
+            label: '删除事件',
             icon: Trash2,
             danger: true,
             onSelect: onDeleteEvent,
         },
     ];
 
+    const quickAddColsClass = quickAddActions.length >= 3
+        ? 'grid-cols-3 gap-2'
+        : quickAddActions.length === 2
+            ? 'grid-cols-2 gap-2.5'
+            : 'grid-cols-1';
+
     return (
-        <MobileBottomSheet
-            open={open && Boolean(event)}
-            title="子事件操作"
-            showHandle={false}
-            contentInset="none"
-            sheetClassName="tm-gold-sheet"
-            themeVariables={sunlitSheetTheme}
-            header={(
-                <MobileSunlitSheetHeader
-                    title="子事件操作"
-                    subtitle="也可直接点击卡片内的评语、时间、对象或详细分数单独修改"
-                    onClose={onClose}
-                />
-            )}
-            onClose={onClose}
-        >
-            <div className="tm-gold-sheet-body pb-4">
-                <div className="divide-y divide-[var(--tm-border-subtle)]">
-                    {actions.map(action => {
-                        const Icon = action.icon;
-                        return (
-                            <button
-                                key={action.id}
-                                type="button"
-                                onClick={() => {
-                                    onClose();
-                                    action.onSelect();
-                                }}
-                                className="flex min-h-[54px] w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                                        action.danger
-                                            ? 'bg-[var(--tm-status-negative-soft)] text-[var(--tm-action-icon-danger)]'
-                                            : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-action-icon-neutral)]'
-                                    }`}
-                                >
-                                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
-                                </span>
-                                <span
-                                    className={`text-[length:var(--tm-font-size-card-title)] font-semibold ${
-                                        action.danger
-                                            ? 'text-[var(--tm-status-negative)]'
-                                            : 'text-[var(--tm-text-primary)]'
-                                    }`}
-                                >
-                                    {action.label}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+        <div className="tm-gold-sheet-body space-y-3 pb-5 pt-1" data-record-event-action-body>
+            <div className={`grid ${quickAddColsClass}`} data-event-quick-add-grid>
+                {quickAddActions.map(action => {
+                    const Icon = action.icon;
+                    return (
+                        <button
+                            key={action.id}
+                            type="button"
+                            onClick={() => {
+                                onClose();
+                                action.onSelect();
+                            }}
+                            className="flex h-12 items-center justify-center gap-2 rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            <Icon className="h-4 w-4 shrink-0 text-[var(--tm-text-secondary)]" strokeWidth={2} aria-hidden="true" />
+                            <span className="truncate">{action.label}</span>
+                        </button>
+                    );
+                })}
             </div>
-        </MobileBottomSheet>
+
+            <div className="overflow-hidden rounded-[12px] bg-[var(--tm-bg-surface-soft)] divide-y divide-[var(--tm-border-subtle)]">
+                {listActions.map(action => {
+                    const Icon = action.icon;
+                    return (
+                        <button
+                            key={action.id}
+                            type="button"
+                            onClick={() => {
+                                onClose();
+                                action.onSelect();
+                            }}
+                            className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            <Icon
+                                className={`h-4 w-4 shrink-0 ${
+                                    action.danger
+                                        ? 'text-[var(--tm-action-icon-danger)]'
+                                        : 'text-[var(--tm-text-secondary)]'
+                                }`}
+                                strokeWidth={2}
+                                aria-hidden="true"
+                            />
+                            <span
+                                className={`text-[length:var(--tm-font-size-body)] font-semibold ${
+                                    action.danger
+                                        ? 'text-[var(--tm-status-negative)]'
+                                        : 'text-[var(--tm-text-primary)]'
+                                }`}
+                            >
+                                {action.label}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
     );
 };
+
+export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
+    open,
+    event,
+    scope,
+    isGroupEvent = false,
+    onClose,
+    onAddStudents,
+    onAddGroups,
+    onAddIndicator,
+    onEditDescriptionAndReanalyze,
+    onReanalyzeEvent,
+    onDeleteEvent,
+}) => (
+    <MobileBottomSheet
+        open={open && Boolean(event)}
+        title="更多操作"
+        showHandle={false}
+        contentInset="none"
+        sheetClassName="tm-gold-sheet"
+        themeVariables={sunlitSheetTheme}
+        header={(
+            <MobileSunlitSheetHeader
+                title="更多操作"
+                onClose={onClose}
+            />
+        )}
+        onClose={onClose}
+    >
+        <RecordEventActionContent
+            scope={scope}
+            isGroupEvent={isGroupEvent}
+            onClose={onClose}
+            onAddStudents={onAddStudents}
+            onAddGroups={onAddGroups}
+            onAddIndicator={onAddIndicator}
+            onEditDescriptionAndReanalyze={onEditDescriptionAndReanalyze}
+            onReanalyzeEvent={onReanalyzeEvent}
+            onDeleteEvent={onDeleteEvent}
+        />
+    </MobileBottomSheet>
+);

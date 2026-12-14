@@ -84,13 +84,92 @@
   gap: var(--tm-layout-card-gap);
 }
 
-/* 通用二级卡片壳（白底 12px 圆角轻阴影，供分类下各类卡片复用） */
+/* 通用报告内容卡片壳（方案 A · 全白轻量化三档表面：standard / highlight / accent） */
 .tm-sr-card {
+  position: relative;
+  overflow: hidden;
   border-radius: var(--tm-radius-card-compact);
   background: var(--tm-bg-surface);
   border: 1px solid var(--tm-gold-card-border, var(--tm-border-subtle));
   box-shadow: var(--tm-shadow-card);
   padding: 16px;
+}
+
+.tm-sr-card > :not(.tm-sr-card__quote-mark) {
+  position: relative;
+  z-index: 1;
+}
+
+/* 表面档位 2：总评 / 寄语卡（纯白底 + 顶部 3px 晨光金平切细线 + 右下角极淡闭合引号水印） */
+.tm-sr-card[data-surface='highlight'] {
+  padding-top: 18px;
+}
+
+.tm-sr-card[data-surface='highlight']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--tm-brand-primary, #FFCE26);
+  pointer-events: none;
+}
+
+.tm-sr-card__quote-mark {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  z-index: 0;
+  width: 34px;
+  height: 26px;
+  color: rgba(242, 184, 7, 0.14);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 表面档位 3：短结论建议 / 多方引语卡（纯白底 + 左侧 3.5px 语义色细竖线） */
+.tm-sr-card[data-surface='accent'] {
+  padding-left: 18px;
+  --tm-sr-card-accent-color: var(--tm-accent-teal-graphic, #189E85);
+  --tm-sr-card-badge-bg: var(--tm-accent-teal-soft, #EFFBF8);
+  --tm-sr-card-badge-text: var(--tm-accent-teal-strong, #0F6858);
+}
+
+.tm-sr-card[data-surface='accent']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3.5px;
+  border-radius: 0 999px 999px 0;
+  background: var(--tm-sr-card-accent-color);
+  pointer-events: none;
+}
+
+.tm-sr-card[data-surface='accent'][data-accent-tone='sky'] {
+  --tm-sr-card-accent-color: var(--tm-accent-sky-graphic, #2486E8);
+  --tm-sr-card-badge-bg: var(--tm-accent-sky-soft, #F2F8FF);
+  --tm-sr-card-badge-text: var(--tm-accent-sky-strong, #145AB0);
+}
+
+.tm-sr-card[data-surface='accent'][data-accent-tone='gold'] {
+  --tm-sr-card-accent-color: var(--tm-brand-primary-pressed, #F2B807);
+  --tm-sr-card-badge-bg: var(--tm-brand-primary-soft, #FFFDF2);
+  --tm-sr-card-badge-text: var(--tm-brand-primary-strong, #9E5D00);
+}
+
+.tm-sr-card[data-surface='accent'][data-accent-tone='apricot'] {
+  --tm-sr-card-accent-color: var(--tm-accent-apricot-graphic, #EB7216);
+  --tm-sr-card-badge-bg: var(--tm-accent-apricot-soft, #FFF7F0);
+  --tm-sr-card-badge-text: var(--tm-accent-apricot-strong, #A64600);
+}
+
+.tm-sr-card[data-surface='accent'][data-accent-tone='neutral'] {
+  --tm-sr-card-accent-color: var(--tm-border-control, #C3CCD6);
+  --tm-sr-card-badge-bg: var(--tm-bg-surface-soft, #F3F6FA);
+  --tm-sr-card-badge-text: var(--tm-text-secondary, #646E7A);
 }
 
 .tm-sr-card__header {
@@ -101,12 +180,32 @@
   margin-bottom: 10px;
 }
 
+.tm-sr-card__title-group {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
 .tm-sr-card__title {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.4;
   color: var(--tm-text-primary);
+}
+
+.tm-sr-card__badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--tm-sr-card-badge-bg, var(--tm-bg-surface-soft, #F3F6FA));
+  color: var(--tm-sr-card-badge-text, var(--tm-text-secondary, #646E7A));
 }
 
 .tm-sr-inline-head {
@@ -362,48 +461,8 @@
 }
 
 /* =========================
- * 卡片类型 3：引语卡组（直接作为独立柔和色调卡片，绝不外包白框套娃）
+ * 卡片类型 3：引语卡组（复用 ReportSectionCard surface="accent"，左细竖线区分说话主体）
  * ========================= */
-.tm-sr-quote-card {
-  border-radius: var(--tm-radius-card-compact);
-  padding: 14px 16px;
-  background: var(--tm-bg-surface);
-  border: 1px solid var(--tm-border-subtle);
-  box-shadow: var(--tm-shadow-card);
-}
-
-.tm-sr-quote-card[data-tone='sky'] {
-  background: var(--tm-accent-sky-soft);
-  border-color: var(--tm-accent-sky-soft-strong);
-}
-
-.tm-sr-quote-card[data-tone='gold'] {
-  background: var(--tm-brand-primary-soft);
-  border-color: var(--tm-brand-primary-soft-strong);
-}
-
-.tm-sr-quote-card[data-tone='apricot'] {
-  background: var(--tm-accent-apricot-soft);
-  border-color: var(--tm-accent-apricot-soft-strong);
-}
-
-.tm-sr-quote-card[data-tone='teal'],
-.tm-sr-quote-card[data-tone='mint'] {
-  background: var(--tm-accent-teal-soft);
-  border-color: var(--tm-accent-teal-soft-strong);
-}
-
-.tm-sr-quote-card__title {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--tm-text-primary);
-}
-
-.tm-sr-quote-card__title--inline {
-  margin-bottom: 0;
-}
-
 .tm-sr-quote-card__items {
   margin: 0;
   padding: 0;
@@ -507,26 +566,6 @@
   color: var(--tm-text-primary);
 }
 
-.tm-sr-callout-card {
-  border-radius: var(--tm-radius-card-compact);
-  background: var(--tm-accent-teal-soft);
-  border: 1px solid var(--tm-accent-teal-soft-strong);
-  box-shadow: var(--tm-shadow-card);
-  padding: 15px 16px;
-}
-
-.tm-sr-callout-card__head {
-  margin-bottom: 6px;
-  align-items: center;
-}
-
-.tm-sr-callout-card__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--tm-accent-teal-strong);
-}
-
 .tm-sr-callout-card__body {
   margin: 0;
   font-size: 14px;
@@ -607,14 +646,9 @@
 }
 
 /* =========================
- * 卡片类型 6b：寄语信笺卡（独立柔和暖金微光卡片，绝不套双层框）
+ * 卡片类型 6b：寄语信笺卡内部排布（外壳统一复用 ReportSectionCard surface="highlight"）
  * ========================= */
-.tm-sr-letter-card {
-  border-radius: var(--tm-radius-card-compact);
-  background: linear-gradient(180deg, var(--tm-domain-honor-start) 0%, var(--tm-bg-surface) 38%);
-  border: 1px solid var(--tm-brand-primary-soft-strong);
-  box-shadow: var(--tm-shadow-card);
-  padding: 16px;
+.tm-sr-letter-card__stack {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1071,72 +1105,127 @@
 }
 
 /* =========================
- * 成长光芒图（Lightfall 灵感 · WebGL2 双主题光瀑版）
+ * 成长星云 / 太阳光谱图（「上深空画报 + 下白底托盘」两段式一体卡）
+ * 上半区深空铺满至卡片顶边，完整大气并承接极简标题与对比钮；下半区纯白托盘承接维度图例与轻量成长解读
  * ========================= */
-.tm-sr-radiance {
+.tm-sr-term-canvas .report-page-container.tm-sr-nebula-host,
+.tm-sr-term-canvas .report-page-container.tm-sr-nebula-host--light {
+  border-color: var(--tm-gold-card-border, var(--tm-border-subtle, #EAEFF5));
+  background: var(--tm-bg-surface, #FFFFFF);
+  box-shadow: var(--tm-shadow-card, 0 1px 3px rgba(38, 45, 52, 0.04));
+}
+
+.tm-sr-nebula-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
   width: 100%;
-}
-
-.tm-sr-radiance__theme-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  margin-bottom: 10px;
-  border-radius: 999px;
-  background: var(--tm-bg-surface-soft, #F3F6FA);
-  border: 1px solid var(--tm-border-subtle, #EAEFF5);
-}
-
-.tm-sr-radiance__theme-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  border-radius: 999px;
-  padding: 5px 12px;
-  background: transparent;
-  color: var(--tm-text-secondary, #646E7A);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--tm-duration-fast, 140ms) ease, color var(--tm-duration-fast, 140ms) ease, box-shadow var(--tm-duration-fast, 140ms) ease;
-}
-
-.tm-sr-radiance__theme-pill--active {
-  background: var(--tm-bg-surface, #FFFFFF);
-  color: var(--tm-brand-primary-strong, #9E5D00);
-  box-shadow: 0 1px 3px rgba(38, 45, 52, 0.08);
-}
-
-.tm-sr-radiance__stage {
-  position: relative;
-  width: 100%;
-  max-width: 320px;
-  aspect-ratio: 1;
-  margin: 0 auto;
-  overflow: hidden;
   border-radius: var(--tm-radius-card-compact, 12px);
-  transition: background var(--tm-duration-base, 220ms) ease, box-shadow var(--tm-duration-base, 220ms) ease;
+  background: var(--tm-bg-surface, #FFFFFF);
+  border: 1px solid var(--tm-gold-card-border, var(--tm-border-subtle, #EAEFF5));
+  box-shadow: var(--tm-shadow-card, 0 1px 3px rgba(38, 45, 52, 0.04));
+  color: var(--tm-text-primary, #262D34);
+  overflow: hidden;
+  transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
 }
 
-.tm-sr-radiance__stage--cosmic {
-  background: radial-gradient(circle at 50% 50%, #4F3009 0%, #331F09 42%, #21160E 78%, #18110C 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 224, 130, 0.22), 0 8px 22px -14px rgba(56, 32, 4, 0.42);
-}
-
-.tm-sr-radiance__stage--morning {
-  background: #FFFFFF;
+.tm-sr-nebula-host .tm-sr-nebula-card {
+  border: 0;
   box-shadow: none;
 }
 
-.tm-sr-radiance__fallback-svg,
-.tm-sr-radiance__live-canvas {
+.tm-sr-nebula__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 0.98;
+  background: #04050A;
+  overflow: hidden;
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula__stage {
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--tm-border-subtle, #EAEFF5);
+}
+
+.tm-sr-nebula-card__header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px 8px;
+}
+
+.tm-sr-nebula-card__title-group {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tm-sr-nebula-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: rgba(246, 247, 251, 0.94);
+  letter-spacing: -0.01em;
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula-card__title {
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-sr-nebula__hold-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(238, 242, 250, 0.86);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  transition: background-color var(--tm-duration-fast, 140ms) ease, color var(--tm-duration-fast, 140ms) ease, border-color var(--tm-duration-fast, 140ms) ease, transform var(--tm-duration-fast, 140ms) ease;
+}
+
+.tm-sr-nebula__hold-btn--active {
+  border-color: rgba(255, 214, 77, 0.56);
+  background: rgba(255, 206, 38, 0.22);
+  color: #FFE999;
+  transform: scale(0.97);
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula__hold-btn {
+  border-color: var(--tm-border-subtle, #EAEFF5);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula__hold-btn--active {
+  border-color: rgba(242, 184, 7, 0.52);
+  background: var(--tm-brand-primary-soft-strong, #FFF5C8);
+  color: var(--tm-brand-primary-strong, #9E5D00);
+}
+
+.tm-sr-nebula__fallback-svg,
+.tm-sr-nebula__live-canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -1144,243 +1233,253 @@
   height: 100%;
 }
 
-.tm-sr-radiance__fallback-svg {
+.tm-sr-nebula__fallback-svg {
   pointer-events: none;
 }
 
-.tm-sr-radiance__live-canvas {
-  pointer-events: auto;
+.tm-sr-nebula__live-canvas {
+  cursor: grab;
   touch-action: pan-y;
-  cursor: pointer;
 }
 
-.tm-sr-radiance__labels {
+.tm-sr-nebula__live-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.tm-sr-nebula__live-canvas:focus-visible {
+  outline: 2px solid #A8DAFF;
+  outline-offset: -3px;
+}
+
+.tm-sr-nebula__solar-labels {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
+  overflow: hidden;
 }
 
-.tm-sr-radiance__chip {
+.tm-sr-nebula__solar-label {
   position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px 10px;
+  top: 0;
+  left: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  /* 亮金光束内遵循晨光晴金规范：深焦糖棕文字 + 柔和暖金光晕，既高可读又自然融入光线 */
+  color: #3E2200;
+  text-shadow:
+    0 0 6px rgba(255, 232, 148, 0.96),
+    0 0 13px rgba(255, 206, 38, 0.88),
+    0 0 2px rgba(255, 246, 209, 0.98);
+  will-change: transform, opacity;
+  transition: color 180ms ease;
+}
+
+.tm-sr-nebula__solar-label--active {
+  color: #2A1500;
+  text-shadow:
+    0 0 8px rgba(255, 242, 184, 1),
+    0 0 16px rgba(255, 206, 38, 0.95),
+    0 0 2px rgba(255, 250, 230, 1);
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula__solar-label {
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+  text-shadow:
+    0 0 6px rgba(255, 250, 230, 0.96),
+    0 0 10px rgba(255, 236, 179, 0.82);
+}
+
+.tm-sr-nebula-card--light .tm-sr-nebula__solar-label--active {
+  color: #2E1800;
+}
+
+.tm-sr-nebula__badge {
+  position: absolute;
+  top: 46px;
+  left: 14px;
+  z-index: 3;
+  pointer-events: none;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 234, 168, 0.28);
-  background: rgba(34, 21, 9, 0.68);
+  background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  color: rgba(255, 250, 236, 0.94);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform var(--tm-duration-fast, 140ms) ease, opacity var(--tm-duration-fast, 140ms) ease, background-color var(--tm-duration-fast, 140ms) ease, border-color var(--tm-duration-fast, 140ms) ease, color var(--tm-duration-fast, 140ms) ease;
-}
-
-.tm-sr-radiance__stage--print .tm-sr-radiance__chip {
-  cursor: default;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.tm-sr-radiance__chip--core {
-  border-color: rgba(255, 206, 38, 0.72);
-  background: rgba(74, 43, 4, 0.82);
-  color: #FFE885;
-  font-weight: 700;
-  box-shadow: 0 2px 10px rgba(255, 206, 38, 0.26);
-}
-
-/* 方案 B（晨曦浅底）下的明快精炼胶囊样式，严格遵循晨光晴金可读性规范 */
-.tm-sr-radiance__chip--morning {
-  border-color: var(--tm-border-subtle, #EAEFF5);
-  background: rgba(255, 255, 255, 0.88);
-  color: var(--tm-text-primary, #262D34);
-  box-shadow: 0 2px 8px rgba(38, 45, 52, 0.06);
-}
-
-.tm-sr-radiance__chip--morning.tm-sr-radiance__chip--core {
-  border-color: rgba(242, 184, 7, 0.56);
-  background: rgba(255, 249, 224, 0.94);
-  color: var(--tm-brand-primary-foreground, #4A2B04);
-  box-shadow: 0 3px 10px rgba(242, 184, 7, 0.18);
-}
-
-.tm-sr-radiance__chip--morning .tm-sr-radiance__chip-star {
-  color: var(--tm-brand-primary-strong, #9E5D00);
-}
-
-.tm-sr-radiance__chip--selected,
-.tm-sr-radiance__chip--morning.tm-sr-radiance__chip--selected {
-  border-color: #FFCE26;
-  background: #FFCE26;
-  color: #4A2B04;
-  font-weight: 700;
-  transform: translate(-50%, -50%) scale(1.05);
-}
-
-.tm-sr-radiance__chip--selected .tm-sr-radiance__chip-star {
-  color: #4A2B04;
-}
-
-.tm-sr-radiance__chip--dimmed {
-  opacity: 0.42;
-}
-
-.tm-sr-radiance__chip-star {
-  font-size: 10px;
-  line-height: 1;
-  color: #FFCE26;
-}
-
-.tm-sr-radiance__gesture-hint {
-  margin: 4px 0 0;
+  color: #F4F7FF;
   font-size: 11px;
-  line-height: 1.4;
-  color: var(--tm-text-tertiary, #8792A0);
-  text-align: center;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.tm-sr-radiance__legend {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  margin-top: 8px;
+.tm-sr-nebula-card--light .tm-sr-nebula__badge {
+  background: rgba(38, 45, 52, 0.08);
+  color: var(--tm-text-primary, #262D34);
 }
 
-.tm-sr-radiance__legend-item,
-.tm-sr-radiance__legend-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--tm-text-secondary, #646E7A);
-}
-
-.tm-sr-radiance__legend-btn {
-  cursor: pointer;
-  border-radius: var(--tm-radius-control-compact, 8px);
-  transition: opacity var(--tm-duration-fast, 140ms) ease, background-color var(--tm-duration-fast, 140ms) ease;
-}
-
-.tm-sr-radiance__legend-btn:active {
-  background: var(--tm-brand-primary-soft, #FFFDF2);
-}
-
-.tm-sr-radiance__legend-btn--muted {
-  opacity: 0.42;
-}
-
-.tm-sr-radiance__legend-swatch {
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.tm-sr-radiance__legend-swatch--end {
-  width: 14px;
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #F59E00 0%, #FFCE26 68%, #FFF3BE 100%);
-}
-
-.tm-sr-radiance__legend-swatch--ring {
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.16);
-  border: 1.6px dashed #2486E8;
-}
-
-.tm-sr-radiance__replay-btn {
+.tm-sr-nebula__reset-view {
+  position: absolute;
+  top: 46px;
+  right: 14px;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--tm-brand-primary-soft-strong, #FFF5C8);
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  background: var(--tm-brand-primary-soft, #FFFDF2);
-  color: var(--tm-brand-primary-strong, #9E5D00);
+  background: rgba(10, 12, 22, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(244, 247, 255, 0.92);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--tm-duration-fast, 140ms) ease;
 }
 
-.tm-sr-radiance__replay-btn:active,
-.tm-sr-radiance__replay-btn--active {
-  background: var(--tm-brand-primary, #FFCE26);
-  border-color: var(--tm-brand-primary, #FFCE26);
-  color: var(--tm-brand-primary-foreground, #4A2B04);
+.tm-sr-nebula__reset-view:active {
+  background: rgba(255, 255, 255, 0.18);
 }
 
-.tm-sr-radiance__summary {
+.tm-sr-nebula-card--light .tm-sr-nebula__reset-view {
+  border-color: var(--tm-border-subtle, #EAEFF5);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-sr-nebula-card__footer {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 12px;
+  background: var(--tm-bg-surface, #FFFFFF);
+}
+
+.tm-sr-nebula__legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 2px 4px;
+}
+
+.tm-sr-nebula__dim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tm-text-primary, #262D34);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms ease, opacity 200ms ease;
+}
+
+.tm-sr-nebula__dim-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--tm-radius-control-compact, 8px);
+  background: transparent;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+
+.tm-sr-nebula-card--print .tm-sr-nebula__dim {
+  cursor: default;
+}
+
+.tm-sr-nebula__dim--active .tm-sr-nebula__dim-pill {
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  box-shadow: inset 0 0 0 1px var(--tm-border-subtle, #EAEFF5);
+}
+
+.tm-sr-nebula-card--solar .tm-sr-nebula__dim--active .tm-sr-nebula__dim-pill {
+  background: var(--tm-brand-primary-soft, #FFFDF2);
+  box-shadow: inset 0 0 0 1px var(--tm-brand-primary-soft-strong, #FFF5C8);
+}
+
+.tm-sr-nebula__dim--dimmed {
+  opacity: 0.42;
+}
+
+.tm-sr-nebula__dim:focus-visible {
+  outline: 2px solid var(--tm-focus-ring, #2486E8);
+  outline-offset: -2px;
+}
+
+.tm-sr-nebula__swatch {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--nebula-dot-light, #3B9EF5);
+}
+
+.tm-sr-nebula__dim-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-sr-nebula-card__summary {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  width: 100%;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: var(--tm-radius-control-compact, 8px);
-  background: var(--tm-brand-primary-soft, #FFFDF2);
-  border: 1px solid var(--tm-brand-primary-soft-strong, #FFF5C8);
+  margin-top: 6px;
+  padding: 9px 4px 0;
+  border-top: 1px solid var(--tm-border-subtle, #EAEFF5);
+  transition: border-color 200ms ease;
 }
 
-.tm-sr-radiance__summary-icon {
+.tm-sr-nebula-card__accent-bar {
   flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-  margin-top: 2px;
-  color: var(--tm-brand-primary-strong, #9E5D00);
+  width: 3px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: var(--nebula-dot-light, #3B9EF5);
 }
 
-.tm-sr-radiance__summary-text {
+.tm-sr-nebula-card__summary-text {
   flex: 1;
   min-width: 0;
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-sr-nebula-card__summary--focused .tm-sr-nebula-card__summary-text {
   color: var(--tm-text-primary, #262D34);
 }
 
-.tm-sr-radiance__summary-reset {
-  flex-shrink: 0;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tm-brand-primary-soft-strong, #FFF5C8);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--tm-brand-primary-strong, #9E5D00);
-  cursor: pointer;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tm-sr-radiance__chip,
-  .tm-sr-radiance__legend-btn {
+  .tm-sr-nebula__dim,
+  .tm-sr-nebula__hold-btn,
+  .tm-sr-nebula-card__summary {
     transition: none;
   }
 }
 
 @media print {
-  .tm-sr-radiance__live-canvas,
-  .tm-sr-radiance__theme-bar,
-  .tm-sr-radiance__gesture-hint {
+  .tm-sr-nebula__live-canvas,
+  .tm-sr-nebula__badge,
+  .tm-sr-nebula__reset-view,
+  .tm-sr-nebula__hold-btn {
     display: none !important;
   }
 
-  .tm-sr-radiance__stage {
+  .tm-sr-nebula-card {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -1414,5 +1513,11 @@
   .tm-sr-edit-btn,
   .tm-sr-add-card-btn {
     display: none !important;
+  }
+
+  .tm-sr-card[data-surface='highlight'],
+  .tm-sr-card[data-surface='accent'] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

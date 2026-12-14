@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { transform } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-const source = fs.readFileSync(new URL('./operationsCustomers.ts', import.meta.url), 'utf8');
-const { code } = await transform(source, { loader: 'ts', format: 'esm', target: 'es2022' });
-const model = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
-const { createOperationsCustomers, getOrganizationAuthorizationStatus, getOrganizationStatistics, getSchoolAuthorizationStatus, getSchoolOrganizations, collectIndicatorScope, getIndicatorConflicts, saveOrganization } = model;
+const entryPoint = fileURLToPath(new URL('./operationsCustomers.ts', import.meta.url));
+const bundled = await build({
+  entryPoints: [entryPoint],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  target: 'es2022',
+});
+const model = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+const {
+  createOperationsCustomers, getOrganizationAuthorizationStatus, getOrganizationStatistics,
+  getSchoolAuthorizationStatus, getSchoolOrganizations, collectIndicatorScope, getIndicatorConflicts,
+  saveOrganization, updateSchoolServiceConfig, updateSchoolBrandCustomization,
+} = model;
+
+const configEntry = fileURLToPath(new URL('./operationsSchoolConfig.ts', import.meta.url));
+const configBundled = await build({
+  entryPoints: [configEntry],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  target: 'es2022',
+});
+const configModel = await import(`data:text/javascript;base64,${Buffer.from(configBundled.outputFiles[0].text).toString('base64')}`);
+const {
+  calculateColorContrastRatio, createDefaultSchoolBrandCustomization, createDefaultSchoolServiceConfig,
+  summarizeServiceConfigChanges, validateSchoolBrandCustomization, validateSchoolServiceConfig,
+} = configModel;
 const seed = createOperationsCustomers();
 const original = JSON.stringify(seed);
 const draft = { name: '新增市级组织', kind: 'city', administrator: '张老师', phone: '13800000000', schoolIds: ['1053', '1049', '1053'], indicatorId: 'secondary-v1', authorizationStartsAt: '2026-12-01', authorizationEndsAt: '2027-11-30' };
@@ -68,4 +92,89 @@ assert.throws(() => saveOrganization(seed, { ...draft, phone: '123' }, { activat
 assert.throws(() => saveOrganization(seed, { ...draft, name: ' 成都市高新区 ' }, { activate: false }, now), /名称已存在/);
 const matching = saveOrganization(seed, { ...draft, indicatorId: 'primary-v1', schoolIds: ['1053'] }, { activate: true }, now);
 assert.equal(matching.organizations[0].status, '已开通', '无冲突时可直接建立关联');
-console.log('✅ 运营组织模型验证通过：独立授权、日期边界、规模去重汇总、草稿隔离、多组织关联与指标一致性');
+
+// 学校功能开通（基础/增值分层、独立开关、记分周期、货柜机配置）与品牌定制配置校验
+const serviceDraft = createDefaultSchoolServiceConfig({
+  enabledFeatures: ['class_evaluation', 'ai_headteacher_assistant', 'monthly_report', 'vending_terminal', 'invalid_feature'],
+  studentEvaluationCycle: 'term',
+  classEvaluationCycle: 'month',
+  vending: {
+    allowedLoginMethods: ['password', 'face'],
+    lowStockAlertEnabled: true,
+  },
+});
+const updatedServices = updateSchoolServiceConfig(seed, '1052', serviceDraft);
+const school1052 = updatedServices.schools.find(item => item.id === '1052');
+assert.ok(!school1052.serviceConfig.enabledFeatures.includes('student_evaluation'), '支持仅开通班级评价而关闭学生评价');
+assert.ok(school1052.serviceConfig.enabledFeatures.includes('class_evaluation'), '班级评价成功开通');
+assert.ok(school1052.serviceConfig.enabledFeatures.includes('monthly_report'), '月度报告增值功能成功开通');
+assert.ok(school1052.serviceConfig.enabledFeatures.includes('vending_terminal'), '货柜机增值功能成功开通');
+assert.ok(!school1052.serviceConfig.enabledFeatures.includes('invalid_feature'), '无效功能标识自动过滤');
+assert.equal(school1052.serviceConfig.classEvaluationCycle, 'month', '班级评价按月记分周期生效');
+assert.equal(school1052.serviceConfig.vending.lowStockAlertEnabled, true, '缺货提醒开关生效（手机号在学校后台填写）');
+assert.equal(JSON.stringify(seed), original, '更新学校功能配置不改写原数据');
+
+const studentOnly = updateSchoolServiceConfig(seed, '1052', createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'], studentEvaluationCycle: 'year' }));
+assert.deepEqual(studentOnly.schools.find(item => item.id === '1052').serviceConfig.enabledFeatures, ['student_evaluation'], '支持仅开通学生评价而关闭班级评价');
+assert.equal(studentOnly.schools.find(item => item.id === '1052').serviceConfig.studentEvaluationCycle, 'year', '学生评价支持按学期与按学年');
+assert.throws(
+  () => updateSchoolServiceConfig(seed, '1052', { ...createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'] }), studentEvaluationCycle: 'month' }),
+  /学生评价记分周期/,
+  '学生评价不再允许按月记分',
+);
+assert.throws(
+  () => updateSchoolServiceConfig(seed, '1052', createDefaultSchoolServiceConfig({ enabledFeatures: [] })),
+  /至少开通一项功能/,
+  '全部功能均关闭时给出拦截提示',
+);
+
+const serviceDiff = summarizeServiceConfigChanges(
+  createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation', 'class_evaluation'], classEvaluationCycle: 'week' }),
+  createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation', 'class_evaluation'], classEvaluationCycle: 'month' }),
+);
+assert.deepEqual(serviceDiff, { added: [], removed: [], configChanged: true, changed: true }, '仅修改记分周期或货柜机参数时也能准确识别变更');
+
+const invalidVendingConfig = createDefaultSchoolServiceConfig({
+  enabledFeatures: ['student_evaluation', 'vending_terminal'],
+  vending: { allowedLoginMethods: [], lowStockAlertEnabled: true },
+});
+invalidVendingConfig.vending.allowedLoginMethods = [];
+const vendingErrors = validateSchoolServiceConfig(invalidVendingConfig);
+assert.ok(vendingErrors.vendingLoginMethods, '货柜机未选登录方式被拦截');
+assert.throws(() => updateSchoolServiceConfig(seed, '1052', invalidVendingConfig), /登录方式/, '非法货柜机配置不可保存');
+
+const closedVendingConfig = { ...invalidVendingConfig, enabledFeatures: ['student_evaluation'] };
+assert.deepEqual(validateSchoolServiceConfig(closedVendingConfig), {}, '未开通货柜机时不拦截其内部草稿');
+
+const customDraft = createDefaultSchoolBrandCustomization('青禾第二小学');
+customDraft.bottomNavEnabled = true;
+customDraft.theme.enabled = true;
+customDraft.theme.backgroundColor = '#F3F7FC';
+customDraft.theme.primaryColor = '#1D5BD6';
+customDraft.bottomNav = customDraft.bottomNav.map(item => (
+  item.id === 'record' ? { ...item, label: '点评', iconKey: 'sparkles' } : item
+));
+const updatedBrand = updateSchoolBrandCustomization(seed, '1052', customDraft);
+const branded1052 = updatedBrand.schools.find(item => item.id === '1052');
+assert.equal(branded1052.brandCustomization.enabled, true, '任意子项开启后品牌定制生效');
+assert.equal(branded1052.brandCustomization.bottomNav.find(item => item.id === 'record').label, '点评', '底部导航自定义名称生效');
+assert.equal(calculateColorContrastRatio('#1D5BD6', '#F3F7FC') > 5, true, '对比度计算符合预期');
+
+const invalidBrand = {
+  ...customDraft,
+  bottomNav: customDraft.bottomNav.map(item => ({ ...item, enabled: item.id === 'me' })),
+  theme: { ...customDraft.theme, enabled: true, backgroundColor: 'not-a-color' },
+};
+const brandErrors = validateSchoolBrandCustomization(invalidBrand);
+assert.ok(brandErrors.bottomNav, '底部导航开启且少于2项被拦截');
+assert.ok(brandErrors.backgroundColor, '主题色开启且色值非法被拦截');
+assert.throws(() => updateSchoolBrandCustomization(seed, '1052', invalidBrand), /底部导航|色值/, '非法品牌定制不可保存');
+const disabledBrand = updateSchoolBrandCustomization(seed, '1052', {
+  ...invalidBrand,
+  splash: { ...invalidBrand.splash, enabled: false },
+  bottomNavEnabled: false,
+  theme: { ...invalidBrand.theme, enabled: false },
+});
+assert.equal(disabledBrand.schools.find(item => item.id === '1052').brandCustomization.enabled, false, '三项定制全部关闭时允许保存以恢复默认外观');
+
+console.log('✅ 运营模型验证通过：组织独立授权与指标一致性、学校功能开通与品牌定制配置校验');

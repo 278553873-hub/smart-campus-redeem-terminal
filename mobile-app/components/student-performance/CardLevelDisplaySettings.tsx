@@ -1,5 +1,9 @@
 import React from 'react';
-import { STUDENT_PREVIEW_DISPLAY_OPTIONS, STUDENT_SCORE_DISPLAY_OPTIONS } from '../../domain/studentCardDisplay';
+import {
+  resolveStudentScoreLevelForm,
+  STUDENT_PREVIEW_DISPLAY_OPTIONS,
+  STUDENT_SCORE_DISPLAY_OPTIONS,
+} from '../../domain/studentCardDisplay';
 import type { StudentLevelForm } from '../../types';
 import CompactSegmentedControl from '../ui/CompactSegmentedControl';
 import MobileSettingsSwitchRow from '../ui/MobileSettingsSwitchRow';
@@ -26,7 +30,7 @@ const CardLevelDisplaySettings: React.FC<CardLevelDisplaySettingsProps> = ({
 }) => {
   const isStudent = target === 'student';
   const studentOptions = allowLevelIcons ? STUDENT_PREVIEW_DISPLAY_OPTIONS : STUDENT_SCORE_DISPLAY_OPTIONS;
-  const selectedLevelForm = isStudent && !allowLevelIcons && levelForm === 'icon' ? 'score' : levelForm;
+  const selectedLevelForm = isStudent && !allowLevelIcons ? resolveStudentScoreLevelForm(levelForm) : levelForm;
 
   return (
     <div role="group" aria-label={isStudent ? '总分展示设置' : '等级展示设置'} className="space-y-[var(--tm-layout-list-gap-compact)]">

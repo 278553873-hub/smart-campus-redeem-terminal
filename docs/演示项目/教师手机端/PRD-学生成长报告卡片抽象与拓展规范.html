@@ -1,0 +1,1698 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>学生成长报告 · 卡片抽象与拓展规范｜产品需求文档（PRD）</title>
+  <style>
+    :root {
+      /* 教师手机端「晨光晴金 + 晴空冷灰」唯一视觉令牌 */
+      --tm-gold-50: #FFFDF2;
+      --tm-gold-100: #FFF5C8;
+      --tm-gold-300: #FFDB4D;
+      --tm-gold-400: #FFCE26;
+      --tm-gold-500: #F2B807;
+      --tm-gold-700: #9E5D00;
+      --tm-gold-900: #4A2B04;
+
+      --tm-bg-page: #F7F9FB;
+      --tm-bg-surface: #FFFFFF;
+      --tm-bg-surface-soft: #F3F6FA;
+      --tm-border-subtle: #EAEFF5;
+      --tm-border-control: #C3CCD6;
+
+      --tm-text-primary: #262D34;
+      --tm-text-secondary: #646E7A;
+      --tm-text-tertiary: #697380;
+
+      --tm-sky-soft: #F2F8FF;
+      --tm-sky-graphic: #2486E8;
+      --tm-sky-strong: #145AB0;
+
+      --tm-teal-soft: #EFFBF8;
+      --tm-teal-graphic: #189E85;
+      --tm-teal-strong: #0F6858;
+
+      --tm-apricot-soft: #FFF7F0;
+      --tm-apricot-graphic: #EB7216;
+      --tm-apricot-strong: #A64600;
+
+      --tm-danger-soft: #FFF4F2;
+      --tm-danger-text: #D13232;
+
+      --tm-shadow-card: 0 1px 3px rgba(38, 45, 52, 0.04), 0 4px 12px rgba(38, 45, 52, 0.03);
+      --font-body: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 78px; }
+    body {
+      margin: 0;
+      font: 500 14px/1.78 var(--font-body);
+      color: var(--tm-text-primary);
+      background: var(--tm-bg-page);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; touch-action: manipulation; }
+    a { color: var(--tm-gold-700); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    a:focus-visible, button:focus-visible { outline: 2px solid #784400; outline-offset: 2px; }
+
+    /* 顶部文档栏 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--tm-border-subtle);
+    }
+    .topbar__inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 32px;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .topbar__brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .topbar__bar {
+      width: 4px;
+      height: 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--tm-gold-300), var(--tm-gold-500));
+      flex-shrink: 0;
+    }
+    .topbar__title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar__meta {
+      font-size: 12px;
+      color: var(--tm-text-tertiary);
+      white-space: nowrap;
+    }
+    .topbar__actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--tm-border-subtle);
+      background: #FFFFFF;
+      color: var(--tm-text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .btn:hover { background: var(--tm-bg-surface-soft); }
+    .btn--primary {
+      border: 0;
+      background: var(--tm-gold-400);
+      color: var(--tm-gold-900);
+    }
+    .btn--primary:hover { background: var(--tm-gold-500); }
+
+    /* 主布局 */
+    .layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      gap: 40px;
+      padding: 28px 32px 84px;
+    }
+
+    /* 左侧目录 */
+    aside {
+      position: sticky;
+      top: 82px;
+      align-self: start;
+    }
+    .nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--tm-text-tertiary);
+      margin: 0 0 10px 12px;
+      text-transform: uppercase;
+    }
+    .toc a {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border-left: 2.5px solid transparent;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--tm-text-secondary);
+      text-decoration: none;
+      transition: all 0.14s ease;
+    }
+    .toc a:hover {
+      background: #FFFFFF;
+      color: var(--tm-text-primary);
+    }
+    .toc a.is-active {
+      background: #FFFFFF;
+      border-left-color: var(--tm-gold-400);
+      color: var(--tm-text-primary);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(38, 45, 52, 0.04);
+    }
+    .toc__num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--tm-gold-700);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .aside-card {
+      margin-top: 22px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--tm-text-secondary);
+    }
+    .aside-card b {
+      display: block;
+      color: var(--tm-text-primary);
+      margin-bottom: 6px;
+    }
+
+    /* 右侧文档正文 */
+    main { min-width: 0; }
+    .hero {
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 16px;
+      padding: 32px 34px 28px;
+      box-shadow: var(--tm-shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--tm-gold-400) 0%, var(--tm-gold-300) 55%, var(--tm-teal-graphic) 100%);
+    }
+    .hero__kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--tm-gold-50);
+      border: 1px solid var(--tm-gold-100);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--tm-gold-700);
+    }
+    .hero h1 {
+      margin: 14px 0 10px;
+      font-size: 30px;
+      line-height: 1.3;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--tm-text-primary);
+    }
+    .hero__lead {
+      margin: 0;
+      max-width: 780px;
+      font-size: 14.5px;
+      color: var(--tm-text-secondary);
+      line-height: 1.8;
+    }
+    .hero__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--tm-bg-surface-soft);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--tm-text-secondary);
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--tm-border-subtle);
+    }
+    .fact {
+      background: var(--tm-bg-page);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .fact b {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+    .fact span {
+      font-size: 12px;
+      color: var(--tm-text-secondary);
+    }
+
+    /* 章节容器 */
+    .doc-section {
+      margin-top: 26px;
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: var(--tm-shadow-card);
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--tm-border-subtle);
+    }
+    .sec-head__num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: var(--tm-gold-400);
+      color: var(--tm-gold-900);
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--tm-text-primary);
+    }
+    .doc-section h3 {
+      margin: 22px 0 10px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+    }
+    .doc-section p { margin: 8px 0; color: var(--tm-text-primary); }
+    .doc-section ul, .doc-section ol { margin: 8px 0; padding-left: 20px; }
+    .doc-section li { margin: 6px 0; }
+    .muted { color: var(--tm-text-secondary); }
+
+    /* 提示框 */
+    .callout {
+      margin: 16px 0;
+      padding: 13px 16px;
+      border-radius: 10px;
+      background: var(--tm-bg-surface-soft);
+      border-left: 3.5px solid var(--tm-gold-500);
+      font-size: 13.5px;
+      color: var(--tm-text-primary);
+    }
+    .callout--teal {
+      background: var(--tm-teal-soft);
+      border-left-color: var(--tm-teal-graphic);
+    }
+    .callout--danger {
+      background: var(--tm-danger-soft);
+      border-left-color: var(--tm-danger-text);
+    }
+
+    /* 网格与小卡 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 14px 0;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .info-box {
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--tm-border-subtle);
+      background: var(--tm-bg-page);
+    }
+    .info-box h4 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+    }
+    .info-box p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--tm-text-secondary);
+      line-height: 1.65;
+    }
+
+    /* 三层骨架示意图 */
+    .arch-diagram {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .arch-step {
+      position: relative;
+      padding: 18px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--tm-border-subtle);
+      background: #FFFFFF;
+    }
+    .arch-step__badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--tm-gold-50);
+      border: 1px solid var(--tm-gold-100);
+      color: var(--tm-gold-700);
+      margin-bottom: 8px;
+    }
+    .arch-step h4 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .arch-step p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--tm-text-secondary);
+      line-height: 1.65;
+    }
+
+    /* 表格 */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+      background: #FFFFFF;
+    }
+    th {
+      background: var(--tm-bg-surface-soft);
+      color: var(--tm-text-primary);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    th, td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--tm-border-subtle);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: 0; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--tm-bg-surface-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--tm-text-primary);
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag--standard { background: var(--tm-bg-surface-soft); color: var(--tm-text-secondary); }
+    .tag--highlight { background: var(--tm-gold-50); border: 1px solid var(--tm-gold-100); color: var(--tm-gold-700); }
+    .tag--teal { background: var(--tm-teal-soft); color: var(--tm-teal-strong); }
+    .tag--sky { background: var(--tm-sky-soft); color: var(--tm-sky-strong); }
+    .tag--apricot { background: var(--tm-apricot-soft); color: var(--tm-apricot-strong); }
+    .tag--dark { background: #262D34; color: #FFFFFF; }
+
+    /* ============================================================
+       交互式手机预览台（严格复刻生产环境 studentReport.css 样式）
+       ============================================================ */
+    .playground {
+      margin: 20px 0 8px;
+      padding: 22px;
+      border-radius: 14px;
+      background: var(--tm-bg-page);
+      border: 1px solid var(--tm-border-subtle);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 364px;
+      gap: 24px;
+      align-items: start;
+    }
+    .pg-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .pg-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--tm-text-secondary);
+      margin-bottom: 8px;
+    }
+    .pg-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pg-pill {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--tm-border-subtle);
+      background: #FFFFFF;
+      color: var(--tm-text-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .pg-pill.is-active {
+      background: var(--tm-gold-400);
+      border-color: var(--tm-gold-400);
+      color: var(--tm-gold-900);
+    }
+    .pg-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .pg-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--tm-text-primary);
+    }
+    .pg-checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-weight: 500;
+      color: var(--tm-text-primary);
+      cursor: pointer;
+    }
+    .pg-code {
+      background: #1E242B;
+      color: #E6EDF5;
+      border-radius: 10px;
+      padding: 13px 15px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .pg-code .kw { color: #FFDB4D; }
+    .pg-code .str { color: #72D6C0; }
+    .pg-code .cm { color: #8792A0; }
+
+    /* 手机壳预览 */
+    .phone-shell {
+      border-radius: 24px;
+      background: #1B2026;
+      padding: 9px;
+      box-shadow: 0 16px 32px -18px rgba(15, 23, 42, 0.36);
+    }
+    .phone-screen {
+      border-radius: 17px;
+      overflow: hidden;
+      background: var(--tm-bg-page);
+      transition: background-color 0.16s ease;
+    }
+    .phone-screen.is-print { background: #FFFFFF; }
+    .phone-nav {
+      height: 40px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--tm-border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+    }
+    .phone-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .demo-cat-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 2px;
+    }
+    .demo-cat-accent {
+      width: 3.5px;
+      height: 15px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--tm-gold-300), var(--tm-gold-500));
+    }
+    .demo-cat-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+    }
+
+    /* 真实卡片生产样式复刻 */
+    .tm-sr-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      box-shadow: var(--tm-shadow-card);
+      padding: 16px;
+    }
+    .phone-screen.is-print .tm-sr-card { box-shadow: none; }
+    .tm-sr-card > :not(.tm-sr-card__quote-mark) { position: relative; z-index: 1; }
+    .tm-sr-card[data-surface="highlight"] { padding-top: 18px; }
+    .tm-sr-card[data-surface="highlight"]::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--tm-gold-400);
+    }
+    .tm-sr-card__quote-mark {
+      position: absolute;
+      right: 16px;
+      bottom: 12px;
+      z-index: 0;
+      width: 34px;
+      height: 26px;
+      color: rgba(242, 184, 7, 0.14);
+      pointer-events: none;
+    }
+    .tm-sr-card[data-surface="accent"] {
+      padding-left: 18px;
+      --accent-line: var(--tm-teal-graphic);
+      --badge-bg: var(--tm-teal-soft);
+      --badge-text: var(--tm-teal-strong);
+    }
+    .tm-sr-card[data-surface="accent"]::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 14px;
+      bottom: 14px;
+      width: 3.5px;
+      border-radius: 0 999px 999px 0;
+      background: var(--accent-line);
+    }
+    .tm-sr-card[data-surface="accent"][data-accent-tone="sky"] {
+      --accent-line: var(--tm-sky-graphic);
+      --badge-bg: var(--tm-sky-soft);
+      --badge-text: var(--tm-sky-strong);
+    }
+    .tm-sr-card[data-surface="accent"][data-accent-tone="gold"] {
+      --accent-line: var(--tm-gold-500);
+      --badge-bg: var(--tm-gold-50);
+      --badge-text: var(--tm-gold-700);
+    }
+    .tm-sr-card[data-surface="accent"][data-accent-tone="apricot"] {
+      --accent-line: var(--tm-apricot-graphic);
+      --badge-bg: var(--tm-apricot-soft);
+      --badge-text: var(--tm-apricot-strong);
+    }
+    .tm-sr-card[data-surface="accent"][data-accent-tone="neutral"] {
+      --accent-line: var(--tm-border-control);
+      --badge-bg: var(--tm-bg-surface-soft);
+      --badge-text: var(--tm-text-secondary);
+    }
+    .tm-sr-card__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tm-sr-card__title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .tm-sr-card__title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--tm-text-primary);
+    }
+    .tm-sr-card__badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      background: var(--badge-bg, var(--tm-bg-surface-soft));
+      color: var(--badge-text, var(--tm-text-secondary));
+    }
+    .tm-sr-card__edit {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tm-text-secondary);
+      flex-shrink: 0;
+    }
+    .tm-sr-card__prose {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.72;
+      color: var(--tm-text-primary);
+    }
+
+    /* 需求模板框 */
+    .template-box {
+      position: relative;
+      margin: 14px 0;
+      padding: 18px 20px;
+      border-radius: 12px;
+      background: var(--tm-bg-page);
+      border: 1px dashed var(--tm-border-control);
+    }
+    .template-box__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .template-box pre {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      color: var(--tm-text-primary);
+    }
+
+    /* 红线与清单 */
+    .redline-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .redline-card {
+      padding: 15px 16px;
+      border-radius: 12px;
+      border: 1px solid #FFE2DE;
+      background: #FFF9F8;
+    }
+    .redline-card b {
+      display: block;
+      font-size: 13.5px;
+      color: var(--tm-danger-text);
+      margin-bottom: 4px;
+    }
+    .redline-card p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--tm-text-secondary);
+      line-height: 1.65;
+    }
+
+    .footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--tm-border-subtle);
+      font-size: 12px;
+      color: var(--tm-text-tertiary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 188px minmax(0, 1fr); gap: 24px; padding: 24px 20px 64px; }
+      .playground { grid-template-columns: 1fr; }
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .topbar__inner { padding: 0 16px; }
+      .topbar__meta { display: none; }
+      .layout { display: block; padding: 16px 14px 56px; }
+      aside { position: static; margin-bottom: 16px; }
+      .toc { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 6px; }
+      .toc a { white-space: nowrap; border-left: 0; background: #FFFFFF; }
+      .aside-card, .nav-label { display: none; }
+      .hero, .doc-section { padding: 20px 18px; }
+      .hero h1 { font-size: 24px; }
+      .arch-diagram, .grid-2, .grid-3, .redline-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #FFFFFF; font-size: 11.5px; }
+      .topbar, aside, .pg-controls, .btn { display: none !important; }
+      .layout { display: block; max-width: none; padding: 0; }
+      .hero, .doc-section { box-shadow: none; break-inside: avoid; margin-top: 16px; padding: 18px 20px; }
+      .playground { grid-template-columns: 1fr; background: #FFFFFF; border: 0; padding: 0; }
+      .phone-shell { box-shadow: none; background: transparent; padding: 0; max-width: 360px; }
+      .tm-sr-card[data-surface="highlight"],
+      .tm-sr-card[data-surface="accent"] {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="topbar__brand">
+        <span class="topbar__bar" aria-hidden="true"></span>
+        <span class="topbar__title">学生成长报告 · 卡片抽象与拓展规范（PRD）</span>
+        <span class="topbar__meta">适用：教师手机端 / 未来所有学生成长报告与 A4 打印</span>
+      </div>
+      <div class="topbar__actions">
+        <button type="button" class="btn" id="copyTemplateTopBtn">复制新增板块需求模板</button>
+        <button type="button" class="btn btn--primary" onclick="window.print()">打印 / 导出 PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside aria-label="文档目录">
+      <p class="nav-label">目录导航</p>
+      <nav class="toc" id="tocNav">
+        <a href="#sec-1" class="is-active"><span class="toc__num">01</span>背景与设计目标</a>
+        <a href="#sec-2"><span class="toc__num">02</span>报告三层架构</a>
+        <a href="#sec-3"><span class="toc__num">03</span>卡片表面三档规范</a>
+        <a href="#sec-4"><span class="toc__num">04</span>内部排版积木库</a>
+        <a href="#sec-5"><span class="toc__num">05</span>现有报告映射全景</a>
+        <a href="#sec-6"><span class="toc__num">06</span>新增板块三步流程</a>
+        <a href="#sec-7"><span class="toc__num">07</span>运营与学校配置闭环</a>
+        <a href="#sec-8"><span class="toc__num">08</span>红线与验收基线</a>
+      </nav>
+
+      <div class="aside-card">
+        <b>文档元信息</b>
+        <div>文档状态：已评审并落地</div>
+        <div>适用体系：晨光晴金 + 晴空冷灰</div>
+        <div>更新日期：2026-12-10</div>
+        <div>唯一代码壳：<code>ReportSectionCard</code></div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <span class="hero__kicker">PRD · 产品与视觉统一契约</span>
+        <h1>学生成长报告：三层架构与轻量化卡片抽象规范</h1>
+        <p class="hero__lead">
+          面向期末综合素质报告、学科报告、月度成长报告、学生初成像以及未来各类校本定制报告，确立统一的「封面 → 分类 → 内容卡片」骨架，并将所有图文卡片收口为<strong>全白底轻量化三档语义表面</strong>，确保长文耐看、后台自由拖拽排序零撞色、手机端与 A4 纸质打印 100% 同源一致。
+        </p>
+        <div class="hero__chips">
+          <span class="chip">方案 A · 全白底 + 几何细线锚点</span>
+          <span class="chip">结构与外观正交解耦</span>
+          <span class="chip">覆盖手机端 &amp; A4 打印</span>
+          <span class="chip">面向产品 / 设计 / 研发共用</span>
+        </div>
+
+        <div class="facts">
+          <div class="fact">
+            <b>3 层骨架</b>
+            <span>封面 → 分类 → 内容卡片，彻底杜绝双层白框套娃</span>
+          </div>
+          <div class="fact">
+            <b>3 + 1 表面</b>
+            <span>纯白标准 / 顶金线总评 / 左细线提示 + 1 档沉浸画布特例</span>
+          </div>
+          <div class="fact">
+            <b>75%–85%</b>
+            <span>普通图文板块坚守默认纯白卡，守住克制高级感</span>
+          </div>
+          <div class="fact">
+            <b>0 满底彩卡</b>
+            <span>彻底淘汰顶部发黄渐变与整卡薄荷绿提示框</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01 背景与设计目标 -->
+      <section class="doc-section" id="sec-1">
+        <header class="sec-head">
+          <span class="sec-head__num">01</span>
+          <h2>背景与设计目标</h2>
+        </header>
+        <p>
+          学生在校园内会陆续沉淀期末报告、月度报告、学科报告、学生初成像及各校特色成长报告。此前不同报告为了避免全篇“白卡墙”产生阅读疲劳，各自在具体业务组件里写死了不同背景色（如顶部淡黄渐变、整卡薄荷青绿底、多块满彩引语底），带来了四个典型问题：
+        </p>
+        <div class="grid-2">
+          <div class="info-box">
+            <h4>1. 视觉发黄、拼贴割裂</h4>
+            <p>顶部 38% 淡黄渐变落在晴空冷灰底上容易显旧发黄；整卡薄荷青绿底更像后台系统提示弹窗，与成长手册的高级温润感割裂。</p>
+          </div>
+          <div class="info-box">
+            <h4>2. 同类语义外观双标</h4>
+            <p>同样是“建议类”板块，学科报告用了青绿满底，期末报告长清单用了纯白底；没有清晰规则，每次新增板块都要重新纠结配色。</p>
+          </div>
+          <div class="info-box">
+            <h4>3. 后台拖拽排序易撞色</h4>
+            <p>当学校在 PC（个人电脑）后台自由开关或调整板块顺序时，多张满彩底卡片挨在一起会出现突兀的色块碰撞。</p>
+          </div>
+          <div class="info-box">
+            <h4>4. A4 打印与 PDF 导出色差大</h4>
+            <p>手机屏幕上看着浅淡的彩色大底，落到纸质 A4 打印时往往显灰、费墨或与屏幕观感差异巨大。</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>核心设计原则（结构与表面正交解耦）：</strong>把「卡片长什么外观（表面档位）」和「卡片里面怎么排版（内容积木）」彻底拆开。以后所有报告统一只维护一个卡片外壳 <code>ReportSectionCard</code>，全端 100% 保持纯白底轻量化表面，用极克制的顶部金线、右下角淡引号水印、左侧 3.5px 语义细竖线建立阅读节奏。
+        </div>
+      </section>
+
+      <!-- 02 报告三层架构 -->
+      <section class="doc-section" id="sec-2">
+        <header class="sec-head">
+          <span class="sec-head__num">02</span>
+          <h2>报告三层信息架构</h2>
+        </header>
+        <p>未来所有学生成长报告均强制遵循以下三层结构，严禁跳过分类层直接堆砌无边界大页面，也严禁给分类外再包一层白框。</p>
+
+        <div class="arch-diagram">
+          <article class="arch-step">
+            <span class="arch-step__badge">开篇独立资产</span>
+            <h4>第 1 层 · 封面（Cover）</h4>
+            <p>独立承载学校名称、报告标题、阶段插画、学生姓名班级、素养标签与生成日期。不归属任何分类，按学校模板或平台默认插画独立维护。</p>
+          </article>
+          <article class="arch-step">
+            <span class="arch-step__badge">ReportCategory</span>
+            <h4>第 2 层 · 分类（Category）</h4>
+            <p>直接落在页面浅灰底（<code>#F7F9FB</code>）上，不套白框；左侧配 <code>3.5×16px</code> 晨光晴金竖标与 <code>17px</code> 粗体章节名，分类间以 <code>24px</code> 大间距区隔。<strong>分类标题行不放编辑按钮。</strong></p>
+          </article>
+          <article class="arch-step">
+            <span class="arch-step__badge">ReportSectionCard</span>
+            <h4>第 3 层 · 内容卡片（Card）</h4>
+            <p>分类下的一张或多张独立卡片，间距 <code>12px</code>。所有卡片级「编辑」入口统一挂在卡片右上角（保底 <code>44px</code> 触控热区），打印时自动隐藏。</p>
+          </article>
+        </div>
+
+        <div class="callout callout--teal">
+          <strong>A4 固定页数打印映射规则：</strong>手机端的一个「分类（<code>ReportCategory</code>）」对应 A4 打印版的一页独立章节（如：封面 + 01 成长概览 + 02 成长印记 + 03 综合评价与建议 = 固定 4 页），确保同一所学校所有学生的纸质报告页数严格一致。
+        </div>
+      </section>
+
+      <!-- 03 卡片表面三档规范 + 交互式预览 -->
+      <section class="doc-section" id="sec-3">
+        <header class="sec-head">
+          <span class="sec-head__num">03</span>
+          <h2>卡片表面「3 + 1」档位规范（含交互预览）</h2>
+        </header>
+        <p>普通图文板块全部走纯白底（<code>#FFFFFF</code>），只允许使用以下 3 种标准表面；深色画布仅作为平台级特例保留。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>表面档位</th>
+                <th>视觉特征</th>
+                <th>定位与数量红线</th>
+                <th>典型适用板块</th>
+                <th>A4 打印表现</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag tag--standard">standard</span><br><span class="muted">默认纯白卡</span></td>
+                <td>纯白底 + 极浅冷灰描边 + 轻环境影（12px 圆角、16px 内边距）</td>
+                <td><strong>绝对主力（占 75%～85%）</strong>；拿不准时一律选这档</td>
+                <td>学科成绩分布、高光时刻、成长建议（多条列表）、亲子活动指南、表现亮点、五育/三力维度卡、待观察卡、基础信息矩阵</td>
+                <td>去阴影，保纯白底与清晰细灰框</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag--highlight">highlight</span><br><span class="muted">总评金线卡</span></td>
+                <td>纯白底 + <strong>顶部 3px 晨光金平切线</strong>（无圆角尖头）+ <strong>右下角极淡闭合引号矢量水印</strong></td>
+                <td>情感收束与点睛锚点；<strong>每份报告严格 ≤ 1～2 张</strong></td>
+                <td>期末「总体评价」、学科「学科评价」、初成像「成像寄语」、未来「班主任/校长寄语」</td>
+                <td>启用色彩保真，保留顶部细金线与淡引号</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag--teal">accent</span><br><span class="muted">细竖线提示/引语卡</span></td>
+                <td>纯白底 + <strong>左侧 3.5px 语义色圆角细竖线</strong>（可选 <code>teal / sky / gold / apricot / neutral</code>）</td>
+                <td>用于<strong>单段核心结论/AI 建议</strong>或<strong>多方角色并列引语</strong>；<strong>超过 3 条的长列表禁止使用</strong></td>
+                <td>学科「提升建议」（<code>teal</code>）、初成像「交汇建议」（<code>teal</code>）、初成像「家长/孩子/老师说」（<code>sky / gold / teal</code>）</td>
+                <td>启用色彩保真，保留左侧细竖线</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag--dark">immersive</span><br><span class="muted">沉浸画布（特例）</span></td>
+                <td>全出血无内边距、独立深色画布底</td>
+                <td><strong>平台级特例</strong>，仅限物理上必须黑底承托的发光视觉</td>
+                <td>「成长星云」（3D WebGL 发光星系图）</td>
+                <td>自动切换为静态高清矢量/导出图</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>关于左侧细竖线的语义色约定（<code>accentTone</code>）</h3>
+        <ul>
+          <li><span class="tag tag--teal">teal 青岚玉翠</span>：AI（人工智能）提炼的单段行动建议、交汇洞察、教师观察声音（与教师端 AI 助理辅色一致）。</li>
+          <li><span class="tag tag--sky">sky 晴空澄蓝</span>：多方对照中的「家长视角 / 客观数据提示」。</li>
+          <li><span class="tag tag--highlight">gold 晨光晴金</span>：多方对照中的「学生自述 / 荣誉亮点提示」。</li>
+          <li><span class="tag tag--apricot">apricot 晨曦暖杏</span>：家校温和提醒或第四方并列角色（如同伴互评）。</li>
+          <li><span class="tag tag--standard">neutral 晴空冷灰</span>：无特定语义倾向的中性引用或补充说明。</li>
+        </ul>
+
+        <h3>关于标题旁小胶囊（<code>badge</code>）的克制原则</h3>
+        <p class="muted">
+          默认<strong>不展示</strong>副标题胶囊（如“总体评价”“提升建议”标题已自解释，额外加“行动指引”会信息重复并挤压右侧编辑按钮）。组件底层仅保留可选 <code>badge</code> 能力，只在必须区分来源或状态时（例如「AI 提炼」「班主任手写」）按需开启。
+        </p>
+
+        <!-- 实时交互预览台 -->
+        <div class="playground" aria-label="卡片表面交互体验台">
+          <div class="pg-controls">
+            <div class="pg-group">
+              <label>1. 切换卡片表面档位（surface）</label>
+              <div class="pg-pills" id="surfacePills">
+                <button type="button" class="pg-pill" data-surface="standard">standard · 默认纯白卡</button>
+                <button type="button" class="pg-pill is-active" data-surface="highlight">highlight · 总评金线卡</button>
+                <button type="button" class="pg-pill" data-surface="accent">accent · 细竖线提示卡</button>
+              </div>
+            </div>
+
+            <div class="pg-group" id="toneGroup" style="display:none;">
+              <label>2. 选择左侧细竖线语义色（accentTone，仅 accent 档位生效）</label>
+              <div class="pg-pills" id="tonePills">
+                <button type="button" class="pg-pill is-active" data-tone="teal"><span class="pg-swatch" style="background:#189E85"></span>teal 青翠（AI 建议）</button>
+                <button type="button" class="pg-pill" data-tone="sky"><span class="pg-swatch" style="background:#2486E8"></span>sky 澄蓝（家长说）</button>
+                <button type="button" class="pg-pill" data-tone="gold"><span class="pg-swatch" style="background:#F2B807"></span>gold 晴金（孩子说）</button>
+                <button type="button" class="pg-pill" data-tone="apricot"><span class="pg-swatch" style="background:#EB7216"></span>apricot 暖杏（家校）</button>
+                <button type="button" class="pg-pill" data-tone="neutral"><span class="pg-swatch" style="background:#C3CCD6"></span>neutral 冷灰（中性）</button>
+              </div>
+            </div>
+
+            <div class="pg-group">
+              <label>3. 组合状态验证</label>
+              <div class="pg-checks">
+                <label><input type="checkbox" id="chkEdit" checked /> 卡片右上角带「编辑」按钮</label>
+                <label><input type="checkbox" id="chkBadge" /> 显示可选来源胶囊（badge）</label>
+                <label><input type="checkbox" id="chkPrint" /> 模拟 A4 白纸打印</label>
+              </div>
+            </div>
+
+            <div class="pg-group">
+              <label>对应研发调用代码（唯一公共卡片壳）</label>
+              <div class="pg-code" id="pgCode"></div>
+            </div>
+          </div>
+
+          <div class="phone-shell">
+            <div class="phone-screen" id="demoScreen">
+              <div class="phone-nav">学期报告（真实效果预览）</div>
+              <div class="phone-body">
+                <div class="demo-cat-head">
+                  <span class="demo-cat-accent"></span>
+                  <span class="demo-cat-title" id="demoCatTitle">综合评价与建议</span>
+                </div>
+                <article class="tm-sr-card" id="demoCard" data-surface="highlight">
+                  <svg id="demoQuoteSvg" class="tm-sr-card__quote-mark" viewBox="0 0 40 30" fill="currentColor" aria-hidden="true">
+                    <path d="M16.2 13.8C16.2 21.8 11.4 27.6 3.6 29.6L1.8 25.4C6.6 23.8 9.2 20.6 9.8 16.4H3.4C1.5 16.4 0 14.9 0 13V3.4C0 1.5 1.5 0 3.4 0H12.8C14.7 0 16.2 1.5 16.2 3.4V13.8ZM39.6 13.8C39.6 21.8 34.8 27.6 27 29.6L25.2 25.4C30 23.8 32.6 20.6 33.2 16.4H26.8C24.9 16.4 23.4 14.9 23.4 13V3.4C23.4 1.5 24.9 0 26.8 0H36.2C38.1 0 39.6 1.5 39.6 3.4V13.8Z" />
+                  </svg>
+                  <header class="tm-sr-card__header">
+                    <div class="tm-sr-card__title-group">
+                      <h3 class="tm-sr-card__title" id="demoCardTitle">总体评价</h3>
+                      <span class="tm-sr-card__badge" id="demoBadge" style="display:none;">AI 提炼</span>
+                    </div>
+                    <span class="tm-sr-card__edit" id="demoEdit">✎ 编辑</span>
+                  </header>
+                  <p class="tm-sr-card__prose" id="demoBody">
+                    亲爱的欣妍，翻开你这学期的成长记录，老师仿佛看到了一个像小松树一样挺拔、向上的身影。愿你继续保持这份笃定与认真，在未来的日子里，向着阳光，快乐生长！
+                  </p>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 内部排版积木库 -->
+      <section class="doc-section" id="sec-4">
+        <header class="sec-head">
+          <span class="sec-head__num">04</span>
+          <h2>卡片内部标准排版积木库</h2>
+        </header>
+        <p>表面档位决定“外壳气质”，内容怎么排则直接复用以下 6 套现成积木（代码位于 <code>mobile-app/components/student-report/</code>），不重复造异形卡：</p>
+
+        <div class="grid-3">
+          <div class="info-box">
+            <h4>1. 叙事正文（Prose）</h4>
+            <p>单段或多段富文本，统一 <code>14px</code> 正文、<code>1.75</code> 行高、段间距 <code>10px</code>、末段零空行。适合总评、亮点、单段建议。</p>
+          </div>
+          <div class="info-box">
+            <h4>2. 卡内细线列表（Inline List）</h4>
+            <p>同一主题下 2～5 条要点收拢在一张纯白卡内，以 <code>1px</code> 极细灰线分隔，前缀用 <code>01/02</code> 序号或 4 色小圆点，<strong>严禁卡中套卡</strong>。</p>
+          </div>
+          <div class="info-box">
+            <h4>3. 固定维度点评（Dimension List）</h4>
+            <p>组件：<code>ReportDimensionListCard</code>。适合五育、三力等固定维度条目，白卡内细线分隔，整卡共用 1 个编辑入口。</p>
+          </div>
+          <div class="info-box">
+            <h4>4. 可增删独立要点（Numbered List）</h4>
+            <p>组件：<code>ReportNumberedListCard</code>。每条要点独立成一张轻白卡，各自可编辑/删除，底部配虚线「新增卡片」按钮。</p>
+          </div>
+          <div class="info-box">
+            <h4>5. 多方对照与矩阵（Quote / Matrix）</h4>
+            <p>组件：<code>ReportQuoteGridCard</code>（左细线区分说话人）与 <code>ReportMatrixCard</code>（多来源观察 + 底部浅灰初步判断块）。</p>
+          </div>
+          <div class="info-box">
+            <h4>6. 填空寄语与图文高光</h4>
+            <p>组件：<code>ReportLetterCard</code>（复用 <code>highlight</code> 表面 + 下划线填空）与高光时刻卡（184px 圆角配图 + 文字，细线串联多条）。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 现有报告映射全景 -->
+      <section class="doc-section" id="sec-5">
+        <header class="sec-head">
+          <span class="sec-head__num">05</span>
+          <h2>现有报告映射全景表</h2>
+        </header>
+        <p>以下为当前已落地报告与新规范的完整对照，未来所有新增报告（含月度报告、校本定制画像）均按同一标准对齐：</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>所属报告</th>
+                <th>归属分类（ReportCategory）</th>
+                <th>具体板块 / 卡片</th>
+                <th>表面档位</th>
+                <th>内部版式</th>
+                <th>编辑入口</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="6"><strong>期末综合素质报告</strong></td>
+                <td rowspan="2">01 成长概览</td>
+                <td>成长星云（五育光芒图）</td>
+                <td><span class="tag tag--dark">immersive</span></td>
+                <td>3D 发光星系画布</td>
+                <td>只读（支持交互）</td>
+              </tr>
+              <tr>
+                <td>学科成绩分布</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>柱状/等级图（点击进学科子页）</td>
+                <td>只读</td>
+              </tr>
+              <tr>
+                <td>02 成长印记</td>
+                <td>高光时刻</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>单卡内细线分隔图文列表</td>
+                <td>卡片右上角「编辑」</td>
+              </tr>
+              <tr>
+                <td rowspan="3">03 综合评价与建议</td>
+                <td>总体评价</td>
+                <td><span class="tag tag--highlight">highlight</span></td>
+                <td>叙事正文（富文本）</td>
+                <td>卡片右上角「编辑」</td>
+              </tr>
+              <tr>
+                <td>成长建议</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>引导语 + <code>01/02</code> 编号细线列表</td>
+                <td>卡片右上角「编辑」</td>
+              </tr>
+              <tr>
+                <td>亲子活动指南</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>引导语 + 4 色圆点细线列表</td>
+                <td>卡片右上角「编辑」</td>
+              </tr>
+              <tr>
+                <td rowspan="4"><strong>学科报告子页</strong></td>
+                <td>顶部概览（独立卡）</td>
+                <td>学期等级 &amp; 学科雷达图</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>等级大字 + 雷达图 + 图例</td>
+                <td>只读</td>
+              </tr>
+              <tr>
+                <td rowspan="3">学科分析</td>
+                <td>学科评价</td>
+                <td><span class="tag tag--highlight">highlight</span></td>
+                <td>叙事正文</td>
+                <td>只读 / 可拓展</td>
+              </tr>
+              <tr>
+                <td>表现亮点</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td>叙事正文</td>
+                <td>只读 / 可拓展</td>
+              </tr>
+              <tr>
+                <td>提升建议</td>
+                <td><span class="tag tag--teal">accent(teal)</span></td>
+                <td>单段行动指引正文</td>
+                <td>只读 / 可拓展</td>
+              </tr>
+              <tr>
+                <td rowspan="6"><strong>学生初成像报告</strong></td>
+                <td>一、基础信息汇总</td>
+                <td>5 个观察维度对照卡</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td><code>ReportMatrixCard</code></td>
+                <td>每张维度卡右上角</td>
+              </tr>
+              <tr>
+                <td>二、成像卡</td>
+                <td>家长说 / 孩子说 / 老师看到了</td>
+                <td><span class="tag tag--sky">accent(sky / gold / teal)</span></td>
+                <td><code>ReportQuoteGridCard</code></td>
+                <td>每张引语卡右上角</td>
+              </tr>
+              <tr>
+                <td>五育初印象 / 三力小萌芽</td>
+                <td>固定维度点评卡</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td><code>ReportDimensionListCard</code></td>
+                <td>卡片右上角</td>
+              </tr>
+              <tr>
+                <td>光芒图初始方向</td>
+                <td>方向清单卡 + 交汇建议卡</td>
+                <td><span class="tag tag--standard">standard</span> + <span class="tag tag--teal">accent(teal)</span></td>
+                <td><code>ReportInsightListCard</code></td>
+                <td>两张卡各自右上角</td>
+              </tr>
+              <tr>
+                <td>待观察区</td>
+                <td>多条待观察要点卡</td>
+                <td><span class="tag tag--standard">standard</span></td>
+                <td><code>ReportNumberedListCard</code></td>
+                <td>每条卡片 + 底部新增</td>
+              </tr>
+              <tr>
+                <td>成像寄语</td>
+                <td>教师提醒填空信笺卡</td>
+                <td><span class="tag tag--highlight">highlight</span></td>
+                <td><code>ReportLetterCard</code></td>
+                <td>首行右侧「编辑」</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 06 新增板块三步流程 -->
+      <section class="doc-section" id="sec-6">
+        <header class="sec-head">
+          <span class="sec-head__num">06</span>
+          <h2>未来新增报告板块 · 三步标准流程（SOP）</h2>
+        </header>
+        <p>以后无论是迭代期末/月度报告，还是为合作学校定制新板块，按以下三步走即可零沟通偏差完成交付：</p>
+
+        <ol>
+          <li><strong>归分类</strong>：明确新板块放进哪个 <code>ReportCategory</code>（期末报告优先归入既有 3 分类，确保 A4 固定页数结构不被破坏）。</li>
+          <li><strong>定表面</strong>：按 03 章规则从 <code>standard</code> / <code>highlight</code> / <code>accent</code> 中选 1 档（90% 新增板块直接选 <code>standard</code> 纯白卡）。</li>
+          <li><strong>选积木</strong>：从 04 章 6 套内部版式中选 1 套，并明确是否支持老师在手机端编辑、是否支持 PC 后台开关与同分类拖拽排序。</li>
+        </ol>
+
+        <h3>产品经理 PRD 需求 4 要素模板（可直接复制使用）</h3>
+        <div class="template-box">
+          <div class="template-box__head">
+            <strong>新增报告板块需求填写模板</strong>
+            <button type="button" class="btn" id="copyTemplateBtn">复制模板</button>
+          </div>
+          <pre id="prdTemplateText">【新增报告板块需求】
+1. 板块名称与归属分类：例如「寒假阅读推荐」→ 归属「03 综合评价与建议」
+2. 卡片表面档位：standard（默认纯白卡） / highlight（总评金线卡，整份报告≤2张） / accent(teal|sky|gold|apricot)（细竖线提示卡，仅限短结论或多方引语）
+3. 内部排版积木：例如「顶部1句引导语 + 单卡内 01/02 编号细线列表」（严禁卡中套卡）
+4. 交互与打印规则：
+   - 手机端编辑：卡片右上角是否挂「编辑」入口（是/否）
+   - 后台配置：是否支持 PC 后台开关与同分类内拖拽排序（是/否）
+   - A4 打印：归入所属分类同页自动排布，打印时隐藏编辑按钮</pre>
+        </div>
+
+        <h3>研发侧组件属性契约（<code>ReportSectionCardProps</code>）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>属性名</th>
+                <th>可选值 / 类型</th>
+                <th>默认值</th>
+                <th>说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>surface</code></td>
+                <td><code>'standard' | 'highlight' | 'accent'</code></td>
+                <td><code>'standard'</code></td>
+                <td>控制卡片外壳的轻量化三档视觉表面</td>
+              </tr>
+              <tr>
+                <td><code>accentTone</code></td>
+                <td><code>'teal' | 'sky' | 'gold' | 'apricot' | 'neutral'</code></td>
+                <td><code>'teal'</code></td>
+                <td>仅在 <code>surface="accent"</code> 时生效，控制左侧 3.5px 细竖线色相</td>
+              </tr>
+              <tr>
+                <td><code>title</code></td>
+                <td><code>string</code></td>
+                <td>无</td>
+                <td>卡片主标题（15px / 700）</td>
+              </tr>
+              <tr>
+                <td><code>badge</code></td>
+                <td><code>string</code></td>
+                <td>无（不渲染）</td>
+                <td>可选标题旁轻胶囊，仅在确需标注来源/状态时传入</td>
+              </tr>
+              <tr>
+                <td><code>onEdit</code></td>
+                <td><code>() =&gt; void</code></td>
+                <td>无</td>
+                <td>传入后自动在右上角渲染 44px 热区「编辑」按钮，打印自动隐藏</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 07 运营与学校配置闭环 -->
+      <section class="doc-section" id="sec-7">
+        <header class="sec-head">
+          <span class="sec-head__num">07</span>
+          <h2>运营后台 ↔ 学校后台 ↔ 手机端配置闭环</h2>
+        </header>
+        <p>
+          为了让“新增报告板块”和“个例学校修改提示词”都能规模化可控落地，整个报告体系采用<strong>运营端建积木与模版 → 学校端按需拼装 → 手机端与 A4 零硬编码渲染</strong>的三端配置闭环。新板块的提示词调试与验证均在<strong>测试环境</strong>完成后再发布，生产环境不做草稿/灰度状态机。
+        </p>
+
+        <h3>7.1 运营后台「板块库」：2 档开放范围 + 外观直选</h3>
+        <p>运营在后台新增或管理报告板块时，配置以下 5 项核心信息即可完成注册（文字/列表类 AI 板块无需前端发版即可生效；重交互图表类板块由研发提供组件后注册进库）：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>配置项</th>
+                <th>说明与选项</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>基础信息</strong></td>
+                <td>板块名称、板块说明、归属分类（如 <code>01 成长概览</code> / <code>02 成长印记</code> / <code>03 综合评价与建议</code>）。</td>
+              </tr>
+              <tr>
+                <td><strong>外观与版式</strong></td>
+                <td>直接选择<strong>卡片表面档位</strong>（<code>standard</code> / <code>highlight</code> / <code>accent</code> + 色相）与<strong>内部版式</strong>（段落 / 编号列表 / 圆点列表 / 固定维度 / 多方引语）。</td>
+              </tr>
+              <tr>
+                <td><strong>依赖数据源</strong></td>
+                <td>勾选生成该板块需要喂给大模型的数据（老师原始记录、学校特色信息、学科成绩、奖章、档案、问卷、学科明细等）。</td>
+              </tr>
+              <tr>
+                <td><strong>开放范围（2 档）</strong></td>
+                <td>
+                  <span class="tag tag--teal">通用板块（所有学校可见）</span> 上线后所有学校后台自动可选，校方自行决定开关与排序；<br />
+                  <span class="tag tag--highlight">专属板块（指定学校可见）</span> 仅白名单内学校可见，用于定制校/课题校的校本特色板块（避免露给无关学校）。<br />
+                  <span class="muted">注：依赖奖章、档案、学科明细等增值数据的板块，自动联动学校「服务开通」权限。</span>
+                </td>
+              </tr>
+              <tr>
+                <td><strong>数据结构绑定</strong></td>
+                <td>根据所选「内部版式」，系统自动绑定标准输出数据结构（JSON 契约），无需运营手写格式代码。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>7.2 内部版式如何真正“换样式”？（数据结构驱动，而非让模型吐样式）</h3>
+        <div class="callout callout--teal">
+          <strong>核心原理：</strong>禁止让 AI（人工智能）输出带样式的 HTML，也禁止仅输出一大坨纯文本让前端靠正则猜标点。后端调用大模型时，根据该板块选定的内部版式，<strong>由系统自动注入对应的 JSON（结构化数据）输出约束</strong>；运营写提示词时只需用大白话写业务内容要求即可。
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>底层数据结构（仅 3 套）</th>
+                <th>AI 返回字段契约</th>
+                <th>可自由切换的前端内部版式</th>
+                <th>实际收益</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>结构 ① · 段落型</strong></td>
+                <td><code>{ paragraphs: string[] }</code></td>
+                <td>叙事正文（总体评价、学科评价、表现亮点、单段提升建议）</td>
+                <td>段间距与行高 100% 统一，无多余空行。</td>
+              </tr>
+              <tr>
+                <td><strong>结构 ② · 引导语 + 列表型</strong></td>
+                <td><code>{ intro?: string, items: [{ title, content }] }</code></td>
+                <td><code>01/02</code> 编号细线列表 / 4 色圆点细线列表 / 固定维度列表</td>
+                <td><strong>同份数据自由切版式，无需改提示词、无需重跑 AI</strong>；手机端编辑弹窗可逐条提供「标题+正文」输入框，老师改字绝不破版。</td>
+              </tr>
+              <tr>
+                <td><strong>结构 ③ · 分组引语型</strong></td>
+                <td><code>{ groups: [{ title, tone, quotes }] }</code></td>
+                <td>多方角色细竖线引语卡组（家长说 / 孩子说 / 老师看到了）</td>
+                <td>角色边界清晰，支持按说话人独立编辑。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted"><strong>兼容性兜底：</strong>若遇到历史老数据仅存储了纯文本或旧富文本，前端自动平滑降级为标准段落渲染，确保绝不白屏或乱码。</p>
+
+        <h3>7.3 全业务域提示词「模版库 + 学校引用」机制（覆盖全部 AI 场景）</h3>
+        <p>一所学校在平台上的 AI 提示词不仅包含期末报告，而是统一涵盖 <strong>7 大核心业务场景</strong>：<strong>期末报告、月度报告、AI 班主任助理、AI 校长助理、学生评价分析、班级评价分析、学生初始画像</strong>。所有业务场景共用同一套<strong>「平台基础制度独立 + 按业务域维护模版库 + 学校按场景引用模版」</strong>管理模型：</p>
+        <div class="grid-3">
+          <div class="info-box">
+            <h4>1. 平台基础制度（全局唯一）</h4>
+            <p>独立放在模版之外、全校强制生效：包含教育伦理红线（禁止负面标签、禁止编造未记录事实）、评价次数与成长记录条数口径、结构化输出安全规范。平台升级时所有学校自动同步受益。</p>
+          </div>
+          <div class="info-box">
+            <h4>2. 分业务域模版库（通用 + 专属）</h4>
+            <p>7 个业务场景各自维护 1 套<strong>「通用模版」</strong>（无特殊需求的学校默认引用）与 0～N 套<strong>「学校/集团专属模版」</strong>。运营后台模版列表直观展示<strong>每个模版被多少所、哪些学校引用</strong>。</p>
+          </div>
+          <div class="info-box">
+            <h4>3. 单校抽屉全景管理 + 按模块继承</h4>
+            <p>在「学校列表 → 提示词管理」抽屉中，一屏总览该校全部 7 个 AI 场景的引用模版并可直接切换或新建专属模版；专属模版内仅覆写有差异的模块，其余模块继续自动继承通用模版升级。</p>
+          </div>
+        </div>
+
+        <h3>7.4 三端职责分工一览</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>端 / 角色</th>
+                <th>管什么</th>
+                <th>不管什么（边界保护）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>运营 PC 后台</strong></td>
+                <td>平台基础制度、板块库（样式/版式/开放范围）、提示词模版库（通用与专属模版）以及各学校的模版引用关系。</td>
+                <td>不替学校决定日常勾选开关与板块排序（交由学校自主微调）。</td>
+              </tr>
+              <tr>
+                <td><strong>学校 PC 后台</strong></td>
+                <td>查看本校可用板块 → 勾选启用开关、同分类内拖拽排序、选数据源、填写学校特色文化/五育名称/称呼风格 → 预览手机与 A4 页数。</td>
+                <td><strong>不直接开放原始提示词编辑框</strong>，防止误改输出结构导致报告解析失败。</td>
+              </tr>
+              <tr>
+                <td><strong>教师手机端 &amp; A4</strong></td>
+                <td>按学校配置自动渲染「封面 → 分类 → <code>ReportSectionCard</code>」；老师按需单卡微调学生文案、推送家长、导出 A4。</td>
+                <td>不写死单校专属卡片外壳与零散配色。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 08 红线与验收基线 -->
+      <section class="doc-section" id="sec-8">
+        <header class="sec-head">
+          <span class="sec-head__num">08</span>
+          <h2>设计红线与研发验收基线</h2>
+        </header>
+
+        <div class="redline-grid">
+          <div class="redline-card">
+            <b>红线 1：禁止回退整卡满彩底与顶部发黄渐变</b>
+            <p>所有普通图文卡片必须保持纯白底，禁止重新引入旧版淡黄渐变（<code>tm-sr-letter-card</code>）或整卡薄荷青绿底（<code>tm-sr-callout-card</code>）。</p>
+          </div>
+          <div class="redline-card">
+            <b>红线 2：禁止超过 3 条的长列表使用 accent 档位</b>
+            <p>多条建议、活动、维度列表一律使用 <code>standard</code> 纯白卡，靠内部编号、圆点与细灰线建立节奏，避免长卡片侧边拉一条过长的彩条。</p>
+          </div>
+          <div class="redline-card">
+            <b>红线 3：禁止“白卡套白卡 / 分类套白框”</b>
+            <p>分类直落浅灰底，卡片内条目只用极细分隔线或轻浅区块，不允许两层带圆角和投影的白卡相互嵌套。</p>
+          </div>
+          <div class="redline-card">
+            <b>红线 4：禁止业务页面自造独立卡片壳</b>
+            <p>新增报告与新板块必须消费 <code>ReportSectionCard</code> 与 <code>studentReport.css</code>，不得为单所学校单独写一套卡片圆角、边框和阴影样式。</p>
+          </div>
+        </div>
+
+        <h3>上线前必检清单</h3>
+        <ul>
+          <li><strong>三端一致性检查</strong>：同时核对手机端阅读态、卡片编辑态与 A4 打印预览态，确认顶部 3px 金线无圆角尖头、右下角闭合引号不遮挡正文与编辑按钮。</li>
+          <li><strong>渲染冒烟校验</strong>：每次修改报告组件后必须执行 <code>node scripts/audit-teacher-mobile-render.mjs</code>，确认期末报告、A4 固定页数版与学生初成像全部通过。</li>
+          <li><strong>唯一关联文档与代码源</strong>：
+            <ul>
+              <li>教师手机端视觉规范：<code>design-system/teacher-mobile/TEACHER_MOBILE_UI_GUIDELINES.md</code></li>
+              <li>公共卡片组件源码：<code>mobile-app/components/student-report/ReportSectionCard.tsx</code></li>
+              <li>统一报告样式表：<code>mobile-app/components/student-report/studentReport.css</code></li>
+              <li>期末报告统一分类定义：<code>shared/termReportStructure.ts</code></li>
+            </ul>
+          </li>
+        </ul>
+
+        <footer class="footer">
+          <span>文档路径：docs/演示项目/教师手机端/PRD-学生成长报告卡片抽象与拓展规范.html</span>
+          <span>遵循「晨光晴金 + 晴空冷灰」教师手机端唯一设计体系</span>
+        </footer>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const SAMPLES = {
+        standard: {
+          cat: '综合评价与建议',
+          title: '表现亮点',
+          badge: '系统汇总',
+          body: '课堂朗读字正腔圆，对绘本故事的人物情绪捕捉敏锐；单元词语听写连续五次保持全对，自主订正与整理学具的习惯非常稳定。',
+        },
+        highlight: {
+          cat: '综合评价与建议',
+          title: '总体评价',
+          badge: '班主任评语',
+          body: '亲爱的欣妍，翻开你这学期的成长记录，老师仿佛看到了一个像小松树一样挺拔、向上的身影。愿你继续保持这份笃定与认真，在未来的日子里，向着阳光，快乐生长！',
+        },
+        accent: {
+          teal: {
+            cat: '学科分析',
+            title: '提升建议',
+            badge: 'AI 提炼',
+            body: '建议每周与家长共读 1 篇短篇故事后，先用“发生了什么—我最喜欢哪一句”口述再落笔，循序提升看图写话的完整度。',
+          },
+          sky: {
+            cat: '二、成像卡',
+            title: '家长说……',
+            badge: '家长问卷',
+            body: '“在家特别喜欢帮妹妹整理画笔，做自己感兴趣的手工时能安静坐满四十分钟，做事很有条理。”',
+          },
+          gold: {
+            cat: '二、成像卡',
+            title: '孩子说……',
+            badge: '学生访谈',
+            body: '“我最喜欢音乐课和手工社团，希望下学期能鼓起勇气当一次升旗仪式的小主持人。”',
+          },
+          apricot: {
+            cat: '家校共育提示',
+            title: '假期陪伴小提醒',
+            badge: '家校联动',
+            body: '假期重在过程中的陪伴和互动，不必把日程排得太满，每天留出 20 分钟让孩子自由支配与记录收获。',
+          },
+          neutral: {
+            cat: '补充说明',
+            title: '评价口径说明',
+            badge: '口径注释',
+            body: '本报告综合本学期课堂观察、日常成长记录与期末学科评估自动汇总，供家校共同陪伴孩子成长参考。',
+          },
+        },
+      };
+
+      let state = {
+        surface: 'highlight',
+        tone: 'teal',
+        showEdit: true,
+        showBadge: false,
+        printSim: false,
+      };
+
+      const surfacePills = document.querySelectorAll('#surfacePills .pg-pill');
+      const tonePills = document.querySelectorAll('#tonePills .pg-pill');
+      const toneGroup = document.getElementById('toneGroup');
+      const chkEdit = document.getElementById('chkEdit');
+      const chkBadge = document.getElementById('chkBadge');
+      const chkPrint = document.getElementById('chkPrint');
+      const demoScreen = document.getElementById('demoScreen');
+      const demoCard = document.getElementById('demoCard');
+      const demoQuoteSvg = document.getElementById('demoQuoteSvg');
+      const demoCatTitle = document.getElementById('demoCatTitle');
+      const demoCardTitle = document.getElementById('demoCardTitle');
+      const demoBadge = document.getElementById('demoBadge');
+      const demoEdit = document.getElementById('demoEdit');
+      const demoBody = document.getElementById('demoBody');
+      const pgCode = document.getElementById('pgCode');
+
+      function renderPlayground() {
+        toneGroup.style.display = state.surface === 'accent' ? 'block' : 'none';
+        demoScreen.classList.toggle('is-print', state.printSim);
+
+        demoCard.setAttribute('data-surface', state.surface);
+        if (state.surface === 'accent') {
+          demoCard.setAttribute('data-accent-tone', state.tone);
+        } else {
+          demoCard.removeAttribute('data-accent-tone');
+        }
+
+        demoQuoteSvg.style.display = state.surface === 'highlight' ? 'block' : 'none';
+        demoEdit.style.display = state.showEdit && !state.printSim ? 'inline' : 'none';
+
+        const sample = state.surface === 'accent' ? SAMPLES.accent[state.tone] : SAMPLES[state.surface];
+        demoCatTitle.textContent = sample.cat;
+        demoCardTitle.textContent = sample.title;
+        demoBody.textContent = sample.body;
+        demoBadge.textContent = sample.badge;
+        demoBadge.style.display = state.showBadge ? 'inline-flex' : 'none';
+
+        const props = [`  title="${sample.title}"`];
+        if (state.surface !== 'standard') props.push(`  surface="${state.surface}"`);
+        if (state.surface === 'accent') props.push(`  accentTone="${state.tone}"`);
+        if (state.showBadge) props.push(`  badge="${sample.badge}"`);
+        if (state.showEdit) props.push(`  onEdit={handleEdit}`);
+
+        pgCode.innerHTML =
+          `<span class="cm">// 直接复用统一公共卡片壳，无需额外写样式</span>\n` +
+          `&lt;<span class="kw">ReportSectionCard</span>\n` +
+          props.map(p => p.replace(/"([^"]+)"/g, '<span class="str">"$1"</span>')).join('\n') +
+          `\n&gt;\n  {children}\n&lt;/<span class="kw">ReportSectionCard</span>&gt;`;
+      }
+
+      surfacePills.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.surface = btn.dataset.surface;
+          surfacePills.forEach(b => b.classList.toggle('is-active', b === btn));
+          renderPlayground();
+        });
+      });
+
+      tonePills.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tone = btn.dataset.tone;
+          tonePills.forEach(b => b.classList.toggle('is-active', b === btn));
+          renderPlayground();
+        });
+      });
+
+      chkEdit.addEventListener('change', () => { state.showEdit = chkEdit.checked; renderPlayground(); });
+      chkBadge.addEventListener('change', () => { state.showBadge = chkBadge.checked; renderPlayground(); });
+      chkPrint.addEventListener('change', () => { state.printSim = chkPrint.checked; renderPlayground(); });
+
+      // 复制模板按钮
+      function bindCopy(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+          const text = document.getElementById('prdTemplateText').textContent;
+          const original = btn.textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = '已复制到剪贴板';
+          } catch {
+            btn.textContent = '请手动框选复制';
+          }
+          setTimeout(() => { btn.textContent = original; }, 1800);
+        });
+      }
+      bindCopy(document.getElementById('copyTemplateBtn'));
+      bindCopy(document.getElementById('copyTemplateTopBtn'));
+
+      // 滚动高亮左侧目录
+      const tocLinks = Array.from(document.querySelectorAll('#tocNav a'));
+      const sections = tocLinks
+        .map(link => document.querySelector(link.getAttribute('href')))
+        .filter(Boolean);
+
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              tocLinks.forEach(a => {
+                a.classList.toggle('is-active', a.getAttribute('href') === '#' + entry.target.id);
+              });
+            }
+          });
+        }, { rootMargin: '-20% 0px -65% 0px' });
+        sections.forEach(sec => observer.observe(sec));
+      }
+
+      renderPlayground();
+    })();
+  </script>
+</body>
+</html>

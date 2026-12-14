@@ -6,6 +6,7 @@ const source = [
 ].join('\n');
 const assetsSource = fs.readFileSync(new URL('../assets/images.ts', import.meta.url), 'utf8');
 const appSource = fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8') + '\n' + fs.readFileSync(new URL('../data/teacherProfile.ts', import.meta.url), 'utf8');
+const outlinePressClass = 'active:bg-[var(--tm-bg-surface-soft)]';
 
 const requireText = (haystack, needle, message) => {
   if (!haystack.includes(needle)) throw new Error(message);
@@ -47,17 +48,19 @@ requireText(source, 'Settings className="h-[22px] w-[22px]"', '设置图标应�
 requireText(source, '成都市未来实验小学', '教师信息区应保留学校/来源切换入口。');
 requireText(source, '管理工具', '我的页应将常用功能分组改为管理工具。');
 requireText(source, '更多工具', '我的页应将更多功能分组改为更多工具。');
-requireText(source, 'secondaryIconClass', '更多工具的图标容器与图标颜色应共享科目管理样式。');
-requireText(source, 'variant="secondary"', '更多工具应使用 secondary 样式，和管理工具拉开层级。');
-requireText(source, 'h-[38px] w-[38px] items-center justify-center rounded-full', '更多工具图标容器应缩小到原尺寸约 80%。');
-requireText(source, 'h-[19px] w-[19px]', '更多工具图标线条应同步缩小到原尺寸约 80%。');
-requireText(source, "const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]';", '更多工具应统一使用无描边的浅金底和深金品牌图标。');
+requireText(source, 'h-[38px] w-[38px] shrink-0 items-center justify-center', '更多工具图标应在 38 像素区内居中。');
+requireText(source, "isOutline ? 'text-[var(--tm-action-icon-neutral)]'", '更多工具应统一使用无底色的冷灰图标。');
+requireText(source, 'size={isOutline ? 22 : 19}', '更多工具图标应为 22 像素。');
+requireText(source, 'strokeWidth={isOutline ? 2 : 2.35}', '更多工具应使用 2 像素描边。');
+requireText(source, 'absoluteStrokeWidth={isOutline}', '更多工具图标放大时应保持指定线宽。');
+requireText(source, 'whitespace-normal text-[var(--tm-text-primary)]', '更多工具名称应在窄屏可换行，并使用高对比度的深灰文字。');
+requireText(source, `isOutline ? '${outlinePressClass}`, '更多工具应提供浅灰按压反馈。');
 requireText(source, '<ToolGrid items={primaryTools} columns={4} />', '管理工具应显式保持每行 4 个入口。');
-requireText(source, '<ToolGrid items={moreTools} columns={4} variant="secondary" />', '更多工具应显式保持每行 4 个入口。');
+requireText(source, '<ToolGrid items={moreTools} columns={4} variant="outline" />', '更多工具应使用四列线描网格。');
 requireText(source, "title: '作业录入'", '作业录入入口应保留完整的无障碍名称。');
 requireText(source, 'onClick: onOpenHomeworkBatchImport', '作业录入入口应进入批量录入页面。');
 requireText(source, "labelLines: ['作业录入']", '更多工具中的作业入口应使用四字单行文案。');
-requireText(source, "gap-x-3 ${variant === 'secondary' ? 'gap-y-3' : 'gap-y-4'} mb-[var(--tm-space-1)]", '管理工具应使用 16px 原始行距，更多工具保持 12px，并统一增加 4px 底部留白。');
+requireText(source, "gap-x-3 ${variant === 'primary' ? 'gap-y-4' : 'gap-y-3'} mb-[var(--tm-space-1)]", '管理工具应使用 16px 原始行距，更多工具保持 12px，并统一增加 4px 底部留白。');
 requireText(source, "isSecondary ? 'min-h-[72px]' : 'min-h-[82px]'", '更多工具和管理工具入口应分别保留 72px 与 82px 稳定高度。');
 requireText(source, 'rounded-[var(--tm-radius-control-compact)] py-1 text-center', '工具入口应增加上下各 4px 的内部留白。');
 requireText(source, 'text-[12px] font-medium leading-[18px]', '管理工具和更多工具标签应统一使用 500 标准基准字重。');
@@ -136,17 +139,12 @@ if (source.includes('top-11 h-px bg-gradient-to-r')) {
   throw new Error('工具卡片标题区域不应保留横向装饰线。');
 }
 
-if (source.includes('bg-[#EEF7FF]') || source.includes('text-[#2F9FF4]')) {
-  throw new Error('更多工具图标不应残留旧蓝色，应统一使用品牌 Token。');
+if (source.includes('bg-[#EEF7FF]') || source.includes('text-[#2F9FF4]') || source.includes('bg-[var(--tm-platform-bluetooth)]')) {
+  throw new Error('更多工具中的蓝牙图标应和其他工具一样使用无底色的冷灰图标。');
 }
 
 if (source.includes('secondaryIconToneClass') || source.includes("tone: 'secondary'") || source.includes("tone: 'reward'")) {
   throw new Error('更多工具图标不应再保留橙色或金色前景配置。');
-}
-
-const secondaryIconClassMatch = source.match(/const secondaryIconClass = '([^']+)'/);
-if (!secondaryIconClassMatch || secondaryIconClassMatch[1].includes('ring-')) {
-  throw new Error('更多工具图标容器不应保留描边。');
 }
 
 if (source.includes('TEACHER_ME_HERO_CARD')) {
@@ -177,9 +175,10 @@ if (source.includes('bg-[#F4FCFF]')) {
   throw new Error('我的页根容器不应使用纯色底覆盖手机壳背景。');
 }
 
+const sourceWithoutOutlinePress = source.replace(outlinePressClass, '');
 for (const forbidden of ['active:scale', 'active:bg', 'active:text', 'active:opacity', 'group-active:scale', 'group-active:bg', 'group-active:text']) {
-  if (source.includes(forbidden)) {
-    throw new Error(`我的页点击控件不应显示按压缩放、底色、变色或透明度反馈：${forbidden}`);
+  if (sourceWithoutOutlinePress.includes(forbidden)) {
+    throw new Error(`我的页存在额外的点击控件按压样式：${forbidden}`);
   }
 }
 

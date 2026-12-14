@@ -1,39 +1,25 @@
 import { GrowthCoinIcon, useGrowthCoinTerms } from './GrowthCoinBranding';
 import React, { useEffect, useState } from 'react';
-import { Alert, Breadcrumb, Button, Cascader, DatePicker, Input, InputNumber, Message, Modal, Pagination, Popover, Radio, Select as ArcoSelect, Switch, Table, Tabs, Typography, Checkbox, Popconfirm, Upload as ArcoUpload } from '@arco-design/web-react';
+import { Breadcrumb, Button, Cascader, DatePicker, Input, InputNumber, Message, Modal, Pagination, Popover, Radio, Select as ArcoSelect, Switch, Table, Tabs, Typography, Checkbox, Popconfirm, Upload as ArcoUpload } from '@arco-design/web-react';
 import {
     LayoutDashboard, FileText, ClipboardList, PenTool,
     Settings, Users, BookOpen, Database, Download,
     Menu, User, ChevronDown, ChevronRight, Package,
-    Landmark, ArrowLeftRight, ArrowUpDown, Coins, Monitor, AlertCircle,
+    Landmark, ArrowLeftRight, Coins, Monitor, AlertCircle,
     Info, Search, Plus, Sparkles,
-    Check, Upload, KeyRound, Move, Megaphone, Pause, Play, CircleHelp,
+    Check, Upload, KeyRound, Move, Pause, Play,
     ArrowLeft, Copy, MapPin, CheckCircle2, RotateCcw, Boxes
 } from 'lucide-react';
 import HealthDataImportView from './HealthDataImportView';
 import GrowthDataSettingsView from './GrowthDataSettingsView';
 import SchoolBasicInfoSettings from './SchoolBasicInfoSettings';
+import TermReportConfigPanel from './TermReportConfigPanel';
 import { TEACHER_SPACE_OPTIONS } from '../mobile-app/data/teacherSpaces';
-import TeacherCampaignPreview from '../mobile-app/components/TeacherCampaignPreview';
 import { PasswordRevealButton } from '../mobile-app/components/ui/PasswordRevealButton';
 import CoinIssuanceSettings from './CoinIssuanceSettings';
 import PcGrowthCoinBrandFields from './PcGrowthCoinBrandFields';
 import { useCoinBrandingEditor } from './GrowthCoinBrandFields';
 import type { CoinIssuanceConfig } from '../mobile-app/types';
-import {
-    readTeacherCampaigns,
-    writeTeacherCampaigns,
-    type TeacherCampaign,
-    type TeacherCampaignFrequency,
-    type TeacherCampaignEdition,
-    type TeacherCampaignPersonalScope,
-    type TeacherCampaignSchoolScope,
-    type TeacherCampaignRoleScope,
-    type TeacherCampaignPlacement,
-    type TeacherCampaignPageScope,
-    type TeacherCampaignPage,
-    type TeacherCampaignPublishStatus,
-} from '../mobile-app/data/teacherCampaigns';
 import {
     clampChannelStock,
     getChannelCapacity,
@@ -43,16 +29,6 @@ import {
     getDefaultChannelStockInput,
 } from '../shared/vendingChannelCapacity';
 import { DEFAULT_PRODUCT_IMAGE, getProductImageUrlScale } from '../shared/productImage';
-import {
-    groupTermReportModulesByCategory,
-    reorderTermReportModuleWithinCategory,
-    type TermReportCategoryId,
-} from '../shared/termReportStructure';
-import {
-    readTermReportPortraitChartStyle,
-    saveTermReportPortraitChartStyle,
-    type TermReportPortraitChartStyle,
-} from '../shared/termReportChartStyleStore';
 import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_MAX_SIZE_TEXT, validateImageUpload } from '../shared/imageUpload';
 import { SHOP_PRODUCT_PRICE_HINT, SHOP_PRODUCT_PRICE_INVALID_MESSAGE, parseShopPrice, sanitizeShopPriceInput } from '../shared/shopProductForm';
 import { MOCK_PRODUCTS } from '../constants';
@@ -79,7 +55,14 @@ interface TeacherDashboardProps {
     onSchoolBasicInfoEditStateChange?: (state: { dirty: boolean; busy: boolean } | null) => void;
 }
 
-const TEACHER_CAMPAIGN_IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/apng';
+/** 学校后台已设计页面的菜单白名单；未收录的菜单在左侧导航置灰不可点击 */
+const AVAILABLE_SCHOOL_MENUS = new Set([
+    '货柜超市', '成长币发放', '发币记录', '储蓄银行', '终端设备',
+    '学生得分明细表',
+    '学校基本信息', '角色管理', '考试等级管理',
+    '期末报告配置',
+    '考试数据', '作业数据', '成长数据设置', '成长数据导入',
+]);
 
 /** 商品图上传说明：素材是 1:1 方图，没上传时前台与终端用默认商品图兜底 */
 const SHOP_PRODUCT_IMAGE_HINT = '建议 1:1 正方形，640×640 以上；PNG / JPG / WebP，不超过 ' + IMAGE_UPLOAD_MAX_SIZE_TEXT + '；不上传时显示默认商品图';
@@ -124,22 +107,6 @@ interface ExamLevelOption {
     color: string;
 }
 
-interface TermReportModuleConfig {
-    id: string;
-    name: string;
-    category: TermReportCategoryId;
-    enabled: boolean;
-    description: string;
-}
-
-interface TermReportDataModuleConfig {
-    id: string;
-    name: string;
-    source: string;
-    enabled: boolean;
-    permissionLabel?: string;
-}
-
 interface StudentScoreDetailRow {
     id: string;
     term: string;
@@ -156,8 +123,6 @@ interface StudentScoreDetailRow {
     laborScore: number;
 }
 
-type TeacherCampaignAudience = Pick<TeacherCampaign, 'edition' | 'personalScope' | 'schoolScope' | 'schoolIds' | 'roleScope' | 'roleNames' | 'pageScope' | 'pageIds'>;
-
 type StudentScoreQuickRange = '本周' | '本月' | '本学期';
 
 const defaultExamLevelOptions: ExamLevelOption[] = [
@@ -166,24 +131,6 @@ const defaultExamLevelOptions: ExamLevelOption[] = [
     { id: 3, name: '合格', color: '#CC8800' },
     { id: 4, name: '待合格', color: '#E64A19' },
     { id: 5, name: '缺考', color: '#666666' }
-];
-
-const defaultTermReportModules: TermReportModuleConfig[] = [
-    { id: 'fiveEducationRadar', name: '五育发展画像', category: 'overview', enabled: true, description: '展示德智体美劳综合发展画像，支持切换成长光芒图或五育雷达图。' },
-    { id: 'subjectGradeDistribution', name: '学科成绩分布', category: 'overview', enabled: true, description: '展示各学科等级或成绩分布情况。' },
-    { id: 'highlightMoments', name: '高光时刻', category: 'imprints', enabled: false, description: '展示学生本学期代表性成长片段。' },
-    { id: 'overallEvaluation', name: '总体评价', category: 'guidance', enabled: true, description: '汇总学生本学期综合表现。' },
-    { id: 'growthSuggestions', name: '成长建议', category: 'guidance', enabled: true, description: '给出下一阶段可执行提升建议。' },
-    { id: 'parentChildActivityGuide', name: '亲子活动指南', category: 'guidance', enabled: true, description: '提供家庭共育活动方向。' }
-];
-
-const defaultTermReportDataModules: TermReportDataModuleConfig[] = [
-    { id: 'dailyPerformance', name: '日常表现', source: '本学期评价记录', enabled: true },
-    { id: 'academicPerformance', name: '学业表现', source: '考试与作业数据', enabled: true },
-    { id: 'bodyGrowth', name: '身体成长', source: '学校启用的身高、体重与身体质量指数趋势', enabled: false, permissionLabel: '健康数据' },
-    { id: 'physicalFitness', name: '体能表现', source: '学校启用的肺活量、跑跳与柔韧数据', enabled: false, permissionLabel: '健康数据' },
-    { id: 'healthOverview', name: '健康概览', source: '学校启用的视力与结构化健康数据', enabled: false, permissionLabel: '健康数据' },
-    { id: 'teacherEvaluation', name: '教师评价', source: '教师期末评价与已确认档案', enabled: true },
 ];
 
 const buildExamLevelColorStyle = (color: string): React.CSSProperties => ({
@@ -222,7 +169,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         '货柜机配置中心': true,
         '基础信息配置': false,
         '数据中心': true,
-        '运营中心': true,
     });
 
     const [activeMenu, setActiveMenu] = useState('货柜超市');
@@ -235,7 +181,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     }, [activeMenu, schoolBasicInfoDirty, schoolBasicInfoBusy, onSchoolBasicInfoEditStateChange]);
 
     const selectMenu = (menu: string) => {
-        if (menu === activeMenu) return;
+        if (!AVAILABLE_SCHOOL_MENUS.has(menu) || menu === activeMenu) return;
         if (activeMenu === '学校基本信息' && schoolBasicInfoBusy) {
             Message.info('Logo正在处理，请稍候');
             return;
@@ -276,10 +222,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         {
             title: '报告配置', icon: <FileText size={18} />,
             children: ['学科指标', '期末报告配置']
-        },
-        {
-            title: '运营中心', icon: <Megaphone size={18} />,
-            children: ['广告投放']
         },
         {
             title: '数据中心', icon: <Database size={18} />,
@@ -448,15 +390,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     const [gradeSelectionAnchor, setGradeSelectionAnchor] = useState<{ row: number; column: number } | null>(null);
     const [isDraggingGradeCells, setIsDraggingGradeCells] = useState(false);
     const [draggedGradeSubject, setDraggedGradeSubject] = useState<string | null>(null);
-    const [termReportModules, setTermReportModules] = useState<TermReportModuleConfig[]>(defaultTermReportModules);
-    const [termReportDataModules, setTermReportDataModules] = useState<TermReportDataModuleConfig[]>(defaultTermReportDataModules);
-    const [draggedTermReportModuleId, setDraggedTermReportModuleId] = useState<string | null>(null);
-    const [termReportPortraitChartStyle, setTermReportPortraitChartStyle] = useState<TermReportPortraitChartStyle>(
-        () => readTermReportPortraitChartStyle(schoolId),
-    );
-    useEffect(() => {
-        setTermReportPortraitChartStyle(readTermReportPortraitChartStyle(schoolId));
-    }, [schoolId]);
     
     const demoGradeExamSubjects = ['语文', '数学', '英语', '科学', '道德与法治', '体育', '音乐', '美术', '信息科技', '劳动'];
     const demoGradeExamRows: GradeExamRow[] = gradeLevelOptions.flatMap((level, levelIndex) => (
@@ -768,24 +701,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         setGradeColumnFillValues(values => Object.fromEntries(
             Object.entries(values).map(([subject, value]) => [subject, value === level.name ? '' : value])
         ));
-    };
-
-    const handleToggleTermReportModule = (moduleId: string) => {
-        setTermReportModules(modules => modules.map(module => (
-            module.id === moduleId ? { ...module, enabled: !module.enabled } : module
-        )));
-    };
-
-    const handleToggleTermReportDataModule = (moduleId: string) => {
-        setTermReportDataModules(modules => modules.map(module => (
-            module.id === moduleId ? { ...module, enabled: !module.enabled } : module
-        )));
-    };
-
-    const handleDropTermReportModule = (targetModuleId: string) => {
-        if (!draggedTermReportModuleId || draggedTermReportModuleId === targetModuleId) return;
-        setTermReportModules(modules => reorderTermReportModuleWithinCategory(modules, draggedTermReportModuleId, targetModuleId));
-        setDraggedTermReportModuleId(null);
     };
 
     const handleViewGradeExam = (exam: GradeExamRow) => {
@@ -2358,228 +2273,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     const [modalDays, setModalDays] = useState(7);
     const [modalRate, setModalRate] = useState(1.0);
 
-    const [teacherCampaigns, setTeacherCampaigns] = useState<TeacherCampaign[]>(() => readTeacherCampaigns());
-    const [campaignPublishStatusFilter, setCampaignPublishStatusFilter] = useState<'all' | TeacherCampaignPublishStatus>('all');
-    const [campaignNameSearch, setCampaignNameSearch] = useState('');
-    const [campaignPrioritySort, setCampaignPrioritySort] = useState<'none' | 'desc' | 'asc'>('none');
-    const [campaignPlacementTab, setCampaignPlacementTab] = useState<TeacherCampaignPlacement>('teacher_global_modal');
-    const [campaignPage, setCampaignPage] = useState(1);
-    const campaignPageSize = 10;
-    const [campaignModalOpen, setCampaignModalOpen] = useState(false);
-    const [editingCampaign, setEditingCampaign] = useState<TeacherCampaign | null>(null);
-    const [campaignForm, setCampaignForm] = useState({
-        name: '', startAt: '2026-09-01T00:00', endAt: '2026-09-10T23:59',
-        edition: 'school' as TeacherCampaignEdition,
-        personalScope: 'all' as TeacherCampaignPersonalScope,
-        schoolScope: 'all' as TeacherCampaignSchoolScope,
-        schoolIds: [] as string[],
-        roleScope: 'all' as TeacherCampaignRoleScope,
-        roleNames: [] as string[],
-        pageScope: 'all' as TeacherCampaignPageScope,
-        pageIds: [] as TeacherCampaignPage[],
-        priority: '10', frequency: 'once_per_campaign' as TeacherCampaignFrequency,
-        imageUrl: '', jumpEnabled: false, actionTarget: '',
-    });
-
-    const campaignPublishStatusLabels: Record<TeacherCampaignPublishStatus, string> = {
-        online: '上架', offline: '下架',
-    };
-    const campaignPlacementLabels: Record<TeacherCampaignPlacement, string> = {
-        splash: '启动页', teacher_global_modal: '应用内弹窗',
-    };
-    const campaignFrequencyLabels: Record<TeacherCampaignFrequency, string> = {
-        once_per_campaign: '仅一次', once_per_week: '每周一次',
-    };
-    const campaignEditionLabels: Record<TeacherCampaignEdition, string> = {
-        personal: '个人版', school: '学校版', all: '个人版和学校版',
-    };
-    const campaignSchoolOptions = [
-        { label: '成都七中初中附属小学', value: 'school-qizhong' },
-        { label: '星河实验小学', value: 'school-star' },
-        { label: '青禾实验小学', value: 'school-qinghe' },
-    ];
-    const campaignRoleOptions = [
-        { label: '教师', value: 'teacher' },
-        { label: '班主任', value: 'homeroomTeacher' },
-        { label: '学校管理者', value: 'leader' },
-        { label: '管理员', value: 'administrator' },
-    ];
-    const campaignPageOptions: Array<{ label: string; value: TeacherCampaignPage }> = [
-        { label: '记录页', value: 'home_log' },
-        { label: '班级页', value: 'class_list' },
-        { label: '我的', value: 'me' },
-    ];
-    const getCampaignPageLabel = (campaign: Pick<TeacherCampaign, 'pageScope' | 'pageIds'>) => campaign.pageScope === 'all'
-        ? '全部页面'
-        : (campaign.pageIds ?? []).map(page => campaignPageOptions.find(option => option.value === page)?.label || page).join('、');
-    const getCampaignAudienceLabel = (form: typeof campaignForm) => {
-        if (form.edition === 'all') return '个人版和学校版 · 全部';
-        if (form.edition === 'personal') return `个人版 · ${form.personalScope === 'unpaid' ? '未付费个人' : '全部个人'}`;
-        const schools = form.schoolScope === 'selected' && form.schoolIds.length > 0
-            ? form.schoolIds.map(id => campaignSchoolOptions.find(option => option.value === id)?.label || id).join('、')
-            : '全部学校';
-        const roles = form.roleScope === 'selected' && form.roleNames.length > 0
-            ? form.roleNames.map(name => campaignRoleOptions.find(option => option.value === name)?.label || name).join('、')
-            : '全部角色';
-        return `学校版 · ${schools} · ${roles}`;
-    };
-    const campaignsAudienceOverlap = (left: TeacherCampaignAudience, right: TeacherCampaignAudience) => {
-        const pagesOverlap = left.pageScope === 'all' || right.pageScope === 'all'
-            || (left.pageIds ?? []).some(page => (right.pageIds ?? []).includes(page));
-        if (!pagesOverlap) return false;
-        if (left.edition === 'all' || right.edition === 'all') return true;
-        if (left.edition !== right.edition) return false;
-        if (left.edition === 'personal') return left.personalScope === 'all' || right.personalScope === 'all' || left.personalScope === right.personalScope;
-        const schoolsOverlap = left.schoolScope === 'all' || right.schoolScope === 'all'
-            || (left.schoolIds ?? []).some(id => (right.schoolIds ?? []).includes(id));
-        const rolesOverlap = left.roleScope === 'all' || right.roleScope === 'all'
-            || (left.roleNames ?? []).some(name => (right.roleNames ?? []).includes(name));
-        return schoolsOverlap && rolesOverlap;
-    };
-    const filteredTeacherCampaigns = teacherCampaigns.filter(campaign => {
-        const nameMatches = !campaignNameSearch.trim() || campaign.name.toLowerCase().includes(campaignNameSearch.trim().toLowerCase());
-        const statusMatches = campaignPublishStatusFilter === 'all' || campaign.publishStatus === campaignPublishStatusFilter;
-        return nameMatches && statusMatches && campaign.placement === campaignPlacementTab;
-    });
-    const displayedTeacherCampaigns = campaignPrioritySort === 'none'
-        ? filteredTeacherCampaigns
-        : [...filteredTeacherCampaigns].sort((a, b) => campaignPrioritySort === 'desc' ? b.priority - a.priority : a.priority - b.priority);
-    const campaignTotal = displayedTeacherCampaigns.length;
-    const campaignPageCount = Math.max(1, Math.ceil(campaignTotal / campaignPageSize));
-    const pagedTeacherCampaigns = displayedTeacherCampaigns.slice((campaignPage - 1) * campaignPageSize, campaignPage * campaignPageSize);
-    useEffect(() => {
-        setCampaignPage(current => Math.min(current, campaignPageCount));
-    }, [campaignPageCount]);
-    useEffect(() => {
-        setCampaignPage(1);
-    }, [campaignPlacementTab, campaignNameSearch, campaignPublishStatusFilter, campaignPrioritySort]);
-    const overlappingCampaigns = (() => {
-        if (!campaignForm.startAt || !campaignForm.endAt) return [];
-        const start = new Date(campaignForm.startAt).getTime();
-        const end = new Date(campaignForm.endAt).getTime();
-        if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return [];
-        return teacherCampaigns.filter(item => {
-            if (editingCampaign && item.id === editingCampaign.id) return false;
-            if (item.placement !== campaignPlacementTab || item.publishStatus !== 'online' || item.status === 'draft' || item.status === 'paused') return false;
-            if (!campaignsAudienceOverlap(item, campaignForm)) return false;
-            return new Date(item.startAt).getTime() <= end && new Date(item.endAt).getTime() >= start;
-        });
-    })();
-    const isCampaignFormValid = Boolean(
-        campaignForm.name.trim()
-        && campaignForm.startAt
-        && campaignForm.endAt
-        && new Date(campaignForm.startAt) < new Date(campaignForm.endAt)
-        && Number(campaignForm.priority) >= 0
-        && Number(campaignForm.priority) <= 99
-        && campaignForm.edition
-        && (campaignForm.edition !== 'school' || (campaignForm.schoolScope === 'all' || campaignForm.schoolIds.length > 0))
-        && (campaignForm.edition !== 'school' || (campaignForm.roleScope === 'all' || campaignForm.roleNames.length > 0))
-        && (campaignForm.pageScope === 'all' || campaignForm.pageIds.length > 0)
-        && campaignForm.frequency
-        && campaignForm.imageUrl
-        && (!campaignForm.jumpEnabled || campaignForm.actionTarget.trim())
-    );
-    const campaignPreview: TeacherCampaign = {
-        id: editingCampaign?.id || 'campaign-preview',
-        version: editingCampaign?.version || 1,
-        name: campaignForm.name || '广告图片',
-        type: editingCampaign?.type || '营销活动',
-        status: editingCampaign?.status ?? 'scheduled',
-        publishStatus: editingCampaign?.publishStatus ?? 'offline',
-        startAt: campaignForm.startAt,
-        endAt: campaignForm.endAt,
-        edition: campaignForm.edition,
-        personalScope: campaignForm.edition === 'personal' ? campaignForm.personalScope : undefined,
-        schoolScope: campaignForm.edition === 'school' ? campaignForm.schoolScope : 'all',
-        schoolIds: campaignForm.edition === 'school' ? campaignForm.schoolIds : [],
-        roleScope: campaignForm.edition === 'school' ? campaignForm.roleScope : 'all',
-        roleNames: campaignForm.edition === 'school' ? campaignForm.roleNames : [],
-        audienceLabel: getCampaignAudienceLabel(campaignForm),
-        placement: campaignPlacementTab,
-        pageScope: campaignForm.pageScope,
-        pageIds: campaignForm.pageIds,
-        priority: Number(campaignForm.priority) || 0,
-        frequency: campaignForm.frequency,
-        imageUrl: campaignForm.imageUrl,
-        imageAlt: campaignForm.name || '广告图片',
-        actionTarget: campaignForm.jumpEnabled ? campaignForm.actionTarget : undefined,
-        createdAt: editingCampaign?.createdAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        impressions: editingCampaign?.impressions || 0,
-        clicks: editingCampaign?.clicks || 0,
-    };
-    const openCampaignModal = (campaign: TeacherCampaign | null = null) => {
-        setEditingCampaign(campaign);
-        if (campaign) setCampaignPlacementTab(campaign.placement);
-        setCampaignForm(campaign ? {
-            name: campaign.name, startAt: campaign.startAt, endAt: campaign.endAt,
-            edition: campaign.edition,
-            personalScope: campaign.personalScope ?? 'all',
-            schoolScope: campaign.schoolScope ?? 'all', schoolIds: campaign.schoolIds ?? [],
-            roleScope: campaign.roleScope ?? 'all', roleNames: campaign.roleNames ?? [],
-            pageScope: campaign.pageScope ?? 'all', pageIds: campaign.pageIds ?? [],
-            priority: String(campaign.priority), frequency: campaign.frequency,
-            imageUrl: campaign.imageUrl, jumpEnabled: Boolean(campaign.actionTarget),
-            actionTarget: campaign.actionTarget || '',
-        } : {
-            name: '', startAt: '2026-09-01T00:00', endAt: '2026-09-10T23:59',
-            edition: 'school', personalScope: 'all', schoolScope: 'all', schoolIds: [], roleScope: 'all', roleNames: [], pageScope: 'all', pageIds: [],
-            priority: '10', frequency: 'once_per_campaign',
-            imageUrl: '', jumpEnabled: false, actionTarget: '',
-        });
-        setCampaignModalOpen(true);
-    };
-    const saveCampaign = () => {
-        if (!campaignForm.name.trim() || !campaignForm.imageUrl.trim()) return;
-        const now = new Date().toISOString();
-        const audienceLabel = getCampaignAudienceLabel(campaignForm);
-        const nextCampaign: TeacherCampaign = {
-            id: editingCampaign?.id || `campaign-${Date.now()}`,
-            version: (editingCampaign?.version || 0) + 1,
-            name: campaignForm.name.trim(), type: editingCampaign?.type || '营销活动',
-            status: editingCampaign?.status === 'paused' ? 'paused' : 'scheduled',
-            publishStatus: editingCampaign?.publishStatus ?? 'offline',
-            startAt: campaignForm.startAt, endAt: campaignForm.endAt,
-            edition: campaignForm.edition,
-            personalScope: campaignForm.edition === 'personal' ? campaignForm.personalScope : undefined,
-            schoolScope: campaignForm.edition === 'school' ? campaignForm.schoolScope : 'all',
-            schoolIds: campaignForm.edition === 'school' ? campaignForm.schoolIds : [],
-            roleScope: campaignForm.edition === 'school' ? campaignForm.roleScope : 'all',
-            roleNames: campaignForm.edition === 'school' ? campaignForm.roleNames : [], audienceLabel,
-            placement: campaignPlacementTab, pageScope: campaignForm.pageScope, pageIds: campaignForm.pageIds,
-            priority: Math.max(0, Number(campaignForm.priority) || 0),
-            frequency: campaignForm.frequency, maxImpressions: campaignForm.frequency === 'once_per_campaign' ? 1 : undefined,
-            imageUrl: campaignForm.imageUrl.trim(), imageAlt: campaignForm.name.trim(),
-            actionTarget: campaignForm.jumpEnabled && campaignForm.actionTarget.trim() ? campaignForm.actionTarget.trim() : undefined,
-            createdAt: editingCampaign?.createdAt || now, updatedAt: now,
-            impressions: editingCampaign?.impressions || 0, clicks: editingCampaign?.clicks || 0,
-        };
-        const next = editingCampaign
-            ? teacherCampaigns.map(item => item.id === editingCampaign.id ? nextCampaign : item)
-            : [nextCampaign, ...teacherCampaigns];
-        setTeacherCampaigns(next);
-        writeTeacherCampaigns(next);
-        setCampaignModalOpen(false);
-        setEditingCampaign(null);
-    };
-    const toggleCampaignPublishStatus = (campaign: TeacherCampaign) => {
-        const nextPublishStatus: TeacherCampaignPublishStatus = campaign.publishStatus === 'online' ? 'offline' : 'online';
-        const next = teacherCampaigns.map(item => item.id === campaign.id ? {
-            ...item,
-            publishStatus: nextPublishStatus,
-            status: nextPublishStatus === 'online' && item.status === 'paused' ? 'scheduled' : item.status,
-            updatedAt: new Date().toISOString(),
-        } : item);
-        setTeacherCampaigns(next);
-        writeTeacherCampaigns(next);
-    };
-    const deleteCampaign = (campaign: TeacherCampaign) => {
-        const next = teacherCampaigns.filter(item => item.id !== campaign.id);
-        setTeacherCampaigns(next);
-        writeTeacherCampaigns(next);
-    };
-
     const handleOpenProductModal = (product: any = null) => {
         setEditingProduct(product);
         setModalDays(product?.days || 7);
@@ -3013,41 +2706,52 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                     </div>
                 )}
                 <div className={`flex-1 overflow-y-auto custom-scrollbar ${embedded ? 'pt-2 pb-3' : 'py-4'}`}>
-                    {menus.map((menu, idx) => (
+                    {menus.map((menu, idx) => {
+                        const hasAvailableChildren = menu.children.some(child => AVAILABLE_SCHOOL_MENUS.has(child));
+                        return (
                         <div key={idx} className="mb-2">
                             <div
-                                className="px-6 py-2 flex items-center justify-between cursor-pointer hover:bg-slate-50 text-slate-700"
+                                className={`px-6 py-2 flex items-center justify-between cursor-pointer hover:bg-slate-50 ${hasAvailableChildren ? 'text-slate-700' : 'text-[#C9CDD4]'}`}
                                 onClick={() => toggleMenu(menu.title)}
                             >
                                 <div className="flex items-center gap-3">
-                                    <span className="text-slate-400">{menu.icon}</span>
+                                    <span className={hasAvailableChildren ? 'text-slate-400' : 'text-[#C9CDD4]'}>{menu.icon}</span>
                                     <span className="font-semibold text-sm">{menu.title}</span>
                                 </div>
                                 {expandedMenus[menu.title] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                             </div>
                             {expandedMenus[menu.title] && menu.children && (
                                 <div className="mt-1">
-                                    {menu.children.map((child, cIdx) => (
-                                        <div
-                                            key={cIdx}
-                                            onClick={() => selectMenu(child)}
-                                            className={`pl-12 pr-6 py-2 text-[13px] cursor-pointer transition-colors ${(activeMenu === child ||
-                                                (child === '终端设备' && (activeMenu === '终端设备管理' || activeMenu === '设备基础配置')) ||
-                                                (child === '货柜超市' && activeMenu === '货柜超市管理') ||
-                                                (child === '成长币发放' && ['货币发放', '货币发放管理'].includes(activeMenu)) ||
-                                                (child === '发币记录' && activeMenu === '历次发币记录') ||
-                                                (child === '储蓄银行' && activeMenu === '储蓄银行配置'))
-                                                ? 'bg-blue-50 text-blue-600 font-bold border-r-4 border-blue-600'
-                                                : 'text-slate-500 hover:text-blue-500'
-                                                }`}
-                                        >
-                                            {child}
-                                        </div>
-                                    ))}
+                                    {menu.children.map((child, cIdx) => {
+                                        const isDisabled = !AVAILABLE_SCHOOL_MENUS.has(child);
+                                        const isActive = !isDisabled && (activeMenu === child ||
+                                            (child === '终端设备' && (activeMenu === '终端设备管理' || activeMenu === '设备基础配置')) ||
+                                            (child === '货柜超市' && activeMenu === '货柜超市管理') ||
+                                            (child === '成长币发放' && ['货币发放', '货币发放管理'].includes(activeMenu)) ||
+                                            (child === '发币记录' && activeMenu === '历次发币记录') ||
+                                            (child === '储蓄银行' && activeMenu === '储蓄银行配置'));
+                                        return (
+                                            <div
+                                                key={cIdx}
+                                                onClick={isDisabled ? undefined : () => selectMenu(child)}
+                                                aria-disabled={isDisabled || undefined}
+                                                title={isDisabled ? '暂未设计页面' : undefined}
+                                                className={`pl-12 pr-6 py-2 text-[13px] transition-colors ${isDisabled
+                                                    ? 'text-[#C9CDD4] cursor-not-allowed select-none'
+                                                    : isActive
+                                                        ? 'bg-blue-50 text-blue-600 font-bold border-r-4 border-blue-600 cursor-pointer'
+                                                        : 'text-slate-500 hover:text-blue-500 cursor-pointer'
+                                                    }`}
+                                            >
+                                                {child}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </aside>
 
@@ -3716,72 +3420,6 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                                     )}
                                 </div>
                             )}
-                        </div>
-                    )}
-
-            {activeMenu === '广告投放' && (
-                <div className="overflow-hidden rounded border border-[#E5E6EB] bg-white animate-in fade-in duration-300">
-                                <div className="flex items-center gap-6 border-b border-[#F2F3F5] px-6" role="tablist" aria-label="广告投放位">
-                                    {(['splash', 'teacher_global_modal'] as TeacherCampaignPlacement[]).map(placement => (
-                                        <button key={placement} type="button" role="tab" aria-selected={campaignPlacementTab === placement} onClick={() => setCampaignPlacementTab(placement)} className={`relative h-12 text-sm ${campaignPlacementTab === placement ? 'font-medium text-[#165DFF]' : 'text-[#4E5969] hover:text-[#1D2129]'}`}>
-                                            {campaignPlacementLabels[placement]}
-                                            {campaignPlacementTab === placement && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[#165DFF]" />}
-                                        </button>
-                                    ))}
-                                </div>
-                                <div className="flex items-center justify-between gap-4 border-b border-[#F2F3F5] px-6 py-4">
-                                    <span className="text-sm text-[#86909C]">{campaignPlacementLabels[campaignPlacementTab]}</span>
-                                    <Button type="primary" className="inline-flex items-center" icon={<Plus size={14} />} onClick={() => openCampaignModal()}>新建广告</Button>
-                                </div>
-                                <div className="pc-filter-bar flex flex-wrap items-center gap-3 border-b border-[#F2F3F5] px-6 py-4" aria-label="广告列表筛选">
-                                    <Input
-                                        allowClear
-                                        prefix={<Search size={14} className="text-[#86909C]" />}
-                                        placeholder="搜索广告名称"
-                                        value={campaignNameSearch}
-                                        onChange={setCampaignNameSearch}
-                                        style={{ width: 240 }}
-                                        aria-label="广告名称筛选"
-                                    />
-                                    <ArcoSelect
-                                        allowClear
-                                        placeholder="全部状态"
-                                        value={campaignPublishStatusFilter === 'all' ? undefined : campaignPublishStatusFilter}
-                                        options={[{ label: '上架', value: 'online' }, { label: '下架', value: 'offline' }]}
-                                        onChange={(value) => setCampaignPublishStatusFilter(value ? String(value) as TeacherCampaignPublishStatus : 'all')}
-                                        style={{ width: 160 }}
-                                        aria-label="广告状态筛选"
-                                    />
-                                </div>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full min-w-[980px] text-left text-sm">
-                                        <thead className="bg-[#F7F8FA] text-xs font-semibold text-[#4E5969]">
-                                            <tr><th className="px-6 py-3">广告</th><th className="px-4 py-3">投放时间</th><th className="px-4 py-3">人群</th><th className="px-4 py-3" aria-sort={campaignPrioritySort === 'none' ? 'none' : campaignPrioritySort === 'desc' ? 'descending' : 'ascending'}><button type="button" className="inline-flex items-center gap-1 text-[#4E5969] hover:text-[#165DFF]" onClick={() => setCampaignPrioritySort(current => current === 'none' ? 'desc' : current === 'desc' ? 'asc' : 'none')} aria-label={`优先级排序，当前${campaignPrioritySort === 'none' ? '未排序' : campaignPrioritySort === 'desc' ? '从高到低' : '从低到高'}`}>优先级<ArrowUpDown size={13} aria-hidden="true" /></button></th><th className="px-4 py-3">频控</th><th className="px-4 py-3">状态</th><th className="px-4 py-3">数据</th><th className="px-6 py-3 text-right">操作</th></tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100">
-                                            {pagedTeacherCampaigns.map(campaign => {
-                                                const overlapCount = teacherCampaigns.filter(item => item.id !== campaign.id && item.placement === campaign.placement && item.publishStatus === 'online' && item.status !== 'draft' && item.status !== 'paused' && campaignsAudienceOverlap(item, campaign) && new Date(item.startAt).getTime() <= new Date(campaign.endAt).getTime() && new Date(item.endAt).getTime() >= new Date(campaign.startAt).getTime()).length;
-                                                return (
-                                                    <tr key={campaign.id} className="hover:bg-slate-50/70">
-                                                        <td className="px-6 py-4"><div className="flex items-center gap-3"><img src={campaign.imageUrl} alt="" className="h-12 w-9 rounded object-cover" /><div className="font-medium text-[#1D2129]">{campaign.name}</div></div></td>
-                                                        <td className="px-4 py-4 text-xs text-slate-600"><div>{campaign.startAt.replace('T', ' ')}</div><div className="mt-1">至 {campaign.endAt.replace('T', ' ')}</div></td>
-                                                        <td className="px-4 py-4 text-slate-600"><div>{campaign.audienceLabel}</div><div className="mt-1 text-xs text-slate-400">{getCampaignPageLabel(campaign)}</div></td>
-                                                        <td className="px-4 py-4 font-semibold text-slate-700">{campaign.priority}</td>
-                                                        <td className="px-4 py-4 text-slate-600">{campaignFrequencyLabels[campaign.frequency]}</td>
-                                                        <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${campaign.publishStatus === 'online' ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'}`}>{campaignPublishStatusLabels[campaign.publishStatus]}</span>{campaign.publishStatus === 'online' && overlapCount > 0 && <div className="mt-1 text-[11px] text-orange-600">有 {overlapCount} 个时间重叠广告</div>}</td>
-                                                        <td className="px-4 py-4 text-xs text-slate-500"><div>曝光 {campaign.impressions}</div><div className="mt-1">点击 {campaign.clicks}</div></td>
-                                                        <td className="px-6 py-4"><div className="flex justify-end gap-3"><button type="button" onClick={() => openCampaignModal(campaign)} className="text-[#165DFF] hover:text-[#4080FF]">编辑</button><button type="button" onClick={() => toggleCampaignPublishStatus(campaign)} className="text-[#4E5969] hover:text-[#165DFF]">{campaign.publishStatus === 'online' ? '下架' : '上架'}</button><Popconfirm title={`确认删除“${campaign.name}”？`} onOk={() => deleteCampaign(campaign)}><button type="button" className="text-[#F53F3F] hover:text-[#F76560]">删除</button></Popconfirm></div></td>
-                                                    </tr>
-                                                );
-                                            })}
-                                            {campaignTotal === 0 && <tr><td colSpan={8} className="px-6 py-12 text-center text-sm text-[#86909C]">暂无符合条件的广告</td></tr>}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="flex items-center justify-between gap-4 border-t border-[#F2F3F5] px-6 py-4">
-                                    <span className="text-sm text-[#86909C]">共 {campaignTotal} 条</span>
-                                    {campaignTotal > 0 && <Pagination current={campaignPage} pageSize={campaignPageSize} total={campaignTotal} showTotal={false} showJumper={campaignPageCount > 1} onChange={setCampaignPage} />}
-                                </div>
                         </div>
                     )}
 
@@ -4837,127 +4475,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
 
                     {/* 期末报告配置 */}
-                    {activeMenu === '期末报告配置' && (
-                        <div className="w-full font-sans text-sm text-[#4E5969] px-6 py-5 flex flex-col gap-4">
-                            <div className="flex h-5 items-center text-[13px] leading-[20px] text-[#86909C] mb-1">
-                                <span className="hover:text-[#1D2129] cursor-pointer">报告配置</span>
-                                <span className="mx-2 text-[#C9CDD4]">/</span>
-                                <span className="text-[#1D2129]">期末报告配置</span>
-                            </div>
-
-                            <div className="bg-[#FFFFFF] rounded border border-[#E5E6EB] p-6 shadow-[0_4px_10px_rgba(0,0,0,0.02)] flex flex-col">
-                                <div className="flex items-center justify-between">
-                                    <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129]">期末报告配置</h2>
-                                    <Button
-                                        type="primary"
-                                        onClick={() => {
-                                            saveTermReportPortraitChartStyle(schoolId, termReportPortraitChartStyle);
-                                            Message.success('期末报告配置已保存');
-                                        }}
-                                    >
-                                        保存配置
-                                    </Button>
-                                </div>
-
-                                <div className="mt-6 w-full max-w-[920px]">
-                                    <div className="mb-3 flex items-center justify-between">
-                                        <h3 className="m-0 text-sm font-semibold text-[#1D2129]">报告使用内容</h3>
-                                        <span className="text-xs text-[#86909C]">已选 {termReportDataModules.filter(module => module.enabled).length} 项</span>
-                                    </div>
-                                    <div className="overflow-hidden rounded border border-[#E5E6EB]">
-                                        {termReportDataModules.map((module, index) => (
-                                            <div key={module.id} className={`grid min-h-[58px] grid-cols-[160px_minmax(260px,1fr)_120px_52px] items-center gap-4 px-4 ${index > 0 ? 'border-t border-[#E5E6EB]' : ''}`}>
-                                                <span className="font-medium text-[#1D2129]">{module.name}</span>
-                                                <span className="text-[13px] text-[#4E5969]">{module.source}</span>
-                                                <span className="text-xs text-[#86909C]">{module.permissionLabel ? `${module.permissionLabel}权限` : '标准内容'}</span>
-                                                <Switch size="small" checked={module.enabled} onChange={() => handleToggleTermReportDataModule(module.id)} aria-label={`${module.enabled ? '停用' : '启用'}${module.name}`} />
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <div className="mb-3 mt-7 flex items-center justify-between">
-                                        <h3 className="m-0 text-sm font-semibold text-[#1D2129]">报告展示板块</h3>
-                                        <span className="text-xs text-[#86909C]">按预设分类归组 · 同分类内拖动左侧图标调整顺序</span>
-                                    </div>
-                                    <div className="flex flex-col gap-3">
-                                        {groupTermReportModulesByCategory(termReportModules).map(({ category, modules, enabledCount }) => {
-                                            const canSortInGroup = modules.length > 1;
-                                            return (
-                                                <div key={category.id} className="overflow-hidden rounded border border-[#E5E6EB] bg-white">
-                                                    <div className="flex items-center justify-between gap-4 border-b border-[#E5E6EB] bg-[#F7F8FA] px-4 py-2.5">
-                                                        <div className="flex min-w-0 items-center gap-2">
-                                                            <span className="text-xs font-semibold tabular-nums text-[#86909C]">{category.orderLabel}</span>
-                                                            <span className="text-[13px] font-semibold text-[#1D2129]">{category.title}</span>
-                                                        </div>
-                                                        <span className="shrink-0 text-xs text-[#86909C]">
-                                                            {enabledCount === 0 ? '整组隐藏' : `已启用 ${enabledCount}/${modules.length} 项`}
-                                                        </span>
-                                                    </div>
-                                                    {modules.map((module, index) => (
-                                                        <div
-                                                            key={module.id}
-                                                            draggable={canSortInGroup}
-                                                            onDragStart={() => canSortInGroup && setDraggedTermReportModuleId(module.id)}
-                                                            onDragOver={(event) => {
-                                                                if (canSortInGroup) event.preventDefault();
-                                                            }}
-                                                            onDrop={() => canSortInGroup && handleDropTermReportModule(module.id)}
-                                                            onDragEnd={() => setDraggedTermReportModuleId(null)}
-                                                            className={`flex min-h-[58px] items-center gap-4 px-4 transition-colors ${index > 0 ? 'border-t border-[#E5E6EB]' : ''} ${draggedTermReportModuleId === module.id ? 'bg-[#E8F3FF]' : 'bg-white'}`}
-                                                        >
-                                                            <button
-                                                                type="button"
-                                                                disabled={!canSortInGroup}
-                                                                className={`flex h-8 w-8 items-center justify-center text-[#86909C] ${canSortInGroup ? 'cursor-move' : 'cursor-default opacity-35'}`}
-                                                                aria-label={`拖动${module.name}排序`}
-                                                            >
-                                                                <Move size={17} />
-                                                            </button>
-                                                            <span className="w-6 text-xs tabular-nums text-[#86909C]">{String(index + 1).padStart(2, '0')}</span>
-                                                            <div className="min-w-0 flex-1">
-                                                                <div className="font-medium text-[#1D2129]">{module.name}</div>
-                                                                <div className="text-xs text-[#86909C]">{module.description}</div>
-                                                            </div>
-                                                            {module.id === 'fiveEducationRadar' && (
-                                                                <div
-                                                                    className="inline-flex shrink-0 items-center rounded bg-[#F2F3F5] p-0.5"
-                                                                    role="radiogroup"
-                                                                    aria-label="五育发展画像展示样式"
-                                                                >
-                                                                    {[
-                                                                        { value: 'radiance' as const, label: '光芒图（推荐）' },
-                                                                        { value: 'radar' as const, label: '雷达图' },
-                                                                    ].map(option => {
-                                                                        const active = termReportPortraitChartStyle === option.value;
-                                                                        return (
-                                                                            <button
-                                                                                key={option.value}
-                                                                                type="button"
-                                                                                role="radio"
-                                                                                aria-checked={active}
-                                                                                onClick={() => {
-                                                                                    setTermReportPortraitChartStyle(option.value);
-                                                                                    saveTermReportPortraitChartStyle(schoolId, option.value);
-                                                                                }}
-                                                                                className={`h-7 rounded px-2.5 text-xs transition-colors ${active ? 'bg-white font-semibold text-[#165DFF] shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'text-[#4E5969] hover:text-[#1D2129]'}`}
-                                                                            >
-                                                                                {option.label}
-                                                                            </button>
-                                                                        );
-                                                                    })}
-                                                                </div>
-                                                            )}
-                                                            <Switch size="small" checked={module.enabled} onChange={() => handleToggleTermReportModule(module.id)} aria-label={`${module.enabled ? '隐藏' : '展示'}${module.name}`} />
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                    {activeMenu === '期末报告配置' && <TermReportConfigPanel schoolId={schoolId} />}
 
                     {activeMenu === '学校基本信息' && <SchoolBasicInfoSettings schoolId={schoolId} schoolName={schoolName} onDirtyChange={setSchoolBasicInfoDirty} onBusyChange={setSchoolBasicInfoBusy} />}
                     {activeMenu === '成长数据设置' && <GrowthDataSettingsView spaceId={schoolId} />}
@@ -5751,81 +5269,8 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                         </div>
                     )}
 
-                    {/* 其它待开发 */}
-                    {['学校驾驶舱', '评价指标管理'].includes(activeMenu) && (
-                        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-20 flex flex-col items-center justify-center text-slate-400 animate-in zoom-in-95">
-                            <div className="w-20 h-20 bg-slate-50 rounded-3xl flex items-center justify-center text-slate-200 mb-6">
-                                <Settings size={40} />
-                            </div>
-                            <h4 className="text-xl font-bold text-slate-400">【{activeMenu}】模块打磨中</h4>
-                            <p className="text-slate-300 font-bold mt-2 text-center max-w-xs">正在为您设计极致的交互体验，请稍后体验...</p>
-                        </div>
-                    )}
                 </main>
             </div >
-
-
-            {campaignModalOpen && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/40 p-6 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="flex h-[min(820px,92vh)] w-[1080px] max-w-full flex-col overflow-hidden rounded border border-[#E5E6EB] bg-white shadow-2xl">
-                        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E5E6EB] px-6">
-                            <h3 className="text-base font-semibold text-[#1D2129]">{editingCampaign ? '编辑广告' : '新建广告'}</h3>
-                            <button type="button" onClick={() => setCampaignModalOpen(false)} className="flex h-9 w-9 items-center justify-center text-[#86909C] hover:text-[#4E5969]" aria-label="关闭广告编辑弹窗">×</button>
-                        </div>
-                        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_360px] overflow-hidden">
-                            <div className="pc-form overflow-y-auto p-6">
-                                <div className="space-y-6">
-                                    <section className="space-y-4">
-                                        <h4 className="flex items-center gap-2 text-sm font-semibold text-[#1D2129]"><span className="h-4 w-1 rounded-full bg-[#165DFF]" aria-hidden="true" />广告信息</h4>
-                                        <label className="block text-sm font-medium text-[#1D2129]">广告名称<Input value={campaignForm.name} onChange={value => setCampaignForm(form => ({ ...form, name: value }))} placeholder="例如：2026 教师节祝福" className="campaign-editable-input mt-2" aria-label="广告名称" /></label>
-                                        <div className="max-w-[260px] text-sm font-medium text-[#1D2129]"><div>优先级</div><InputNumber min={0} max={99} value={campaignForm.priority === '' ? undefined : Number(campaignForm.priority)} onChange={value => setCampaignForm(form => ({ ...form, priority: String(value ?? '') }))} className="mt-2 w-full" aria-label="优先级" /></div>
-                                    </section>
-
-                                    <section className="space-y-4 border-t border-[#F2F3F5] pt-6">
-                                        <h4 className="flex items-center gap-2 text-sm font-semibold text-[#1D2129]"><span className="h-4 w-1 rounded-full bg-[#165DFF]" aria-hidden="true" />投放设置</h4>
-                                        <div><div className="mb-2 text-sm font-medium text-[#1D2129]">投放范围</div><Radio.Group value={campaignForm.edition} onChange={value => setCampaignForm(form => ({ ...form, edition: String(value) as TeacherCampaignEdition }))}><Radio value="personal">个人版</Radio><Radio value="school">学校版</Radio><Radio value="all">全部</Radio></Radio.Group></div>
-                                        {campaignForm.edition === 'personal' && <label className="block text-sm font-medium text-[#1D2129]">个人范围<ArcoSelect value={campaignForm.personalScope} onChange={value => setCampaignForm(form => ({ ...form, personalScope: String(value) as TeacherCampaignPersonalScope }))} options={[{ label: '全部个人', value: 'all' }, { label: '未付费个人', value: 'unpaid' }]} className="mt-2 w-full" aria-label="个人范围" /></label>}
-                                        {campaignForm.edition === 'school' && <div className="grid grid-cols-2 gap-4"><label className="text-sm font-medium text-[#1D2129]">学校范围<ArcoSelect value={campaignForm.schoolScope} onChange={value => setCampaignForm(form => ({ ...form, schoolScope: String(value) as TeacherCampaignSchoolScope, schoolIds: String(value) === 'all' ? [] : form.schoolIds }))} options={[{ label: '全部学校', value: 'all' }, { label: '指定学校', value: 'selected' }]} className="mt-2 w-full" aria-label="学校范围" /></label><label className="text-sm font-medium text-[#1D2129]">角色范围<ArcoSelect value={campaignForm.roleScope} onChange={value => setCampaignForm(form => ({ ...form, roleScope: String(value) as TeacherCampaignRoleScope, roleNames: String(value) === 'all' ? [] : form.roleNames }))} options={[{ label: '全部角色', value: 'all' }, { label: '指定角色', value: 'selected' }]} className="mt-2 w-full" aria-label="角色范围" /></label></div>}
-                                        {campaignForm.edition === 'school' && campaignForm.schoolScope === 'selected' && <label className="block text-sm font-medium text-[#1D2129]">选择学校<ArcoSelect mode="multiple" allowClear maxTagCount={2} value={campaignForm.schoolIds} onChange={value => setCampaignForm(form => ({ ...form, schoolIds: value.map(String) }))} options={campaignSchoolOptions} className="mt-2 w-full" aria-label="选择学校" placeholder="请选择学校" /> </label>}
-                                        {campaignForm.edition === 'school' && campaignForm.roleScope === 'selected' && <label className="block text-sm font-medium text-[#1D2129]">选择角色<ArcoSelect mode="multiple" allowClear maxTagCount={2} value={campaignForm.roleNames} onChange={value => setCampaignForm(form => ({ ...form, roleNames: value.map(String) }))} options={campaignRoleOptions} className="mt-2 w-full" aria-label="选择角色" placeholder="请选择角色" /> </label>}
-                                        {campaignPlacementTab === 'teacher_global_modal' && <div><div className="mb-2 text-sm font-medium text-[#1D2129]">展示页面</div><Radio.Group value={campaignForm.pageScope} onChange={value => setCampaignForm(form => ({ ...form, pageScope: String(value) as TeacherCampaignPageScope, pageIds: String(value) === 'all' ? [] : form.pageIds }))}><Radio value="all">全部页面</Radio><Radio value="selected">指定页面</Radio></Radio.Group></div>}
-                                        {campaignPlacementTab === 'teacher_global_modal' && campaignForm.pageScope === 'selected' && <label className="block text-sm font-medium text-[#1D2129]">选择页面<ArcoSelect mode="multiple" allowClear value={campaignForm.pageIds} onChange={value => setCampaignForm(form => ({ ...form, pageIds: value.map(String) as TeacherCampaignPage[] }))} options={campaignPageOptions} className="mt-2 w-full" aria-label="选择页面" placeholder="请选择页面" /></label>}
-                                        <label className="block w-[calc(50%_-_8px)] text-sm font-medium text-[#1D2129]">展示频率<ArcoSelect value={campaignForm.frequency} onChange={value => setCampaignForm(form => ({ ...form, frequency: String(value) as TeacherCampaignFrequency }))} options={[{ label: '仅一次', value: 'once_per_campaign' }, { label: '每周一次', value: 'once_per_week' }]} className="mt-2 w-full" aria-label="展示频率" /></label>
-                                        <div className="grid grid-cols-2 gap-4"><label className="text-sm font-medium text-[#1D2129]">开始时间<input type="datetime-local" value={campaignForm.startAt} onChange={event => setCampaignForm(form => ({ ...form, startAt: event.target.value }))} className="mt-2 h-10 w-full rounded border border-[#E5E6EB] px-3 text-sm outline-none focus:border-[#165DFF]" /></label><label className="text-sm font-medium text-[#1D2129]">结束时间<input type="datetime-local" value={campaignForm.endAt} onChange={event => setCampaignForm(form => ({ ...form, endAt: event.target.value }))} className="mt-2 h-10 w-full rounded border border-[#E5E6EB] px-3 text-sm outline-none focus:border-[#165DFF]" /></label></div>
-                                        {overlappingCampaigns.length > 0 && <Alert type="warning" showIcon content={<details className="group w-full"><summary className="flex cursor-pointer list-none items-center justify-between gap-4"><span className="text-[#4E5969]">同投放对象、同时段存在 {overlappingCampaigns.length} 个广告，将按优先级依次展示；达到展示频率后自动展示下一个广告。</span><span className="shrink-0 font-medium text-[#165DFF] group-open:hidden">查看冲突广告</span><span className="hidden shrink-0 font-medium text-[#165DFF] group-open:inline">收起</span></summary><div className="mt-3 space-y-4 border-t border-[#FFD591] pt-3">{overlappingCampaigns.map(campaign => <div key={campaign.id}><div className="flex items-center justify-between gap-4"><span className="min-w-0 truncate font-medium text-[#1D2129]">{campaign.name}</span><span className="shrink-0 text-xs text-[#4E5969]">优先级 {campaign.priority}</span></div><dl className="mt-2 grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs"><dt className="text-[#86909C]">投放版本</dt><dd className="text-[#4E5969]">{campaignEditionLabels[campaign.edition]}</dd><dt className="text-[#86909C]">展示页面</dt><dd className="text-[#4E5969]">{getCampaignPageLabel(campaign)}</dd><dt className="text-[#86909C]">投放时间</dt><dd className="text-[#4E5969]">{campaign.startAt.replace('T', ' ')} 至 {campaign.endAt.replace('T', ' ')}</dd><dt className="text-[#86909C]">展示频率</dt><dd className="text-[#4E5969]">{campaignFrequencyLabels[campaign.frequency]}</dd></dl><div className="mt-2 text-xs text-[#86909C]">{campaign.frequency === 'once_per_campaign' ? '该广告向每位老师展示 1 次后，老师下次进入时可继续看到其他广告。' : '该广告向每位老师本周展示 1 次后，老师本周再次进入时可继续看到其他广告。'}</div></div>)}</div></details>} />}
-                                    </section>
-
-                                    <section className="space-y-4 border-t border-[#F2F3F5] pt-6">
-                                        <h4 className="flex items-center gap-2 text-sm font-semibold text-[#1D2129]"><span className="h-4 w-1 rounded-full bg-[#165DFF]" aria-hidden="true" />广告素材<Popover
-                                            trigger="click"
-                                            position="right"
-                                            content={<div className="w-[280px] text-xs leading-5 text-[#4E5969]">
-                                                <div className="mb-2 text-sm font-semibold text-[#1D2129]">素材展示规则</div>
-                                                <ul className="m-0 list-disc space-y-1 pl-4">
-                                                    <li>图片会放在统一宽度的手机弹窗中，左右保留边距。</li>
-                                                    <li>图片按原比例缩放，不拉伸、不裁剪。</li>
-                                                    <li>图片过高时会自动缩小，保证整张图片一屏完整展示，不需要上下滚动。</li>
-                                                    <li>推荐上传 750 × 1000 px（3:4）竖版图片；过宽或过长的素材可能显示较小。</li>
-                                                    <li>支持 PNG、JPG、WebP、GIF 和 APNG；动态图片会保留动画效果。</li>
-                                                </ul>
-                                            </div>}
-                                        >
-                                            <button type="button" className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#86909C] transition hover:bg-[#F2F3F5] hover:text-[#4E5969] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#165DFF]" aria-label="查看广告素材展示规则">
-                                                <CircleHelp size={16} aria-hidden="true" />
-                                            </button>
-                                        </Popover></h4>
-                                        <p className="-mt-2 text-xs text-[#86909C]">建议尺寸 750 × 1000 px（3:4 竖版），支持 PNG、JPG、WebP、GIF、APNG（动态图片保留动画）</p>
-                                        <div>{campaignForm.imageUrl ? <div className="flex items-center gap-4 rounded border border-[#E5E6EB] p-3"><img src={campaignForm.imageUrl} alt="广告图片预览" className="h-24 w-20 rounded object-contain" /><div className="flex gap-3"><label className="cursor-pointer text-sm text-[#165DFF] hover:text-[#4080FF]">重新上传<input type="file" accept={TEACHER_CAMPAIGN_IMAGE_ACCEPT} className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') setCampaignForm(form => ({ ...form, imageUrl: reader.result })); }; reader.readAsDataURL(file); }} /></label><button type="button" onClick={() => setCampaignForm(form => ({ ...form, imageUrl: '' }))} className="text-sm text-[#F53F3F]">移除</button></div></div> : <label className="flex h-28 cursor-pointer flex-col items-center justify-center rounded border border-dashed border-[#C9CDD4] text-[#86909C] hover:border-[#165DFF] hover:text-[#165DFF]"><Upload size={24} /><span className="mt-2 text-sm">上传图片</span><input type="file" accept={TEACHER_CAMPAIGN_IMAGE_ACCEPT} className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { if (typeof reader.result === 'string') setCampaignForm(form => ({ ...form, imageUrl: reader.result })); }; reader.readAsDataURL(file); }} /></label>}</div>
-                                        <div className="border-t border-[#F2F3F5] pt-4"><div className="flex items-center justify-between"><span className="text-sm font-medium text-[#1D2129]">点击跳转</span><Switch checked={campaignForm.jumpEnabled} onChange={checked => setCampaignForm(form => ({ ...form, jumpEnabled: checked }))} /></div>{campaignForm.jumpEnabled && <label className="mt-4 block text-sm font-medium text-[#1D2129]">跳转路径<Input value={campaignForm.actionTarget} onChange={value => setCampaignForm(form => ({ ...form, actionTarget: value }))} placeholder="应用内路径或 https:// 外部链接" className="mt-2" aria-label="跳转路径" /></label>}</div>
-                                    </section>
-                                </div>
-                            </div>
-                            <aside className="flex min-h-0 items-stretch justify-center border-l border-[#F2F3F5] bg-[#F7F8FA] p-4"><TeacherCampaignPreview campaign={campaignForm.imageUrl ? campaignPreview : null} /></aside>
-                        </div>
-                        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-[#E5E6EB] px-6 py-4"><Button onClick={() => setCampaignModalOpen(false)}>取消</Button><Button type="primary" onClick={saveCampaign} disabled={!isCampaignFormValid}>保存广告</Button></div>
-                    </div>
-                </div>
-            )}
 
             {/* Exam Level Modal */}
             {examLevelModalOpen && (

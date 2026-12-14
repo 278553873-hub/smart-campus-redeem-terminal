@@ -616,6 +616,18 @@
   animation: tm-toast-fade var(--tm-toast-duration) var(--tm-toast-easing) both;
 }
 
+.tm-mobile-toast--actionable {
+  pointer-events: auto;
+  animation: none;
+}
+
+.tm-mobile-toast-action {
+  margin-left: 10px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--tm-brand-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .waa-card-enter {
     animation: none;

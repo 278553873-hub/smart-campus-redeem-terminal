@@ -270,7 +270,9 @@ if (overviewStyles.includes("[data-history='true']") || termSelectorSource.inclu
 }
 requireText(evaluationRecordsSource, '--tm-record-positive-text', '评价记录正分应使用统一文字色。');
 requireText(evaluationRecordsSource, '--tm-record-negative-text', '评价记录负分应使用统一文字色。');
-requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators)', '学生详情五育总分与曲线必须按「学生评价指标」目录计算，兼容旧名称记录。');
+requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators, { includeBaseScore })', '学生详情五育总分与曲线必须按「学生评价指标」目录及当前基础分口径计算，兼容旧名称记录。');
+requireText(dashboardSource, 'shouldIncludeStudentBaseScore(classInfo?.studentCardDisplaySettings)', '学生详情五育口径应与班级学生卡片展示口径统一并默认含基础分。');
+requireText(dashboardSource, 'withStudentScoreBasePreference(classInfo?.studentCardDisplaySettings, nextIncludeBaseScore)', '学生详情切换含基础分开关应双向同步回写班级计分口径配置。');
 if (dashboardSource.includes("ORDER = ['moral'") || dashboardSource.includes('grid grid-cols-5 px-2 pb-3')) {
   throw new Error('一级指标数量由学校配置，不得写死五项。');
 }
@@ -304,15 +306,23 @@ requireText(yellowThemeSource, "'--tm-student-detail-pill-active-shadow': 'none'
 requireText(growthChartSource, '五育成长曲线', '学生详情应展示五育成长曲线。');
 requireText(growthChartSource, '按周', '五育曲线应能按周查看。');
 requireText(growthChartSource, '按月', '五育曲线应能按月查看。');
+requireText(growthChartSource, 'role="switch"', '五育曲线汇总行右侧应使用紧凑开关切换含基础分，避免与按周/按月双段滑块堆叠。');
+requireText(growthChartSource, '<MobilePressHelp', '五育曲线汇总旁应提供轻量口径说明浮层，明确总分与家长端一致。');
+requireText(growthChartSource, 'hasConfiguredIndicatorBaseScore(indicators)', '学校未配置基础分时应自动隐藏含基础分开关。');
+if (growthChartSource.includes('referenceLine') || growthChartSource.includes('基础分 ${')) {
+  throw new Error('开启含基础分时，折线图上不应额外绘制基础分参考线标签。');
+}
 for (const period of ['week', 'month']) {
   const trendOptions = {
-    records: [], indicator: { name: '向阳', legacyName: '体育' }, term: CURRENT_STUDENT_TERM,
+    records: [], indicator: { name: '向阳', legacyName: '体育', baseScore: 60 }, term: CURRENT_STUDENT_TERM,
     period, today: '2026-11-26',
   };
   const expectedCount = period === 'week' ? 5 : 3;
-  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores: [] }).map(point => point.value), Array(expectedCount).fill(0), '零积分应保留本学期有效周期并显示 0 分。');
-  const scores = [{ category: 'physical', label: '体育', score: 60 }];
-  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores }).map(point => point.value), Array(expectedCount).fill(60), '已知的学期积分无变化时应保留真实累计值。');
+  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores: [] }).map(point => point.value), Array(expectedCount).fill(0), '不含基础分且零净得分应保留本学期有效周期并显示 0 分。');
+  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores: [], includeBaseScore: true }).map(point => point.value), Array(expectedCount).fill(60), '含基础分且零净得分应保留基础分 60 分。');
+  const scores = [{ category: 'physical', label: '体育', score: 15 }];
+  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores }).map(point => point.value), Array(expectedCount).fill(15), '净得分模式应仅展示本学期净变动 15 分。');
+  assert.deepEqual(getStudentGrowthTrend({ ...trendOptions, scores, includeBaseScore: true }).map(point => point.value), Array(expectedCount).fill(75), '含基础分模式应展示基础分 60 + 净得分 15 = 75 分。');
 }
 const evaluationDetailSource = read('./student-evaluation/EvaluationRecordDetailView.tsx');
 const evaluationEditFormSource = read('./student-evaluation/EvaluationRecordEditForm.tsx');
@@ -365,6 +375,10 @@ requireText(timelineSource, '<ImagePreview', '点击动态缩略图应直接唤�
 requireText(timelineSource, 'if (presentTypes < 2) return [];', '单排来源与里程碑筛选胶囊应仅在存在多种类型时条件显隐，常态保持纯净。');
 requireText(timelineSource, "label: '学校'", '动态来源胶囊应使用“学校”而非“校内”。');
 requireText(timelineSource, "label: '家庭'", '动态筛选与卡片术语应统一为“家庭”，而非“家长”。');
+requireText(timelineSource, 'student-detail-timeline-filter-count', '学校与家庭胶囊应展示对应动态统计数字。');
+if (timelineSource.includes('student-detail-timeline-total')) {
+  throw new Error('动态标题后不应再展示总条数统计数字。');
+}
 requireText(timelineSource, "label: '里程碑'", '动态时间轴应支持单排轻胶囊单独筛选未来里程碑节点。');
 requireText(timelineSource, 'student-detail-timeline-family-pill', '家庭记录应以轻量“家庭”微标签标识来源。');
 if (timelineSource.includes('全部评价') || timelineSource.includes('仅查看') || timelineSource.includes('家长 · ') || timelineSource.includes("label: '校内'")) {

@@ -3,10 +3,15 @@ import { Button, Empty, Form, Input, Link, Message, Select, Table, Tabs, Tag, ty
 import { Plus, Search } from 'lucide-react';
 import {
   getIndicatorScheme, getOrganizationAuthorizationStatus, getOrganizationStatistics, getSchoolAuthorizationStatus, getSchoolOrganizations, maskPhone, organizationKindLabels, saveOrganization,
+  updateSchoolBrandCustomization, updateSchoolServiceConfig,
   type CustomerEdition, type OrganizationCustomer, type OrganizationDraft, type PersonalCustomer, type SchoolCustomer,
 } from './operationsCustomers';
+import { SCHOOL_ACTION_LABELS, type SchoolBrandCustomization, type SchoolServiceConfig } from './operationsSchoolConfig';
 import useOperationsCustomers from './useOperationsCustomers';
 import OperationsCustomerDetails, { type CustomerDetailSelection } from './OperationsCustomerDetails';
+import SchoolServiceConfigDrawer from './SchoolServiceConfigDrawer';
+import SchoolCustomizationDrawer from './SchoolCustomizationDrawer';
+import SchoolPromptConfigDrawer from './SchoolPromptConfigDrawer';
 import OrganizationSetup from './OrganizationSetup';
 import OperationsStatus from './OperationsStatus';
 import { personalStatisticsFields } from './OperationsPersonalStatistics';
@@ -42,6 +47,7 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
   const [pages, setPages] = useState({ personal: 1, school: 1, organization: 1 });
   const [detail, setDetail] = useState<CustomerDetailSelection | null>(null);
   const [setup, setSetup] = useState<{ existing?: OrganizationCustomer } | null>(null);
+  const [schoolDrawer, setSchoolDrawer] = useState<{ kind: 'service' | 'customization' | 'prompt'; schoolId: string } | null>(null);
   const input = inputs[edition];
   const query = queries[edition];
   const keyword = query.keyword.trim().toLocaleLowerCase();
@@ -53,11 +59,15 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
     setPages(current => ({ ...current, [edition]: 1 }));
   };
   const showDetail = (selectedEdition: CustomerEdition, id: string, tab?: string) => setDetail({ edition: selectedEdition, id, tab });
-  const actionLink = (label: React.ReactNode, onClick: () => void) => <Link hoverable={false} role="button" tabIndex={0}
+  const actionLink = (label: React.ReactNode, onClick: () => void, emphasized = false) => <Link hoverable={false} role="button" tabIndex={0}
+    className={emphasized ? 'ops-action-primary-link' : undefined}
     onClick={onClick} onKeyDown={event => {
       if (event.key === ' ') { event.preventDefault(); onClick(); }
     }}>{label}</Link>;
+  const disabledActionLink = (label: string) => <Link hoverable={false} disabled className="ops-action-disabled-link" aria-disabled="true" title="本期暂未开放">{label}</Link>;
   const detailAction = (selectedEdition: CustomerEdition, id: string) => actionLink('查看', () => showDetail(selectedEdition, id));
+  const saveSchoolServices = (schoolId: string, config: SchoolServiceConfig) => save(updateSchoolServiceConfig(data, schoolId, config));
+  const saveSchoolCustomization = (schoolId: string, customization: SchoolBrandCustomization) => save(updateSchoolBrandCustomization(data, schoolId, customization));
   const openSetup = (existing?: OrganizationCustomer) => {
     setSetup({ existing });
     onTitleChange(existing ? '开通组织' : '新建组织');
@@ -97,22 +107,30 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
   ];
   const schoolColumns: TableColumnProps<SchoolCustomer>[] = [
     { title: '学校名称', dataIndex: 'name', fixed: 'left', width: schoolColumnWidth.schoolName, ellipsis: true },
-    { title: '学校编号', dataIndex: 'id', width: schoolColumnWidth.schoolId },
     { title: '已关联组织', width: schoolColumnWidth.organizations, render: (_, row) => {
       const organizations = getSchoolOrganizations(data, row.id);
       return organizations.length ? <div className="ops-related-links">{organizations.map(org => <Button key={org.id} type="text" size="small" onClick={() => showDetail('organization', org.id)}>{org.name}</Button>)}</div> : <span className="ops-secondary">未关联</span>;
     } },
     { title: '学校类型', dataIndex: 'schoolType', width: schoolColumnWidth.schoolType },
+    { title: '授权状态', width: schoolColumnWidth.authorizationStatus, render: (_, row) => statusTag(getSchoolAuthorizationStatus(row)) },
+    { title: '授权起止时间', width: schoolColumnWidth.authorizationPeriod, render: (_, row) => `${row.authorizationStartsAt} 至 ${row.authorizationEndsAt}` },
     { title: '管理员姓名', dataIndex: 'administrator', width: schoolColumnWidth.administrator },
     { title: '管理员手机', dataIndex: 'phone', width: schoolColumnWidth.phone, render: maskPhone },
     { title: '拥有教师数', dataIndex: 'teacherCount', width: schoolColumnWidth.teacherCount, render: count => <span className="ops-statistic-value">{count.toLocaleString('zh-CN')}</span> },
     { title: '拥有班级数', dataIndex: 'classCount', width: schoolColumnWidth.classCount, render: count => <span className="ops-statistic-value">{count.toLocaleString('zh-CN')}</span> },
     { title: '拥有学生数', dataIndex: 'studentCount', width: schoolColumnWidth.studentCount, render: count => <span className="ops-statistic-value">{count.toLocaleString('zh-CN')}</span> },
-    { title: '授权状态', width: schoolColumnWidth.authorizationStatus, render: (_, row) => statusTag(getSchoolAuthorizationStatus(row)) },
-    { title: '授权起止时间', width: schoolColumnWidth.authorizationPeriod, render: (_, row) => `${row.authorizationStartsAt} 至 ${row.authorizationEndsAt}` },
     { title: '学校等级', dataIndex: 'level', width: schoolColumnWidth.level, render: level => `${level}星` },
     { title: '省／市／区', dataIndex: 'region', width: schoolColumnWidth.region },
-    { title: '操作', fixed: 'right', width: schoolColumnWidth.action, render: (_, row) => detailAction('school', row.id) },
+    { title: '操作', fixed: 'right', width: schoolColumnWidth.action, render: (_, row) => (
+      <div className="ops-school-row-actions">
+        {disabledActionLink('编辑')}
+        {disabledActionLink('更换管理员')}
+        {actionLink(SCHOOL_ACTION_LABELS.serviceActivation, () => setSchoolDrawer({ kind: 'service', schoolId: row.id }), true)}
+        {actionLink(SCHOOL_ACTION_LABELS.brandCustomization, () => setSchoolDrawer({ kind: 'customization', schoolId: row.id }), true)}
+        {actionLink('提示词管理', () => setSchoolDrawer({ kind: 'prompt', schoolId: row.id }), true)}
+        {disabledActionLink('删除')}
+      </div>
+    ) },
   ];
   const organizationColumns: TableColumnProps<OrganizationCustomer>[] = [
     { title: '组织名称', dataIndex: 'name', fixed: 'left', width: organizationColumnWidth.name, ellipsis: true },
@@ -148,7 +166,7 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
         setQueries(current => ({ ...current, [edition]: { ...input } })); setPages(current => ({ ...current, [edition]: 1 }));
       }}>
         <Form.Item label={edition === 'personal' ? '管理员' : edition === 'school' ? '学校' : '组织'}>
-          <Input value={input.keyword} onChange={value => setInput({ keyword: value })} placeholder={edition === 'personal' ? '账号或姓名' : '名称或编号'} allowClear aria-label={edition === 'personal' ? '搜索管理员账号或姓名' : edition === 'school' ? '搜索学校名称或编号' : '搜索组织名称或编号'} />
+          <Input value={input.keyword} onChange={value => setInput({ keyword: value })} placeholder={edition === 'personal' ? '账号或姓名' : edition === 'school' ? '学校名称' : '名称或编号'} allowClear aria-label={edition === 'personal' ? '搜索管理员账号或姓名' : edition === 'school' ? '搜索学校名称' : '搜索组织名称或编号'} />
         </Form.Item>
         {edition === 'organization' && <Form.Item label="组织类型"><Select value={input.kind} onChange={value => setInput({ kind: value })} placeholder="全部类型" allowClear aria-label="筛选组织类型" options={[
           ...Object.entries(organizationKindLabels).map(([value, label]) => ({ label, value })),
@@ -165,10 +183,34 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
       {edition === 'school' && <Table<SchoolCustomer> rowKey="id" columns={schoolColumns} data={schoolRows} border={false} size="middle" tableLayoutFixed scroll={{ x: schoolTableWidth }} pagination={pagination} noDataElement={emptyState} />}
       {edition === 'organization' && <Table<OrganizationCustomer> rowKey="id" columns={organizationColumns} data={organizationRows} border={false} size="middle" tableLayoutFixed scroll={{ x: organizationTableWidth }} pagination={pagination} noDataElement={emptyState} />}
     </div>;
+  const activeSchool = schoolDrawer ? data.schools.find(item => item.id === schoolDrawer.schoolId) : undefined;
   return <>
     <Tabs className="ops-customer-tabs" headerPadding={false} activeTab={edition} onChange={value => setEdition(value as CustomerEdition)} animation={false}>
       {editions.map(item => <Tabs.TabPane key={item.key} title={item.title}>{edition === item.key ? listContent : null}</Tabs.TabPane>)}
     </Tabs>
     {detail && <OperationsCustomerDetails key={`${detail.edition}-${detail.id}-${detail.tab}`} selection={detail} data={data} onClose={() => setDetail(null)} />}
+    {activeSchool && schoolDrawer?.kind === 'service' && (
+      <SchoolServiceConfigDrawer
+        key={`service-${activeSchool.id}`}
+        school={activeSchool}
+        onSave={saveSchoolServices}
+        onClose={() => setSchoolDrawer(null)}
+      />
+    )}
+    {activeSchool && schoolDrawer?.kind === 'customization' && (
+      <SchoolCustomizationDrawer
+        key={`customization-${activeSchool.id}`}
+        school={activeSchool}
+        onSave={saveSchoolCustomization}
+        onClose={() => setSchoolDrawer(null)}
+      />
+    )}
+    {activeSchool && schoolDrawer?.kind === 'prompt' && (
+      <SchoolPromptConfigDrawer
+        key={`prompt-${activeSchool.id}`}
+        school={activeSchool}
+        onClose={() => setSchoolDrawer(null)}
+      />
+    )}
   </>;
 }

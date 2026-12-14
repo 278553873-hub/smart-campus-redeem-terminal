@@ -1,5 +1,6 @@
 import React from 'react';
 import { PencilLine } from 'lucide-react';
+import { ReportSectionCard } from './ReportSectionCard';
 
 export type ReportLetterBlock =
   | {
@@ -27,13 +28,16 @@ export interface ReportLetterCardProps {
 
 const CIRCLED_NUMBERS = ['①', '②', '③', '④', '⑤'] as const;
 
-/** 类型 6b：寄语信笺卡（柔和暖金微光独立卡，「编辑」按钮自然齐平于首行右侧）。 */
+/** 类型 6b：寄语信笺卡（复用统一总评金线表面 surface="highlight"，「编辑」按钮齐平于首行右侧）。 */
 export const ReportLetterCard: React.FC<ReportLetterCardProps> = ({
   blocks,
   onEdit,
   editAriaLabel = '编辑寄语',
 }) => (
-  <article className="tm-sr-letter-card">
+  <ReportSectionCard
+    surface="highlight"
+    className="tm-sr-letter-card__stack"
+  >
     {blocks.map((block, index) => {
       const renderHeaderLine = (text: string) => (
         <div className="tm-sr-inline-head">
@@ -88,5 +92,5 @@ export const ReportLetterCard: React.FC<ReportLetterCardProps> = ({
         </div>
       );
     })}
-  </article>
+  </ReportSectionCard>
 );

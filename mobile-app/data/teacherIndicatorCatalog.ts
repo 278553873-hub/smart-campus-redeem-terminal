@@ -21,6 +21,8 @@ export interface TeacherIndicatorLevelOne {
   id: string;
   name: string;
   legacyName?: string;
+  /** 学校为该一级指标配置的基础分（默认 0）。 */
+  baseScore?: number;
   children: TeacherIndicatorLevelTwo[];
 }
 
@@ -100,6 +102,9 @@ const fallbackCopy = (levelOne: string, levelTwo: string, levelThree: string): I
   examples: [`${levelOne}评价中，如实记录与“${levelThree}”相关的具体行为、发生场景和实际结果。`],
 });
 
+// 星河实验小学演示配置：每个学生一级指标基础分 60 分（与荣誉榜基础分口径一致）。
+const DEMO_STUDENT_INDICATOR_BASE_SCORE = 60;
+
 const buildStudentCatalog = (): TeacherIndicatorCatalog => {
   const levels: TeacherIndicatorLevelOne[] = [];
 
@@ -110,6 +115,7 @@ const buildStudentCatalog = (): TeacherIndicatorCatalog => {
         id: createId('student', levelOneName),
         name: levelOneName,
         legacyName: studentLegacyNames[levelOneName],
+        baseScore: DEMO_STUDENT_INDICATOR_BASE_SCORE,
         children: [],
       };
       levels.push(levelOne);

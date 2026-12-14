@@ -5,7 +5,11 @@ import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } fro
 import { getClassReportRecordRange } from './classReportEvaluationRecords.ts';
 
 export type StudentGrowthPeriod = 'week' | 'month';
-type StudentGrowthIndicator = Pick<TeacherIndicatorLevelOne, 'name' | 'legacyName'>;
+type StudentGrowthIndicator = Pick<TeacherIndicatorLevelOne, 'name' | 'legacyName' | 'baseScore'>;
+
+export interface StudentGrowthScoreModeOptions {
+  includeBaseScore?: boolean;
+}
 
 const DAY = 86_400_000;
 const isoDate = (value: number) => new Date(value).toISOString().slice(0, 10);
@@ -19,8 +23,30 @@ const matchesStudentIndicator = (indicator: StudentGrowthIndicator, label?: stri
   return name !== undefined && (name === indicator.name || name === indicator.legacyName);
 };
 
-export function getStudentIndicatorTotalScore(scores: readonly ScoreItem[], indicator: StudentGrowthIndicator) {
-  return scores.reduce((sum, score) => sum + (matchesStudentIndicator(indicator, score.label) ? score.score : 0), 0);
+export function getStudentIndicatorBaseScore(indicator?: Pick<TeacherIndicatorLevelOne, 'baseScore'>): number {
+  const value = indicator?.baseScore;
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+export function hasConfiguredIndicatorBaseScore(
+  indicators: readonly Pick<TeacherIndicatorLevelOne, 'baseScore'>[],
+): boolean {
+  return indicators.some(indicator => getStudentIndicatorBaseScore(indicator) !== 0);
+}
+
+export function formatStudentGrowthScore(value: number): string {
+  const normalized = Number(value.toFixed(10));
+  const safe = Object.is(normalized, -0) ? 0 : normalized;
+  return String(safe);
+}
+
+export function getStudentIndicatorTotalScore(
+  scores: readonly ScoreItem[],
+  indicator: StudentGrowthIndicator,
+  { includeBaseScore = false }: StudentGrowthScoreModeOptions = {},
+) {
+  const netScore = scores.reduce((sum, score) => sum + (matchesStudentIndicator(indicator, score.label) ? score.score : 0), 0);
+  return netScore + (includeBaseScore ? getStudentIndicatorBaseScore(indicator) : 0);
 }
 
 /**
@@ -30,11 +56,12 @@ export function getStudentIndicatorTotalScore(scores: readonly ScoreItem[], indi
  */
 export function getStudentIndicatorScores(
   scores: readonly ScoreItem[],
-  indicators: readonly Pick<TeacherIndicatorLevelOne, 'id' | 'name' | 'legacyName'>[],
+  indicators: readonly Pick<TeacherIndicatorLevelOne, 'id' | 'name' | 'legacyName' | 'baseScore'>[],
+  options: StudentGrowthScoreModeOptions = {},
 ): ScoreItem[] {
   return indicators.map(indicator => ({
     label: indicator.name,
-    score: Number(getStudentIndicatorTotalScore(scores, indicator).toFixed(10)),
+    score: Number(getStudentIndicatorTotalScore(scores, indicator, options).toFixed(10)),
     category: scores.find(score => matchesStudentIndicator(indicator, score.label) && score.category !== score.label)?.category
       ?? indicator.id,
   }));
@@ -77,12 +104,13 @@ export function getStudentDetailScores({ scores, records, originalRecords, terms
 }
 
 /** 从已有分值向前扣回之后发生的实际变动，逐周/月得到同一指标的累计分。 */
-export function getStudentGrowthTrend({ records, indicator, scores, term, period, today = localDay.format(new Date()) }: {
+export function getStudentGrowthTrend({ records, indicator, scores, term, period, includeBaseScore = false, today = localDay.format(new Date()) }: {
   records: readonly StudentEvaluationRecord[];
   indicator: StudentGrowthIndicator;
   scores: readonly ScoreItem[];
   term: StudentTermOption;
   period: StudentGrowthPeriod;
+  includeBaseScore?: boolean;
   today?: string;
 }) {
   const endDate = today < term.endDate ? today : term.endDate;
@@ -94,7 +122,7 @@ export function getStudentGrowthTrend({ records, indicator, scores, term, period
       .filter(({ indicatorPath, scoreChange }) => matchesStudentIndicator(indicator, indicatorPath[0]) && Number.isFinite(scoreChange))
       .map(({ scoreChange }) => ({ date, value: scoreChange }));
   });
-  const finalScore = getStudentIndicatorTotalScore(scores, indicator);
+  const finalScore = getStudentIndicatorTotalScore(scores, indicator, { includeBaseScore });
 
   const currentPeriodStart = getClassReportRecordRange(period, endDate).start;
   const currentMonth = new Date(asTime(currentPeriodStart));

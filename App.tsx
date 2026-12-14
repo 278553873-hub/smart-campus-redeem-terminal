@@ -38,6 +38,7 @@ import ParentGrowthCoinFeaturePreviewControls from './components/ParentGrowthCoi
 import ParentEvaluationVisibilityPreviewControls from './components/ParentEvaluationVisibilityPreviewControls';
 import ParentEvaluationFeaturePreviewControls from './components/ParentEvaluationFeaturePreviewControls';
 import ParentRecordDataPreviewControls from './components/ParentRecordDataPreviewControls';
+import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
 import TerminalLoginMethodPreviewControls, { type StudentLoginPreviewMode } from './components/TerminalLoginMethodPreviewControls';
 import TerminalShopLayoutPreviewControls from './components/TerminalShopLayoutPreviewControls';
 import TeacherCMobileLowFi from './components/TeacherCMobileLowFi';
@@ -2330,6 +2331,8 @@ const AppSwitcher: React.FC = () => {
             {isStudentRosterListViewActive && (
               <ClassListLoadingPreviewControls value={studentListLoadingPreview} onChange={setStudentListLoadingPreview} />
             )}
+
+            <TermReportNebulaPreviewControls />
 
             {showClassActionsPreview && (
             <div className="w-full rounded-2xl border border-slate-200/80 bg-white/90 p-2 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-xl">

@@ -53,7 +53,7 @@ const forbidText = (source, text, message) => {
   if (source.includes(text)) throw new Error(message);
 };
 
-for (const required of ['科目管理', '部门管理', '货币发放', '建议反馈', '问卷采集']) {
+for (const required of ['科目管理', '部门管理', '成长币发放', '建议反馈', '问卷采集']) {
   requireText(meSource, required, `更多工具缺少${required}入口。`);
 }
 
@@ -61,7 +61,7 @@ const moreToolsSource = meSource.slice(meSource.indexOf('const moreTools'), meSo
 if (moreToolsSource.indexOf("title: '问卷采集'") < moreToolsSource.indexOf("title: '建议反馈'")) {
   throw new Error('问卷采集必须位于现有四个入口之后，作为第二行首项。');
 }
-requireText(meSource, '<ToolGrid items={moreTools} columns={4} variant="secondary" />', '更多工具必须显式保持四列布局。');
+requireText(meSource, '<ToolGrid items={moreTools} columns={4}', '更多工具必须显式保持四列布局。');
 requireText(appSource, "'questionnaire'", '教师端导航必须注册问卷调查页面。');
 requireText(appSource, "case 'questionnaire': return '问卷采集'", '教师端导航标题必须统一为问卷采集。');
 const plainBackgroundList = appSource.match(/const PLAIN_BACKGROUND_VIEWS: ViewState\[\] = \[([^\]]+)\]/)?.[1] ?? '';
