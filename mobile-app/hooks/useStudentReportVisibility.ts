@@ -23,31 +23,22 @@ export function useStudentReportVisibility(
 ): UseStudentReportVisibilityResult {
   const { spaceId, studentId, reportId, kind, generatedAt, scheduledPushDate } = target;
 
-  const [state, setState] = useState<StudentReportParentVisibilityState>(() => (
-    loadStudentReportVisibility({
-      spaceId,
-      studentId,
-      reportId,
-      kind,
-      generatedAt,
-      scheduledPushDate,
-    })
-  ));
+  const [, setVersion] = useState(0);
 
-  useEffect(() => {
-    const refresh = () => {
-      setState(loadStudentReportVisibility({
-        spaceId,
-        studentId,
-        reportId,
-        kind,
-        generatedAt,
-        scheduledPushDate,
-      }));
-    };
-    refresh();
-    return subscribeStudentReportVisibility(refresh);
-  }, [spaceId, studentId, reportId, kind, generatedAt, scheduledPushDate]);
+  useEffect(() => subscribeStudentReportVisibility(() => {
+    setVersion(current => current + 1);
+  }), []);
+
+  // 每次渲染直接同步读取当前目标状态，避免切换学生（如连续审阅自动切下一位）时
+  // 在 useEffect 补刷前先渲染上一位学生的「已推送 · 撤回」状态造成一闪而过。
+  const state = loadStudentReportVisibility({
+    spaceId,
+    studentId,
+    reportId,
+    kind,
+    generatedAt,
+    scheduledPushDate,
+  });
 
   const commitToggle = useCallback((nextChecked: boolean) => {
     const current = loadStudentReportVisibility({
@@ -63,13 +54,12 @@ export function useStudentReportVisibility(
       { spaceId, studentId, reportId, kind, generatedAt, scheduledPushDate },
       outcome.nextState,
     );
-    setState(saved);
     return { nextState: saved, toastMessage: outcome.toastMessage };
   }, [spaceId, studentId, reportId, kind, generatedAt, scheduledPushDate]);
 
   return {
     state,
-    presentation: resolveReportVisibilityPresentation(state),
+    presentation: resolveReportVisibilityPresentation(state, { kind }),
     commitToggle,
   };
 }

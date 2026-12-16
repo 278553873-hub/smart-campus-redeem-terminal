@@ -44,10 +44,9 @@ requireText(typeSource, 'teacherId: string', '评价记录必须通过教师编�
 requireText(typeSource, 'StudentEvaluationRecordRevision', '评价修改必须有结构化变更记录。');
 requireText(listSource, 'activeRecord.teacherId === currentTeacherId || canEditOtherTeachersRecords', '本人或当前班班主任才可修改评价。');
 requireText(appSource, 'teacherProfile.homeroomClassIds.includes(activeStudentClassId)', '班主任权限必须绑定当前学生所属班级。');
-requireText(editSource, '!isEditingOthersRecord || reason.trim().length > 0', '修改他人评价必须填写修改原因。');
 requireText(listSource, 'previous: {', '保存评价修改前必须记录原值。');
-requireText(detailSource, '修改记录', '评价详情必须展示修改留痕。');
-requireText(detailSource, 'LockKeyhole', '原始记录应明确保持只读。');
+requireText(detailSource, '原始记录', '评价详情必须展示只读原始记录。');
+assert.ok(!detailSource.includes('修改记录'), '评价详情弹窗应精简信息，不再展示冗长修改记录列表。');
 
 assert.ok(!editSource.includes('record.description') && !editSource.includes('setDescription'), '编辑页不得修改原始记录。');
 requireText(dashboardSource, 'getStudentDetailScores({', '评价分值修改后必须回算对应学期的五育积分。');

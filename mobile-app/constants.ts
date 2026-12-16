@@ -561,6 +561,7 @@ export const MOCK_MULTI_INDICATOR_STUDENT_EVALUATION = {
   isBad: false,
   description: '科学课上主动帮助同组同学完成实验，并根据观察结果清楚解释了实验现象。',
   aiComment: '你能用观察结果解释实验现象，也愿意帮助同学一起完成探究。',
+  tagIds: ['tag_typical_event', 'tag_growth_highlight'],
   teacherId: 'teacher-wang-homeroom',
   teacherName: '王悦',
 } satisfies StudentEvaluationRecord;
@@ -575,6 +576,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     indicatorPath: ['德育', '文明守纪', '遵守纪律'], scoreChange: 2, isBad: false,
     description: '周一升旗仪式队列整齐、精神饱满，还主动提醒身边同学保持安静。',
     aiComment: '你在集体仪式中自觉守纪并带动同伴，展现了良好的班级责任感。',
+    tagIds: ['tag_typical_event'],
     teacherId: 'teacher-wang-homeroom', teacherName: '王悦',
   },
   {
@@ -591,6 +593,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     type: 'behavior', sourceType: 'text', indicatorPath: ['体育', '体质健康', '运动达人'], scoreChange: 2, isBad: false,
     description: '一分钟跳绳测试稳定达到 165 次，课后主动帮同学调整绳长和节奏。',
     aiComment: '坚持锻炼让你收获了出色的体能，热心帮助同伴更显阳光风采。',
+    tagIds: ['tag_home_school'],
     teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {

@@ -1,7 +1,10 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+    Building2,
     Camera,
     Check,
+    ChevronRight,
+    Copy,
     ImagePlus,
     ListPlus,
     Minus,
@@ -9,12 +12,12 @@ import {
     RefreshCw,
     Search,
     SquarePen,
+    Tag,
     Trash2,
     UserPlus,
     Users,
     X,
 } from 'lucide-react';
-import { ImagePreview } from '../../../components/media/ImageGallery';
 import EvaluationIndicatorCascadePicker from '../evaluation/EvaluationIndicatorCascadePicker';
 import CompactSegmentedControl from '../ui/CompactSegmentedControl';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
@@ -31,7 +34,6 @@ import {
     normalizeScoreValue,
     parseTargetDisplay,
     rankSwapCandidates,
-    RECORD_PROOF_SAMPLE_PHOTOS,
     type RecordEventPhoto,
     type RecordScoreItem,
     type RecordTarget,
@@ -39,14 +41,10 @@ import {
     type TeacherRecordLog,
 } from '../../domain/teacherRecordLogModel';
 import RecordIndicatorPath from './RecordIndicatorPath';
+import './RecordCards.css';
 
 const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 const MAX_EVENT_PHOTOS = 6;
-const QUICK_SCORE_MAGNITUDES = [0, 0.5, 1, 2, 3, 5] as const;
-const SCORE_DIRECTION_ITEMS = [
-    { value: 'positive' as const, label: '加分' },
-    { value: 'negative' as const, label: '扣分' },
-];
 
 const sanitizeDecimalInput = (raw: string): string => {
     const cleaned = raw.replace(/[^\d.]/g, '');
@@ -71,83 +69,92 @@ export { default as RecordStudentAddSheet } from './RecordStudentAddSheet';
 export type { RecordStudentAddSheetProps } from './RecordStudentAddSheet';
 export { default as RecordStudentListSheet } from './RecordStudentListSheet';
 export type { RecordStudentListSheetProps } from './RecordStudentListSheet';
+export { default as RecordGroupSwapSheet } from './RecordGroupSwapSheet';
+export type { RecordGroupSwapSheetProps } from './RecordGroupSwapSheet';
+export { default as RecordGroupAddSheet } from './RecordGroupAddSheet';
+export type { RecordGroupAddSheetProps } from './RecordGroupAddSheet';
+export { default as RecordGroupListSheet } from './RecordGroupListSheet';
+export type { RecordGroupListSheetProps } from './RecordGroupListSheet';
+export { default as RecordGroupMemberSyncSheet } from './RecordGroupMemberSyncSheet';
+export type { RecordGroupMemberSyncSheetProps } from './RecordGroupMemberSyncSheet';
 
 /* ============================================================================
- * 1. 父级「原始录入操作」抽屉（严格收敛为 3 项：修改文案并重新分析 / 直接重新分析 / 删除本次录入）
+ * 1. 父级「原始录入」更多操作抽屉（编辑内容 / 重新分析 / 复制评价内容 / 删除）
  * ========================================================================== */
 
 interface RecordParentActionSheetProps {
     log: TeacherRecordLog | null;
-    eventCount: number;
+    eventCount?: number;
     onClose: () => void;
     onEditRawAndReanalyze: (log: TeacherRecordLog) => void;
     onReanalyze: (log: TeacherRecordLog) => void;
+    onCopyContent?: (log: TeacherRecordLog) => void;
     onDeleteSubmission: (log: TeacherRecordLog) => void;
 }
 
 export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = ({
     log,
-    eventCount,
     onClose,
     onEditRawAndReanalyze,
     onReanalyze,
+    onCopyContent,
     onDeleteSubmission,
 }) => {
     const canAnalyze = Boolean(log && log.type !== 'file');
-    const actions = log
+    const canCopy = Boolean(log && log.content.trim() && onCopyContent);
+    const regularActions = log
         ? [
             ...(canAnalyze
                 ? [
                     {
                         id: 'edit-reanalyze',
-                        label: '修改文案并重新分析',
+                        label: '编辑内容',
                         icon: SquarePen,
-                        danger: false,
+                        showChevron: true,
                         onSelect: () => onEditRawAndReanalyze(log),
                     },
                     {
                         id: 'reanalyze',
-                        label: '直接重新分析',
+                        label: '重新分析',
                         icon: RefreshCw,
-                        danger: false,
+                        showChevron: false,
                         onSelect: () => onReanalyze(log),
                     },
                 ]
                 : []),
-            {
-                id: 'delete',
-                label: '删除本次录入',
-                icon: Trash2,
-                danger: true,
-                onSelect: () => onDeleteSubmission(log),
-            },
+            ...(canCopy
+                ? [
+                    {
+                        id: 'copy-content',
+                        label: '复制评价内容',
+                        icon: Copy,
+                        showChevron: false,
+                        onSelect: () => onCopyContent?.(log),
+                    },
+                ]
+                : []),
         ]
         : [];
 
     return (
         <MobileBottomSheet
             open={Boolean(log)}
-            title="原始录入操作"
+            title="更多操作"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="原始录入操作"
-                    subtitle={
-                        eventCount > 1
-                            ? `针对整段原始录入执行操作（共包含 ${eventCount} 个拆分事件）`
-                            : '仅针对原始录入重新识别或整条删除'
-                    }
+                    title="更多操作"
                     onClose={onClose}
                 />
             )}
             onClose={onClose}
         >
-            <div className="tm-gold-sheet-body pb-4">
-                <div className="divide-y divide-[var(--tm-border-subtle)]">
-                    {actions.map(action => {
+            <div className="tm-rec-action-sheet-body" data-record-parent-action-body>
+                <div className="tm-rec-action-list">
+                    {regularActions.map(action => {
                         const Icon = action.icon;
                         return (
                             <button
@@ -157,30 +164,45 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
                                     onClose();
                                     action.onSelect();
                                 }}
-                                className="flex min-h-[54px] w-full items-center gap-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+                                className="tm-rec-action-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
-                                <span
+                                <Icon
                                     aria-hidden="true"
-                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                                        action.danger
-                                            ? 'bg-[var(--tm-status-negative-soft)] text-[var(--tm-action-icon-danger)]'
-                                            : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-action-icon-neutral)]'
-                                    }`}
-                                >
-                                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
-                                </span>
-                                <span
-                                    className={`text-[length:var(--tm-font-size-card-title)] font-semibold ${
-                                        action.danger
-                                            ? 'text-[var(--tm-status-negative)]'
-                                            : 'text-[var(--tm-text-primary)]'
-                                    }`}
-                                >
+                                    className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-neutral)]"
+                                    strokeWidth={1.9}
+                                />
+                                <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-text-primary)]">
                                     {action.label}
                                 </span>
+                                {action.showChevron && (
+                                    <ChevronRight
+                                        aria-hidden="true"
+                                        className="h-[15px] w-[15px] shrink-0 text-[var(--tm-record-row-chev)]"
+                                    />
+                                )}
                             </button>
                         );
                     })}
+
+                    {log && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onClose();
+                                onDeleteSubmission(log);
+                            }}
+                            className="tm-rec-action-row tm-rec-action-row--danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            <Trash2
+                                className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-danger)]"
+                                strokeWidth={1.9}
+                                aria-hidden="true"
+                            />
+                            <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-status-negative)]">
+                                删除记录
+                            </span>
+                        </button>
+                    )}
                 </div>
             </div>
         </MobileBottomSheet>
@@ -188,7 +210,7 @@ export const RecordParentActionSheet: React.FC<RecordParentActionSheetProps> = (
 };
 
 /* ============================================================================
- * 2. 父级「修改文案并重新分析」抽屉
+ * 2. 父级「编辑内容」抽屉（保存后自动重新分析）
  * ========================================================================== */
 
 interface RecordRawContentEditSheetProps {
@@ -214,15 +236,14 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
     return (
         <MobileBottomSheet
             open={Boolean(log)}
-            title="修改文案并重新分析"
+            title="编辑内容"
             showHandle={false}
             contentInset="none"
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title="修改文案并重新分析"
-                    subtitle="修改原始录入后将重新拆分事件并识别对象、评语与指标分值"
+                    title="编辑内容"
                     onClose={onClose}
                 />
             )}
@@ -241,30 +262,24 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
                         onClick={() => log && trimmed && onConfirm(log, trimmed)}
                         className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        保存并重新分析
+                        保存并分析
                     </button>
                 </div>
             )}
             onClose={onClose}
         >
             <div className="tm-gold-sheet-body pb-2">
-                <label
-                    htmlFor={textareaId}
-                    className="mb-2 block text-[length:var(--tm-font-size-form-group-label)] font-semibold text-[var(--tm-text-primary)]"
-                >
-                    原始录入文案
+                <label htmlFor={textareaId} className="sr-only">
+                    评价内容
                 </label>
                 <textarea
                     id={textareaId}
                     rows={4}
                     value={draft}
                     onChange={event => setDraft(event.target.value)}
-                    placeholder="请输入评价描述，例如：赵小美积极帮助同学，值得表扬"
+                    placeholder="请输入评价内容"
                     className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
                 />
-                <p className="mt-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                    支持一段话同时描述多名学生或多种表现，AI 会自动纠偏并拆分为独立事件。
-                </p>
             </div>
         </MobileBottomSheet>
     );
@@ -370,6 +385,7 @@ interface RecordTargetEditSheetProps {
     candidates: readonly RecordTarget[];
     swapTarget?: RecordTarget | null;
     allowEmpty?: boolean;
+    multiSelect?: boolean;
     formatClassReferences?: (value: string) => string;
     onClose: () => void;
     onSave: (nextTargets: RecordTarget[]) => void;
@@ -382,6 +398,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     candidates,
     swapTarget = null,
     allowEmpty = false,
+    multiSelect = false,
     formatClassReferences,
     onClose,
     onSave,
@@ -392,17 +409,17 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     const searchId = useId();
     const isSwapMode = Boolean(swapTarget);
     const groupMode = scope === 'group' && !isSwapMode;
-    const isMultiSelect = !isSwapMode && (groupMode || allowEmpty || multiMode);
+    const isMultiSelect = !isSwapMode && (groupMode || allowEmpty || multiSelect || multiMode);
 
     useEffect(() => {
         if (!open) return;
         setDraftTargets(isSwapMode && swapTarget ? [swapTarget] : [...targets]);
-        setMultiMode(!isSwapMode && scope === 'student' && targets.length > 1);
+        setMultiMode(!isSwapMode && ((scope === 'student' && targets.length > 1) || multiSelect));
         setQuery('');
-    }, [open, targets, scope, isSwapMode, swapTarget]);
+    }, [open, targets, scope, isSwapMode, swapTarget, multiSelect]);
 
     const entityLabel = groupMode ? '小组' : scope === 'class' ? '班级' : '学生';
-    const unit = groupMode ? '组' : '人';
+    const unit = groupMode ? '组' : scope === 'class' ? '班' : '人';
     const primaryTarget = isSwapMode
         ? swapTarget
         : !groupMode && targets.length === 1
@@ -441,7 +458,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
             onSave(deduped);
             return;
         }
-        if (!isMultiSelect || scope === 'class') {
+        if (!isMultiSelect) {
             // 单人快换或班级单选：点选一步立即完成，极致减负
             onSave([candidate]);
             return;
@@ -456,7 +473,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
 
     const subtitle = isSwapMode && swapTarget
         ? `当前：${formatTargetFullLabel(swapTarget, formatClassReferences)}，点选立即替换`
-        : groupMode
+        : groupMode || (scope === 'class' && multiSelect)
             ? undefined
             : primaryTarget
                 ? `当前识别：${formatTargetFullLabel(primaryTarget, formatClassReferences)}`
@@ -647,8 +664,9 @@ const useRecordScoreEditorModel = ({
     scope,
     scores,
     focusScoreIndex = 0,
+    onClose,
     onSave,
-}: Omit<RecordScoreEditSheetProps, 'onClose'>) => {
+}: RecordScoreEditSheetProps) => {
     const safeIdx = Math.min(Math.max(0, focusScoreIndex), Math.max(0, scores.length - 1));
     const editingItem = mode === 'edit' ? (scores[safeIdx] ?? null) : null;
 
@@ -739,7 +757,6 @@ const useRecordScoreEditorModel = ({
                 : parsedMagnitude;
     const currentLabel = formatIndicatorPath(cascadeSelection);
     const canSave = Boolean(currentLabel) && signedValue !== null;
-    const canDelete = mode === 'edit' && scores.length > 1;
 
     const handleSaveClick = () => {
         if (!canSave || signedValue === null) return;
@@ -767,51 +784,75 @@ const useRecordScoreEditorModel = ({
         } : item));
     };
 
-    const handleDeleteClick = () => {
-        if (!canDelete) return;
-        onSave(scores.filter((_, idx) => idx !== safeIdx));
+    const handleStepMagnitude = (delta: number) => {
+        const base = parsedMagnitude ?? 0;
+        if (delta > 0) {
+            if (base >= 5) return;
+            const next = normalizeScoreValue(Math.min(5, base + delta));
+            setMagnitudeText(String(next));
+            return;
+        }
+        if (base > 5) {
+            setMagnitudeText('5');
+            return;
+        }
+        const next = normalizeScoreValue(Math.max(0, base + delta));
+        setMagnitudeText(String(next));
     };
 
+    const isZeroScore = parsedMagnitude === 0;
     const title = mode === 'add' ? '追加指标' : '修改指标';
 
     const renderBody = () => (
-        <div className="tm-gold-sheet-body space-y-4 pb-4 pt-1" data-record-score-editor-body>
-            <div className="space-y-2">
-                <div className="flex min-h-9 items-center justify-between gap-2 rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3 py-1.5">
-                    <RecordIndicatorPath label={currentLabel} className="min-w-0 flex-1" />
-                    <span
-                        data-score-live-preview
-                        className={`tm-numeral shrink-0 text-[length:var(--tm-font-size-card-title)] font-bold ${
-                            signedValue === null || signedValue === 0
-                                ? 'text-[var(--tm-text-secondary)]'
-                                : signedValue < 0
-                                    ? 'text-[var(--tm-record-negative-text)]'
-                                    : 'text-[var(--tm-record-positive-text)]'
-                        }`}
-                    >
-                        {signedValue === null ? '—' : formatScoreValue(signedValue)}
-                    </span>
-                </div>
+        <div
+            className="flex min-h-0 flex-1 flex-col gap-3 px-[var(--tm-space-4)] pb-3 pt-1"
+            data-record-score-editor-body
+        >
+            <div className="min-h-0 flex-1">
                 <EvaluationIndicatorCascadePicker
+                    layout="proportional"
                     value={cascadeSelection}
                     options={cascadeOptions}
                     onChange={handleCascadeChange}
                 />
             </div>
 
-            <div className="space-y-2.5 rounded-[12px] bg-[var(--tm-bg-surface-soft)] p-3">
-                <div className="flex items-center gap-2.5">
-                    <CompactSegmentedControl
-                        value={direction}
-                        items={SCORE_DIRECTION_ITEMS}
-                        onChange={setDirection}
-                        ariaLabel="加分或扣分"
-                        shape="subtle"
-                        density="compact"
-                        motion="sliding"
-                        className="w-[124px] shrink-0"
-                    />
-                    <div className="relative flex min-w-0 flex-1 items-center">
+            <div className="flex shrink-0 items-center justify-between gap-3 pt-0.5">
+                <CompactSegmentedControl
+                    value={direction}
+                    items={[
+                        {
+                            value: 'positive' as const,
+                            label: '加分',
+                            activeTextClassName: isZeroScore ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-record-positive-text)]',
+                        },
+                        {
+                            value: 'negative' as const,
+                            label: '扣分',
+                            activeTextClassName: isZeroScore ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-record-negative-text)]',
+                        },
+                    ]}
+                    onChange={setDirection}
+                    ariaLabel="加分或扣分"
+                    semantics="group"
+                    shape="subtle"
+                    density="compact"
+                    motion="sliding"
+                    fullWidth
+                    className="max-w-[132px] shrink-0"
+                />
+
+                <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+                    <button
+                        type="button"
+                        aria-label="分值减1"
+                        disabled={(parsedMagnitude ?? 0) <= 0}
+                        onClick={() => handleStepMagnitude(-1)}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                    >
+                        <Minus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                    </button>
+                    <div className="flex min-w-0 flex-1 max-w-[88px] items-center">
                         <label htmlFor={scoreInputId} className="sr-only">输入分值（支持0和小数）</label>
                         <input
                             id={scoreInputId}
@@ -822,70 +863,47 @@ const useRecordScoreEditorModel = ({
                             onChange={event => setMagnitudeText(sanitizeDecimalInput(event.target.value))}
                             placeholder="0"
                             aria-label="输入分值"
-                            className="tm-numeral h-10 w-full rounded-[8px] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] pl-3 pr-8 text-[16px] font-bold text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)]"
+                            className={`tm-numeral h-9 w-full rounded-[8px] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] px-2 text-center text-[15px] font-bold outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-border-control)] ${
+                                isZeroScore || signedValue === null
+                                    ? 'text-[var(--tm-text-primary)]'
+                                    : direction === 'negative'
+                                        ? 'text-[var(--tm-record-negative-text)]'
+                                        : 'text-[var(--tm-record-positive-text)]'
+                            }`}
                         />
-                        <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute right-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]"
-                        >
-                            分
-                        </span>
                     </div>
-                </div>
-
-                <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="快捷分值">
-                    {QUICK_SCORE_MAGNITUDES.map(preset => {
-                        const active = parsedMagnitude !== null && parsedMagnitude === preset;
-                        return (
-                            <button
-                                key={preset}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() => setMagnitudeText(String(preset))}
-                                className={`tm-numeral flex h-9 items-center justify-center rounded-[8px] text-[length:var(--tm-font-size-compact)] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                    active
-                                        ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
-                                        : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)]'
-                                }`}
-                            >
-                                {preset}
-                            </button>
-                        );
-                    })}
+                    <button
+                        type="button"
+                        aria-label="分值加1"
+                        disabled={(parsedMagnitude ?? 0) >= 5}
+                        onClick={() => handleStepMagnitude(1)}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                    >
+                        <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                    </button>
                 </div>
             </div>
         </div>
     );
 
     const renderFooter = () => (
-        canDelete ? (
-            <div className="grid grid-cols-[104px_1fr] gap-2.5">
-                <button
-                    type="button"
-                    onClick={handleDeleteClick}
-                    className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-semibold text-[var(--tm-status-negative)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                >
-                    删除
-                </button>
-                <button
-                    type="button"
-                    disabled={!canSave}
-                    onClick={handleSaveClick}
-                    className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                >
-                    保存
-                </button>
-            </div>
-        ) : (
+        <div className="grid grid-cols-2 gap-3">
+            <button
+                type="button"
+                onClick={onClose}
+                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+            >
+                取消
+            </button>
             <button
                 type="button"
                 disabled={!canSave}
                 onClick={handleSaveClick}
-                className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
             >
                 {mode === 'add' ? '确认追加' : '保存'}
             </button>
-        )
+        </div>
     );
 
     return { title, renderBody, renderFooter };
@@ -905,13 +923,14 @@ export const RecordScoreEditContent: React.FC<Omit<RecordScoreEditSheetProps, 'o
         scope,
         scores,
         focusScoreIndex,
+        onClose,
         onSave,
     });
     return (
-        <div className="tm-gold-sheet flex flex-col bg-[var(--tm-bg-surface)]" style={sunlitSheetTheme}>
+        <div className="tm-gold-sheet flex h-[560px] flex-col overflow-hidden bg-[var(--tm-bg-surface)]" style={sunlitSheetTheme}>
             <MobileSunlitSheetHeader title={title} onClose={onClose} />
             {renderBody()}
-            <div className="px-[var(--tm-space-4)] pb-4 pt-2">
+            <div className="shrink-0 px-[var(--tm-space-4)] pb-4 pt-2">
                 {renderFooter()}
             </div>
         </div>
@@ -933,6 +952,7 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
         scope,
         scores,
         focusScoreIndex,
+        onClose,
         onSave,
     });
 
@@ -943,6 +963,8 @@ export const RecordScoreEditSheet: React.FC<RecordScoreEditSheetProps> = ({
             size="tall"
             showHandle={false}
             contentInset="none"
+            contentLayout="fill"
+            flushContentBottom
             sheetClassName="tm-gold-sheet"
             themeVariables={sunlitSheetTheme}
             header={(
@@ -974,7 +996,6 @@ interface RecordCommentEditSheetProps {
 export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
     open,
     comment,
-    editedByTeacher,
     onClose,
     onSave,
 }) => {
@@ -996,7 +1017,6 @@ export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
             header={(
                 <MobileSunlitSheetHeader
                     title="修改评语"
-                    subtitle="可按教学需要微调展示给学生与家长的评语"
                     onClose={onClose}
                 />
             )}
@@ -1014,7 +1034,7 @@ export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
                         onClick={() => onSave(draft.trim())}
                         className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        保存评语
+                        保存
                     </button>
                 </div>
             )}
@@ -1030,9 +1050,6 @@ export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
                     placeholder="请输入评价评语"
                     className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
                 />
-                <p className="mt-2 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
-                    {editedByTeacher ? '内容由AI生成，已由教师修改' : '内容由AI生成，保存修改后将标注“已由教师修改”'}
-                </p>
             </div>
         </MobileBottomSheet>
     );
@@ -1053,23 +1070,13 @@ interface RecordEventPhotosSheetProps {
 export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
     open,
     photos,
-    eventSummary,
     onClose,
     onSave,
 }) => {
-    const [draftPhotos, setDraftPhotos] = useState<RecordEventPhoto[]>([]);
-    const [previewIndex, setPreviewIndex] = useState<number | null>(null);
     const cameraInputRef = useRef<HTMLInputElement>(null);
     const albumInputRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => {
-        if (open) {
-            setDraftPhotos([...photos]);
-            setPreviewIndex(null);
-        }
-    }, [open, photos]);
-
-    const remaining = Math.max(0, MAX_EVENT_PHOTOS - draftPhotos.length);
+    const remaining = Math.max(0, MAX_EVENT_PHOTOS - photos.length);
 
     const handleFilesSelected = (files: FileList | null) => {
         if (!files || files.length === 0 || remaining <= 0) return;
@@ -1081,191 +1088,89 @@ export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
                 label: file.name.replace(/\.[^.]+$/, ''),
                 isObjectUrl: true,
             }));
-        setDraftPhotos(prev => [...prev, ...added]);
-    };
-
-    const handleAddSample = (sample: (typeof RECORD_PROOF_SAMPLE_PHOTOS)[number]) => {
-        if (remaining <= 0) return;
-        setDraftPhotos(prev => [
-            ...prev,
-            {
-                id: `${sample.id}_${Date.now()}`,
-                url: sample.url,
-                label: sample.label,
-            },
-        ]);
-    };
-
-    const handleRemovePhoto = (id: string) => {
-        setDraftPhotos(prev => prev.filter(item => item.id !== id));
+        onSave([...photos, ...added]);
+        onClose();
     };
 
     return (
-        <>
-            <MobileBottomSheet
-                open={open}
-                title="补充图片证明"
-                showHandle={false}
-                contentInset="none"
-                sheetClassName="tm-gold-sheet"
-                themeVariables={sunlitSheetTheme}
-                header={(
-                    <MobileSunlitSheetHeader
-                        title={`图片证明（${draftPhotos.length}/${MAX_EVENT_PHOTOS}）`}
-                        subtitle={eventSummary || '为当前拆分事件补充现场照片或奖状证明'}
-                        onClose={onClose}
-                    />
-                )}
-                footer={(
-                    <div className="grid grid-cols-2 gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                        >
-                            取消
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onSave(draftPhotos)}
-                            className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                        >
-                            保存图片证明
-                        </button>
-                    </div>
-                )}
-                onClose={onClose}
-            >
-                <div className="tm-gold-sheet-body space-y-4 pb-2">
-                    <input
-                        ref={cameraInputRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="sr-only"
-                        onChange={e => {
-                            handleFilesSelected(e.target.files);
-                            e.target.value = '';
-                        }}
-                    />
-                    <input
-                        ref={albumInputRef}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="sr-only"
-                        onChange={e => {
-                            handleFilesSelected(e.target.files);
-                            e.target.value = '';
-                        }}
-                    />
-
-                    {/* 已附图片缩略图网格 */}
-                    {draftPhotos.length > 0 ? (
-                        <div className="grid grid-cols-3 gap-2.5">
-                            {draftPhotos.map((photo, idx) => (
-                                <div key={photo.id} className="relative aspect-square overflow-hidden rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)]">
-                                    <button
-                                        type="button"
-                                        onClick={() => setPreviewIndex(idx)}
-                                        aria-label={`预览图片 ${idx + 1}`}
-                                        className="h-full w-full"
-                                    >
-                                        <img
-                                            src={photo.url}
-                                            alt={photo.label || `图片证明 ${idx + 1}`}
-                                            className="h-full w-full object-cover"
-                                        />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemovePhoto(photo.id)}
-                                        aria-label={`移除图片 ${idx + 1}`}
-                                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white"
-                                    >
-                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] px-4 py-5 text-center">
-                            <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
-                                暂未添加图片证明，可拍照、从相册上传或选用下方现场示例
-                            </p>
-                        </div>
-                    )}
-
-                    {/* 拍照 / 相册双操作 */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                            type="button"
-                            disabled={remaining <= 0}
-                            onClick={() => cameraInputRef.current?.click()}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            <Camera className="h-4 w-4 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />
-                            <span>拍照补图</span>
-                        </button>
-                        <button
-                            type="button"
-                            disabled={remaining <= 0}
-                            onClick={() => albumInputRef.current?.click()}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            <ImagePlus className="h-4 w-4 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />
-                            <span>相册选择</span>
-                        </button>
-                    </div>
-
-                    {/* 演示快捷示例图 */}
-                    <div>
-                        <p className="mb-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">
-                            演示快速补图
-                        </p>
-                        <div className="grid grid-cols-4 gap-2">
-                            {RECORD_PROOF_SAMPLE_PHOTOS.map(sample => (
-                                <button
-                                    key={sample.id}
-                                    type="button"
-                                    disabled={remaining <= 0}
-                                    onClick={() => handleAddSample(sample)}
-                                    className="flex flex-col items-center gap-1 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] p-1.5 text-center disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <img
-                                        src={sample.url}
-                                        alt=""
-                                        aria-hidden="true"
-                                        className="h-12 w-full rounded-[6px] object-cover"
-                                    />
-                                    <span className="text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-secondary)]">
-                                        {sample.label}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </MobileBottomSheet>
-
-            {previewIndex !== null && (
-                <ImagePreview
-                    images={draftPhotos.map(item => item.url)}
-                    initialIndex={previewIndex}
-                    label="图片证明预览"
-                    portalRootId="teacher-mobile-overlay-root"
-                    topInset="max(var(--mini-program-status-bar-height, 0px), env(safe-area-inset-top, 0px))"
-                    onClose={() => setPreviewIndex(null)}
+        <MobileBottomSheet
+            open={open}
+            title="添加图片"
+            showHandle={false}
+            contentInset="none"
+            sheetClassName="tm-gold-sheet"
+            themeVariables={sunlitSheetTheme}
+            header={(
+                <MobileSunlitSheetHeader
+                    title="添加图片"
+                    onClose={onClose}
                 />
             )}
-        </>
+            onClose={onClose}
+        >
+            <div className="tm-rec-action-sheet-body">
+                <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    onChange={e => {
+                        handleFilesSelected(e.target.files);
+                        e.target.value = '';
+                    }}
+                />
+                <input
+                    ref={albumInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="sr-only"
+                    onChange={e => {
+                        handleFilesSelected(e.target.files);
+                        e.target.value = '';
+                    }}
+                />
+
+                <div className="tm-rec-action-list">
+                    <button
+                        type="button"
+                        disabled={remaining <= 0}
+                        onClick={() => cameraInputRef.current?.click()}
+                        className="tm-rec-action-row disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                    >
+                        <Camera
+                            aria-hidden="true"
+                            className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-neutral)]"
+                            strokeWidth={1.9}
+                        />
+                        <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-text-primary)]">
+                            拍照
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        disabled={remaining <= 0}
+                        onClick={() => albumInputRef.current?.click()}
+                        className="tm-rec-action-row disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                    >
+                        <ImagePlus
+                            aria-hidden="true"
+                            className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-neutral)]"
+                            strokeWidth={1.9}
+                        />
+                        <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-text-primary)]">
+                            相册
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </MobileBottomSheet>
     );
 };
 
 /* ============================================================================
- * 8. 单条事件「更多操作 ⋮」精简分组抽屉
- *    - 顶部快捷追加区：追加学生 / 追加小组（小组事件）/ 追加指标；
- *    - 下方分组列表：修改描述重分析 / 重新分析 / 删除事件（外层卡片已有 📷 入口，不再重复放补图）。
+ * 8. 单条子事件「更多操作」抽屉（仅修改子事件卡片内容：追加对象 / 追加指标 / 删除事件）
  * ========================================================================== */
 
 interface RecordEventActionSheetProps {
@@ -1276,9 +1181,10 @@ interface RecordEventActionSheetProps {
     onClose: () => void;
     onAddStudents?: () => void;
     onAddGroups?: () => void;
+    onAddClasses?: () => void;
     onAddIndicator: () => void;
-    onEditDescriptionAndReanalyze: () => void;
-    onReanalyzeEvent: () => void;
+    onEditTags?: () => void;
+    selectedTagCount?: number;
     onDeleteEvent: () => void;
 }
 
@@ -1288,54 +1194,36 @@ export const RecordEventActionContent: React.FC<Omit<RecordEventActionSheetProps
     onClose,
     onAddStudents,
     onAddGroups,
+    onAddClasses,
     onAddIndicator,
-    onEditDescriptionAndReanalyze,
-    onReanalyzeEvent,
+    onEditTags,
+    selectedTagCount = 0,
     onDeleteEvent,
 }) => {
     const quickAddActions = [
         ...(scope === 'student' && isGroupEvent && onAddGroups
             ? [{ id: 'add-groups', label: '追加小组', icon: Users, onSelect: onAddGroups }]
             : []),
-        ...(scope === 'student' && onAddStudents
+        ...(scope === 'student' && !isGroupEvent && onAddStudents
             ? [{ id: 'add-students', label: '追加学生', icon: UserPlus, onSelect: onAddStudents }]
             : []),
+        ...(scope === 'class' && onAddClasses
+            ? [{ id: 'add-classes', label: '追加班级', icon: Building2, onSelect: onAddClasses }]
+            : []),
         { id: 'add-indicator', label: '追加指标', icon: ListPlus, onSelect: onAddIndicator },
+        ...(scope === 'student' && onEditTags
+            ? [{
+                id: 'edit-tags',
+                label: selectedTagCount > 0 ? `管理标签（已选 ${selectedTagCount}）` : '打标签',
+                icon: Tag,
+                onSelect: onEditTags,
+            }]
+            : []),
     ];
-
-    const listActions = [
-        {
-            id: 'edit-desc-reanalyze',
-            label: '修改描述重分析',
-            icon: SquarePen,
-            danger: false,
-            onSelect: onEditDescriptionAndReanalyze,
-        },
-        {
-            id: 'reanalyze-event',
-            label: '重新分析',
-            icon: RefreshCw,
-            danger: false,
-            onSelect: onReanalyzeEvent,
-        },
-        {
-            id: 'delete-event',
-            label: '删除事件',
-            icon: Trash2,
-            danger: true,
-            onSelect: onDeleteEvent,
-        },
-    ];
-
-    const quickAddColsClass = quickAddActions.length >= 3
-        ? 'grid-cols-3 gap-2'
-        : quickAddActions.length === 2
-            ? 'grid-cols-2 gap-2.5'
-            : 'grid-cols-1';
 
     return (
-        <div className="tm-gold-sheet-body space-y-3 pb-5 pt-1" data-record-event-action-body>
-            <div className={`grid ${quickAddColsClass}`} data-event-quick-add-grid>
+        <div className="tm-rec-action-sheet-body" data-record-event-action-body>
+            <div className="tm-rec-action-list" data-event-action-list>
                 {quickAddActions.map(action => {
                     const Icon = action.icon;
                     return (
@@ -1346,49 +1234,37 @@ export const RecordEventActionContent: React.FC<Omit<RecordEventActionSheetProps
                                 onClose();
                                 action.onSelect();
                             }}
-                            className="flex h-12 items-center justify-center gap-2 rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            <Icon className="h-4 w-4 shrink-0 text-[var(--tm-text-secondary)]" strokeWidth={2} aria-hidden="true" />
-                            <span className="truncate">{action.label}</span>
-                        </button>
-                    );
-                })}
-            </div>
-
-            <div className="overflow-hidden rounded-[12px] bg-[var(--tm-bg-surface-soft)] divide-y divide-[var(--tm-border-subtle)]">
-                {listActions.map(action => {
-                    const Icon = action.icon;
-                    return (
-                        <button
-                            key={action.id}
-                            type="button"
-                            onClick={() => {
-                                onClose();
-                                action.onSelect();
-                            }}
-                            className="flex min-h-[48px] w-full items-center gap-3 px-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+                            className="tm-rec-action-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                         >
                             <Icon
-                                className={`h-4 w-4 shrink-0 ${
-                                    action.danger
-                                        ? 'text-[var(--tm-action-icon-danger)]'
-                                        : 'text-[var(--tm-text-secondary)]'
-                                }`}
-                                strokeWidth={2}
                                 aria-hidden="true"
+                                className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-neutral)]"
+                                strokeWidth={1.9}
                             />
-                            <span
-                                className={`text-[length:var(--tm-font-size-body)] font-semibold ${
-                                    action.danger
-                                        ? 'text-[var(--tm-status-negative)]'
-                                        : 'text-[var(--tm-text-primary)]'
-                                }`}
-                            >
+                            <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-text-primary)]">
                                 {action.label}
                             </span>
                         </button>
                     );
                 })}
+
+                <button
+                    type="button"
+                    onClick={() => {
+                        onClose();
+                        onDeleteEvent();
+                    }}
+                    className="tm-rec-action-row tm-rec-action-row--danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                >
+                    <Trash2
+                        className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-danger)]"
+                        strokeWidth={1.9}
+                        aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-status-negative)]">
+                        删除事件
+                    </span>
+                </button>
             </div>
         </div>
     );
@@ -1402,9 +1278,10 @@ export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
     onClose,
     onAddStudents,
     onAddGroups,
+    onAddClasses,
     onAddIndicator,
-    onEditDescriptionAndReanalyze,
-    onReanalyzeEvent,
+    onEditTags,
+    selectedTagCount,
     onDeleteEvent,
 }) => (
     <MobileBottomSheet
@@ -1428,9 +1305,10 @@ export const RecordEventActionSheet: React.FC<RecordEventActionSheetProps> = ({
             onClose={onClose}
             onAddStudents={onAddStudents}
             onAddGroups={onAddGroups}
+            onAddClasses={onAddClasses}
             onAddIndicator={onAddIndicator}
-            onEditDescriptionAndReanalyze={onEditDescriptionAndReanalyze}
-            onReanalyzeEvent={onReanalyzeEvent}
+            onEditTags={onEditTags}
+            selectedTagCount={selectedTagCount}
             onDeleteEvent={onDeleteEvent}
         />
     </MobileBottomSheet>

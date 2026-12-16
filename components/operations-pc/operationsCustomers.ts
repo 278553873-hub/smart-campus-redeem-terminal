@@ -144,10 +144,9 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
         enabled: true,
         splash: {
           enabled: true,
-          mode: 'preset',
-          presetKey: 'campus-green',
           imageDataUrl: '',
           imageName: '',
+          title: '青禾实验小学',
           slogan: '青禾向阳 · 看见每一次成长',
         },
         bottomNavEnabled: true,
@@ -156,11 +155,22 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
             : item.id === 'class' ? { ...item, label: '青禾班', iconKey: 'school' }
               : item
         )),
-        theme: {
+        pageBackground: {
           enabled: true,
-          presetKey: 'campus-green',
-          backgroundColor: '#F4F9F6',
-          primaryColor: '#198754',
+          gradientKey: 'campus-green',
+        },
+        termReport: {
+          enabled: true,
+          templateKey: 'custom-footprint',
+          coverEnabled: false,
+          coverImageDataUrl: '',
+          coverImageName: '',
+          logoImageDataUrl: '',
+          logoImageName: '',
+          prefaceEnabled: true,
+          prefaceTitle: '卷首语',
+          prefaceContent: '一学期的时光悄然流淌，这份成长足迹记录了你在课堂、校园与生活中的每一次认真与闪光，愿你在新的阶段继续向阳生长。',
+          prefaceSignature: '青禾实验小学 · 2026年夏',
         },
       },
     },

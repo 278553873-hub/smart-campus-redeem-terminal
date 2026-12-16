@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { resolveRecordTags } from '../../../shared/recordTags';
+import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
+import { RecordTagBadgeList } from '../record/RecordTagBadge';
 import type { ClassReportEvaluationRecord } from '../../domain/classReportEvaluationRecords';
 import { EvaluationRecordDetailContent } from '../../views/student-evaluation/EvaluationRecordDetailView';
 
@@ -7,17 +10,22 @@ export function ReportEvaluationRecordList({ records, onSelect }: {
   records: ClassReportEvaluationRecord[];
   onSelect: (record: ClassReportEvaluationRecord) => void;
 }) {
+  const { tags: schoolTags } = useSchoolRecordTagConfig();
   if (!records.length) return <p className="py-5 text-center text-[length:var(--tm-font-size-compact)] text-[var(--tm-text-secondary)]">当前筛选下暂无评价记录</p>;
-  return <ul>{records.map(record => <li key={record.id} className="border-b border-[var(--tm-border-subtle)] last:border-0">
+  return <ul>{records.map(record => {
+    const resolvedTags = resolveRecordTags(record.tagIds, schoolTags);
+    return <li key={record.id} className="border-b border-[var(--tm-border-subtle)] last:border-0">
     <button type="button" onClick={() => onSelect(record)} className="flex min-h-[var(--tm-size-touch)] w-full items-start gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">{record.studentName}　{record.indicatorPath.at(-1)}</span>
         <span className="mt-1 block truncate text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">{record.indicatorPath[0]} · {record.teacherName} · {record.evaluation_date.slice(5)}</span>
+        {resolvedTags.length > 0 && <RecordTagBadgeList tags={resolvedTags} size="xs" className="mt-1.5" />}
       </span>
       <span className={`tm-numeral shrink-0 text-[length:var(--tm-font-size-body)] font-semibold ${record.scoreChange < 0 ? 'text-[var(--tm-chart-negative-text)]' : 'text-[var(--tm-chart-positive-text)]'}`}>{record.scoreChange > 0 ? '+' : ''}{record.scoreChange}分</span>
       <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" />
     </button>
-  </li>)}</ul>;
+  </li>;
+  })}</ul>;
 }
 
 export function ReportEvaluationRecordsPage({ records, selected, onSelect }: {

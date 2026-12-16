@@ -106,7 +106,7 @@ const reportConfigSections: ReportConfigSection[] = [
   { id: 'subject-results', label: '学科成绩', defaultEnabled: true },
   { id: 'school-achievement', label: '专题成果', defaultEnabled: false },
   { id: 'highlights', label: '高光时刻', defaultEnabled: false },
-  { id: 'overall', label: '总体评价', defaultEnabled: true },
+  { id: 'overall', label: '老师眼中的你', defaultEnabled: true },
   { id: 'future-potential', label: '未来潜力', defaultEnabled: false },
   { id: 'growth-suggestions', label: '成长建议', defaultEnabled: true },
   { id: 'parent-activities', label: '亲子活动指南', defaultEnabled: true },

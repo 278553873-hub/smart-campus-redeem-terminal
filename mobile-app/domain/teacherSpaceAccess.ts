@@ -141,6 +141,7 @@ export type TeacherMoreToolId =
     | 'weeklyDutySchedule'
     | 'parentRecordingSettings'
     | 'parentEvaluationVisibility'
+    | 'recordTagManagement'
     | 'classPetSettings'
     | 'medalSettings'
     | 'reportManagement'
@@ -188,6 +189,7 @@ const ALL_MORE_TOOLS: TeacherMoreToolId[] = [
     'questionnaire',
     'weeklyDutySchedule',
     'parentEvaluationVisibility',
+    'recordTagManagement',
     'parentRecordingSettings',
     'classPetSettings',
     'reportManagement',

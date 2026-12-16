@@ -8,6 +8,9 @@ import {
 } from '../../data/teacherIndicatorCatalog';
 import { getStudentEvaluationDate } from '../../domain/studentDetailGrowth';
 import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
+import { resolveRecordTags } from '../../../shared/recordTags';
+import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
+import { RecordTagBadgeList } from '../record/RecordTagBadge';
 import MobileDatePickerSheet, {
     type MobileDateRange,
     type MobileDateRangeSelectionMode,
@@ -154,6 +157,7 @@ export default function StudentDetailTimeline({
     const [showTimeSheet, setShowTimeSheet] = useState(false);
     const [showFilterSheet, setShowFilterSheet] = useState(false);
     const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
+    const { tags: schoolTags } = useSchoolRecordTagConfig();
     const [isStuck, setIsStuck] = useState(false);
     const [activeScrollMonth, setActiveScrollMonth] = useState('');
     const [stickyFloorHeight, setStickyFloorHeight] = useState<number | null>(null);
@@ -860,6 +864,7 @@ export default function StudentDetailTimeline({
                                             const hasUnassignedScore = !isFamily && indicatorScores.length === 0 && scoreDelta !== 0;
                                             const IndicatorRow = indicatorScores.length === 1 ? 'button' : 'div';
                                             const recordText = record.description || record.aiComment;
+                                            const recordTags = !isFamily ? resolveRecordTags(record.tagIds, schoolTags) : [];
 
                                             return (
                                                 <li key={record.id} className="student-detail-timeline-item">
@@ -903,6 +908,10 @@ export default function StudentDetailTimeline({
                                                                 record.images,
                                                                 isFamily ? '家庭记录图片' : '评价图片',
                                                                 openImagePreview,
+                                                            )}
+
+                                                            {recordTags.length > 0 && (
+                                                                <RecordTagBadgeList tags={recordTags} size="xs" className="mt-2" />
                                                             )}
 
                                                             {indicatorScores.length > 0 && (

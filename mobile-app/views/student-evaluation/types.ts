@@ -3,6 +3,7 @@ export interface StudentEvaluationRecordSnapshot {
   indicatorPath: string[];
   scoreChange: number;
   aiComment: string;
+  tagIds?: string[];
 }
 
 export interface StudentEvaluationRecordRevision {
@@ -14,12 +15,16 @@ export interface StudentEvaluationRecordRevision {
   previous: StudentEvaluationRecordSnapshot;
 }
 
+export interface StudentEvaluationAdditionalScore {
+  indicatorPath: string[];
+  /** 分值大小，正负方向由所属事件统一决定（旧数据兼容）。 */
+  points: number;
+  /** 显式有符号分值（支持同一条记录下不同指标各自加分/扣分或 0 分）。 */
+  scoreChange?: number;
+}
+
 export interface StudentEvaluationRecord extends StudentEvaluationRecordSnapshot {
-  additionalIndicatorScores?: readonly {
-    indicatorPath: string[];
-    /** 分值大小，正负方向由所属事件统一决定。 */
-    points: number;
-  }[];
+  additionalIndicatorScores?: readonly StudentEvaluationAdditionalScore[];
   source?: 'school' | 'parent';
   sourceType?: 'text' | 'voice';
   audioDuration?: string;
@@ -44,9 +49,11 @@ export const getStudentEvaluationIndicatorScores = (record: StudentEvaluationRec
   const direction = isNegativeStudentEvaluation(record) ? -1 : 1;
   return [
     { indicatorPath: record.indicatorPath, scoreChange: record.scoreChange },
-    ...(record.additionalIndicatorScores ?? []).map(({ indicatorPath, points }) => ({
+    ...(record.additionalIndicatorScores ?? []).map(({ indicatorPath, points, scoreChange }) => ({
       indicatorPath,
-      scoreChange: Math.abs(points) * direction,
+      scoreChange: typeof scoreChange === 'number' && Number.isFinite(scoreChange)
+        ? scoreChange
+        : Math.abs(points) * direction,
     })),
   ];
 };
@@ -55,8 +62,10 @@ export interface StudentEvaluationRecordUpdate {
   evaluation_date: string;
   indicatorPath: string[];
   scoreChange: number;
+  additionalIndicatorScores?: readonly StudentEvaluationAdditionalScore[];
   aiComment: string;
-  reason: string;
+  tagIds?: string[];
+  reason?: string;
 }
 
 export const syncEvaluationTimestampDate = (
@@ -79,22 +88,44 @@ export const buildUpdatedStudentEvaluationRecord = (
     editedAt: new Date().toISOString(),
     editedByTeacherId: editorId,
     editedByTeacherName: editorName,
-    reason: update.reason,
+    reason: update.reason?.trim() ?? '',
     previous: {
       evaluation_date: record.evaluation_date,
       indicatorPath: [...record.indicatorPath],
       scoreChange: record.scoreChange,
       aiComment: record.aiComment,
+      ...(record.tagIds ? { tagIds: [...record.tagIds] } : {}),
     },
   };
+  const nextAdditional = update.additionalIndicatorScores !== undefined
+    ? update.additionalIndicatorScores.map(item => ({
+      indicatorPath: [...item.indicatorPath],
+      points: Math.abs(item.points),
+      ...(typeof item.scoreChange === 'number' && Number.isFinite(item.scoreChange)
+        ? { scoreChange: item.scoreChange }
+        : {}),
+    }))
+    : record.additionalIndicatorScores;
+  const allScoreChanges = [
+    update.scoreChange,
+    ...(nextAdditional ?? []).map(item => (
+      typeof item.scoreChange === 'number' && Number.isFinite(item.scoreChange)
+        ? item.scoreChange
+        : Math.abs(item.points) * (update.scoreChange < 0 ? -1 : 1)
+    )),
+  ];
+  const hasNegative = allScoreChanges.some(value => value < 0);
+  const hasPositive = allScoreChanges.some(value => value > 0);
   return {
     ...record,
     evaluation_date: update.evaluation_date,
     timestamp: syncEvaluationTimestampDate(record.timestamp, update.evaluation_date),
     indicatorPath: [...update.indicatorPath],
     scoreChange: update.scoreChange,
+    additionalIndicatorScores: nextAdditional && nextAdditional.length > 0 ? nextAdditional : undefined,
     aiComment: update.aiComment,
-    isBad: update.scoreChange < 0,
+    tagIds: update.tagIds !== undefined ? [...update.tagIds] : record.tagIds,
+    isBad: hasNegative && !hasPositive ? true : update.scoreChange < 0,
     revisions: [...(record.revisions ?? []), revision],
   };
 };

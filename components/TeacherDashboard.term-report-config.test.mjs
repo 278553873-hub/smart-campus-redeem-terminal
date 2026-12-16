@@ -44,9 +44,20 @@ assert.deepEqual(
   '数据源默认选中项应为 1、2、6。',
 );
 
-// 2. 验证学科成绩默认开启、学科明细报告默认关闭
+// 2. 验证学科学习默认开启、学科明细报告默认关闭
 const initialSubjectSection = initial.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID);
-assert.equal(initialSubjectSection?.enabled, true, '学科成绩板块应默认开启。');
+assert.equal(initialSubjectSection?.name, '学科学习', '成长概览下的学科板块应命名为「学科学习」。');
+assert.equal(initialSubjectSection?.enabled, true, '学科学习板块应默认开启。');
+assert.equal(
+  initial.sections.find(item => item.id === 'overallEvaluation')?.name,
+  '老师眼中的你',
+  '总体评价文案应改为「老师眼中的你」。',
+);
+assert.equal(
+  initial.sections.find(item => item.id === 'parentChildActivityGuide')?.name,
+  '家校共育',
+  '亲子活动指南文案应改为「家校共育」。',
+);
 assert.equal(initial.subjectDisplayMode, 'score_only', '学科明细报告应默认关闭（默认仅展示分数）。');
 
 // 3. 验证与数据源 6「学生的学科成绩」的联动关系

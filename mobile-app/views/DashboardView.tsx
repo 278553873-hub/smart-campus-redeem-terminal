@@ -19,27 +19,50 @@ import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Student, ScoreItem, GrowthReportItem, CampusCoinDetail, ClassInfo, type StudentCardDisplaySettings } from '../types';
 import { getTeacherClassDisplayName, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
-import { BadgeCheck, ChevronDown, ChevronLeft, Pencil, X } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronLeft, Tag, X } from 'lucide-react';
+import { getEnabledRecordTags } from '../../shared/recordTags';
 import { MOCK_BEHAVIOR_RECORDS } from '../constants';
 import type { StudentCollectionHistoryItem } from '../../shared/questionnaireStore';
 import StudentCollectionHistoryTab from './student-collection/StudentCollectionHistoryTab';
 import StudentTermSelector from '../components/student-detail/StudentTermSelector';
 import { isInitialImagingReportInPeriod } from '../data/studentInitialImagingReport';
-import { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
 import {
-    EvaluationOriginalRecordSection,
-    EvaluationRecordDetailContent,
-} from './student-evaluation/EvaluationRecordDetailView';
-import EvaluationRecordEditForm, {
-    useEvaluationRecordEditDraft,
-} from './student-evaluation/EvaluationRecordEditForm';
+    DEFAULT_TERM_REPORT_GENERATED_AT,
+    isTermReportPendingConfirmation,
+    TERM_REPORT_ID,
+} from '../domain/studentReportVisibility';
+import {
+    loadStudentReportVisibility,
+    subscribeStudentReportVisibility,
+} from '../services/studentReportVisibilityStore';
+import { type StudentEvaluationRecord } from './StudentEvaluationRecordsView';
+import { EvaluationRecordDetailContent } from './student-evaluation/EvaluationRecordDetailView';
+import RecordTagPickerSheet from '../components/record/RecordTagPickerSheet';
+import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
 import {
     buildUpdatedStudentEvaluationRecord,
-    type StudentEvaluationRecordUpdate,
+    getStudentEvaluationIndicatorScores,
+    type StudentEvaluationAdditionalScore,
 } from './student-evaluation/types';
-import { getTodayChinaDate } from '../components/student-detail/studentDetailTimelineFilter';
+import {
+    getTodayChinaDate,
+    normalizeRecordIndicatorPath,
+} from '../components/student-detail/studentDetailTimelineFilter';
+import {
+    RecordCommentEditSheet,
+    RecordScoreEditSheet,
+} from '../components/record/RecordActionSheets';
+import {
+    formatIndicatorPath,
+    formatScoreValue,
+    normalizeIndicatorParts,
+    normalizeScoreValue,
+    type RecordScoreItem,
+} from '../domain/teacherRecordLogModel';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
+import MobileSunlitDatePickerSheet from '../components/ui/MobileSunlitDatePickerSheet';
+import MobileToast from '../components/ui/MobileToast';
 
 interface DashboardViewProps {
     student: Student;
@@ -76,47 +99,12 @@ interface DashboardViewProps {
 
 const SHOW_OVERVIEW_TERM_SELECTOR = false;
 
-interface InlineEvaluationEditorProps {
-    record: StudentEvaluationRecord;
-    isEditingOthersRecord: boolean;
-    termStartDate: string;
-    termEndDate: string;
-    submitRef: React.MutableRefObject<(() => void) | null>;
-    onSave: (update: StudentEvaluationRecordUpdate) => void;
-}
-
-const InlineEvaluationEditor: React.FC<InlineEvaluationEditorProps> = ({
-    record,
-    isEditingOthersRecord,
-    termStartDate,
-    termEndDate,
-    submitRef,
-    onSave,
-}) => {
-    const draft = useEvaluationRecordEditDraft({
-        record,
-        isEditingOthersRecord,
-        termStartDate,
-        termEndDate,
-        onSave,
-    });
-    submitRef.current = draft.submit;
-    useEffect(() => () => {
-        submitRef.current = null;
-    }, [submitRef]);
-    const timeMatch = record.timestamp?.match(/\b(\d{2}:\d{2})/);
-
-    return (
-        <EvaluationRecordEditForm
-            draft={draft}
-            timeLabel={timeMatch?.[1]}
-            isEditingOthersRecord={isEditingOthersRecord}
-            termStartDate={termStartDate}
-            termEndDate={termEndDate}
-            originalReference={<EvaluationOriginalRecordSection record={record} compact />}
-        />
-    );
-};
+type ActiveRecordEditor =
+    | { kind: 'date' }
+    | { kind: 'score'; mode: 'edit' | 'add'; focusScoreIndex: number }
+    | { kind: 'comment' }
+    | { kind: 'tags' }
+    | null;
 
 const TERM_SCORE_OFFSETS: Record<string, Record<string, number>> = {
     '2026-fall': {},
@@ -219,8 +207,12 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     };
 
     // UI States
+    const { tags: schoolRecordTags } = useSchoolRecordTagConfig();
     const [activeEvaluationRecordId, setActiveEvaluationRecordId] = useState<string | null>(null);
-    const [showEvaluationRecordEditor, setShowEvaluationRecordEditor] = useState(false);
+    const [activeRecordEditor, setActiveRecordEditor] = useState<ActiveRecordEditor>(null);
+    const [pendingRemoveScoreIndex, setPendingRemoveScoreIndex] = useState<number | null>(null);
+    const [toastMessage, setToastMessage] = useState('');
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [showMoreActionsSheet, setShowMoreActionsSheet] = useState(false);
     const [showTermSheet, setShowTermSheet] = useState(false);
     const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -228,7 +220,16 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [isTimelineStuck, setIsTimelineStuck] = useState(false);
     const [timelineStickyHost, setTimelineStickyHost] = useState<HTMLDivElement | null>(null);
     const mainScrollRef = useRef<HTMLElement>(null);
-    const evaluationEditSubmitRef = useRef<(() => void) | null>(null);
+
+    const showToast = (message: string) => {
+        setToastMessage(message);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setToastMessage(''), 2000);
+    };
+
+    useEffect(() => () => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    }, []);
 
     useEffect(() => {
         const scrollTop = mainScrollRef.current?.scrollTop ?? 0;
@@ -258,6 +259,22 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const selectedReports = growthReports.filter(report => report.date.slice(0, 7) >= selectedTermOption.startDate.slice(0, 7)
         && report.date.slice(0, 7) <= selectedTermOption.endDate.slice(0, 7));
     const openTermReport = selectedTermOption.isCurrent ? onViewTermReport : undefined;
+    const [reportVisibilityVersion, setReportVisibilityVersion] = useState(0);
+    useEffect(() => subscribeStudentReportVisibility(() => {
+        setReportVisibilityVersion(current => current + 1);
+    }), []);
+    const hasPendingTermReport = useMemo(() => {
+        if (!selectedTermOption.isCurrent || !openTermReport) return false;
+        return isTermReportPendingConfirmation(
+            loadStudentReportVisibility({
+                spaceId: currentSpace?.id ?? 'default',
+                studentId: student.id,
+                reportId: TERM_REPORT_ID,
+                kind: 'term',
+                generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
+            }),
+        );
+    }, [currentSpace?.id, openTermReport, reportVisibilityVersion, selectedTermOption.isCurrent, student.id]);
     const reportCount = selectedReports.length + Number(Boolean(openTermReport)) + Number(Boolean(onViewInitialImagingReport)
         && isInitialImagingReportInPeriod(selectedTermOption.startDate, selectedTermOption.endDate));
     const activeTermMedals = medalTerms
@@ -269,11 +286,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         ? `${compactTermLabel}（本学期）`
         : formatCompactStudentTermLabel(selectedTermOption);
     const openEvaluationRecord = (record: StudentEvaluationRecord) => {
-        setShowEvaluationRecordEditor(false);
+        setActiveRecordEditor(null);
+        setPendingRemoveScoreIndex(null);
         setActiveEvaluationRecordId(record.id);
     };
     const closeEvaluationRecordSheet = () => {
-        setShowEvaluationRecordEditor(false);
+        setActiveRecordEditor(null);
+        setPendingRemoveScoreIndex(null);
         setActiveEvaluationRecordId(null);
     };
     const todayDate = getTodayChinaDate();
@@ -282,16 +301,122 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         && todayDate < selectedTermOption.endDate
         ? todayDate
         : selectedTermOption.endDate;
-    const handleSaveEvaluationRecordEdit = (update: StudentEvaluationRecordUpdate) => {
-        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord) return;
+
+    const activeRecordScoreItems = useMemo<RecordScoreItem[]>(() => {
+        if (!activeEvaluationRecord || activeEvaluationRecord.source === 'parent') return [];
+        return getStudentEvaluationIndicatorScores(activeEvaluationRecord)
+            .map((entry, index) => {
+                const normalized = normalizeRecordIndicatorPath(entry.indicatorPath, studentIndicators);
+                return {
+                    id: `${activeEvaluationRecord.id}_score_${index}`,
+                    label: formatIndicatorPath(normalized),
+                    value: normalizeScoreValue(entry.scoreChange),
+                };
+            })
+            .filter(item => Boolean(item.label));
+    }, [activeEvaluationRecord, studentIndicators]);
+
+    const applyScoreItemsToActiveRecord = (nextScores: readonly RecordScoreItem[], feedback: string) => {
+        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord || nextScores.length === 0) return;
+        const [primary, ...rest] = nextScores;
+        const primaryPath = normalizeRecordIndicatorPath(normalizeIndicatorParts(primary.label), studentIndicators);
+        const additionalIndicatorScores: StudentEvaluationAdditionalScore[] = rest
+            .map(item => {
+                const normalizedPath = normalizeRecordIndicatorPath(normalizeIndicatorParts(item.label), studentIndicators);
+                const normalizedValue = normalizeScoreValue(item.value);
+                return {
+                    indicatorPath: normalizedPath,
+                    points: Math.abs(normalizedValue),
+                    scoreChange: normalizedValue,
+                };
+            })
+            .filter(item => item.indicatorPath.length > 0);
         const updatedRecord = buildUpdatedStudentEvaluationRecord(
             activeEvaluationRecord,
-            update,
+            {
+                evaluation_date: activeEvaluationRecord.evaluation_date,
+                indicatorPath: primaryPath.length > 0 ? primaryPath : activeEvaluationRecord.indicatorPath,
+                scoreChange: normalizeScoreValue(primary.value),
+                additionalIndicatorScores,
+                aiComment: activeEvaluationRecord.aiComment,
+            },
             currentTeacherId,
             currentTeacherName,
         );
         onUpdateEvaluationRecord(updatedRecord);
-        setShowEvaluationRecordEditor(false);
+        showToast(feedback);
+    };
+
+    const handleSaveRecordDate = (nextDate: string) => {
+        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord || !nextDate) return;
+        const updatedRecord = buildUpdatedStudentEvaluationRecord(
+            activeEvaluationRecord,
+            {
+                evaluation_date: nextDate,
+                indicatorPath: activeEvaluationRecord.indicatorPath,
+                scoreChange: activeEvaluationRecord.scoreChange,
+                additionalIndicatorScores: activeEvaluationRecord.additionalIndicatorScores,
+                aiComment: activeEvaluationRecord.aiComment,
+            },
+            currentTeacherId,
+            currentTeacherName,
+        );
+        onUpdateEvaluationRecord(updatedRecord);
+        setActiveRecordEditor(null);
+        showToast(`发生日期已改为 ${nextDate}`);
+    };
+
+    const handleSaveRecordScores = (nextScores: RecordScoreItem[]) => {
+        const isAdd = activeRecordEditor?.kind === 'score' && activeRecordEditor.mode === 'add';
+        applyScoreItemsToActiveRecord(nextScores, isAdd ? '已追加指标' : '已更新指标与分值');
+        setActiveRecordEditor(null);
+    };
+
+    const handleConfirmRemoveRecordScore = () => {
+        if (pendingRemoveScoreIndex === null) return;
+        const remaining = activeRecordScoreItems.filter((_, idx) => idx !== pendingRemoveScoreIndex);
+        setPendingRemoveScoreIndex(null);
+        if (remaining.length === 0) return;
+        applyScoreItemsToActiveRecord(remaining, '已移除指标');
+    };
+
+    const handleSaveRecordComment = (nextComment: string) => {
+        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord) return;
+        const updatedRecord = buildUpdatedStudentEvaluationRecord(
+            activeEvaluationRecord,
+            {
+                evaluation_date: activeEvaluationRecord.evaluation_date,
+                indicatorPath: activeEvaluationRecord.indicatorPath,
+                scoreChange: activeEvaluationRecord.scoreChange,
+                additionalIndicatorScores: activeEvaluationRecord.additionalIndicatorScores,
+                aiComment: nextComment,
+            },
+            currentTeacherId,
+            currentTeacherName,
+        );
+        onUpdateEvaluationRecord(updatedRecord);
+        setActiveRecordEditor(null);
+        showToast('已更新评语');
+    };
+
+    const handleSaveRecordTags = (nextTagIds: string[]) => {
+        if (!activeEvaluationRecord || !canEditActiveEvaluationRecord) return;
+        const updatedRecord = buildUpdatedStudentEvaluationRecord(
+            activeEvaluationRecord,
+            {
+                evaluation_date: activeEvaluationRecord.evaluation_date,
+                indicatorPath: activeEvaluationRecord.indicatorPath,
+                scoreChange: activeEvaluationRecord.scoreChange,
+                additionalIndicatorScores: activeEvaluationRecord.additionalIndicatorScores,
+                aiComment: activeEvaluationRecord.aiComment,
+                tagIds: nextTagIds,
+            },
+            currentTeacherId,
+            currentTeacherName,
+        );
+        onUpdateEvaluationRecord(updatedRecord);
+        setActiveRecordEditor(null);
+        showToast(nextTagIds.length > 0 ? `已标记 ${nextTagIds.length} 个标签` : '已清空本条标签');
     };
     const studentStatusLabel = student.status === 'left' ? '离校' : '在校';
     const formatCompactClassName = (className: string) => {
@@ -401,6 +526,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                             archiveCount={archiveCount}
                             questionnaireCount={collectionHistory.length}
                             reportCount={reportCount}
+                            hasPendingTermReport={hasPendingTermReport}
                             campusCoinDetail={campusCoinDetail}
                             onBack={onBack}
                             onEdit={onEditBasicInfo}
@@ -470,35 +596,35 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 onClose={closeEvaluationRecordSheet}
                 header={isOverview ? (
                     <MobileSunlitSheetHeader
-                        title={showEvaluationRecordEditor ? '修改评价' : '评价详情'}
-                        closeAriaLabel={showEvaluationRecordEditor ? '关闭修改评价' : '关闭评价详情'}
-                        onClose={closeEvaluationRecordSheet}
-                        rightAction={!showEvaluationRecordEditor && canEditActiveEvaluationRecord ? (
+                        title="评价详情"
+                        closeAriaLabel="关闭评价详情"
+                        rightAction={canEditActiveEvaluationRecord && activeEvaluationRecord && activeEvaluationRecord.source !== 'parent' && (getEnabledRecordTags(schoolRecordTags).length > 0 || (activeEvaluationRecord.tagIds?.length ?? 0) > 0) ? (
                             <button
                                 type="button"
-                                onClick={() => setShowEvaluationRecordEditor(true)}
-                                className="tm-gold-sheet-close mr-1 inline-flex h-[var(--tm-size-touch)] shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                aria-label="修改评价"
+                                onClick={() => setActiveRecordEditor({ kind: 'tags' })}
+                                aria-label={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理记录标签' : '打标签'}
+                                title={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理标签' : '打标签'}
+                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>编辑</span>
+                                <Tag className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
                             </button>
                         ) : undefined}
+                        onClose={closeEvaluationRecordSheet}
                     />
                 ) : (
                     <header className="flex h-14 shrink-0 items-center gap-1 px-4">
                         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-[var(--tm-text-primary)]">
-                            {showEvaluationRecordEditor ? '修改评价' : '评价详情'}
+                            评价详情
                         </h2>
-                        {!showEvaluationRecordEditor && canEditActiveEvaluationRecord && (
+                        {canEditActiveEvaluationRecord && activeEvaluationRecord && activeEvaluationRecord.source !== 'parent' && (getEnabledRecordTags(schoolRecordTags).length > 0 || (activeEvaluationRecord.tagIds?.length ?? 0) > 0) && (
                             <button
                                 type="button"
-                                onClick={() => setShowEvaluationRecordEditor(true)}
-                                className="inline-flex h-[var(--tm-size-touch)] shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]"
-                                aria-label="修改评价"
+                                onClick={() => setActiveRecordEditor({ kind: 'tags' })}
+                                className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]"
+                                aria-label={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理记录标签' : '打标签'}
+                                title={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理标签' : '打标签'}
                             >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>编辑</span>
+                                <Tag className="h-4 w-4" aria-hidden="true" />
                             </button>
                         )}
                         <button
@@ -511,42 +637,89 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                         </button>
                     </header>
                 )}
-                footer={activeEvaluationRecord && showEvaluationRecordEditor ? (
-                    <div className="grid grid-cols-2 gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setShowEvaluationRecordEditor(false)}
-                            className="flex h-[var(--tm-sheet-action-height,48px)] items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] text-[length:var(--tm-sheet-action-font-size,15px)] font-semibold text-[var(--tm-text-primary)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            取消
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => evaluationEditSubmitRef.current?.()}
-                            className="flex h-[var(--tm-sheet-action-height,48px)] items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-brand-primary)] text-[length:var(--tm-sheet-action-font-size,15px)] font-bold text-[var(--tm-brand-primary-foreground)] active:bg-[var(--tm-brand-primary-pressed,var(--tm-brand-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                        >
-                            保存修改
-                        </button>
-                    </div>
-                ) : undefined}
             >
                 {activeEvaluationRecord && (
                     <div className={isOverview ? 'tm-gold-sheet-body pb-5' : undefined}>
-                        {showEvaluationRecordEditor && canEditActiveEvaluationRecord ? (
-                            <InlineEvaluationEditor
-                                record={activeEvaluationRecord}
-                                isEditingOthersRecord={activeEvaluationRecord.teacherId !== currentTeacherId}
-                                termStartDate={selectedTermOption.startDate}
-                                termEndDate={editTermMaxDate}
-                                submitRef={evaluationEditSubmitRef}
-                                onSave={handleSaveEvaluationRecordEdit}
-                            />
-                        ) : (
-                            <EvaluationRecordDetailContent record={activeEvaluationRecord} />
-                        )}
+                        <EvaluationRecordDetailContent
+                            record={activeEvaluationRecord}
+                            canEdit={canEditActiveEvaluationRecord}
+                            onEditDate={() => setActiveRecordEditor({ kind: 'date' })}
+                            onEditScore={scoreIndex => setActiveRecordEditor({ kind: 'score', mode: 'edit', focusScoreIndex: scoreIndex })}
+                            onRemoveScore={scoreIndex => setPendingRemoveScoreIndex(scoreIndex)}
+                            onAddScore={() => setActiveRecordEditor({ kind: 'score', mode: 'add', focusScoreIndex: 0 })}
+                            onEditComment={() => setActiveRecordEditor({ kind: 'comment' })}
+                            availableTags={schoolRecordTags}
+                            onEditTags={() => setActiveRecordEditor({ kind: 'tags' })}
+                        />
                     </div>
                 )}
             </MobileBottomSheet>
+
+            {/* 评价详情逐字段直达编辑抽屉（与记录页完全一致：时间 / 指标与分值 / 评语） */}
+            <MobileSunlitDatePickerSheet
+                open={Boolean(activeEvaluationRecord && canEditActiveEvaluationRecord && activeRecordEditor?.kind === 'date')}
+                mode="single"
+                title="选择发生日期"
+                value={activeEvaluationRecord?.evaluation_date ?? ''}
+                min={selectedTermOption.startDate}
+                max={editTermMaxDate}
+                onConfirm={handleSaveRecordDate}
+                onClose={() => setActiveRecordEditor(null)}
+            />
+
+            <RecordScoreEditSheet
+                open={Boolean(activeEvaluationRecord && canEditActiveEvaluationRecord && activeRecordEditor?.kind === 'score')}
+                mode={activeRecordEditor?.kind === 'score' ? activeRecordEditor.mode : 'edit'}
+                scope="student"
+                scores={activeRecordScoreItems}
+                focusScoreIndex={activeRecordEditor?.kind === 'score' ? activeRecordEditor.focusScoreIndex : 0}
+                onClose={() => setActiveRecordEditor(null)}
+                onSave={handleSaveRecordScores}
+            />
+
+            <RecordCommentEditSheet
+                open={Boolean(activeEvaluationRecord && canEditActiveEvaluationRecord && activeRecordEditor?.kind === 'comment')}
+                comment={activeEvaluationRecord?.aiComment ?? ''}
+                onClose={() => setActiveRecordEditor(null)}
+                onSave={handleSaveRecordComment}
+            />
+
+            <RecordTagPickerSheet
+                open={Boolean(activeEvaluationRecord && canEditActiveEvaluationRecord && activeRecordEditor?.kind === 'tags')}
+                allTags={schoolRecordTags}
+                selectedTagIds={activeEvaluationRecord?.tagIds ?? []}
+                onConfirm={handleSaveRecordTags}
+                onClose={() => setActiveRecordEditor(null)}
+            />
+
+            <MobileConfirmSheet
+                open={pendingRemoveScoreIndex !== null && Boolean(activeRecordScoreItems[pendingRemoveScoreIndex])}
+                shape="subtle"
+                showHandle={false}
+                sheetClassName={isOverview ? 'tm-gold-sheet' : undefined}
+                title="移除指标"
+                header={isOverview ? (
+                    <MobileSunlitSheetHeader
+                        title="移除指标"
+                        onClose={() => setPendingRemoveScoreIndex(null)}
+                    />
+                ) : undefined}
+                description={pendingRemoveScoreIndex !== null && activeRecordScoreItems[pendingRemoveScoreIndex] ? (
+                    <>
+                        确认将{' '}
+                        <strong className="font-semibold text-[var(--tm-text-primary)]">
+                            {activeRecordScoreItems[pendingRemoveScoreIndex].label}（{formatScoreValue(activeRecordScoreItems[pendingRemoveScoreIndex].value)}）
+                        </strong>{' '}
+                        从本条记录中移除？
+                    </>
+                ) : ''}
+                cancelLabel="取消"
+                confirmLabel="确认移除"
+                onConfirm={handleConfirmRemoveRecordScore}
+                onClose={() => setPendingRemoveScoreIndex(null)}
+            />
+
+            <MobileToast message={toastMessage} />
 
             <MobileBottomSheet
                 open={showMoreActionsSheet}

@@ -27,8 +27,8 @@ const configBundled = await build({
 });
 const configModel = await import(`data:text/javascript;base64,${Buffer.from(configBundled.outputFiles[0].text).toString('base64')}`);
 const {
-  calculateColorContrastRatio, createDefaultSchoolBrandCustomization, createDefaultSchoolServiceConfig,
-  summarizeServiceConfigChanges, validateSchoolBrandCustomization, validateSchoolServiceConfig,
+  createDefaultSchoolBrandCustomization, createDefaultSchoolServiceConfig,
+  SCHOOL_ACTION_LABELS, summarizeServiceConfigChanges, validateSchoolBrandCustomization, validateSchoolServiceConfig,
 } = configModel;
 const seed = createOperationsCustomers();
 const original = JSON.stringify(seed);
@@ -146,35 +146,65 @@ assert.throws(() => updateSchoolServiceConfig(seed, '1052', invalidVendingConfig
 const closedVendingConfig = { ...invalidVendingConfig, enabledFeatures: ['student_evaluation'] };
 assert.deepEqual(validateSchoolServiceConfig(closedVendingConfig), {}, '未开通货柜机时不拦截其内部草稿');
 
+assert.equal(SCHOOL_ACTION_LABELS.brandCustomization, '定制化服务', '按钮名称已更新为定制化服务');
+
 const customDraft = createDefaultSchoolBrandCustomization('青禾第二小学');
+customDraft.splash.enabled = true;
+customDraft.splash.title = '青禾二小成长端';
+customDraft.splash.slogan = '向阳生长';
 customDraft.bottomNavEnabled = true;
-customDraft.theme.enabled = true;
-customDraft.theme.backgroundColor = '#F3F7FC';
-customDraft.theme.primaryColor = '#1D5BD6';
+customDraft.pageBackground.enabled = true;
+customDraft.pageBackground.gradientKey = 'sky-blue';
+customDraft.termReport.enabled = true;
+customDraft.termReport.templateKey = 'custom-footprint';
+customDraft.termReport.prefaceEnabled = true;
+customDraft.termReport.prefaceTitle = '卷首语';
+customDraft.termReport.prefaceContent = '愿你在新学期继续闪光。';
+customDraft.termReport.prefaceSignature = '青禾二小';
 customDraft.bottomNav = customDraft.bottomNav.map(item => (
   item.id === 'record' ? { ...item, label: '点评', iconKey: 'sparkles' } : item
 ));
 const updatedBrand = updateSchoolBrandCustomization(seed, '1052', customDraft);
 const branded1052 = updatedBrand.schools.find(item => item.id === '1052');
-assert.equal(branded1052.brandCustomization.enabled, true, '任意子项开启后品牌定制生效');
+assert.equal(branded1052.brandCustomization.enabled, true, '任意子项开启后定制化服务生效');
+assert.equal(branded1052.brandCustomization.splash.title, '青禾二小成长端', '启动页自定义标题生效');
+assert.deepEqual(branded1052.brandCustomization.bottomNav.map(item => item.originalName), ['记录', '班级', '我的'], '底部导航固定保留记录、班级、我的原始名称与顺序');
 assert.equal(branded1052.brandCustomization.bottomNav.find(item => item.id === 'record').label, '点评', '底部导航自定义名称生效');
-assert.equal(calculateColorContrastRatio('#1D5BD6', '#F3F7FC') > 5, true, '对比度计算符合预期');
+assert.equal(branded1052.brandCustomization.pageBackground.gradientKey, 'sky-blue', '页面背景渐变色生效');
+assert.equal(branded1052.brandCustomization.termReport.templateKey, 'custom-footprint', '期末报告专属模板绑定生效');
+assert.equal(branded1052.brandCustomization.termReport.prefaceContent, '愿你在新学期继续闪光。', '期末报告开篇导语生效');
 
 const invalidBrand = {
   ...customDraft,
-  bottomNav: customDraft.bottomNav.map(item => ({ ...item, enabled: item.id === 'me' })),
-  theme: { ...customDraft.theme, enabled: true, backgroundColor: 'not-a-color' },
+  splash: { ...customDraft.splash, enabled: true, title: '   ' },
+  bottomNav: customDraft.bottomNav.map(item => ({ ...item, label: '相同' })),
+  pageBackground: { enabled: true, gradientKey: 'invalid-gradient' },
+  termReport: {
+    ...customDraft.termReport,
+    enabled: true,
+    coverEnabled: true,
+    coverImageDataUrl: '',
+    logoImageDataUrl: '',
+    prefaceEnabled: true,
+    prefaceTitle: '',
+    prefaceContent: '',
+  },
 };
 const brandErrors = validateSchoolBrandCustomization(invalidBrand);
-assert.ok(brandErrors.bottomNav, '底部导航开启且少于2项被拦截');
-assert.ok(brandErrors.backgroundColor, '主题色开启且色值非法被拦截');
-assert.throws(() => updateSchoolBrandCustomization(seed, '1052', invalidBrand), /底部导航|色值/, '非法品牌定制不可保存');
+assert.ok(brandErrors.splashTitle, '启动页开启且标题为空被拦截');
+assert.ok(brandErrors['navLabel:class'], '底部导航重名被拦截');
+assert.ok(brandErrors.pageBackground, '页面背景非法渐变项被拦截');
+assert.ok(brandErrors.termReportCover, '专属封面开启但未传图或校徽被拦截');
+assert.ok(brandErrors.termReportPrefaceTitle, '开篇导语标题为空被拦截');
+assert.ok(brandErrors.termReportPrefaceContent, '开篇导语正文为空被拦截');
+assert.throws(() => updateSchoolBrandCustomization(seed, '1052', invalidBrand), /标题|重复|渐变|封面|导语/, '非法定制化服务不可保存');
 const disabledBrand = updateSchoolBrandCustomization(seed, '1052', {
   ...invalidBrand,
   splash: { ...invalidBrand.splash, enabled: false },
   bottomNavEnabled: false,
-  theme: { ...invalidBrand.theme, enabled: false },
+  pageBackground: { ...invalidBrand.pageBackground, enabled: false },
+  termReport: { ...invalidBrand.termReport, enabled: false },
 });
-assert.equal(disabledBrand.schools.find(item => item.id === '1052').brandCustomization.enabled, false, '三项定制全部关闭时允许保存以恢复默认外观');
+assert.equal(disabledBrand.schools.find(item => item.id === '1052').brandCustomization.enabled, false, '四项定制全部关闭时允许保存以恢复默认外观');
 
 console.log('✅ 运营模型验证通过：组织独立授权与指标一致性、学校功能开通与品牌定制配置校验');

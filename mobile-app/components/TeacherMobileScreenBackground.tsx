@@ -134,10 +134,38 @@ const TeacherMobileScreenBackground: React.FC<TeacherMobileScreenBackgroundProps
         );
     }
 
-    const isContextual = variant === 'record' || variant === 'class-list';
-    const isPrimaryContext = variant === 'record'
-        ? recordMode === 'student'
-        : classListMode === 'class';
+    if (variant === 'record') {
+        if (preview) {
+            return (
+                <div className="absolute inset-0 overflow-hidden bg-[var(--tm-bg-page)]" aria-hidden="true">
+                    <PreviewBackgroundPanel visible preview={preview} direction="forward" />
+                </div>
+            );
+        }
+
+        return (
+            <div
+                className="absolute inset-0 overflow-hidden bg-[var(--tm-bg-page)]"
+                style={recordHomeScreenBackgroundVariables as React.CSSProperties}
+                aria-hidden="true"
+            >
+                <SharedAmbientBase />
+                <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[340px]"
+                    style={{
+                        backgroundImage: [
+                            'radial-gradient(ellipse 84% 58% at 10% -8%, var(--tm-record-ambient-warm-glow) 0%, var(--tm-record-ambient-warm-soft) 48%, transparent 78%)',
+                            'radial-gradient(ellipse 76% 52% at 92% 4%, var(--tm-record-ambient-sky-glow) 0%, var(--tm-record-ambient-sky-soft) 50%, transparent 78%)',
+                            'linear-gradient(180deg, var(--tm-record-header-start) 0%, var(--tm-record-header-mid) 36%, var(--tm-record-header-fade) 72%, transparent 100%)',
+                        ].join(', '),
+                    }}
+                />
+            </div>
+        );
+    }
+
+    const isContextual = variant === 'class-list';
+    const isPrimaryContext = classListMode === 'class';
 
     if (isContextual && preview) {
         return (
@@ -158,21 +186,9 @@ const TeacherMobileScreenBackground: React.FC<TeacherMobileScreenBackgroundProps
     return (
         <div
             className="absolute inset-0 overflow-hidden bg-[var(--tm-bg-page)]"
-            style={variant === 'record' ? (recordHomeScreenBackgroundVariables as React.CSSProperties) : undefined}
             aria-hidden="true"
         >
             <SharedAmbientBase />
-            {variant === 'record' && (
-                <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-[216px]"
-                    style={{
-                        backgroundImage: [
-                            'radial-gradient(circle 164px at 18px 28px, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.14) 72%, transparent 76%)',
-                            'linear-gradient(180deg, var(--tm-record-header-start) 0%, var(--tm-record-header-mid) 38%, var(--tm-record-header-fade) 72%, transparent 100%)',
-                        ].join(', '),
-                    }}
-                />
-            )}
             {variant === 'ambient' ? (
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_8%_2%,var(--tm-glow-primary),transparent_32%),radial-gradient(circle_at_94%_18%,var(--tm-glow-secondary),transparent_34%)]" />
             ) : (

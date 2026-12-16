@@ -27,7 +27,6 @@ interface StudentTeamDetailViewProps {
   demoLoadDuration?: number;
   demoLoadKey?: number;
   demoHoldLoading?: boolean;
-  onStudentListViewChange?: (active: boolean) => void;
   onBack: () => void;
   onSelectStudent: (student: Student) => void;
   isSelectionMode: boolean;
@@ -51,7 +50,6 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
   demoLoadDuration = 0,
   demoLoadKey = 0,
   demoHoldLoading = false,
-  onStudentListViewChange,
   onBack,
   onSelectStudent,
   isSelectionMode,
@@ -87,10 +85,6 @@ const StudentTeamDetailView: React.FC<StudentTeamDetailViewProps> = ({
     demoHoldLoading,
     sessionKey: studentListSessionKey,
   });
-  useEffect(() => {
-    onStudentListViewChange?.(true);
-    return () => onStudentListViewChange?.(false);
-  }, [onStudentListViewChange]);
   useEffect(() => {
     onStudentCardDisplayPreviewVisibilityChange?.(showCardSettings);
     return () => onStudentCardDisplayPreviewVisibilityChange?.(false);

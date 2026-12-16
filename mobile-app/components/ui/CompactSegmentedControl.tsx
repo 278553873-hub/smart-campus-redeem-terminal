@@ -5,6 +5,7 @@ export interface CompactSegmentedControlItem<TValue extends string> {
   value: TValue;
   label: React.ReactNode;
   weight?: number;
+  activeTextClassName?: string;
 }
 
 interface CompactSegmentedControlProps<TValue extends string> {
@@ -156,10 +157,11 @@ const CompactSegmentedControl = <TValue extends string,>({
       )}
       {items.map(item => {
         const selected = item.value === value;
+        const activeTextClass = item.activeTextClassName ?? 'text-[var(--tm-selection-segment-active-text)]';
         const selectedClass = effectiveMotion === 'sliding'
-          ? (selected ? 'text-[var(--tm-selection-segment-active-text)]' : 'text-[var(--tm-selection-segment-inactive-text)]')
+          ? (selected ? activeTextClass : 'text-[var(--tm-selection-segment-inactive-text)]')
           : (selected
-            ? 'bg-[var(--tm-selection-segment-active-bg)] text-[var(--tm-selection-segment-active-text)] [box-shadow:var(--tm-selection-segment-active-shadow)]'
+            ? `bg-[var(--tm-selection-segment-active-bg)] ${activeTextClass} [box-shadow:var(--tm-selection-segment-active-shadow)]`
             : 'text-[var(--tm-selection-segment-inactive-text)]');
 
         return (

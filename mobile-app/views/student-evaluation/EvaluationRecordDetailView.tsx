@@ -1,10 +1,20 @@
 import { ImageGallery, ImagePreview } from '../../../components/media/ImageGallery';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, History, LockKeyhole, Pause, Pencil, Play, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Volume2, X } from 'lucide-react';
+import { resolveRecordTags, type SchoolRecordTag } from '../../../shared/recordTags';
+import { RecordTagBadge } from '../../components/record/RecordTagBadge';
+import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import { teacherIndicatorCatalogs } from '../../data/teacherIndicatorCatalog';
+import {
+  formatAudioSeconds,
+  formatScoreValue,
+  parseAudioDurationSeconds,
+} from '../../domain/teacherRecordLogModel';
 import { normalizeRecordIndicatorPath } from '../../components/student-detail/studentDetailTimelineFilter';
-import { phoneText } from '../../styles/teacherMobileTokens';
-import type { StudentEvaluationRecord } from './types';
+import { phoneText, recordHomePageVariables } from '../../styles/teacherMobileTokens';
+import '../../components/record/RecordCards.css';
+import { createVoicePlaybackController } from '../../utils/recordVoicePlayback';
+import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from './types';
 
 interface EvaluationRecordDetailViewProps {
   record: StudentEvaluationRecord;
@@ -13,30 +23,26 @@ interface EvaluationRecordDetailViewProps {
   onEdit: () => void;
 }
 
-interface EvaluationRecordDetailContentProps {
+export interface EvaluationRecordDetailContentProps {
   record: StudentEvaluationRecord;
+  canEdit?: boolean;
+  onEditDate?: () => void;
+  onEditScore?: (scoreIndex: number) => void;
+  onRemoveScore?: (scoreIndex: number) => void;
+  onAddScore?: () => void;
+  onEditComment?: () => void;
+  availableTags?: readonly SchoolRecordTag[];
+  onEditTags?: () => void;
 }
 
 interface EvaluationOriginalRecordSectionProps {
   record: StudentEvaluationRecord;
+  authorLabel?: string;
+  recordedTimeLabel?: string;
+  isParent?: boolean;
   compact?: boolean;
   onSelectImage?: (index: number) => void;
 }
-
-const WAVE_BAR_HEIGHTS = [6, 11, 8, 12] as const;
-
-const formatRevisionTime = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date).replaceAll('/', '-');
-};
 
 const parseDurationMs = (duration?: string): number => {
   if (!duration) return 6000;
@@ -49,29 +55,29 @@ const parseDurationMs = (duration?: string): number => {
 };
 
 /**
- * 原始记录只读展示区（详情查看与编辑态共用）：
- * - 录音记录支持点击播放/暂停原声（语音朗读演示 + 计时兜底），并完整展示转写文案；
+ * 原始记录灰色只读卡片（对齐记录页顶部弱层级溯源区）：
+ * - 统一承载记录人、记录时间、语音播放胶囊（有语音时）、原始文字/转写与配图；
  * - 严格只读，不可编辑原始记录。
  */
 export const EvaluationOriginalRecordSection: React.FC<EvaluationOriginalRecordSectionProps> = ({
   record,
+  authorLabel,
+  recordedTimeLabel,
+  isParent = false,
   compact = false,
   onSelectImage,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
-  const timerRef = useRef<number | null>(null);
+  const voicePlaybackRef = useRef(createVoicePlaybackController());
   const isVoice = record.sourceType === 'voice';
   const durationLabel = record.audioDuration || '00:12';
-  const transcriptText = (isVoice ? record.audioTranscript : undefined) || record.description;
+  const durationSeconds = parseAudioDurationSeconds(durationLabel);
+  const playbackDurationMs = Math.max(2000, durationSeconds * 1000);
+  const voiceSecondsLabel = formatAudioSeconds(durationLabel);
+  const transcriptText = (isVoice ? record.audioTranscript : undefined) || record.description || (isParent ? record.aiComment : '');
 
   const stopPlayback = () => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    voicePlaybackRef.current.stop();
     setIsPlaying(false);
   };
 
@@ -82,113 +88,118 @@ export const EvaluationOriginalRecordSection: React.FC<EvaluationOriginalRecordS
       stopPlayback();
       return;
     }
-    stopPlayback();
+
     setIsPlaying(true);
-
-    const hasSpeech = typeof window !== 'undefined'
-      && 'speechSynthesis' in window
-      && typeof SpeechSynthesisUtterance !== 'undefined'
-      && Boolean(transcriptText);
-
-    if (hasSpeech) {
-      const utterance = new SpeechSynthesisUtterance(transcriptText);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 0.96;
-      utterance.onend = () => stopPlayback();
-      utterance.onerror = () => stopPlayback();
-      window.speechSynthesis.speak(utterance);
-      timerRef.current = window.setTimeout(stopPlayback, Math.max(parseDurationMs(durationLabel), 12000));
-    } else {
-      timerRef.current = window.setTimeout(stopPlayback, parseDurationMs(durationLabel));
-    }
+    voicePlaybackRef.current.start({
+      text: transcriptText,
+      durationMs: playbackDurationMs,
+      rate: 0.96,
+      onEnd: () => setIsPlaying(false),
+    });
   };
 
   return (
     <section
       aria-label="原始记录"
-      className={`rounded-[var(--tm-radius-card-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-record-raw-bg,var(--tm-bg-surface-soft))] ${compact ? 'px-3.5 py-3' : 'p-3.5'}`}
+      className={`rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] ${compact ? 'px-3.5 py-2.5' : 'px-3.5 py-3'}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <LockKeyhole className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
-          <h3 className="text-[13px] font-semibold text-[var(--tm-text-primary)]">原始记录</h3>
-          {isVoice && (
-            <span className="rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tm-text-tertiary)]">
-              语音转写
-            </span>
+      {/* 原始记录元信息：记录人 + 记录时间（以及家庭标记） */}
+      {(authorLabel || recordedTimeLabel) && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {authorLabel && (
+              <span className="truncate text-[12px] font-semibold text-[var(--tm-text-primary)]">
+                {authorLabel}
+              </span>
+            )}
+            {isParent && (
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--tm-accent-sky-soft,var(--tm-bg-surface))] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--tm-accent-sky-strong,var(--tm-text-secondary))]">
+                家庭
+              </span>
+            )}
+          </div>
+          {recordedTimeLabel && (
+            <time className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--tm-text-tertiary)]">
+              {recordedTimeLabel}
+            </time>
           )}
         </div>
+      )}
 
-        {isVoice && (
+      {/* 语音播放胶囊（直接复用记录页 .tm-rec-voice-btn 样式与进度动效） */}
+      {isVoice && (
+        <div className={authorLabel || recordedTimeLabel ? 'mt-2' : ''}>
           <button
             type="button"
             onClick={togglePlayback}
             aria-pressed={isPlaying}
-            aria-label={isPlaying ? '暂停原始录音' : `播放原始录音，时长${durationLabel}`}
-            className="-my-2 -mr-1 inline-flex h-11 shrink-0 items-center px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+            aria-label={isPlaying ? `暂停原始录音，时长${durationSeconds}秒` : `播放原始录音，时长${durationSeconds}秒`}
+            style={isPlaying ? ({ '--tm-voice-duration': `${playbackDurationMs}ms` } as React.CSSProperties) : undefined}
+            className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+              isPlaying ? 'tm-rec-voice-btn--playing' : ''
+            }`}
           >
-            <span
-              className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold tabular-nums transition-colors [transition-duration:var(--tm-duration-fast)] ${
-                isPlaying
-                  ? 'bg-[var(--tm-record-audio-active-bg,var(--tm-brand-primary-soft-strong))] text-[var(--tm-record-audio-active-text,var(--tm-brand-primary-strong))]'
-                  : 'bg-[var(--tm-bg-surface)] text-[var(--tm-record-audio-text,var(--tm-text-primary))]'
-              }`}
-            >
-              {isPlaying ? (
-                <Pause className="h-3 w-3 fill-current" aria-hidden="true" />
-              ) : (
-                <Play className="h-3 w-3 fill-current" aria-hidden="true" />
-              )}
-              <span className="flex items-center gap-[2px]" aria-hidden="true">
-                {WAVE_BAR_HEIGHTS.map((height, index) => (
-                  <i
-                    key={index}
-                    className={`w-[2px] rounded-full bg-current ${isPlaying ? 'motion-safe:animate-pulse' : 'opacity-70'}`}
-                    style={{ height }}
-                  />
-                ))}
+            {isPlaying && <span className="tm-rec-voice-progress" aria-hidden="true" />}
+            <span className="tm-rec-voice-btn-content">
+              <span className="tm-rec-voice-icon" aria-hidden="true">
+                <Volume2 className="h-[10px] w-[10px]" />
               </span>
-              <span>{durationLabel}</span>
+              <span>{voiceSecondsLabel}</span>
             </span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
+      {/* 原始记录正文 */}
       {transcriptText && (
-        <p className={`${compact ? 'mt-2 text-[13px] leading-5' : 'mt-2.5 text-[14px] leading-6'} whitespace-pre-wrap break-words text-[var(--tm-text-secondary)]`}>
+        <p className={`${(authorLabel || recordedTimeLabel || isVoice) ? 'mt-2' : ''} whitespace-pre-wrap break-words text-[13px] font-medium leading-[1.55] text-[var(--tm-text-secondary)]`}>
           {transcriptText}
         </p>
       )}
 
+      {/* 原始记录配图 */}
       {!compact && !!record.images?.length && onSelectImage && (
-        <ImageGallery images={record.images} label="原始记录图片" className="mt-3" onSelect={onSelectImage} />
-      )}
-
-      {!compact && record.auditReason && (
-        <p className="mt-2.5 border-t border-[var(--tm-border-subtle)] pt-2.5 text-[12px] leading-5 text-[var(--tm-text-tertiary)]">
-          {record.auditReason}
-        </p>
+        <ImageGallery images={record.images} label={isParent ? '家庭记录图片' : '原始记录图片'} className="mt-2.5" onSelect={onSelectImage} />
       )}
     </section>
   );
 };
 
-export const EvaluationRecordDetailContent: React.FC<EvaluationRecordDetailContentProps> = ({ record }) => {
+export const EvaluationRecordDetailContent: React.FC<EvaluationRecordDetailContentProps> = ({
+  record,
+  canEdit = false,
+  onEditDate,
+  onEditScore,
+  onRemoveScore,
+  onAddScore,
+  onEditComment,
+  availableTags,
+  onEditTags,
+}) => {
+  const { tags: storeTags } = useSchoolRecordTagConfig();
+  const effectiveTags = availableTags ?? storeTags;
+  const resolvedTags = resolveRecordTags(record.tagIds, effectiveTags);
   const [preview, setPreview] = useState<number | null>(null);
   const isParent = record.source === 'parent';
+  const editable = canEdit && !isParent;
   const authorLabel = isParent
     ? (record.guardianRelation?.trim() || record.teacherName?.trim() || '家长')
     : record.teacherName;
-  const isNegative = record.isBad || record.scoreChange < 0;
-  const revisions = [...(record.revisions ?? [])].reverse();
   const timeMatch = record.timestamp?.match(/\b(\d{2}:\d{2})/);
   const detailDateTime = timeMatch ? `${record.evaluation_date} ${timeMatch[1]}` : record.evaluation_date;
-  const normalizedIndicatorPath = !isParent
-    ? normalizeRecordIndicatorPath(record.indicatorPath, teacherIndicatorCatalogs.student.levels)
+  const indicatorScores = !isParent
+    ? getStudentEvaluationIndicatorScores(record)
+      .map(entry => ({
+        indicatorPath: normalizeRecordIndicatorPath(entry.indicatorPath, teacherIndicatorCatalogs.student.levels),
+        scoreChange: entry.scoreChange,
+      }))
+      .filter(entry => entry.indicatorPath.length > 0)
     : [];
+  const canRemoveScore = editable && Boolean(onRemoveScore) && indicatorScores.length > 1;
+  const focusClass = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]';
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4" style={recordHomePageVariables as React.CSSProperties}>
       {preview !== null && (
         <ImagePreview
           portalRootId="teacher-mobile-overlay-root"
@@ -199,106 +210,213 @@ export const EvaluationRecordDetailContent: React.FC<EvaluationRecordDetailConte
         />
       )}
 
-      {/* 1. 核心评价信息：评价人、时间、分值 / 家庭标识、三级指标与 AI 评语 */}
-      <article className="space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">{authorLabel}</p>
-            <p className="mt-0.5 text-[12px] font-medium tabular-nums text-[var(--tm-text-tertiary)]">{detailDateTime}</p>
-          </div>
-          {isParent ? (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--tm-accent-sky-soft,var(--tm-bg-surface-soft))] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--tm-accent-sky-strong,var(--tm-text-secondary))]">
-              家庭
-            </span>
-          ) : (
-            <span
-              className={`tm-numeral inline-flex shrink-0 items-center justify-center rounded-full px-3 py-1 text-[16px] font-bold leading-none tabular-nums ${
-                isNegative
-                  ? 'bg-[var(--tm-record-negative-bg)] text-[var(--tm-record-negative-text)]'
-                  : 'bg-[var(--tm-record-positive-bg)] text-[var(--tm-record-positive-text)]'
-              }`}
-              aria-label={`${record.scoreChange > 0 ? '加' : '扣'}${Math.abs(record.scoreChange)}分`}
-            >
-              {record.scoreChange > 0 ? `+${record.scoreChange}` : record.scoreChange}
-            </span>
-          )}
-        </div>
-
-        {isParent ? (
-          <>
+      {isParent ? (
+        <article className="space-y-3">
+          <div className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface-soft)] px-3.5 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[12px] font-semibold text-[var(--tm-text-primary)]">{authorLabel}</span>
+                <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--tm-accent-sky-soft,var(--tm-bg-surface))] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--tm-accent-sky-strong,var(--tm-text-secondary))]">
+                  家庭
+                </span>
+              </div>
+              <time className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--tm-text-tertiary)]">
+                {detailDateTime}
+              </time>
+            </div>
             {(record.aiComment || record.description) && (
-              <p className="whitespace-pre-wrap break-words text-[14px] leading-6 text-[var(--tm-text-primary)]">
+              <p className="mt-2 whitespace-pre-wrap break-words text-[13px] font-medium leading-[1.55] text-[var(--tm-text-primary)]">
                 {record.aiComment || record.description}
               </p>
             )}
             {!!record.images?.length && (
-              <ImageGallery images={record.images} label="家庭记录图片" className="mt-2" onSelect={setPreview} />
+              <ImageGallery images={record.images} label="家庭记录图片" className="mt-2.5" onSelect={setPreview} />
             )}
-          </>
-        ) : (
-          <>
-            {normalizedIndicatorPath.length > 0 && (
-              <div className="flex items-baseline gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2">
-                <span className="shrink-0 text-[12px] font-medium text-[var(--tm-text-tertiary)]">评价指标</span>
-                <p className="min-w-0 flex-1 text-[12.5px] leading-5 text-[var(--tm-text-secondary)]">
-                  {normalizedIndicatorPath.map((segment, index) => {
-                    const isLeaf = index === normalizedIndicatorPath.length - 1;
-                    return (
-                      <React.Fragment key={`${segment}-${index}`}>
-                        {index > 0 && <span className="mx-1 opacity-55" aria-hidden="true">/</span>}
-                        <span className={isLeaf ? 'font-semibold text-[var(--tm-text-primary)]' : undefined}>
-                          {segment}
-                        </span>
-                      </React.Fragment>
-                    );
-                  })}
-                </p>
-              </div>
-            )}
+          </div>
+        </article>
+      ) : (
+        <>
+          {/* 1. 原始记录灰色卡片：原始记录 + 记录人 + 记录时间 + 语音播放 + 配图 */}
+          <EvaluationOriginalRecordSection
+            record={record}
+            authorLabel={authorLabel}
+            recordedTimeLabel={detailDateTime}
+            onSelectImage={setPreview}
+          />
 
-            {record.aiComment && (
-              <section
-                aria-label="AI 评语"
-                className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-brand-primary-soft)] px-3.5 py-3"
+          {/* 2. 发生日期 / 指标 / 评语：对齐记录页纵向双列排布 */}
+          <div className="flex flex-col gap-3.5 px-0.5">
+          {/* 2.1 时间（发生日期） */}
+          <div className="grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3">
+            <span className="text-[12px] font-medium leading-5 text-[var(--tm-text-tertiary)]">时间</span>
+            {editable && onEditDate ? (
+              <button
+                type="button"
+                onClick={onEditDate}
+                aria-label={`修改发生时间，当前${record.evaluation_date}`}
+                className={`flex min-h-[32px] w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] text-left text-[13px] font-medium tabular-nums text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-soft)] ${focusClass}`}
               >
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />
-                  <h3 className="text-[12px] font-semibold text-[var(--tm-brand-primary-strong)]">AI 评语</h3>
-                </div>
-                <p className="mt-1.5 whitespace-pre-wrap break-words text-[14px] leading-6 text-[var(--tm-text-primary)]">
+                <span className="tm-numeral">{record.evaluation_date}</span>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="tm-numeral text-[13px] font-medium tabular-nums text-[var(--tm-text-primary)]">
+                {record.evaluation_date}
+              </span>
+            )}
+          </div>
+
+          {/* 2.2 指标与分值 */}
+          {(indicatorScores.length > 0 || (editable && onAddScore)) && (
+            <div className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-x-3">
+              <span className="pt-2 text-[12px] font-medium leading-5 text-[var(--tm-text-tertiary)]">指标</span>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                {indicatorScores.map(({ indicatorPath, scoreChange }, index) => {
+                  const scoreText = formatScoreValue(scoreChange);
+                  const scoreToneClass = scoreChange < 0
+                    ? 'text-[var(--tm-record-negative-text)]'
+                    : scoreChange > 0
+                      ? 'text-[var(--tm-record-positive-text)]'
+                      : 'text-[var(--tm-text-secondary)]';
+                  const barToneClass = scoreChange < 0
+                    ? 'bg-[var(--tm-record-negative-bar-bg,var(--tm-bg-surface-soft))]'
+                    : scoreChange > 0
+                      ? 'bg-[var(--tm-record-positive-bar-bg,var(--tm-bg-surface-soft))]'
+                      : 'bg-[var(--tm-bg-surface-soft)]';
+                  const pathLabel = indicatorPath.join(' / ');
+
+                  return (
+                    <div
+                      key={`${pathLabel}-${index}`}
+                      className={`flex min-h-[38px] items-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-2.5 py-2 ${barToneClass}`}
+                    >
+                      {editable && onEditScore ? (
+                        <button
+                          type="button"
+                          onClick={() => onEditScore(index)}
+                          aria-label={`修改指标与分值：${pathLabel}，${scoreText}分`}
+                          className={`flex min-w-0 flex-1 items-center justify-between gap-2 text-left ${focusClass}`}
+                        >
+                          <span className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-[var(--tm-text-secondary)]">
+                            {indicatorPath.map((segment, segIdx) => {
+                              const isLeaf = segIdx === indicatorPath.length - 1;
+                              return (
+                                <React.Fragment key={`${segment}-${segIdx}`}>
+                                  {segIdx > 0 && <span className="mx-1 opacity-55" aria-hidden="true">/</span>}
+                                  <span className={isLeaf ? 'font-semibold text-[var(--tm-text-primary)]' : undefined}>
+                                    {segment}
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            <span className={`tm-numeral text-[14px] font-bold leading-none tabular-nums ${scoreToneClass}`}>
+                              {scoreText}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                          <span className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-[var(--tm-text-secondary)]">
+                            {indicatorPath.map((segment, segIdx) => {
+                              const isLeaf = segIdx === indicatorPath.length - 1;
+                              return (
+                                <React.Fragment key={`${segment}-${segIdx}`}>
+                                  {segIdx > 0 && <span className="mx-1 opacity-55" aria-hidden="true">/</span>}
+                                  <span className={isLeaf ? 'font-semibold text-[var(--tm-text-primary)]' : undefined}>
+                                    {segment}
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })}
+                          </span>
+                          <span className={`tm-numeral shrink-0 text-[14px] font-bold leading-none tabular-nums ${scoreToneClass}`}>
+                            {scoreText}
+                          </span>
+                        </div>
+                      )}
+
+                      {canRemoveScore && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveScore?.(index)}
+                          aria-label={`移除指标：${pathLabel}`}
+                          className={`-mr-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-[var(--tm-record-micro-op-bg,var(--tm-bg-surface))] text-[var(--tm-record-micro-op-text,var(--tm-text-tertiary))] ${focusClass}`}
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {editable && onAddScore && (
+                  <button
+                    type="button"
+                    onClick={onAddScore}
+                    className={`flex h-9 w-full items-center justify-center gap-1 rounded-[var(--tm-radius-control-compact)] border border-dashed border-[var(--tm-border-control)] bg-transparent text-[12px] font-semibold text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] ${focusClass}`}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>追加指标</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 2.3 评语 */}
+          {(Boolean(record.aiComment?.trim()) || (editable && onEditComment)) && (
+            <div className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-x-3">
+              <span className="pt-0.5 text-[12px] font-medium leading-5 text-[var(--tm-text-tertiary)]">评语</span>
+              {editable && onEditComment ? (
+                <button
+                  type="button"
+                  onClick={onEditComment}
+                  aria-label={record.aiComment?.trim() ? '修改评语' : '补充评语'}
+                  className={`flex min-h-[28px] w-full items-start justify-between gap-2 rounded-[var(--tm-radius-control-compact)] text-left text-[13px] font-medium leading-[1.55] active:bg-[var(--tm-bg-surface-soft)] ${
+                    record.aiComment?.trim() ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-tertiary)]'
+                  } ${focusClass}`}
+                >
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    {record.aiComment?.trim() || '点此补充评语…'}
+                  </span>
+                  <ChevronRight className="mt-1 h-3.5 w-3.5 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
+                </button>
+              ) : (
+                <p className="whitespace-pre-wrap break-words text-[13px] font-medium leading-[1.55] text-[var(--tm-text-primary)]">
                   {record.aiComment}
                 </p>
-              </section>
-            )}
-          </>
-        )}
-      </article>
+              )}
+            </div>
+          )}
 
-      {/* 2. 原始记录（录音支持试听 + 转写文案，严格只读） */}
-      {!isParent && (
-        <EvaluationOriginalRecordSection record={record} onSelectImage={setPreview} />
-      )}
-
-      {/* 3. 修改留痕 */}
-      {!isParent && revisions.length > 0 && (
-        <section aria-label="修改记录" className="border-t border-[var(--tm-border-subtle)] pt-3">
-          <div className="flex items-center gap-1.5">
-            <History className="h-3.5 w-3.5 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
-            <h3 className="text-[13px] font-semibold text-[var(--tm-text-primary)]">修改记录</h3>
-          </div>
-          <div className="mt-2.5 divide-y divide-[var(--tm-border-subtle)]">
-            {revisions.map(revision => (
-              <div key={revision.id} className="py-2.5 first:pt-0 last:pb-0">
-                <p className="text-[12px] font-medium tabular-nums text-[var(--tm-text-primary)]">
-                  {revision.editedByTeacherName} · {formatRevisionTime(revision.editedAt)}
-                </p>
-                <p className="mt-1 text-[12px] leading-5 text-[var(--tm-text-secondary)]">
-                  {revision.reason || '更新本人评价'}
-                </p>
+          {/* 2.4 已打上的记录标签（未打标时不占行；打标入口收起在标题栏操作图标中） */}
+          {resolvedTags.length > 0 && (
+            <div className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-x-3">
+              <span className="pt-0.5 text-[12px] font-medium leading-5 text-[var(--tm-text-tertiary)]">标签</span>
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {resolvedTags.map(tag => (
+                  editable && onEditTags ? (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={onEditTags}
+                      aria-label={`编辑标签：${tag.name}`}
+                      className={`rounded-full ${focusClass}`}
+                    >
+                      <RecordTagBadge tag={tag} size="sm" />
+                    </button>
+                  ) : (
+                    <RecordTagBadge key={tag.id} tag={tag} size="sm" />
+                  )
+                ))}
               </div>
-            ))}
+            </div>
+          )}
           </div>
-        </section>
+        </>
       )}
     </div>
   );

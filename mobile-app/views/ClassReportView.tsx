@@ -39,11 +39,14 @@ import {
 } from '../domain/classReportChartSummary';
 import {
     buildStudentCoverageRows,
+    buildTaggedStudentCoverageRows,
     sortStudentCoverageRows,
     type StudentCoverageRow,
     type StudentCoverageSortDirection,
     type StudentCoverageSortKey,
 } from '../domain/classStudentCoverage';
+import { collectFilterableRecordTags } from '../../shared/recordTags';
+import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
 import {
     formatReportSourceEvaluationCount,
     formatReportSourceEvaluationCountAria,
@@ -67,6 +70,7 @@ interface ClassReportViewProps {
     classInfo: ClassInfo;
     students: Student[];
     currentTeacherName: string;
+    extraStudentRecords?: readonly ClassReportEvaluationRecord[];
     onSelectStudent: (student: Student) => void;
 }
 
@@ -346,8 +350,10 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
     classInfo,
     students,
     currentTeacherName,
+    extraStudentRecords = [],
     onSelectStudent,
 }) => {
+    const { tags: schoolRecordTags } = useSchoolRecordTagConfig();
     const [reportSourceKey, setReportSourceKey] = useState<ReportSourceKey>('all');
     const [timeRange, setTimeRange] = useState<TimeRange>('week');
     const [customRange, setCustomRange] = useState({ start: '', end: '' });
@@ -360,6 +366,8 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
     const [selectedEvaluationRecord, setSelectedEvaluationRecord] = useState<ClassReportEvaluationRecord | null>(null);
     const [coverageSortKey, setCoverageSortKey] = useState<StudentCoverageSortKey>('evaluationCount');
     const [coverageSortDirection, setCoverageSortDirection] = useState<StudentCoverageSortDirection>('asc');
+    const [coverageTagFilter, setCoverageTagFilter] = useState<string>('all');
+    const [recordsTagFilter, setRecordsTagFilter] = useState<string>('all');
     const [showAllCoverage, setShowAllCoverage] = useState(false);
     const [indicatorDrilldown, setIndicatorDrilldown] = useState<{
         mode: ClassReportIndicatorDrilldownMode;
@@ -521,7 +529,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
     }, [lastIndicatorRootByMode, reportData.indicatorTree]);
 
     const visibleRankingRows = rankingRows.slice(0, 10);
-    const studentCoverageRows = useMemo(() => buildStudentCoverageRows({
+    const baseStudentCoverageRows = useMemo(() => buildStudentCoverageRows({
         students,
         coveredStudentCount: reportData.coveredStudents,
         totalEvaluationCount: reportData.totalRecords,
@@ -529,25 +537,60 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
             ? Math.min(8, Math.max(1, Math.round(3 + Math.log2(Math.max(1, reportData.dataMultiplier)))))
             : 1,
     }), [reportData.coveredStudents, reportData.dataMultiplier, reportData.totalRecords, reportSourceKey, students]);
+    const evaluationRecords = useMemo(() => {
+        const range = timeRange === 'custom' && appliedCustomRange
+            ? appliedCustomRange
+            : getClassReportRecordRange(resolvedReportPeriod, localToday());
+        const sources = reportSourceKey === 'all' ? reportSourceOptions.filter(source => source.key !== 'all' && source.recordCount > 0) : [activeReportSource];
+        const generated = buildClassReportEvaluationRecords({
+            classId: classInfo.id, studentCounts: baseStudentCoverageRows,
+            count: reportData.totalRecords, positiveCount: reportData.positiveRecords,
+            paths: classReportIndicatorDemoPaths,
+            teachers: sources.map(source => ({ id: source.key, name: source.key === 'mine' ? currentTeacherName : source.label })),
+            start: range.start, end: range.end,
+        });
+        const studentIdSet = new Set(students.map(student => student.id));
+        const liveRecords = extraStudentRecords.filter(record => {
+            if (!studentIdSet.has(record.studentId)) return false;
+            const date = record.evaluation_date.slice(0, 10);
+            if (date && (date < range.start || date > range.end)) return false;
+            if (reportSourceKey === 'mine' && record.teacherName !== currentTeacherName) return false;
+            return true;
+        });
+        return liveRecords.length > 0 ? [...liveRecords, ...generated] : generated;
+    }, [timeRange, appliedCustomRange, resolvedReportPeriod, reportSourceKey, reportSourceOptions, activeReportSource, classInfo.id, baseStudentCoverageRows, reportData.totalRecords, reportData.positiveRecords, currentTeacherName, extraStudentRecords, students]);
+    const filterableRecordTags = useMemo(() => {
+        const usedIds = new Set<string>();
+        evaluationRecords.forEach(record => {
+            (record.tagIds ?? []).forEach(id => usedIds.add(id));
+        });
+        return collectFilterableRecordTags(schoolRecordTags, usedIds);
+    }, [evaluationRecords, schoolRecordTags]);
+    const effectiveCoverageTag = coverageTagFilter !== 'all' && filterableRecordTags.some(tag => tag.id === coverageTagFilter)
+        ? coverageTagFilter
+        : 'all';
+    const effectiveRecordsTag = recordsTagFilter !== 'all' && filterableRecordTags.some(tag => tag.id === recordsTagFilter)
+        ? recordsTagFilter
+        : 'all';
+    const studentCoverageRows = useMemo(() => (
+        effectiveCoverageTag === 'all'
+            ? baseStudentCoverageRows
+            : buildTaggedStudentCoverageRows(students, evaluationRecords, effectiveCoverageTag)
+    ), [baseStudentCoverageRows, effectiveCoverageTag, evaluationRecords, students]);
     const sortedCoverageRows = useMemo(() => sortStudentCoverageRows(
         studentCoverageRows,
         coverageSortKey,
         coverageSortDirection,
     ), [coverageSortDirection, coverageSortKey, studentCoverageRows]);
     const visibleCoverageRows = sortedCoverageRows.slice(0, 10);
-    const evaluationRecords = useMemo(() => {
-        const range = timeRange === 'custom' && appliedCustomRange
-            ? appliedCustomRange
-            : getClassReportRecordRange(resolvedReportPeriod, localToday());
-        const sources = reportSourceKey === 'all' ? reportSourceOptions.filter(source => source.key !== 'all' && source.recordCount > 0) : [activeReportSource];
-        return buildClassReportEvaluationRecords({
-            classId: classInfo.id, studentCounts: studentCoverageRows,
-            count: reportData.totalRecords, positiveCount: reportData.positiveRecords,
-            paths: classReportIndicatorDemoPaths,
-            teachers: sources.map(source => ({ id: source.key, name: source.key === 'mine' ? currentTeacherName : source.label })),
-            start: range.start, end: range.end,
-        });
-    }, [timeRange, appliedCustomRange, resolvedReportPeriod, reportSourceKey, reportSourceOptions, activeReportSource, classInfo.id, studentCoverageRows, reportData.totalRecords, reportData.positiveRecords, currentTeacherName]);
+    const filteredEvaluationRecords = useMemo(() => (
+        effectiveRecordsTag === 'all'
+            ? evaluationRecords
+            : evaluationRecords.filter(record => record.tagIds?.includes(effectiveRecordsTag))
+    ), [effectiveRecordsTag, evaluationRecords]);
+    const activeCoverageTagName = effectiveCoverageTag === 'all'
+        ? null
+        : filterableRecordTags.find(tag => tag.id === effectiveCoverageTag)?.name ?? null;
     const evaluationDetailActive = showAllEvaluationRecords || selectedEvaluationRecord != null;
     const closeEvaluationDetail = useCallback(() => {
         if (selectedEvaluationRecord) setSelectedEvaluationRecord(null);
@@ -885,6 +928,18 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                         </span>
                     )}
                 >
+                    {filterableRecordTags.length > 0 && (
+                        <PillSelectionControl
+                            value={effectiveCoverageTag}
+                            items={[
+                                { value: 'all', label: '全部记录' },
+                                ...filterableRecordTags.map(tag => ({ value: tag.id, label: tag.name })),
+                            ]}
+                            onChange={setCoverageTagFilter}
+                            ariaLabel="按记录标签筛选学生覆盖情况"
+                            className="mb-3"
+                        />
+                    )}
                     <StudentCoverageList
                         rows={visibleCoverageRows}
                         sortKey={coverageSortKey}
@@ -904,12 +959,24 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                     )}
                 </ReportSection>
                 <ReportSection id="evaluation-records-title" title="评价明细" action={(
-                    <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共{evaluationRecords.length}条</span>
+                    <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共{filteredEvaluationRecords.length}条</span>
                 )}>
-                    <ReportEvaluationRecordList records={evaluationRecords.slice(0, 5)} onSelect={setSelectedEvaluationRecord} />
-                    {evaluationRecords.length > 5 && <button type="button" onClick={() => setShowAllEvaluationRecords(true)}
+                    {filterableRecordTags.length > 0 && (
+                        <PillSelectionControl
+                            value={effectiveRecordsTag}
+                            items={[
+                                { value: 'all', label: '全部' },
+                                ...filterableRecordTags.map(tag => ({ value: tag.id, label: tag.name })),
+                            ]}
+                            onChange={setRecordsTagFilter}
+                            ariaLabel="按记录标签筛选评价明细"
+                            className="mb-3"
+                        />
+                    )}
+                    <ReportEvaluationRecordList records={filteredEvaluationRecords.slice(0, 5)} onSelect={setSelectedEvaluationRecord} />
+                    {filteredEvaluationRecords.length > 5 && <button type="button" onClick={() => setShowAllEvaluationRecords(true)}
                         className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]">
-                        查看全部{evaluationRecords.length}条记录
+                        查看全部{filteredEvaluationRecords.length}条记录
                         <ChevronRight aria-hidden="true" className="h-4 w-4" />
                     </button>}
                 </ReportSection>
@@ -960,7 +1027,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
 
             <MobileBottomSheet
                 open={showAllCoverage}
-                title="全部学生覆盖情况"
+                title={activeCoverageTagName ? `全部学生覆盖情况 · ${activeCoverageTagName}` : '全部学生覆盖情况'}
                 onClose={() => setShowAllCoverage(false)}
             >
                 <StudentCoverageList
@@ -975,7 +1042,7 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
             {evaluationDetailActive && <div className="flex min-h-0 flex-1 flex-col">
                 {!onDetailPageChange && <button type="button" onClick={closeEvaluationDetail} className="min-h-[var(--tm-size-touch)] shrink-0 px-4 text-left text-[var(--tm-text-primary)]">返回</button>}
                 <div className="min-h-0 flex-1">
-                    <ReportEvaluationRecordsPage records={evaluationRecords} selected={selectedEvaluationRecord} onSelect={setSelectedEvaluationRecord} />
+                    <ReportEvaluationRecordsPage records={filteredEvaluationRecords} selected={selectedEvaluationRecord} onSelect={setSelectedEvaluationRecord} />
                 </div>
             </div>}
         </div>

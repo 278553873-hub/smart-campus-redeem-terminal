@@ -34,6 +34,167 @@ export function getRecordEventStudents(event: Pick<TeacherRecordEvent, 'targets'
     return getRecordTargetStudentIds(event.targets).map(id => known.get(id) ?? { id, name: id });
 }
 
+export function isSameGroupTarget(left: RecordTarget, right: RecordTarget): boolean {
+    if (left.id === right.id) return true;
+    return Boolean(
+        left.group
+        && right.group
+        && left.name === right.name
+        && (left.className ?? '') === (right.className ?? '')
+        && left.group.planName === right.group.planName,
+    );
+}
+
+export function dedupeGroupTargets(targets: readonly RecordTarget[]): RecordTarget[] {
+    const result: RecordTarget[] = [];
+    for (const target of targets) {
+        if (!target.group) continue;
+        if (!result.some(item => isSameGroupTarget(item, target))) {
+            result.push(target);
+        }
+    }
+    return result;
+}
+
+export function getGroupMembersFromTargets(
+    groupTargets: readonly RecordTarget[],
+    pool: readonly RecordTarget[] = [],
+): RecordTarget[] {
+    const members = groupTargets.flatMap(target => target.group?.members ?? []);
+    const known = new Map([...pool, ...members].map(target => [target.id, target]));
+    const ids = [...new Set(groupTargets.flatMap(target => target.group ? [...target.group.memberIds] : []))];
+    return ids.map(id => known.get(id) ?? { id, name: id });
+}
+
+/** 替换小组并按当前同步策略联动更新组员（若当前为「仅给小组加分」则保持不同步学生） */
+export function replaceGroupAndSyncStudents(
+    event: TeacherRecordEvent,
+    currentGroup: RecordTarget,
+    nextGroup: RecordTarget,
+    studentPool: readonly RecordTarget[] = [],
+): TeacherRecordEvent {
+    const existingGroups = event.targets.filter(target => target.group);
+    const nonGroupTargets = event.targets.filter(target => !target.group);
+    const replacedGroups = dedupeGroupTargets(
+        existingGroups.map(target => (isSameGroupTarget(target, currentGroup) ? nextGroup : target)),
+    );
+    const isGroupOnlyMode = Array.isArray(event.studentTargets) && event.studentTargets.length === 0;
+    if (isGroupOnlyMode) {
+        return {
+            ...event,
+            targetKind: 'group',
+            targets: [...nonGroupTargets, ...replacedGroups],
+            studentTargets: [],
+            editedByTeacher: true,
+        };
+    }
+
+    const otherKeptGroups = existingGroups.filter(target => !isSameGroupTarget(target, currentGroup));
+    const otherKeptMemberIds = new Set(getGroupMembersFromTargets(otherKeptGroups, studentPool).map(item => item.id));
+    const oldOnlyMemberIds = new Set(
+        getGroupMembersFromTargets([currentGroup], studentPool)
+            .map(item => item.id)
+            .filter(id => !otherKeptMemberIds.has(id)),
+    );
+    const currentStudents = getRecordEventStudents(event, studentPool);
+    const retainedStudents = currentStudents.filter(student => !oldOnlyMemberIds.has(student.id));
+    const nextGroupMembers = getGroupMembersFromTargets([nextGroup], studentPool);
+    const mergedStudents = [...retainedStudents];
+    for (const member of nextGroupMembers) {
+        if (!mergedStudents.some(item => item.id === member.id)) {
+            mergedStudents.push(member);
+        }
+    }
+
+    return {
+        ...event,
+        targetKind: 'group',
+        targets: [...nonGroupTargets, ...replacedGroups],
+        studentTargets: mergedStudents,
+        editedByTeacher: true,
+    };
+}
+
+/** 移除多组中的某个小组（至少保留 1 个小组），同步移除仅属于该组的成员 */
+export function removeGroupAndSyncStudents(
+    event: TeacherRecordEvent,
+    targetGroup: RecordTarget,
+    studentPool: readonly RecordTarget[] = [],
+): TeacherRecordEvent {
+    const existingGroups = event.targets.filter(target => target.group);
+    if (existingGroups.length <= 1) return event;
+    const remainingGroups = existingGroups.filter(target => !isSameGroupTarget(target, targetGroup));
+    if (remainingGroups.length === 0) return event;
+    const nonGroupTargets = event.targets.filter(target => !target.group);
+    const isGroupOnlyMode = Array.isArray(event.studentTargets) && event.studentTargets.length === 0;
+    if (isGroupOnlyMode) {
+        return {
+            ...event,
+            targetKind: 'group',
+            targets: [...nonGroupTargets, ...remainingGroups],
+            studentTargets: [],
+            editedByTeacher: true,
+        };
+    }
+
+    const keptMemberIds = new Set(getGroupMembersFromTargets(remainingGroups, studentPool).map(item => item.id));
+    const removedOnlyMemberIds = new Set(
+        getGroupMembersFromTargets([targetGroup], studentPool)
+            .map(item => item.id)
+            .filter(id => !keptMemberIds.has(id)),
+    );
+    const currentStudents = getRecordEventStudents(event, studentPool);
+    const remainingStudents = currentStudents.filter(student => !removedOnlyMemberIds.has(student.id));
+
+    return {
+        ...event,
+        targetKind: 'group',
+        targets: [...nonGroupTargets, ...remainingGroups],
+        studentTargets: remainingStudents,
+        editedByTeacher: true,
+    };
+}
+
+/** 追加小组并按当前同步策略联动合并新小组成员 */
+export function appendGroupsAndSyncStudents(
+    event: TeacherRecordEvent,
+    addedGroups: readonly RecordTarget[],
+    studentPool: readonly RecordTarget[] = [],
+): TeacherRecordEvent {
+    const validAdded = addedGroups.filter(target => target.group);
+    if (validAdded.length === 0) return event;
+    const existingGroups = event.targets.filter(target => target.group);
+    const nonGroupTargets = event.targets.filter(target => !target.group);
+    const nextGroups = dedupeGroupTargets([...existingGroups, ...validAdded]);
+    const isGroupOnlyMode = Array.isArray(event.studentTargets) && event.studentTargets.length === 0;
+    if (isGroupOnlyMode) {
+        return {
+            ...event,
+            targetKind: 'group',
+            targets: [...nonGroupTargets, ...nextGroups],
+            studentTargets: [],
+            editedByTeacher: true,
+        };
+    }
+
+    const currentStudents = getRecordEventStudents(event, studentPool);
+    const addedMembers = getGroupMembersFromTargets(validAdded, studentPool);
+    const mergedStudents = [...currentStudents];
+    for (const member of addedMembers) {
+        if (!mergedStudents.some(item => item.id === member.id)) {
+            mergedStudents.push(member);
+        }
+    }
+
+    return {
+        ...event,
+        targetKind: 'group',
+        targets: [...nonGroupTargets, ...nextGroups],
+        studentTargets: mergedStudents,
+        editedByTeacher: true,
+    };
+}
+
 export interface RecordScoreItem {
     id: string;
     label: string;
@@ -59,6 +220,8 @@ export interface TeacherRecordEvent {
     aiSummary: string;
     theme: 'neutral' | 'negative' | 'positive';
     photos?: RecordEventPhoto[];
+    /** 教师手动勾选的学校记录标签 ID 列表（AI 识别严禁自动填充）。 */
+    tagIds?: string[];
     editedByTeacher?: boolean;
     reanalyzing?: boolean;
 }
@@ -131,6 +294,120 @@ export const RECORD_DEMO_STUDENT_POOL: RecordTarget[] = [
     })),
 ].filter((item, index, list) => list.findIndex(other => other.name === item.name && other.className === item.className) === index);
 
+const makeDemoGroup = (
+    id: string,
+    name: string,
+    classId: string,
+    className: string,
+    planId: string,
+    planName: string,
+    members: readonly RecordTarget[],
+): RecordTarget => ({
+    id,
+    name,
+    className,
+    group: {
+        classId,
+        planId,
+        planName,
+        memberIds: members.map(member => member.id),
+        members,
+    },
+});
+
+/** 默认演示分组候选池（覆盖多班级、多分组方案，便于无手动建组时完整体验跨班级替换/追加小组）。 */
+export const RECORD_DEMO_GROUP_POOL: RecordTarget[] = [
+    // 2025级1班 · 科学实验分组
+    makeDemoGroup('grp_explore_1', '第一探索小组', 'c_2025_1', '2025级1班', 'plan_science', '科学实验分组', [
+        { id: 'stu_zzx', name: '张子轩', className: '2025级1班' },
+        { id: 'stu_lxj', name: '林小杰', className: '2025级1班' },
+        { id: 's5', name: '周雨晴', className: '2025级1班' },
+        { id: 's6', name: '陈子涵', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_explore_2', '第二探索小组', 'c_2025_1', '2025级1班', 'plan_science', '科学实验分组', [
+        { id: 's3', name: '赵小美', className: '2025级1班' },
+        { id: 's4', name: '王一鸣', className: '2025级1班' },
+        { id: 's7', name: '刘浩然', className: '2025级1班' },
+        { id: 's8', name: '黄思思', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_explore_3', '第三探索小组', 'c_2025_1', '2025级1班', 'plan_science', '科学实验分组', [
+        { id: 's9', name: '何嘉乐', className: '2025级1班' },
+        { id: 's10', name: '唐心怡', className: '2025级1班' },
+        { id: 's11', name: '马宇航', className: '2025级1班' },
+    ]),
+    // 2025级1班 · 语文合作分组
+    makeDemoGroup('grp_sunshine_2', '阳光跃进组', 'c_2025_1', '2025级1班', 'plan_chinese_discuss', '语文合作分组', [
+        { id: 's4', name: '王一鸣', className: '2025级1班' },
+        { id: 's7', name: '刘浩然', className: '2025级1班' },
+        { id: 's8', name: '黄思思', className: '2025级1班' },
+        { id: 's9', name: '何嘉乐', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_zhixin_2', '知新思辨组', 'c_2025_1', '2025级1班', 'plan_chinese_discuss', '语文合作分组', [
+        { id: 's12', name: '宋佳宁', className: '2025级1班' },
+        { id: 's13', name: '冯子墨', className: '2025级1班' },
+        { id: 's14', name: '罗诗涵', className: '2025级1班' },
+        { id: 's15', name: '邓博文', className: '2025级1班' },
+    ]),
+    // 2025级1班 · 晨读朗诵分组
+    makeDemoGroup('grp_morning_3', '朝阳晨读组', 'c_2025_1', '2025级1班', 'plan_reading', '晨读朗诵分组', [
+        { id: 's10', name: '唐心怡', className: '2025级1班' },
+        { id: 's11', name: '马宇航', className: '2025级1班' },
+        { id: 's12', name: '宋佳宁', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_star_4', '星光朗诵组', 'c_2025_1', '2025级1班', 'plan_reading', '晨读朗诵分组', [
+        { id: 's13', name: '冯子墨', className: '2025级1班' },
+        { id: 's14', name: '罗诗涵', className: '2025级1班' },
+        { id: 's15', name: '邓博文', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_breeze_5', '清风诵读组', 'c_2025_1', '2025级1班', 'plan_reading', '晨读朗诵分组', [
+        { id: 's19', name: '曹艺菲', className: '2025级1班' },
+        { id: 's20', name: '彭俊熙', className: '2025级1班' },
+        { id: 's21', name: '叶梓萱', className: '2025级1班' },
+    ]),
+    // 2025级1班 · 班级值日分组
+    makeDemoGroup('grp_duty_1', '第一值日小组', 'c_2025_1', '2025级1班', 'plan_duty', '班级值日分组', [
+        { id: 's22', name: '余昊天', className: '2025级1班' },
+        { id: 's23', name: '潘思源', className: '2025级1班' },
+        { id: 's24', name: '钟雅琪', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_duty_2', '第二值日小组', 'c_2025_1', '2025级1班', 'plan_duty', '班级值日分组', [
+        { id: 's25', name: '戴睿哲', className: '2025级1班' },
+        { id: 's26', name: '袁欣怡', className: '2025级1班' },
+        { id: 's27', name: '夏知远', className: '2025级1班' },
+    ]),
+    makeDemoGroup('grp_duty_3', '第三值日小组', 'c_2025_1', '2025级1班', 'plan_duty', '班级值日分组', [
+        { id: 's16', name: '高若曦', className: '2025级1班' },
+        { id: 's17', name: '谢一诺', className: '2025级1班' },
+        { id: 's18', name: '蒋明轩', className: '2025级1班' },
+    ]),
+    // 2025级2班 · 数学思维分组 & 劳动值日分组
+    makeDemoGroup('grp_25_2_math_1', '启智一队', 'c_2025_2', '2025级2班', 'plan_25_2_math', '数学思维分组', [
+        { id: 'stu_zzt_tong', name: '张子彤', className: '2025级2班' },
+        { id: 'stu_lxj_25', name: '林晓杰', className: '2025级2班' },
+        { id: 'stu_zyq_25', name: '周语晴', className: '2025级2班' },
+    ]),
+    makeDemoGroup('grp_25_2_math_2', '启智二队', 'c_2025_2', '2025级2班', 'plan_25_2_math', '数学思维分组', [
+        { id: 'stu_zzt_same', name: '张子同', className: '2025级2班' },
+        { id: 'stu_wym_25', name: '王艺鸣', className: '2025级2班' },
+    ]),
+    makeDemoGroup('grp_25_2_duty_1', '绿芽清洁组', 'c_2025_2', '2025级2班', 'plan_25_2_duty', '劳动值日分组', [
+        { id: 'stu_zzt_zhi', name: '张志同', className: '2025级2班' },
+        { id: 'stu_zzt_zi', name: '张梓桐', className: '2025级2班' },
+        { id: 'stu_zzt_child', name: '张子童', className: '2025级2班' },
+    ]),
+    // 2024级1班 · 科创社团分组
+    makeDemoGroup('grp_24_1_maker_1', '火箭创客组', 'c_2024_1', '2024级1班', 'plan_24_1_maker', '科创社团分组', [
+        { id: 'stu_24_1_1', name: '陈思远', className: '2024级1班' },
+        { id: 'stu_24_1_2', name: '林语桐', className: '2024级1班' },
+        { id: 'stu_24_1_3', name: '周明轩', className: '2024级1班' },
+    ]),
+    makeDemoGroup('grp_24_1_maker_2', '风车实验组', 'c_2024_1', '2024级1班', 'plan_24_1_maker', '科创社团分组', [
+        { id: 'stu_24_1_4', name: '赵若涵', className: '2024级1班' },
+        { id: 'stu_24_1_5', name: '吴嘉豪', className: '2024级1班' },
+        { id: 'stu_24_1_6', name: '孙艺宁', className: '2024级1班' },
+    ]),
+];
+
 const HOMOPHONE_GROUPS: readonly (readonly string[])[] = [
     ['张子同', '张子彤', '张志同', '张梓桐', '张子童'],
     ['林小杰', '林晓杰', '林小洁'],
@@ -167,16 +444,21 @@ export const formatScoreValue = (value: number): string => {
     return normalized > 0 ? `+${normalized}` : `${normalized}`;
 };
 
-export const formatAudioSeconds = (duration?: string): string => {
-    if (!duration) return '6秒';
+export const MAX_RECORD_AUDIO_SECONDS = 60;
+
+export const parseAudioDurationSeconds = (duration?: string): number => {
+    if (!duration) return 6;
     const colonMatch = duration.match(/(\d+):(\d+)/);
     if (colonMatch) {
         const seconds = Number(colonMatch[1]) * 60 + Number(colonMatch[2]);
-        return `${Math.max(1, seconds)}秒`;
+        return Math.min(MAX_RECORD_AUDIO_SECONDS, Math.max(1, seconds));
     }
     const numberMatch = duration.match(/(\d+)/);
-    return `${Math.max(1, Number(numberMatch?.[1] ?? 6))}秒`;
+    return Math.min(MAX_RECORD_AUDIO_SECONDS, Math.max(1, Number(numberMatch?.[1] ?? 6)));
 };
+
+export const formatAudioSeconds = (duration?: string): string =>
+    `${parseAudioDurationSeconds(duration)}"`;
 
 export const formatCompactCardTime = (time: string): string => {
     const match = time.trim().match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/);
@@ -1117,6 +1399,7 @@ const buildStudentInitialLogs = (): TeacherRecordLog[] => {
             ],
             aiSummary: '善于钻研科学原理并动手改良实验装置，兼具求知探索与创新实践精神！',
             theme: 'positive',
+            tagIds: ['tag_typical_event', 'tag_growth_highlight'],
             photos: [
                 {
                     id: 'proof_award_1',
@@ -1172,7 +1455,160 @@ const buildStudentInitialLogs = (): TeacherRecordLog[] => {
         },
     ]);
 
-    return [multiEventLog, multiStudentLog, singleTextLog, groupEvalLog];
+    // 5. 仅评价小组（不同步计入学生个人，展示「未同步计入学生个人」状态 + 课堂配图）
+    const groupOnlyMembers: RecordTarget[] = [
+        { id: 's4', name: '王一鸣', className: '2025级1班' },
+        { id: 's7', name: '刘浩然', className: '2025级1班' },
+        { id: 's8', name: '黄思思', className: '2025级1班' },
+        { id: 's9', name: '何嘉乐', className: '2025级1班' },
+    ];
+    const groupOnlyLog = syncLogWithEvents({
+        id: 'rec_s_group_2',
+        type: 'text',
+        status: 'done',
+        time: '2026-11-28 11:15',
+        content: '语文小组合作探究课上，阳光跃进组全员准备充分，板书梳理清晰，展示逻辑完整，仅给小组加分鼓励。',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s_group_2_evt_0',
+            occurredDate: '2026-11-28',
+            eventDescription: '阳光跃进组在语文合作探究课上准备充分、展示清晰，仅计入小组积分。',
+            targetKind: 'group',
+            targets: [
+                {
+                    id: 'grp_sunshine_2',
+                    name: '阳光跃进组',
+                    className: '2025级1班',
+                    group: {
+                        classId: 'c_2025_1',
+                        planId: 'plan_chinese_discuss',
+                        planName: '语文合作分组',
+                        memberIds: groupOnlyMembers.map(member => member.id),
+                        members: groupOnlyMembers,
+                    },
+                },
+            ],
+            studentTargets: [],
+            scores: [
+                { id: 'g2_sc1', label: '求知-学科评价-语文学科', value: 2 },
+            ],
+            aiSummary: '小组合作探究条理清晰、表达完整，团队协作表现亮眼。',
+            theme: 'positive',
+            photos: [
+                {
+                    id: 'proof_group_classroom_1',
+                    url: ASSETS.HIGHLIGHT_DEFAULTS['daily-classroom-thinking'],
+                    label: '课堂表现',
+                },
+            ],
+        },
+    ]);
+
+    // 6. 同时评价多个小组 + 同步计入成员（多成员触发「等共6名学生」折叠入口）
+    const morningGroupMembers: RecordTarget[] = [
+        { id: 's10', name: '唐心怡', className: '2025级1班' },
+        { id: 's11', name: '马宇航', className: '2025级1班' },
+        { id: 's12', name: '宋佳宁', className: '2025级1班' },
+    ];
+    const starGroupMembers: RecordTarget[] = [
+        { id: 's13', name: '冯子墨', className: '2025级1班' },
+        { id: 's14', name: '罗诗涵', className: '2025级1班' },
+        { id: 's15', name: '邓博文', className: '2025级1班' },
+    ];
+    const multiGroupLog = syncLogWithEvents({
+        id: 'rec_s_group_3',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-27 08:25',
+        content: '今天晨读课，朝阳晨读组和星光朗诵组声音洪亮、节奏整齐，领读配合非常默契，两个小组和成员都表扬加分。',
+        audioDuration: '7s',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s_group_3_evt_0',
+            occurredDate: '2026-11-27',
+            eventDescription: '朝阳晨读组和星光朗诵组晨读声音洪亮、节奏整齐，小组及成员均加分。',
+            targetKind: 'group',
+            targets: [
+                {
+                    id: 'grp_morning_3',
+                    name: '朝阳晨读组',
+                    className: '2025级1班',
+                    group: {
+                        classId: 'c_2025_1',
+                        planId: 'plan_reading',
+                        planName: '晨读朗诵分组',
+                        memberIds: morningGroupMembers.map(member => member.id),
+                        members: morningGroupMembers,
+                    },
+                },
+                {
+                    id: 'grp_star_4',
+                    name: '星光朗诵组',
+                    className: '2025级1班',
+                    group: {
+                        classId: 'c_2025_1',
+                        planId: 'plan_reading',
+                        planName: '晨读朗诵分组',
+                        memberIds: starGroupMembers.map(member => member.id),
+                        members: starGroupMembers,
+                    },
+                },
+            ],
+            studentTargets: [...morningGroupMembers, ...starGroupMembers],
+            scores: [
+                { id: 'g3_sc1', label: '求知-学习习惯-课前诵读', value: 2 },
+            ],
+            aiSummary: '晨读声音洪亮饱满、领读配合默契，为全班营造了良好的学习氛围。',
+            theme: 'positive',
+        },
+    ]);
+
+    // 7. 小组待改进（负向扣分 + 同步计入 3 名组员，展示行内学生展示与快改）
+    const dutyGroupMembers: RecordTarget[] = [
+        { id: 's16', name: '高若曦', className: '2025级1班' },
+        { id: 's17', name: '谢一诺', className: '2025级1班' },
+        { id: 's18', name: '蒋明轩', className: '2025级1班' },
+    ];
+    const groupNegativeLog = syncLogWithEvents({
+        id: 'rec_s_group_4',
+        type: 'voice',
+        status: 'done',
+        time: '2026-11-26 17:10',
+        content: '放学值日检查时，第三值日小组忘记清空教室后排垃圾桶，黑板槽也没有擦干净，扣1分提醒下次认真收尾。',
+        audioDuration: '5s',
+        scope: 'student',
+    }, [
+        {
+            id: 'rec_s_group_4_evt_0',
+            occurredDate: '2026-11-26',
+            eventDescription: '第三值日小组放学值日未清空后排垃圾桶且黑板槽未清理，需提醒改进。',
+            targetKind: 'group',
+            targets: [
+                {
+                    id: 'grp_duty_3',
+                    name: '第三值日小组',
+                    className: '2025级1班',
+                    group: {
+                        classId: 'c_2025_1',
+                        planId: 'plan_duty',
+                        planName: '班级值日分组',
+                        memberIds: dutyGroupMembers.map(member => member.id),
+                        members: dutyGroupMembers,
+                    },
+                },
+            ],
+            studentTargets: dutyGroupMembers,
+            scores: [
+                { id: 'g4_sc1', label: '躬行-劳动习惯-环境维护', value: -1 },
+            ],
+            aiSummary: '放学值日收尾不够细致，希望下次按分工逐项检查，把教室整理干净。',
+            theme: 'negative',
+        },
+    ]);
+
+    return [multiEventLog, multiStudentLog, singleTextLog, groupEvalLog, groupOnlyLog, multiGroupLog, groupNegativeLog];
 };
 
 export const INITIAL_TEACHER_RECORD_LOGS: TeacherRecordLog[] = [

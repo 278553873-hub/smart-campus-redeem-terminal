@@ -179,7 +179,7 @@ const TEACHER_DIFFUSE_STYLE_OPTIONS: ReadonlyArray<{
     exclusive?: boolean;
 }> = [
     { schemeId: 'scheme-exclusive', label: '小班化专属', exclusive: true },
-    { schemeId: 'scheme-6', label: '清新校园' },
+    { schemeId: 'scheme-4', label: '清新校园' },
 ];
 
 const LoginAccountRow: React.FC<Pick<SettingsViewProps, 'loginPhone' | 'onSwitchDemoAccount' | 'onSupportDialogOpenChange' | 'supportDialogPreview'>> = ({ loginPhone, onSwitchDemoAccount, onSupportDialogOpenChange, supportDialogPreview }) => {

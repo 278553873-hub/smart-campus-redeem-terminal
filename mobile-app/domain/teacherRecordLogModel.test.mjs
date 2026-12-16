@@ -209,3 +209,31 @@ assert.deepEqual(analyzeGroupSpeech('阳光组的张三积极发言').targets, [
 assert.deepEqual(analyzeGroupSpeech('阳光组里的张三、李四、王五积极发言').targets, groupStudents);
 assert.deepEqual(analyzeGroupSpeech('一班的张三、李四、王五积极发言').targets, groupStudents);
 assert.deepEqual(model.getRecordEventStudents({ ...wholeGroupEvent, studentTargets: [groupStudents[0]] }), [groupStudents[0]]);
+
+// 8. 小组替换、移除、追加与“仅给小组加分”成员联动验证
+const starGroupStudents = [
+    { id: '4', name: '赵六', className: '二班' },
+    { id: '5', name: '钱七', className: '二班' },
+];
+const starGroup = {
+    id: 'star', name: '星光组', className: '二班',
+    group: { classId: 'class-2', planId: 'plan-2', planName: '数学分组', memberIds: ['4', '5'], members: starGroupStudents },
+};
+const replacedSynced = model.replaceGroupAndSyncStudents(wholeGroupEvent, wholeRosterGroup, starGroup, [...groupStudents, ...starGroupStudents]);
+assert.deepEqual(replacedSynced.targets.map(t => t.id), ['star'], '替换小组应更新目标小组');
+assert.deepEqual(replacedSynced.studentTargets.map(s => s.id), ['4', '5'], '同步模式下替换小组应联动更新为新小组成员');
+
+const groupOnlyEvent = { ...wholeGroupEvent, studentTargets: [] };
+const replacedGroupOnly = model.replaceGroupAndSyncStudents(groupOnlyEvent, wholeRosterGroup, starGroup, [...groupStudents, ...starGroupStudents]);
+assert.deepEqual(replacedGroupOnly.targets.map(t => t.id), ['star']);
+assert.deepEqual(replacedGroupOnly.studentTargets, [], '仅给小组加分模式下替换小组不应自动加回学生');
+
+const appendedMultiGroup = model.appendGroupsAndSyncStudents(wholeGroupEvent, [starGroup], [...groupStudents, ...starGroupStudents]);
+assert.deepEqual(appendedMultiGroup.targets.map(t => t.id), ['sunshine', 'star']);
+assert.deepEqual(appendedMultiGroup.studentTargets.map(s => s.id), ['1', '2', '3', '4', '5'], '追加小组应自动合并新小组成员');
+
+const removedOneGroup = model.removeGroupAndSyncStudents(appendedMultiGroup, starGroup, [...groupStudents, ...starGroupStudents]);
+assert.deepEqual(removedOneGroup.targets.map(t => t.id), ['sunshine']);
+assert.deepEqual(removedOneGroup.studentTargets.map(s => s.id), ['1', '2', '3'], '移除多组中的一组应同步移除该组独有成员');
+
+assert.ok(model.RECORD_DEMO_GROUP_POOL.length >= 10, '默认演示分组候选池应覆盖多个班级与分组方案');

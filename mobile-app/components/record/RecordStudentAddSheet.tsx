@@ -68,6 +68,7 @@ export interface RecordStudentAddSheetProps {
     open: boolean;
     existingTargets: readonly RecordTarget[];
     candidates: readonly RecordTarget[];
+    preferredGroupMembers?: readonly RecordTarget[];
     classes?: readonly ClassInfo[];
     currentSpace?: TeacherSpaceOption;
     formatClassReferences?: (value: string) => string;
@@ -78,6 +79,7 @@ export interface RecordStudentAddSheetProps {
 interface StudentAddViewModelOptions {
     existingTargets: readonly RecordTarget[];
     candidates: readonly RecordTarget[];
+    preferredGroupMembers?: readonly RecordTarget[];
     classes?: readonly ClassInfo[];
     currentSpace?: TeacherSpaceOption;
     formatClassReferences?: (value: string) => string;
@@ -90,6 +92,7 @@ interface StudentAddViewModelOptions {
 export const useStudentAddViewModel = ({
     existingTargets,
     candidates,
+    preferredGroupMembers = [],
     classes = [],
     currentSpace,
     formatClassReferences,
@@ -396,6 +399,42 @@ export const useStudentAddViewModel = ({
 
                     <div className="relative min-h-0 flex-1 overflow-hidden">
                         <div className="h-full overflow-y-auto overscroll-contain px-[var(--tm-space-4)] pb-6 pt-0 space-y-[var(--tm-space-2)] no-scrollbar">
+                            {preferredGroupMembers.length > 0 && (
+                                <div className="mb-[var(--tm-space-3)] space-y-[var(--tm-space-2)]">
+                                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                                        <span className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">
+                                            本小组成员（{preferredGroupMembers.length}人）
+                                        </span>
+                                        {preferredGroupMembers.some(
+                                            member => !existingTargets.some(item => !item.group && isSameStudent(item, member))
+                                                && !selectedStudents.some(item => isSameStudent(item, member)),
+                                        ) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedStudents(prev => {
+                                                        const next = [...prev];
+                                                        for (const member of preferredGroupMembers) {
+                                                            const inEvent = existingTargets.some(item => !item.group && isSameStudent(item, member));
+                                                            if (!inEvent && !next.some(item => isSameStudent(item, member))) {
+                                                                next.push(member);
+                                                            }
+                                                        }
+                                                        return next;
+                                                    });
+                                                }}
+                                                className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                            >
+                                                全选组员
+                                            </button>
+                                        )}
+                                    </div>
+                                    {preferredGroupMembers.map(member => renderCandidateRow(member, false))}
+                                    <div className="pt-1 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">
+                                        按班级选其他学生
+                                    </div>
+                                </div>
+                            )}
                             {activeClassStudents.length > 0 ? (
                                 activeClassStudents.map(candidate => renderCandidateRow(candidate, false))
                             ) : (
@@ -523,6 +562,7 @@ const RecordStudentAddSheet: React.FC<RecordStudentAddSheetProps> = ({
     open,
     existingTargets,
     candidates,
+    preferredGroupMembers,
     classes,
     currentSpace,
     formatClassReferences,
@@ -533,6 +573,7 @@ const RecordStudentAddSheet: React.FC<RecordStudentAddSheetProps> = ({
     const { isEmptyInitial, renderSubHeader, renderBody, renderFooter } = useStudentAddViewModel({
         existingTargets,
         candidates,
+        preferredGroupMembers,
         classes,
         currentSpace,
         formatClassReferences,

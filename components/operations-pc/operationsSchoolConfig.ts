@@ -1,6 +1,6 @@
 export const SCHOOL_ACTION_LABELS = {
   serviceActivation: '功能开通',
-  brandCustomization: '品牌定制',
+  brandCustomization: '定制化服务',
 } as const;
 
 export type SchoolFeatureTier = 'base' | 'addon';
@@ -264,62 +264,123 @@ export const schoolNavIconOptions: SchoolNavIconOption[] = [
   { key: 'user', label: '我的' },
 ];
 
-export type SchoolSplashPresetKey = 'morning-gold' | 'campus-green' | 'sky-blue' | 'crimson-academy';
+export type SchoolPageBackgroundKey =
+  | 'morning-gold'
+  | 'campus-green'
+  | 'sky-blue'
+  | 'sunset-apricot'
+  | 'lavender-mist'
+  | 'crimson-silk'
+  | 'mint-breeze'
+  | 'silver-cloud';
 
-export interface SchoolSplashPreset {
-  key: SchoolSplashPresetKey;
+export interface SchoolPageBackgroundOption {
+  key: SchoolPageBackgroundKey;
   name: string;
-  background: string;
-  accent: string;
-  subtitle: string;
-}
-
-export const schoolSplashPresets: SchoolSplashPreset[] = [
-  { key: 'morning-gold', name: '晨光校徽风', background: 'linear-gradient(165deg, #FFF7E0 0%, #FDE8B0 52%, #F6F8FB 100%)', accent: '#B87900', subtitle: '暖金晨光与校徽居中排版' },
-  { key: 'campus-green', name: '青禾书院风', background: 'linear-gradient(165deg, #E3F6EC 0%, #C6EBDA 50%, #F4F9F6 100%)', accent: '#167954', subtitle: '清新书院质感，适合小学与实验校' },
-  { key: 'sky-blue', name: '晴空校园风', background: 'linear-gradient(165deg, #E2EEFF 0%, #C6DFFF 52%, #F3F7FC 100%)', accent: '#1D4ED8', subtitle: '沉稳科技蓝，适合中学与一贯制学校' },
-  { key: 'crimson-academy', name: '书香雅韵风', background: 'linear-gradient(165deg, #FCEAEA 0%, #F6D2D4 52%, #FBF6F6 100%)', accent: '#A62930', subtitle: '传统名校绛红气韵' },
-];
-
-export interface SchoolThemePreset {
-  key: string;
-  name: string;
-  backgroundColor: string;
+  gradient: string;
   primaryColor: string;
 }
 
-export const schoolThemePresets: SchoolThemePreset[] = [
-  { key: 'morning-gold', name: '晴金', backgroundColor: '#F6F8FB', primaryColor: '#D48A00' },
-  { key: 'campus-green', name: '翠绿', backgroundColor: '#F4F9F6', primaryColor: '#198754' },
-  { key: 'sky-blue', name: '校蓝', backgroundColor: '#F3F7FC', primaryColor: '#1D5BD6' },
-  { key: 'academy-red', name: '绛红', backgroundColor: '#FBF6F6', primaryColor: '#B8333A' },
-  { key: 'ink-violet', name: '墨紫', backgroundColor: '#F7F5FC', primaryColor: '#6246EA' },
+export const schoolPageBackgroundOptions: SchoolPageBackgroundOption[] = [
+  {
+    key: 'morning-gold',
+    name: '晨光晴金渐变（默认）',
+    gradient: 'linear-gradient(180deg, #FFF3CC 0%, #FFF9E8 34%, #F6F8FB 100%)',
+    primaryColor: '#D48A00',
+  },
+  {
+    key: 'campus-green',
+    name: '青禾翠绿渐变',
+    gradient: 'linear-gradient(180deg, #D9F5E5 0%, #EEF9F3 36%, #F5FAF7 100%)',
+    primaryColor: '#198754',
+  },
+  {
+    key: 'sky-blue',
+    name: '晴空海蓝渐变',
+    gradient: 'linear-gradient(180deg, #D9EBFF 0%, #EEF5FF 36%, #F4F8FC 100%)',
+    primaryColor: '#1D5BD6',
+  },
+  {
+    key: 'sunset-apricot',
+    name: '霞光暖橘渐变',
+    gradient: 'linear-gradient(180deg, #FFE4CC 0%, #FFF3E8 36%, #FAF7F4 100%)',
+    primaryColor: '#D96B16',
+  },
+  {
+    key: 'lavender-mist',
+    name: '丁香柔紫渐变',
+    gradient: 'linear-gradient(180deg, #E8E1FF 0%, #F4F0FF 36%, #F8F6FC 100%)',
+    primaryColor: '#6246EA',
+  },
+  {
+    key: 'crimson-silk',
+    name: '雅韵绯红渐变',
+    gradient: 'linear-gradient(180deg, #FCDFE2 0%, #FDF0F1 36%, #FBF6F6 100%)',
+    primaryColor: '#B8333A',
+  },
+  {
+    key: 'mint-breeze',
+    name: '薄荷青岚渐变',
+    gradient: 'linear-gradient(180deg, #D5F3F0 0%, #ECF9F7 36%, #F4FAFA 100%)',
+    primaryColor: '#128C7E',
+  },
+  {
+    key: 'silver-cloud',
+    name: '月影银灰渐变',
+    gradient: 'linear-gradient(180deg, #E5EAF2 0%, #F1F4F8 36%, #F7F9FB 100%)',
+    primaryColor: '#3B4B63',
+  },
 ];
+
+export const getSchoolPageBackgroundOption = (key: string): SchoolPageBackgroundOption => (
+  schoolPageBackgroundOptions.find(item => item.key === key) ?? schoolPageBackgroundOptions[0]
+);
 
 export interface SchoolSplashConfig {
   enabled: boolean;
-  mode: 'preset' | 'upload';
-  presetKey: SchoolSplashPresetKey;
   imageDataUrl: string;
   imageName: string;
+  title: string;
   slogan: string;
 }
 
 export interface SchoolBottomNavItem {
-  id: 'record' | 'class' | 'report' | 'honor' | 'me';
-  slotName: string;
+  id: 'record' | 'class' | 'me';
+  originalName: string;
   label: string;
-  enabled: boolean;
-  locked?: boolean;
   iconKey: SchoolNavIconKey;
   customIconUrl?: string;
 }
 
-export interface SchoolThemeConfig {
+export interface SchoolPageBackgroundConfig {
   enabled: boolean;
-  presetKey: string;
-  backgroundColor: string;
-  primaryColor: string;
+  gradientKey: SchoolPageBackgroundKey;
+}
+
+export type SchoolTermReportTemplateKey = 'standard' | 'custom-footprint';
+
+export interface SchoolTermReportTemplateOption {
+  key: SchoolTermReportTemplateKey;
+  name: string;
+}
+
+export const schoolTermReportTemplateOptions: SchoolTermReportTemplateOption[] = [
+  { key: 'standard', name: '平台标准版（默认）' },
+  { key: 'custom-footprint', name: '成长足迹 · 绿意定制版' },
+];
+
+export interface SchoolTermReportCustomConfig {
+  enabled: boolean;
+  templateKey: SchoolTermReportTemplateKey;
+  coverEnabled: boolean;
+  coverImageDataUrl: string;
+  coverImageName: string;
+  logoImageDataUrl: string;
+  logoImageName: string;
+  prefaceEnabled: boolean;
+  prefaceTitle: string;
+  prefaceContent: string;
+  prefaceSignature: string;
 }
 
 export interface SchoolBrandCustomization {
@@ -327,63 +388,54 @@ export interface SchoolBrandCustomization {
   splash: SchoolSplashConfig;
   bottomNavEnabled: boolean;
   bottomNav: SchoolBottomNavItem[];
-  theme: SchoolThemeConfig;
+  pageBackground: SchoolPageBackgroundConfig;
+  termReport: SchoolTermReportCustomConfig;
 }
 
 export const createDefaultBottomNav = (): SchoolBottomNavItem[] => [
-  { id: 'record', slotName: '记录', label: '记录', enabled: true, iconKey: 'pen-line' },
-  { id: 'class', slotName: '班级', label: '班级', enabled: true, iconKey: 'users' },
-  { id: 'report', slotName: '报告', label: '报告', enabled: false, iconKey: 'bar-chart' },
-  { id: 'honor', slotName: '荣誉', label: '荣誉', enabled: false, iconKey: 'trophy' },
-  { id: 'me', slotName: '我的', label: '我的', enabled: true, locked: true, iconKey: 'user' },
+  { id: 'record', originalName: '记录', label: '记录', iconKey: 'pen-line' },
+  { id: 'class', originalName: '班级', label: '班级', iconKey: 'users' },
+  { id: 'me', originalName: '我的', label: '我的', iconKey: 'user' },
 ];
 
 export const createDefaultSchoolBrandCustomization = (schoolName = ''): SchoolBrandCustomization => ({
   enabled: false,
   splash: {
     enabled: false,
-    mode: 'preset',
-    presetKey: 'morning-gold',
     imageDataUrl: '',
     imageName: '',
-    slogan: schoolName ? `${schoolName} · 看见每一次成长` : '',
+    title: schoolName || '乐途AI智慧教育',
+    slogan: '',
   },
   bottomNavEnabled: false,
   bottomNav: createDefaultBottomNav(),
-  theme: {
+  pageBackground: {
     enabled: false,
-    presetKey: 'morning-gold',
-    backgroundColor: '#F6F8FB',
-    primaryColor: '#D48A00',
+    gradientKey: 'morning-gold',
+  },
+  termReport: {
+    enabled: false,
+    templateKey: 'standard',
+    coverEnabled: false,
+    coverImageDataUrl: '',
+    coverImageName: '',
+    logoImageDataUrl: '',
+    logoImageName: '',
+    prefaceEnabled: false,
+    prefaceTitle: '卷首语',
+    prefaceContent: '',
+    prefaceSignature: schoolName || '',
   },
 });
-
-export const isValidHexColor = (value: string) => /^#[0-9a-fA-F]{6}$/.test(value.trim());
-
-const relativeLuminance = (hex: string) => {
-  const normalized = hex.trim().replace('#', '');
-  const [r, g, b] = [0, 2, 4].map(index => {
-    const channel = parseInt(normalized.slice(index, index + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-
-/** 计算两色之间的 WCAG 对比度比值，用于提示小程序主题色可读性。 */
-export const calculateColorContrastRatio = (foregroundHex: string, backgroundHex: string): number | null => {
-  if (!isValidHexColor(foregroundHex) || !isValidHexColor(backgroundHex)) return null;
-  const l1 = relativeLuminance(foregroundHex);
-  const l2 = relativeLuminance(backgroundHex);
-  const [lighter, darker] = l1 >= l2 ? [l1, l2] : [l2, l1];
-  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
-};
 
 export const validateSchoolBrandCustomization = (config: SchoolBrandCustomization): Record<string, string> => {
   const errors: Record<string, string> = {};
 
   if (config.splash.enabled) {
-    if (config.splash.mode === 'upload' && !config.splash.imageDataUrl) {
-      errors.splashImage = '请上传启动页图片';
+    if (!config.splash.title.trim()) {
+      errors.splashTitle = '请填写启动页标题';
+    } else if (config.splash.title.trim().length > 20) {
+      errors.splashTitle = '标题不能超过 20 个字';
     }
     if (config.splash.slogan.trim().length > 20) {
       errors.splashSlogan = '标语不能超过 20 个字';
@@ -391,18 +443,11 @@ export const validateSchoolBrandCustomization = (config: SchoolBrandCustomizatio
   }
 
   if (config.bottomNavEnabled) {
-    const enabledTabs = config.bottomNav.filter(item => item.enabled);
-    if (enabledTabs.length < 2) {
-      errors.bottomNav = '底部导航至少保留 2 个按钮';
-    } else if (enabledTabs.length > 5) {
-      errors.bottomNav = '底部导航最多 5 个按钮';
-    }
-
     const labelSet = new Set<string>();
-    for (const item of enabledTabs) {
+    for (const item of config.bottomNav) {
       const trimmed = item.label.trim();
       if (!trimmed) {
-        errors[`navLabel:${item.id}`] = '请填写按钮名称';
+        errors[`navLabel:${item.id}`] = `请填写「${item.originalName}」的新名称`;
       } else if (trimmed.length > 4) {
         errors[`navLabel:${item.id}`] = '名称最多 4 个字';
       } else if (labelSet.has(trimmed)) {
@@ -413,16 +458,46 @@ export const validateSchoolBrandCustomization = (config: SchoolBrandCustomizatio
     }
   }
 
-  if (config.theme.enabled) {
-    if (!isValidHexColor(config.theme.backgroundColor)) {
-      errors.backgroundColor = '请输入 6 位色值，如 #F6F8FB';
+  if (config.pageBackground.enabled) {
+    if (!schoolPageBackgroundOptions.some(item => item.key === config.pageBackground.gradientKey)) {
+      errors.pageBackground = '请选择页面背景渐变色';
     }
-    if (!isValidHexColor(config.theme.primaryColor)) {
-      errors.primaryColor = '请输入 6 位色值，如 #198754';
+  }
+
+  if (config.termReport.enabled) {
+    if (!schoolTermReportTemplateOptions.some(item => item.key === config.termReport.templateKey)) {
+      errors.termReportTemplate = '请选择期末报告模板';
+    }
+    if (config.termReport.coverEnabled && !config.termReport.coverImageDataUrl && !config.termReport.logoImageDataUrl) {
+      errors.termReportCover = '开启专属封面后，请至少上传封面图或校徽';
+    }
+    if (config.termReport.prefaceEnabled) {
+      if (!config.termReport.prefaceTitle.trim()) {
+        errors.termReportPrefaceTitle = '请填写导语标题';
+      } else if (config.termReport.prefaceTitle.trim().length > 16) {
+        errors.termReportPrefaceTitle = '导语标题最多 16 个字';
+      }
+      if (!config.termReport.prefaceContent.trim()) {
+        errors.termReportPrefaceContent = '请填写导语正文';
+      } else if (config.termReport.prefaceContent.trim().length > 300) {
+        errors.termReportPrefaceContent = '导语正文最多 300 个字';
+      }
+      if (config.termReport.prefaceSignature.trim().length > 24) {
+        errors.termReportPrefaceSignature = '落款最多 24 个字';
+      }
     }
   }
 
   return errors;
+};
+
+const mapLegacyThemeKeyToBackgroundKey = (key?: string): SchoolPageBackgroundKey => {
+  if (key === 'campus-green') return 'campus-green';
+  if (key === 'sky-blue') return 'sky-blue';
+  if (key === 'academy-red') return 'crimson-silk';
+  if (key === 'ink-violet') return 'lavender-mist';
+  if (schoolPageBackgroundOptions.some(item => item.key === key)) return key as SchoolPageBackgroundKey;
+  return 'morning-gold';
 };
 
 export const sanitizeSchoolBrandCustomization = (
@@ -431,32 +506,27 @@ export const sanitizeSchoolBrandCustomization = (
 ): SchoolBrandCustomization => {
   const fallback = createDefaultSchoolBrandCustomization(schoolName);
   if (!raw || typeof raw !== 'object') return fallback;
-  const candidate = raw as Partial<SchoolBrandCustomization>;
+  const candidate = raw as Record<string, any>;
   const legacyEnabled = Boolean(candidate.enabled);
-  const rawSplash = candidate.splash ?? fallback.splash;
-  const rawTheme = candidate.theme ?? fallback.theme;
-  const validPresetKeys = new Set(schoolSplashPresets.map(item => item.key));
+  const rawSplash = candidate.splash && typeof candidate.splash === 'object' ? candidate.splash : fallback.splash;
+  const rawPageBg = candidate.pageBackground && typeof candidate.pageBackground === 'object'
+    ? candidate.pageBackground
+    : null;
+  const rawLegacyTheme = candidate.theme && typeof candidate.theme === 'object' ? candidate.theme : null;
   const validIconKeys = new Set(schoolNavIconOptions.map(item => item.key));
-  const defaultNavMap = new Map(fallback.bottomNav.map(item => [item.id, item]));
   const rawNavList = Array.isArray(candidate.bottomNav) ? candidate.bottomNav : [];
-  const seenNav = new Set<SchoolBottomNavItem['id']>();
-  const mergedNav: SchoolBottomNavItem[] = [];
 
-  for (const item of rawNavList) {
-    if (!item || typeof item !== 'object' || !defaultNavMap.has(item.id) || seenNav.has(item.id)) continue;
-    const base = defaultNavMap.get(item.id)!;
-    seenNav.add(item.id);
-    mergedNav.push({
+  // 固定保留「记录、班级、我的」三项与既有顺序，仅迁移图标与名称
+  const mergedNav: SchoolBottomNavItem[] = fallback.bottomNav.map(base => {
+    const matched = rawNavList.find((item: any) => item && typeof item === 'object' && item.id === base.id);
+    if (!matched) return base;
+    return {
       ...base,
-      label: typeof item.label === 'string' ? item.label : base.label,
-      enabled: base.locked ? true : Boolean(item.enabled),
-      iconKey: validIconKeys.has(item.iconKey) ? item.iconKey : base.iconKey,
-      customIconUrl: typeof item.customIconUrl === 'string' ? item.customIconUrl : undefined,
-    });
-  }
-  for (const base of fallback.bottomNav) {
-    if (!seenNav.has(base.id)) mergedNav.push(base);
-  }
+      label: typeof matched.label === 'string' ? matched.label : base.label,
+      iconKey: validIconKeys.has(matched.iconKey) ? matched.iconKey : base.iconKey,
+      customIconUrl: typeof matched.customIconUrl === 'string' ? matched.customIconUrl : undefined,
+    };
+  });
 
   const splashEnabled = typeof candidate.bottomNavEnabled === 'boolean'
     ? Boolean(rawSplash.enabled)
@@ -464,31 +534,51 @@ export const sanitizeSchoolBrandCustomization = (
   const bottomNavEnabled = typeof candidate.bottomNavEnabled === 'boolean'
     ? candidate.bottomNavEnabled
     : legacyEnabled;
-  const themeEnabled = typeof rawTheme.enabled === 'boolean'
-    ? rawTheme.enabled
-    : legacyEnabled;
+  const pageBgEnabled = rawPageBg
+    ? Boolean(rawPageBg.enabled)
+    : rawLegacyTheme
+      ? (typeof rawLegacyTheme.enabled === 'boolean' ? rawLegacyTheme.enabled : legacyEnabled)
+      : false;
+  const gradientKey = rawPageBg
+    ? mapLegacyThemeKeyToBackgroundKey(rawPageBg.gradientKey)
+    : mapLegacyThemeKeyToBackgroundKey(rawLegacyTheme?.presetKey);
+
+  const rawTermReport = candidate.termReport && typeof candidate.termReport === 'object'
+    ? candidate.termReport
+    : fallback.termReport;
+  const termReportEnabled = Boolean(rawTermReport.enabled);
+  const termReportTemplateKey: SchoolTermReportTemplateKey =
+    schoolTermReportTemplateOptions.some(item => item.key === rawTermReport.templateKey)
+      ? rawTermReport.templateKey
+      : 'standard';
 
   return {
-    enabled: splashEnabled || bottomNavEnabled || themeEnabled,
+    enabled: splashEnabled || bottomNavEnabled || pageBgEnabled || termReportEnabled,
     splash: {
       enabled: splashEnabled,
-      mode: rawSplash.mode === 'upload' ? 'upload' : 'preset',
-      presetKey: validPresetKeys.has(rawSplash.presetKey) ? rawSplash.presetKey : fallback.splash.presetKey,
       imageDataUrl: typeof rawSplash.imageDataUrl === 'string' ? rawSplash.imageDataUrl : '',
       imageName: typeof rawSplash.imageName === 'string' ? rawSplash.imageName : '',
+      title: typeof rawSplash.title === 'string' ? rawSplash.title : fallback.splash.title,
       slogan: typeof rawSplash.slogan === 'string' ? rawSplash.slogan : fallback.splash.slogan,
     },
     bottomNavEnabled,
     bottomNav: mergedNav,
-    theme: {
-      enabled: themeEnabled,
-      presetKey: typeof rawTheme.presetKey === 'string' ? rawTheme.presetKey : fallback.theme.presetKey,
-      backgroundColor: typeof rawTheme.backgroundColor === 'string' && isValidHexColor(rawTheme.backgroundColor)
-        ? rawTheme.backgroundColor.toUpperCase()
-        : fallback.theme.backgroundColor,
-      primaryColor: typeof rawTheme.primaryColor === 'string' && isValidHexColor(rawTheme.primaryColor)
-        ? rawTheme.primaryColor.toUpperCase()
-        : fallback.theme.primaryColor,
+    pageBackground: {
+      enabled: pageBgEnabled,
+      gradientKey,
+    },
+    termReport: {
+      enabled: termReportEnabled,
+      templateKey: termReportTemplateKey,
+      coverEnabled: Boolean(rawTermReport.coverEnabled),
+      coverImageDataUrl: typeof rawTermReport.coverImageDataUrl === 'string' ? rawTermReport.coverImageDataUrl : '',
+      coverImageName: typeof rawTermReport.coverImageName === 'string' ? rawTermReport.coverImageName : '',
+      logoImageDataUrl: typeof rawTermReport.logoImageDataUrl === 'string' ? rawTermReport.logoImageDataUrl : '',
+      logoImageName: typeof rawTermReport.logoImageName === 'string' ? rawTermReport.logoImageName : '',
+      prefaceEnabled: Boolean(rawTermReport.prefaceEnabled),
+      prefaceTitle: typeof rawTermReport.prefaceTitle === 'string' ? rawTermReport.prefaceTitle : fallback.termReport.prefaceTitle,
+      prefaceContent: typeof rawTermReport.prefaceContent === 'string' ? rawTermReport.prefaceContent : '',
+      prefaceSignature: typeof rawTermReport.prefaceSignature === 'string' ? rawTermReport.prefaceSignature : fallback.termReport.prefaceSignature,
     },
   };
 };

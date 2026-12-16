@@ -401,23 +401,55 @@ await renderPage('独立追加学生弹窗（方案 B · 搜姓名与按班级�
     throw new Error('独立追加学生弹窗应展示标题、姓名搜索、防重状态及底部确认按钮');
   }
 });
-await renderPage('事件更多操作精简抽屉（上排追加 + 下排分组）', async () => ({
+await renderPage('子事件更多操作抽屉（小组事件仅追加小组 + 追加指标 + 删除事件）', async () => ({
   default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
 }), {
   scope: 'student',
+  isGroupEvent: true,
   onClose: noop,
+  onAddGroups: noop,
   onAddStudents: noop,
   onAddIndicator: noop,
-  onEditDescriptionAndReanalyze: noop,
-  onReanalyzeEvent: noop,
   onDeleteEvent: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加学生') || !output.includes('追加指标') || !output.includes('修改描述重分析') || !output.includes('重新分析') || !output.includes('删除事件')) {
-    throw new Error('事件更多操作抽屉应展示精简双格追加与分组操作');
+  if (!output.includes('追加小组') || !output.includes('追加指标') || !output.includes('删除事件')) {
+    throw new Error('小组子事件更多操作抽屉应展示追加小组、追加指标及独立删除事件按钮');
   }
-  if (output.includes('补充事件图片')) {
-    throw new Error('事件更多操作抽屉不应重复展示外层已有的补充事件图片入口');
+  if (output.includes('追加学生')) {
+    throw new Error('小组子事件更多操作抽屉不应允许追加组外学生');
+  }
+  if (output.includes('补充事件图片') || output.includes('修改描述重分析') || output.includes('重新分析')) {
+    throw new Error('子事件更多操作抽屉不应包含补图或重分析入口');
+  }
+});
+await renderPage('子事件更多操作抽屉（学生事件追加学生 + 追加指标 + 删除事件）', async () => ({
+  default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
+}), {
+  scope: 'student',
+  isGroupEvent: false,
+  onClose: noop,
+  onAddStudents: noop,
+  onAddIndicator: noop,
+  onDeleteEvent: noop,
+}, html => {
+  const output = plainText(html);
+  if (!output.includes('追加学生') || !output.includes('追加指标') || !output.includes('删除事件')) {
+    throw new Error('学生子事件更多操作抽屉应展示追加学生、追加指标及独立删除事件按钮');
+  }
+});
+await renderPage('班级子事件更多操作抽屉（追加班级 + 追加指标 + 删除事件）', async () => ({
+  default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
+}), {
+  scope: 'class',
+  onClose: noop,
+  onAddClasses: noop,
+  onAddIndicator: noop,
+  onDeleteEvent: noop,
+}, html => {
+  const output = plainText(html);
+  if (!output.includes('追加班级') || !output.includes('追加指标') || !output.includes('删除事件')) {
+    throw new Error('班级子事件更多操作抽屉应展示追加班级、追加指标与删除事件');
   }
 });
 await renderPage('单条指标修改弹窗（支持 0 分与小数自由输入）', async () => ({
@@ -434,8 +466,14 @@ await renderPage('单条指标修改弹窗（支持 0 分与小数自由输入�
   onSave: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('修改指标') || !output.includes('加分') || !output.includes('扣分') || !output.includes('data-score-decimal-input') || !output.includes('+0.5') || !output.includes('删除')) {
-    throw new Error('修改指标弹窗应展示单条聚焦视图、加扣分切换、自由小数输入及多指标删除按钮');
+  if (!output.includes('修改指标') || !output.includes('data-cascade-layout="proportional"') || !output.includes('加分') || !output.includes('扣分') || !output.includes('data-score-decimal-input') || !output.includes('value="0.5"') || !output.includes('取消') || !output.includes('保存')) {
+    throw new Error('修改指标弹窗应展示非等宽级联、加扣分切换、自由小数步进输入及取消/保存按钮');
+  }
+  if (output.includes('>删除<')) {
+    throw new Error('修改指标弹窗不应再内置删除按钮（已统一收拢至卡片指标行内移除）');
+  }
+  if (output.includes('data-score-live-preview')) {
+    throw new Error('修改指标弹窗不应保留顶部冗余结果预览条');
   }
 });
 await renderPage('单条指标追加弹窗（去重聚焦）', async () => ({
@@ -1074,12 +1112,11 @@ await renderPage('我创建的班级（幼儿园预览）', () => import('../mob
   if (!html.includes(KINDERGARTEN_DEMO_CLASS.name)) throw new Error('个人班级列表缺少幼儿园预览班');
   if (!html.includes('aria-label="按年级筛选班级"')) throw new Error('幼儿园预览班缺少年级选择入口');
 });
-const { defaultClassListLoadingPreview, classListLoadingPreviewSession, createClassListLoadingPreviewSession } = await import('../shared/classListLoadingPreview');
-if (defaultClassListLoadingPreview.durationMs !== 500 || defaultClassListLoadingPreview.mode !== 'timed') throw new Error('演示默认应模拟首次加载0.5秒');
+const { LIST_DEMO_LOAD_MS, classListLoadingPreviewSession, createClassListLoadingPreviewSession } = await import('../shared/classListLoadingPreview');
+if (LIST_DEMO_LOAD_MS !== 500) throw new Error('演示默认应模拟首次加载0.5秒');
 for (const preview of [
   { name: '默认首次加载', props: {
-    demoLoadDuration: defaultClassListLoadingPreview.mode === 'timed' ? defaultClassListLoadingPreview.durationMs : 0,
-    demoHoldLoading: defaultClassListLoadingPreview.mode === 'hold',
+    demoLoadDuration: LIST_DEMO_LOAD_MS,
     demoInitialLoad: true,
   }, busy: true },
   { name: '模拟慢加载', props: { demoLoadDuration: 4500, demoLoadKey: 1 }, busy: true },
@@ -1093,14 +1130,7 @@ for (const preview of [
     if (preview.busy !== html.includes('inert=""')) throw new Error('模拟加载状态与卡片交互状态不一致');
   });
 }
-for (const mode of ['timed', 'hold', 'ready']) {
-  await renderPage('手机外加载演示控件（' + mode + '）', () => import('../components/ClassListLoadingPreviewControls'), {
-    value: { durationMs: 4500, replayKey: 0, mode }, onChange: noop,
-  }, html => {
-    if (!html.includes('重播加载') || !html.includes(mode === 'hold' ? '显示内容' : '保持骨架')) throw new Error('加载演示缺少重复播放或手动交接入口');
-  });
-}
-const demoSessionProps = { ...classListRenderProps, demoLoadDuration: 1800, demoInitialLoad: true };
+const demoSessionProps = { ...classListRenderProps, demoLoadDuration: LIST_DEMO_LOAD_MS, demoInitialLoad: true };
 const demoClassKey = `${rosterTeacher.id}:${classListRenderProps.currentSpace.id}:class:0`;
 await renderPage('演示首次无数据标准占位', () => import('../mobile-app/views/ClassListView'), demoSessionProps, html => {
   if (!html.includes('aria-busy="true"') || !html.includes('loading-class-action-end-2') || html.includes(`class-action-end-${rosterClass.id}`)) throw new Error('首次演示必须使用三张标准占位，而非提前测量已知卡片');
@@ -1836,9 +1866,9 @@ for (const scenario of [
   { label: '可删除评价菜单', embedded: true, onDeleteRecord: noop, expected: '评价记录', deletable: true },
   { label: '空列表', records: [], expected: '没有符合条件的评价记录' },
   { label: '本人评价详情', initialRecordId: evaluationStyleRecord.id, expected: '原始记录', editable: true },
-  { label: '他人评价只读及修改留痕', initialRecordId: evaluationStyleNegative.id, expected: '修改记录', editable: false },
+  { label: '他人评价只读详情', initialRecordId: evaluationStyleNegative.id, expected: '原始记录', editable: false },
   { label: '修改本人评价', initialRecordId: evaluationStyleRecord.id, initialRecordPage: 'edit', expected: '评价分值' },
-  { label: '班主任修改他人评价', initialRecordId: evaluationStyleNegative.id, initialRecordPage: 'edit', canEditOtherTeachersRecords: true, expected: '修改原因' },
+  { label: '班主任修改他人评价', initialRecordId: evaluationStyleNegative.id, initialRecordPage: 'edit', canEditOtherTeachersRecords: true, expected: '评价分值' },
 ]) {
   await renderPage('学生评价记录（' + scenario.label + '）', () => import('../mobile-app/views/StudentEvaluationRecordsView'), {
     records: [evaluationStyleRecord, evaluationStyleNegative], selectedTerm: 'style-term',
@@ -2932,39 +2962,52 @@ await renderPage('期末报告页（学校五育指标）', () => import('../mob
   }
   if (text.includes('五育成长表现')) throw new Error('青禾实验小学期末报告不应展示五育成长表现');
   if (text.includes('五育发展亮点')) throw new Error('青禾实验小学期末报告不应展示五育发展亮点');
-  if (text.includes('学科成绩分布')) throw new Error('青禾实验小学期末报告不应展示学科成绩分布');
+  if (text.includes('学科学习')) throw new Error('青禾实验小学期末报告不应展示学科学习');
   if (text.includes('高光时刻')) throw new Error('青禾实验小学期末报告不应展示高光时刻');
   if (text.includes('成长印记')) throw new Error('隐藏高光时刻后成长印记分类应自动隐藏');
   const qingheCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
-  if (qingheCategories !== 2) throw new Error('青禾实验小学隐藏高光后应保留 2 个有效分类（成长概览 / 综合评价与建议），实际为：' + qingheCategories);
+  if (qingheCategories !== 2) throw new Error('普通版青禾实验小学隐藏高光后应保留 2 个有效分类（成长概览 / 成长寄语），实际为：' + qingheCategories);
+  if (text.includes('成长留言')) throw new Error('普通版期末报告不应展示成长留言板块');
   if (text.includes('End of Report')) throw new Error('期末报告末尾不应再显示 End of Report 标记');
   if (text.includes('Future Education System') || text.includes('Semester Growth Report')) throw new Error('期末报告封面不应再显示英文小字');
 });
 
-await renderPage('期末报告页（平台默认）', () => import('../mobile-app/views/TermReportView'), {
+await renderPage('期末报告页（普通版 · 平台默认）', () => import('../mobile-app/views/TermReportView'), {
   student: termReportStudent,
   classInfo: termReportClassInfo,
   currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
   onBack: noop,
 }, html => {
   const text = plainText(html);
-  if (!html.includes('data-color-theme="yellow"')) throw new Error('期末报告页应注入最新金色系设计令牌');
-  if (!html.includes('data-growth-radiance-chart=""') || !html.includes('data-growth-nebula=""')) throw new Error('期末报告页默认应展示成长星云');
-  if (!text.includes('成长星云') || !text.includes('对比学期开始')) throw new Error('成长星云应展示标题与对比学期开始按钮');
-  if (text.includes('班级平均')) throw new Error('成长星云不应展示班级平均横向比较');
+  if (!html.includes('data-color-theme="yellow"')) throw new Error('普通版期末报告页应注入最新金色系设计令牌');
+  if (!text.includes('发展雷达图') || !text.includes('期末评价') || !text.includes('期初评价')) {
+    throw new Error('普通版期末报告应直接展示发展雷达图与期初期末图例');
+  }
+  if (html.includes('data-growth-radiance-chart=""') || html.includes('data-growth-nebula=""')) {
+    throw new Error('普通版期末报告不应展示成长星云');
+  }
+  if (text.includes('班级平均')) throw new Error('普通版雷达图不应展示班级平均横向比较');
   const termCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
-  if (termCategories !== 3) throw new Error('平台默认期末报告应按 3 个核心分类层组织（成长概览 / 成长印记 / 综合评价与建议），实际为：' + termCategories);
-  for (const requiredCategory of ['成长概览', '成长印记', '综合评价与建议']) {
-    if (!text.includes(requiredCategory)) throw new Error('平台默认期末报告应包含分类：' + requiredCategory);
+  if (termCategories !== 3) throw new Error('普通版期末报告应按 3 个核心分类层组织（成长概览 / 成长印记 / 成长寄语），实际为：' + termCategories);
+  for (const requiredCategory of ['成长概览', '成长印记', '成长寄语']) {
+    if (!text.includes(requiredCategory)) throw new Error('普通版期末报告应包含分类：' + requiredCategory);
+  }
+  if (text.includes('成长留言') || text.includes('家长留言') || text.includes('学生留言')) {
+    throw new Error('普通版期末报告不应展示成长留言板块');
   }
   if (!html.includes('tm-sr-highlight-list')) throw new Error('高光时刻多条内容应收拢在同一张高光时刻卡片内');
+  if (!html.includes('tm-sr-highlight-item__num')) throw new Error('普通版高光时刻应带清晰编号展示数量');
+  const standardHighlightImgCount = (html.match(/tm-sr-highlight-item__media/g) ?? []).length;
+  if (standardHighlightImgCount !== 2) throw new Error('普通版无图片高光时刻不应渲染默认占位图（男生 3 条应仅 2 条带图），实际为：' + standardHighlightImgCount);
+  if (text.includes('五力分析')) throw new Error('普通版不应展示川大附小专属五力分析');
   if (!html.includes('data-surface="highlight"') || !html.includes('data-term-card="overall"')) {
     throw new Error('总体评价应复用统一 ReportSectionCard 总评金线表面（surface="highlight"）');
   }
   if (!html.includes('tm-sr-inline-list')) throw new Error('成长建议与亲子活动多条内容应分别收拢在各自单张卡片内');
-  for (const requiredSection of ['成长概览', '学科成绩分布', '高光时刻', '总体评价', '成长建议', '亲子活动指南']) {
-    if (!text.includes(requiredSection)) throw new Error('平台默认期末报告应保留板块：' + requiredSection);
+  for (const requiredSection of ['成长概览', '学科学习', '高光时刻', '老师眼中的你', '成长建议', '家校共育']) {
+    if (!text.includes(requiredSection)) throw new Error('普通版期末报告应保留板块：' + requiredSection);
   }
+  if (text.includes('总体评价')) throw new Error('普通版期末报告不应再出现「总体评价」');
   for (const hiddenMaleExtendedSection of ['老师关注榜', '五育发展亮点', '教师寄语', '潜能与未来', '优势拔高', '差项补足', '假期安排', '家长自评', '学生自评']) {
     if (text.includes(hiddenMaleExtendedSection)) throw new Error('男生期末报告已隐藏旧版全功能扩展板块，不应展示：' + hiddenMaleExtendedSection);
   }
@@ -2972,7 +3015,192 @@ await renderPage('期末报告页（平台默认）', () => import('../mobile-ap
   if (text.includes('Future Education System') || text.includes('Semester Growth Report')) throw new Error('期末报告封面不应再显示英文小字');
 });
 
-await renderPage('期末报告页（A4固定4页·平台默认）', () => import('../mobile-app/views/TermReportView'), {
+const { setTermReportVersionMode, setTermReportViewerRole } = await import('../shared/termReportVersionPreviewStore');
+const { setTermReportNebulaArmShape, resetTermReportNebulaOverride } = await import('../shared/termReportNebulaPreviewStore');
+
+setTermReportVersionMode('chuanda');
+setTermReportViewerRole('teacher');
+try {
+  await renderPage('期末报告页（川大附小定制版 · 成长星云 + 成长留言）', () => import('../mobile-app/views/TermReportView'), {
+    student: termReportStudent,
+    classInfo: termReportClassInfo,
+    currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+    onBack: noop,
+  }, html => {
+    const text = plainText(html);
+    if (!html.includes('data-color-theme="yellow"')) throw new Error('川大附小定制版应沿用标准金色主题，不改颜色');
+    if (!html.includes('data-growth-radiance-chart=""') || !html.includes('data-growth-nebula=""')) {
+      throw new Error('川大附小定制版应将雷达图改为成长星云');
+    }
+    if (!text.includes('成长星云') || !text.includes('对比学期开始')) {
+      throw new Error('川大附小定制版成长星云应展示标题与对比学期开始按钮');
+    }
+    for (const dim of ['求真', '乐健', '尚美', '悦群', '从善', '学活']) {
+      if (!text.includes(dim)) throw new Error('川大附小定制版成长星云应使用川大附小六维指标，缺少：' + dim);
+    }
+    if (text.includes('学科学习')) {
+      throw new Error('川大附小定制版不应展示期末学科学习');
+    }
+    if (!html.includes('tm-sr-highlight-item__num')) {
+      throw new Error('川大附小定制版高光时刻应带清晰编号展示数量');
+    }
+    const chuandaHighlightImgCount = (html.match(/tm-sr-highlight-item__media/g) ?? []).length;
+    if (chuandaHighlightImgCount !== 2) {
+      throw new Error('川大附小定制版无图片高光时刻不应渲染默认占位图，实际图数为：' + chuandaHighlightImgCount);
+    }
+    for (const force of ['五力分析', '生活力', '共情力', '内驱力', '思辨力', '创造力']) {
+      if (!text.includes(force)) throw new Error('川大附小定制版综合评价与建议应包含五力分析：' + force);
+    }
+    const chuandaCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
+    if (chuandaCategories !== 4) {
+      throw new Error('川大附小定制版应包含 4 个分类（成长概览 / 成长印记 / 综合评价与建议 / 成长留言），实际为：' + chuandaCategories);
+    }
+    for (const requiredMessage of ['成长留言', '家长留言', '学生留言']) {
+      if (!text.includes(requiredMessage)) throw new Error('川大附小定制版应展示成长留言板块：' + requiredMessage);
+    }
+  });
+
+  await renderPage('期末报告页（川大附小定制版 · A4固定5页）', () => import('../mobile-app/views/TermReportView'), {
+    student: termReportStudent,
+    classInfo: termReportClassInfo,
+    currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+    initialViewMode: 'a4',
+    onBack: noop,
+  }, html => {
+    const text = plainText(html);
+    if (!text.includes('1 / 5')) throw new Error('川大附小定制版 A4 应固定为 5 页（含成长留言），实际未命中 1 / 5');
+  });
+
+  setTermReportNebulaArmShape('radar');
+  await renderPage('期末报告页（川大附小定制版 · 预览切换雷达图）', () => import('../mobile-app/views/TermReportView'), {
+    student: termReportStudent,
+    classInfo: termReportClassInfo,
+    currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+    onBack: noop,
+  }, html => {
+    const text = plainText(html);
+    if (!text.includes('发展雷达图') || !text.includes('期末评价') || !text.includes('期初评价')) {
+      throw new Error('川大附小定制版预览切换至雷达图后应渲染发展雷达图与期初期末图例');
+    }
+    if (text.includes('5维度发展雷达图') || text.includes('5维度发展对比图')) {
+      throw new Error('雷达图标题应统一命名为「发展雷达图」');
+    }
+    if (text.includes('班级平均')) throw new Error('雷达图不应展示班级平均');
+  });
+} finally {
+  resetTermReportNebulaOverride();
+  setTermReportVersionMode('standard');
+  setTermReportViewerRole('teacher');
+}
+
+setTermReportVersionMode('caotang');
+setTermReportViewerRole('teacher');
+try {
+  await renderPage('期末报告页（草堂小学定制版 · 教师端）', () => import('../mobile-app/views/TermReportView'), {
+    student: termReportStudent,
+    classInfo: termReportClassInfo,
+    currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+    onBack: noop,
+  }, html => {
+    const text = plainText(html);
+    for (const requiredText of [
+      '成长足迹',
+      '2026-2027 学年度上期',
+      '开篇导语',
+      '发展雷达图',
+      '德行合一', '勤学乐创', '健体润心', '诗情雅趣', '博观笃行',
+      '学科学习',
+      '语文', '数学', '英语', '音乐', '道德与法治', '美术', '科学', '体育与健康', '劳动',
+      '高光时刻', '成长寄语', '老师眼中的你', '成长建议', '家校共育',
+    ]) {
+      if (!text.includes(requiredText)) throw new Error('定制版教师端缺少关键内容：' + requiredText);
+    }
+    if (text.includes('总体评价')) throw new Error('草堂小学定制版不应再展示「总体评价」');
+    if (text.includes('学科成绩分布') || text.includes('各学科总评')) throw new Error('草堂小学定制版不应展示「学科成绩分布」或「各学科总评」');
+    if (text.includes('草堂小学')) throw new Error('定制版封面不应展示草堂小学文字');
+    if (text.includes('5维度发展雷达图')) throw new Error('定制版雷达图标题应统一命名为「发展雷达图」');
+    if (text.includes('成长留言')) throw new Error('定制版不应开放成长留言板块');
+    if (text.includes('班级平均')) throw new Error('定制版雷达图不应展示班级平均');
+    if (text.includes('轻点图片可替换照片')) throw new Error('教师端不应展示家长替换封面提示');
+    if (text.includes('点击任意学科查看评价维度星星榜与学科评价')) throw new Error('学科成绩分布不应展示多余提示文案');
+    if (!html.includes('编辑身高体重与视力') || !html.includes('编辑开篇导语') || !html.includes('编辑学科等级')) {
+      throw new Error('教师端应展示体格、导语与学科等级编辑按钮');
+    }
+    if (html.includes('预览A4报告')) throw new Error('定制版暂不应展示顶部A4切换按钮');
+  });
+
+  setTermReportViewerRole('parent');
+  await renderPage('期末报告页（学校定制版 · 家长端）', () => import('../mobile-app/views/TermReportView'), {
+    student: termReportStudent,
+    classInfo: termReportClassInfo,
+    currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
+    onBack: noop,
+  }, html => {
+    const text = plainText(html);
+    if (!text.includes('轻点图片可替换照片')) throw new Error('家长端应支持替换封面照片并展示克制轻提示');
+    if (text.includes('成长留言')) throw new Error('定制版家长端不应开放成长留言板块');
+    if (html.includes('编辑身高体重与视力') || html.includes('编辑开篇导语') || html.includes('编辑老师眼中的你')) {
+      throw new Error('家长端不应展示任何教师编辑按钮');
+    }
+  });
+} finally {
+  setTermReportVersionMode('standard');
+  setTermReportViewerRole('teacher');
+}
+
+const { buildCustomFootprintReportData } = await import('../mobile-app/components/term-report/custom-footprint/customFootprintData');
+const customFootprintData = buildCustomFootprintReportData(termReportStudent, '2026 级 1 班');
+const laborSubject = customFootprintData.subjects.find(item => item.id === 'labor');
+await renderPage(
+  '期末报告定制版（学科星星榜详情 · 劳动）',
+  async () => ({ default: (await import('../mobile-app/components/term-report/custom-footprint/CustomFootprintSubjectSheet')).CustomFootprintSubjectDetailContent }),
+  {
+    canEdit: true,
+    activeSubject: laborSubject,
+    isBonusApplied: true,
+    evaluationText: laborSubject.evaluationText,
+    onToggleParentBonus: noop,
+    onChangeDimensionStar: noop,
+    onChangeGrade: noop,
+    onChangeEvaluation: noop,
+  },
+  html => {
+    const text = plainText(html);
+    for (const requiredText of ['劳动态度', '劳动技能', '展示分享', '家长助力 +1★']) {
+      if (!text.includes(requiredText)) throw new Error('学科星星榜详情缺少内容：' + requiredText);
+    }
+    for (const forbiddenText of ['学科评价', '评定标准', '待学校最终确认', 'AI 学科学习反馈']) {
+      if (text.includes(forbiddenText)) throw new Error('学科星星榜详情不应展示：' + forbiddenText);
+    }
+    if (!html.includes('tm-cf-star--filled') || !html.includes('tm-cf-star--empty')) {
+      throw new Error('学科星星榜应同时清晰渲染实心星与空心星');
+    }
+  },
+);
+
+const peSubject = customFootprintData.subjects.find(item => item.id === 'pe');
+await renderPage(
+  '期末报告定制版（学科星星榜详情 · 体育与健康）',
+  async () => ({ default: (await import('../mobile-app/components/term-report/custom-footprint/CustomFootprintSubjectSheet')).CustomFootprintSubjectDetailContent }),
+  {
+    canEdit: false,
+    activeSubject: peSubject,
+    isBonusApplied: true,
+    evaluationText: peSubject.evaluationText,
+    onToggleParentBonus: noop,
+  },
+  html => {
+    const text = plainText(html);
+    for (const requiredText of ['体质健康记录', '肺活量', '50米跑', '1分钟跳绳', '坐位体前屈']) {
+      if (!text.includes(requiredText)) throw new Error('体育与健康体测数据缺少指标：' + requiredText);
+    }
+    for (const forbiddenText of ['体质健康监测与体检数据', '已导入', '正常', '良好', '优秀']) {
+      if (text.includes(forbiddenText)) throw new Error('体育与健康体测数据不应展示：' + forbiddenText);
+    }
+  },
+);
+
+await renderPage('期末报告页（A4固定4页·普通版默认）', () => import('../mobile-app/views/TermReportView'), {
   student: termReportStudent,
   classInfo: termReportClassInfo,
   currentSpace: { id: 'school-star', title: '星河实验学校', type: 'school', schoolType: 'twelveYear' },
@@ -2980,7 +3208,7 @@ await renderPage('期末报告页（A4固定4页·平台默认）', () => import
   onBack: noop,
 }, html => {
   const text = plainText(html);
-  if (!text.includes('1 / 4')) throw new Error('平台默认期末报告 A4 版应固定为 4 页（封面 + 3 分类），实际未命中 1 / 4');
+  if (!text.includes('1 / 4')) throw new Error('普通版期末报告 A4 版应固定为 4 页（封面 + 3 分类，不含成长留言），实际未命中 1 / 4');
 });
 
 await renderPage('期末报告页（A4固定3页·青禾实验小学隐藏高光）', () => import('../mobile-app/views/TermReportView'), {
@@ -2993,7 +3221,7 @@ await renderPage('期末报告页（A4固定3页·青禾实验小学隐藏高光
   onBack: noop,
 }, html => {
   const text = plainText(html);
-  if (!text.includes('1 / 3')) throw new Error('隐藏高光时刻后 A4 版应自动收口为固定 3 页，实际未命中 1 / 3');
+  if (!text.includes('1 / 3')) throw new Error('普通版隐藏高光时刻后 A4 版应自动收口为固定 3 页，实际未命中 1 / 3');
 });
 
 
@@ -3430,6 +3658,29 @@ for (const role of ['administrator', 'leader', 'teacher', 'owner']) {
     if (html.includes('aria-label="奖章设置"') !== ['administrator', 'leader'].includes(role)) throw new Error('奖章设置入口权限不正确');
   });
 }
+const { createDefaultSchoolRecordTagConfig } = await import('../shared/recordTags');
+await renderPage('学校记录标签管理页', () => import('../mobile-app/views/RecordTagManagementView'), {
+  config: createDefaultSchoolRecordTagConfig(),
+  onChangeConfig: noop,
+  onNotify: noop,
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('典型事件') || !text.includes('AI 助理推荐问题')) {
+    throw new Error('记录标签管理页缺少默认标签或 AI 推荐问题配置区');
+  }
+});
+await renderPage('记录标签多选抽屉', async () => ({
+  default: (await import('../mobile-app/components/record/RecordTagPickerSheet')).RecordTagPickerContent,
+}), {
+  allTags: createDefaultSchoolRecordTagConfig().tags,
+  draftIds: ['tag_typical_event'],
+  onToggle: noop,
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('典型事件') || !html.includes('aria-checked="true"')) {
+    throw new Error('记录标签多选抽屉未正确渲染已选状态');
+  }
+});
 
 // 渲染结束后主动退出：个别模块会留下常驻定时器。
 process.exit(0);

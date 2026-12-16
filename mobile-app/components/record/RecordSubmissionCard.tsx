@@ -5,9 +5,8 @@ import {
     FileText,
     Loader2,
     MoreHorizontal,
-    Pause,
-    Play,
     RefreshCw,
+    Volume2,
     WifiOff,
 } from 'lucide-react';
 import { ImageGallery, ImagePreview } from '../../../components/media/ImageGallery';
@@ -15,17 +14,21 @@ import {
     formatAudioSeconds,
     formatTargetFullLabel,
     getRecordEvents,
+    parseAudioDurationSeconds,
+    type RecordScoreItem,
     type RecordTarget,
     type RecordTargetKind,
     type TeacherRecordEvent,
     type TeacherRecordLog,
 } from '../../domain/teacherRecordLogModel';
 import RecordEventCard from './RecordEventCard';
+import type { SchoolRecordTag } from '../../../shared/recordTags';
 import './RecordCards.css';
 
 interface RecordSubmissionCardProps {
     log: TeacherRecordLog;
     isPlayingAudio: boolean;
+    audioPlaybackDurationMs?: number;
     formatClassReferences?: (value: string) => string;
     onToggleAudio: (log: TeacherRecordLog) => void;
     onOpenParentActions: (log: TeacherRecordLog) => void;
@@ -34,10 +37,18 @@ interface RecordSubmissionCardProps {
     onAddEventStudents?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onQuickSwapStudent?: (log: TeacherRecordLog, event: TeacherRecordEvent, student: RecordTarget) => void;
     onQuickRemoveStudent?: (log: TeacherRecordLog, event: TeacherRecordEvent, student: RecordTarget) => void;
+    onViewAllEventGroups?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onQuickSwapGroup?: (log: TeacherRecordLog, event: TeacherRecordEvent, group: RecordTarget) => void;
+    onQuickRemoveGroup?: (log: TeacherRecordLog, event: TeacherRecordEvent, group: RecordTarget) => void;
+    onSetGroupOnly?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventScores: (log: TeacherRecordLog, event: TeacherRecordEvent, focusScoreIndex?: number) => void;
+    onQuickRemoveScore?: (log: TeacherRecordLog, event: TeacherRecordEvent, scoreIndex: number, scoreItem: RecordScoreItem) => void;
     onEditEventComment: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventDate: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventPhotos: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onRemoveEventPhoto?: (log: TeacherRecordLog, event: TeacherRecordEvent, photoIndex: number) => void;
+    availableTags?: readonly SchoolRecordTag[];
+    onEditEventTags?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onOpenEventActions: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onReanalyze: (log: TeacherRecordLog) => void;
     onEditRawText?: (log: TeacherRecordLog) => void;
@@ -80,6 +91,7 @@ const RecordPhotoGallery: React.FC<{ photos: File[] }> = ({ photos }) => {
 const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     log,
     isPlayingAudio,
+    audioPlaybackDurationMs,
     formatClassReferences,
     onToggleAudio,
     onOpenParentActions,
@@ -88,10 +100,18 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     onAddEventStudents,
     onQuickSwapStudent,
     onQuickRemoveStudent,
+    onViewAllEventGroups,
+    onQuickSwapGroup,
+    onQuickRemoveGroup,
+    onSetGroupOnly,
     onEditEventScores,
+    onQuickRemoveScore,
     onEditEventComment,
     onEditEventDate,
     onEditEventPhotos,
+    onRemoveEventPhoto,
+    availableTags,
+    onEditEventTags,
     onOpenEventActions,
     onReanalyze,
     onEditRawText,
@@ -106,20 +126,23 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     const isPhotoOnly = Boolean(log.photos?.length) && !displayContent && events.length === 0 && log.status === 'done';
     const hasRawSection = log.type !== 'file' && Boolean(displayContent || log.type === 'voice' || log.photos?.length);
     const isVoice = log.type === 'voice';
-    const fallbackCollapsible = displayContent.length > 46;
-    const isCollapsible = isOverflowing || fallbackCollapsible;
+    const isCollapsible = isOverflowing;
 
     useEffect(() => {
         const el = rawTextRef.current;
         if (!el) return;
         const measure = () => {
-            if (el.scrollHeight > 40) {
-                setIsOverflowing(true);
-            } else {
-                setIsOverflowing(false);
-            }
+            // 行高 19px，两行总高 38px；仅当真实渲染高度超过两行（> 42px）或被 2 行截断时才展示展开按钮
+            const exceedsTwoLines = el.scrollHeight > 42 || el.scrollHeight > el.clientHeight + 2;
+            setIsOverflowing(prev => (prev === exceedsTwoLines ? prev : exceedsTwoLines));
         };
         measure();
+        if (typeof ResizeObserver !== 'undefined') {
+            const observer = new ResizeObserver(measure);
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
+        return undefined;
     }, [displayContent]);
 
     const renderParentActionControl = () => (
@@ -143,8 +166,6 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
         )
     );
 
-    const showRawFooter = isVoice || isCollapsible;
-
     return (
         <section
             data-record-submission-card
@@ -157,30 +178,29 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                     {log.photos && log.photos.length > 0 && <RecordPhotoGallery photos={log.photos} />}
 
                     <div className="tm-rec-raw-head">
-                        {isVoice ? (
-                            <button
-                                type="button"
-                                onClick={() => onToggleAudio(log)}
-                                aria-pressed={isPlayingAudio}
-                                aria-label={isPlayingAudio ? '暂停语音' : `播放语音，时长${formatAudioSeconds(log.audioDuration)}`}
-                                className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                    isPlayingAudio ? 'tm-rec-voice-btn--playing' : ''
-                                }`}
-                            >
-                                {isPlayingAudio ? (
-                                    <Pause className="h-[9px] w-[9px] fill-current" aria-hidden="true" />
-                                ) : (
-                                    <Play className="h-[10px] w-[10px] fill-current" aria-hidden="true" />
-                                )}
-                                <span>
-                                    {isPlayingAudio
-                                        ? `播放中 · ${formatAudioSeconds(log.audioDuration)}`
-                                        : formatAudioSeconds(log.audioDuration)}
-                                </span>
-                            </button>
-                        ) : (
+                        <div className="tm-rec-raw-head-meta">
                             <time className="tm-rec-raw-time">{log.time}</time>
-                        )}
+                            {isVoice && (
+                                <button
+                                    type="button"
+                                    onClick={() => onToggleAudio(log)}
+                                    aria-pressed={isPlayingAudio}
+                                    aria-label={isPlayingAudio ? `停止语音，时长${parseAudioDurationSeconds(log.audioDuration)}秒` : `播放语音，时长${parseAudioDurationSeconds(log.audioDuration)}秒`}
+                                    style={isPlayingAudio && audioPlaybackDurationMs ? ({ '--tm-voice-duration': `${audioPlaybackDurationMs}ms` } as React.CSSProperties) : undefined}
+                                    className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                        isPlayingAudio ? 'tm-rec-voice-btn--playing' : ''
+                                    }`}
+                                >
+                                    {isPlayingAudio && <span className="tm-rec-voice-progress" aria-hidden="true" />}
+                                    <span className="tm-rec-voice-btn-content">
+                                        <span className="tm-rec-voice-icon" aria-hidden="true">
+                                            <Volume2 className="h-[10px] w-[10px]" />
+                                        </span>
+                                        <span>{formatAudioSeconds(log.audioDuration)}</span>
+                                    </span>
+                                </button>
+                            )}
+                        </div>
 
                         {renderParentActionControl()}
                     </div>
@@ -219,22 +239,19 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                         </span>
                     )}
 
-                    {showRawFooter && (
+                    {isCollapsible && (
                         <div className="tm-rec-raw-foot">
-                            {isVoice ? <time className="tm-rec-raw-time">{log.time}</time> : <span />}
-                            {isCollapsible && (
-                                <button
-                                    type="button"
-                                    onClick={() => setRawExpanded(current => !current)}
-                                    aria-expanded={rawExpanded}
-                                    className={`tm-rec-expand-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                        rawExpanded ? 'tm-rec-expand-btn--expanded' : ''
-                                    }`}
-                                >
-                                    <span>{rawExpanded ? '收起' : '展开'}</span>
-                                    <ChevronDown className="tm-rec-expand-icon h-[11px] w-[11px]" aria-hidden="true" />
-                                </button>
-                            )}
+                            <button
+                                type="button"
+                                onClick={() => setRawExpanded(current => !current)}
+                                aria-expanded={rawExpanded}
+                                className={`tm-rec-expand-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                    rawExpanded ? 'tm-rec-expand-btn--expanded' : ''
+                                }`}
+                            >
+                                <span>{rawExpanded ? '收起' : '展开'}</span>
+                                <ChevronDown className="tm-rec-expand-icon h-[11px] w-[11px]" aria-hidden="true" />
+                            </button>
                         </div>
                     )}
                 </div>
@@ -399,10 +416,46 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                                     ? (targetEvent, student) => onQuickRemoveStudent(log, targetEvent, student)
                                     : undefined
                             }
+                            onViewAllGroups={
+                                onViewAllEventGroups
+                                    ? targetEvent => onViewAllEventGroups(log, targetEvent)
+                                    : undefined
+                            }
+                            onQuickSwapGroup={
+                                onQuickSwapGroup
+                                    ? (targetEvent, group) => onQuickSwapGroup(log, targetEvent, group)
+                                    : undefined
+                            }
+                            onQuickRemoveGroup={
+                                onQuickRemoveGroup
+                                    ? (targetEvent, group) => onQuickRemoveGroup(log, targetEvent, group)
+                                    : undefined
+                            }
+                            onSetGroupOnly={
+                                onSetGroupOnly
+                                    ? targetEvent => onSetGroupOnly(log, targetEvent)
+                                    : undefined
+                            }
                             onEditScores={(targetEvent, focusScoreIndex) => onEditEventScores(log, targetEvent, focusScoreIndex)}
+                            onQuickRemoveScore={
+                                onQuickRemoveScore
+                                    ? (targetEvent, scoreIndex, scoreItem) => onQuickRemoveScore(log, targetEvent, scoreIndex, scoreItem)
+                                    : undefined
+                            }
                             onEditComment={targetEvent => onEditEventComment(log, targetEvent)}
                             onEditDate={targetEvent => onEditEventDate(log, targetEvent)}
                             onEditPhotos={targetEvent => onEditEventPhotos(log, targetEvent)}
+                            onRemovePhoto={
+                                onRemoveEventPhoto
+                                    ? (targetEvent, photoIndex) => onRemoveEventPhoto(log, targetEvent, photoIndex)
+                                    : undefined
+                            }
+                            availableTags={availableTags}
+                            onEditTags={
+                                onEditEventTags
+                                    ? targetEvent => onEditEventTags(log, targetEvent)
+                                    : undefined
+                            }
                             onOpenEventActions={targetEvent => onOpenEventActions(log, targetEvent)}
                         />
                     ))}

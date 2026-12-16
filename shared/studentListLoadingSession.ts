@@ -1,14 +1,3 @@
-import type { ClassListLoadingPreview } from './classListLoadingPreview';
-
-/** 演示环境默认首载时长（毫秒），足以完整看清一轮 1.5 秒斜向扫光与淡入交接；不代表正式接口等待标准。 */
-export const DEFAULT_STUDENT_LIST_DEMO_LOAD_MS = 1800;
-
-export const defaultStudentListLoadingPreview: ClassListLoadingPreview = {
-  durationMs: DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
-  replayKey: 0,
-  mode: 'timed',
-};
-
 export interface StudentListLoadingSession {
   hasLoaded: (key: string) => boolean;
   complete: (key: string) => void;
@@ -63,7 +52,7 @@ export interface StudentListLoadingState {
  * 统一解析学生列表首次加载态：
  * - 正式请求仅在 loading 且尚无可用结果时展示骨架，缓存刷新不回退骨架；
  * - 已成功加载的空列表由 hasLoaded 区分，不误判为加载中；
- * - 演示环境默认仅在当前会话首次进入对应班级/社团时展示一次首载骨架，外侧演示面板可重播或定格保持骨架。
+ * - 演示环境默认仅在当前会话首次进入对应班级/社团时展示一次首载骨架。
  */
 export const resolveStudentListLoadingState = ({
   loading = false,

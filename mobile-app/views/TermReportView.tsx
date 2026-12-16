@@ -15,6 +15,13 @@ import {
 } from '../constants';
 import { ASSETS } from '../assets/images';
 import PageCover from '../components/term-report/TermReportCover';
+import CustomFootprintReport from '../components/term-report/custom-footprint/CustomFootprintReport';
+import {
+    buildChuandaFiveForces,
+    buildChuandaNebulaDimensions,
+    type ChuandaFiveForceItem,
+} from '../components/term-report/chuandaTermReportData';
+import TermReportMessagesSection from '../components/term-report/TermReportMessagesSection';
 import { useReportAppearance } from '../hooks/useReportAppearance';
 import TermReportTagEditor from '../components/term-report/TermReportTagEditor';
 import ReportParentVisibilityBar from '../components/student-report/ReportParentVisibilityBar';
@@ -50,6 +57,13 @@ import {
     updateTermReportNebulaDefaultRows,
     type NebulaPreviewDimensionRow,
 } from '../../shared/termReportNebulaPreviewStore';
+import {
+    getTermReportVersionPreviewSnapshot,
+    registerTermReportVersionHost,
+    subscribeTermReportVersionPreview,
+    type TermReportVersionMode,
+    type TermReportViewerRole,
+} from '../../shared/termReportVersionPreviewStore';
 import {
     CornerDownLeft,
     BookOpen, Calendar, TrendingUp, Home, Palmtree,
@@ -130,6 +144,8 @@ interface TermReportViewProps {
     };
     /** 通用班级学生切换控制（期末 / 月度报告通用） */
     studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
+    /** 期末报告确认并推送后的回调（可返回自定义 toast 文案，用于连续审阅自动切到下一位待确认学生） */
+    onTermReportConfirmed?: (studentId: string) => string | void;
     /** 五育发展画像图表样式：默认 'radiance'（成长光芒图），可在 PC 后台切换为 'radar'（雷达图） */
     portraitChartStyle?: TermReportPortraitChartStyle;
 }
@@ -411,7 +427,7 @@ const PageTeacherAttention = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?
 };
 
 // 4. Growth Overview (EDITABLE)
-const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radiance' }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, key?: any }) => {
+const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radar', enableNebulaPreview = false }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, enableNebulaPreview?: boolean, key?: any }) => {
     // 五维度数据（崇德、求知、向阳、尚美、躬行）
     // 基础分60分，其余维度根据学期表现调整
     const fiveDimensions = [
@@ -475,21 +491,26 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             { label: '尚美', score: 75 },
             { label: '躬行', score: 80 }
         ]);
-    const useRadianceChart = portraitChartStyle === 'radiance' && !configuredOverviewHeader;
+    const canPreviewPortrait = mode === 'mobile' && !configuredOverviewHeader && enableNebulaPreview;
 
     const [nebulaPreviewSnapshot, setNebulaPreviewSnapshot] = useState(
         () => getTermReportNebulaPreviewSnapshot(),
     );
     const nebulaPreviewOverride = nebulaPreviewSnapshot.overrideRows;
     const nebulaBackdrop = nebulaPreviewSnapshot.backdrop;
-    const nebulaArmShape = nebulaPreviewSnapshot.armShape;
+    const effectiveArmShape = !enableNebulaPreview
+        ? (portraitChartStyle === 'radiance' ? 'spiral' : 'radar')
+        : (nebulaPreviewSnapshot.armShapeOverridden
+            ? nebulaPreviewSnapshot.armShape
+            : (portraitChartStyle === 'radar' ? 'radar' : nebulaPreviewSnapshot.armShape));
+    const useRadianceChart = !configuredOverviewHeader && effectiveArmShape !== 'radar';
 
     const defaultNebulaRowsKey = baseResolvedDimensions
         .map((dim, idx) => `${dim.label}:${baseResolvedStartDimensions[idx]?.score ?? 60}:${dim.score}`)
         .join('|');
 
     useEffect(() => {
-        if (mode !== 'mobile' || !useRadianceChart || typeof window === 'undefined') return;
+        if (!canPreviewPortrait || typeof window === 'undefined') return;
         const initialRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
             label: dim.label,
             baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
@@ -504,19 +525,19 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             unsubscribe();
             unregister();
         };
-    }, [mode, useRadianceChart]);
+    }, [canPreviewPortrait]);
 
     useEffect(() => {
-        if (mode !== 'mobile' || !useRadianceChart || typeof window === 'undefined') return;
+        if (!canPreviewPortrait || typeof window === 'undefined') return;
         const nextDefaultRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
             label: dim.label,
             baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
             score: dim.score,
         }));
         updateTermReportNebulaDefaultRows(nextDefaultRows);
-    }, [defaultNebulaRowsKey, mode, useRadianceChart]);
+    }, [defaultNebulaRowsKey, canPreviewPortrait]);
 
-    const resolvedDimensions = (useRadianceChart && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
+    const resolvedDimensions = (canPreviewPortrait && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
         ? nebulaPreviewOverride.map(row => ({
             label: row.label,
             score: row.score,
@@ -525,27 +546,26 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             referenceMax: row.referenceMax,
         }))
         : baseResolvedDimensions;
-    const resolvedStartDimensions = (useRadianceChart && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
+    const resolvedStartDimensions = (canPreviewPortrait && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
         ? nebulaPreviewOverride.map(row => ({
             label: row.label,
             score: row.baseScore,
         }))
         : baseResolvedStartDimensions;
     const portraitCardTitle = useRadianceChart
-        ? (nebulaArmShape === 'radial' ? '太阳光谱图' : '成长星云')
-        : (schoolRadar ? '五育发展对比图' : '5维度发展对比图');
+        ? (effectiveArmShape === 'radial' ? '太阳光谱图' : '成长星云')
+        : '发展雷达图';
 
     const radarBody = (
         <div className="flex flex-col items-center w-full">
             <FiveEducationRadarSimple
                 dimensions={resolvedDimensions}
                 startDimensions={resolvedStartDimensions}
-                classAverageDimensions={resolvedClassAverageDimensions}
             />
         </div>
     );
     const radarCard = configuredOverviewHeader ? (
-        <ConfiguredSectionCard title="五育雷达图" icon={TrendingUp}>{radarBody}</ConfiguredSectionCard>
+        <ConfiguredSectionCard title="发展雷达图" icon={TrendingUp}>{radarBody}</ConfiguredSectionCard>
     ) : useRadianceChart ? (
         <div className={`report-page-container tm-sr-nebula-host ${nebulaBackdrop === 'light' ? 'tm-sr-nebula-host--light' : ''}`.trim()}>
             <GrowthRadianceChart
@@ -555,7 +575,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 title={portraitCardTitle}
                 interactive={mode === 'mobile'}
                 backdrop={nebulaBackdrop}
-                armShape={nebulaArmShape}
+                armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
             />
         </div>
     ) : (
@@ -568,7 +588,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
         <SubjectGradesChart subjects={MOCK_SUBJECTS} onSubjectClick={onSubjectClick} showClickHint={showSubjectClickHint} />
     );
     const subjectResultsCard = configuredOverviewHeader ? (
-        <ConfiguredSectionCard title="学科成绩分布" icon={BookOpen}>{subjectBody}</ConfiguredSectionCard>
+        <ConfiguredSectionCard title="学科学习" icon={BookOpen}>{subjectBody}</ConfiguredSectionCard>
     ) : (
         <ReportCard>{subjectBody}</ReportCard>
     );
@@ -592,7 +612,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     const overallContent = sectionFilteringEnabled ? (
         showOverall && <div id="section-overall" className="scroll-mt-[100px]">
             <ReportSectionHeader
-                title="总体评价"
+                title="老师眼中的你"
                 subTitle="Overall"
                 icon={Star}
                 className="mt-4"
@@ -613,7 +633,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     ) : (
         <div>
             <ReportSectionHeader
-                title="总体评价"
+                title="老师眼中的你"
                 subTitle="Overall"
                 icon={Star}
                 className="mt-4"
@@ -635,7 +655,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     const configuredOverallContent = showOverall ? (
         <div id="section-overall" className="scroll-mt-[100px]">
             <ConfiguredSectionCard
-                title="总体评价"
+                title="老师眼中的你"
                 icon={Star}
                 rightElement={(
                     <button className={REPORT_EDIT_BTN_NEUTRAL_CLASS}>
@@ -667,7 +687,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                             title={portraitCardTitle}
                             interactive
                             backdrop={nebulaBackdrop}
-                            armShape={nebulaArmShape}
+                            armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
                         />
                     ) : (
                         <ReportSectionCard title={portraitCardTitle}>
@@ -676,7 +696,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                     )
                 )}
                 {showSubjectResults && (
-                    <ReportSectionCard title="学科成绩分布">
+                    <ReportSectionCard title="学科学习">
                         <SubjectGradesChart
                             subjects={MOCK_SUBJECTS}
                             onSubjectClick={onSubjectClick}
@@ -707,7 +727,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                                 title={portraitCardTitle}
                                 interactive={false}
                                 backdrop={nebulaBackdrop}
-                                armShape={nebulaArmShape}
+                                armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
                             />
                         ) : (
                             <ReportSectionCard title={portraitCardTitle}>
@@ -716,7 +736,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                         )
                     )}
                     {showSubjectResults && (
-                        <ReportSectionCard title="学科成绩分布">
+                        <ReportSectionCard title="学科学习">
                             <SubjectGradesChart
                                 subjects={MOCK_SUBJECTS}
                                 onSubjectClick={onSubjectClick}
@@ -810,11 +830,11 @@ const TermOverallEvaluationCard = ({ student, id = 'section-overall', showEdit =
     return (
         <ReportSectionCard
             id={id}
-            title="总体评价"
+            title="老师眼中的你"
             surface="highlight"
             dataTermCard="overall"
             onEdit={showEdit ? () => {} : undefined}
-            editAriaLabel="编辑总体评价"
+            editAriaLabel="编辑老师眼中的你"
             className="scroll-mt-[100px]"
         >
             <RichTextDisplay html={overallHtml} className="tm-sr-rich-prose" />
@@ -840,17 +860,75 @@ const PageA4Imprints = ({
     </ReportPageContainer>
 );
 
-// A4 固定页数版式末页：综合评价与建议（总体评价 + 成长建议 + 亲子活动指南合排 1 页，锁死同校统一页数）
+// 川大附小定制版专属：综合评价与建议 → 五力分析（生活力、共情力、内驱力、思辨力、创造力）
+const ChuandaFiveForcesCard = ({
+    student,
+    id,
+    hideEdit = false,
+}: {
+    student: Student;
+    id?: string;
+    hideEdit?: boolean;
+}) => {
+    const [items, setItems] = useState<ChuandaFiveForceItem[]>(() => buildChuandaFiveForces(student));
+    const [isEditing, setIsEditing] = useState(false);
+
+    useEffect(() => {
+        setItems(buildChuandaFiveForces(student));
+        setIsEditing(false);
+    }, [student.id, student.gender]);
+
+    const handleChange = (index: number, nextText: string) => {
+        setItems(prev => prev.map((item, idx) => (idx === index ? { ...item, analysis: nextText } : item)));
+    };
+
+    return (
+        <ReportSectionCard
+            id={id}
+            title="五力分析"
+            onEdit={hideEdit ? undefined : () => setIsEditing(prev => !prev)}
+            editLabel={isEditing ? '完成' : '编辑'}
+            editActive={isEditing}
+            editAriaLabel={isEditing ? '完成五力分析编辑' : '编辑五力分析'}
+            className="scroll-mt-[100px]"
+        >
+            <div className="tm-sr-inline-list tm-sr-inline-list--no-intro">
+                {items.map((item, idx) => (
+                    <div key={item.id} className="tm-sr-inline-item">
+                        <span className={`tm-sr-inline-item__dot tm-sr-inline-item__dot--${item.tone}`} aria-hidden="true" />
+                        <div className="tm-sr-inline-item__content">
+                            <h4 className="tm-sr-inline-item__title">{item.label}</h4>
+                            {!hideEdit && isEditing ? (
+                                <textarea
+                                    value={item.analysis}
+                                    onChange={event => handleChange(idx, event.target.value)}
+                                    rows={3}
+                                    className="mt-1.5 w-full resize-none rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-input-border,#C3CCD6)] bg-[var(--tm-input-bg,#FFFFFF)] p-2.5 text-[13px] leading-[1.65] text-[var(--tm-input-text,#262D34)] outline-none focus-visible:border-[var(--tm-input-focus-border,#F2B807)]"
+                                />
+                            ) : (
+                                <p className="tm-sr-inline-item__text">{item.analysis}</p>
+                            )}
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </ReportSectionCard>
+    );
+};
+
+// A4 固定页数版式：综合评价与建议（总体评价 + [川大附小五力分析] + 成长建议 + 亲子活动指南合排 1 页）
 const PageA4GuidanceSummary = ({
     student,
     orderLabel = TERM_REPORT_CATEGORY_MAP.guidance.orderLabel,
     growthAdvice,
     parentActivityGuide,
+    showFiveForces = false,
 }: {
     student: Student;
     orderLabel?: string;
     growthAdvice?: string;
     parentActivityGuide?: string;
+    showFiveForces?: boolean;
     key?: any;
 }) => (
     <ReportPageContainer mode="a4">
@@ -860,11 +938,35 @@ const PageA4GuidanceSummary = ({
         />
         <div className="tm-sr-a4-card-stack">
             <TermOverallEvaluationCard student={student} showEdit={false} />
+            {showFiveForces && <ChuandaFiveForcesCard student={student} hideEdit />}
             <div className="tm-sr-a4-guidance-grid">
                 <PageComprehensiveGrowthAdvice student={student} mode="mobile" growthAdvice={growthAdvice} hideEdit />
                 <PageSimpleParentChildActivities student={student} mode="mobile" parentActivityGuide={parentActivityGuide} hideEdit />
             </div>
         </div>
+    </ReportPageContainer>
+);
+
+// A4 固定页数版式末页：04 成长留言（家长留言 + 学生留言，已录入显示内容，未录入保留书写线）
+const PageA4Messages = ({
+    student,
+    orderLabel = TERM_REPORT_CATEGORY_MAP.messages.orderLabel,
+}: {
+    student: Student;
+    orderLabel?: string;
+    key?: any;
+}) => (
+    <ReportPageContainer mode="a4">
+        <A4CategoryHeader
+            orderLabel={orderLabel}
+            title={TERM_REPORT_CATEGORY_MAP.messages.title}
+        />
+        <TermReportMessagesSection
+            studentKey={student.id}
+            period={TERM_REPORT_PERIOD.id}
+            editable={false}
+            a4Mode
+        />
     </ReportPageContainer>
 );
 
@@ -1014,7 +1116,7 @@ const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStro
         return (
             <ReportSectionCard
                 id={id}
-                title="亲子活动指南"
+                title="家校共育"
                 onEdit={hideEdit ? undefined : () => {}}
                 className="scroll-mt-[100px]"
             >
@@ -1060,10 +1162,10 @@ const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStro
     return (
         <ReportPageContainer mode={mode} id={id} className={neutralEditAction ? 'configured-section-host' : ''}>
             {neutralEditAction ? (
-                <ConfiguredSectionCard title="亲子活动指南" icon={Users} rightElement={editAction}>{body}</ConfiguredSectionCard>
+                <ConfiguredSectionCard title="家校共育" icon={Users} rightElement={editAction}>{body}</ConfiguredSectionCard>
             ) : <>
             <ReportSectionHeader
-                title="亲子活动指南"
+                title="家校共育"
                 subTitle="Activities"
                 icon={Users}
                 rightElement={editAction}
@@ -1091,29 +1193,22 @@ type HighlightMoment = {
     defaultImageKey: HighlightImageKey | '';
 };
 
-const HIGHLIGHT_DEFAULT_OPTIONS: Array<{ key: HighlightImageKey }> = [
-    { key: 'award-certificate-default' },
-    { key: 'daily-default-growth' },
-    { key: 'daily-kindness-collaboration' },
-    { key: 'daily-classroom-thinking' },
-    { key: 'daily-labor-service' },
-    { key: 'daily-sports-vitality' },
-    { key: 'daily-art-creativity' },
-];
-
-const getHighlightImage = (item: HighlightMoment) => {
-    if (item.imageUrl) return item.imageUrl;
-    const fallbackKey = item.defaultImageKey || (item.type === 'award' ? 'award-certificate-default' : 'daily-default-growth');
-    return (ASSETS.HIGHLIGHT_DEFAULTS as Record<string, string>)[fallbackKey] || ASSETS.HIGHLIGHT_DEFAULTS['daily-default-growth'];
-};
+const getHighlightImage = (item: HighlightMoment) => item.imageUrl || '';
 
 const normalizeHighlightMoments = (data: any): HighlightMoment[] => {
-    if (Array.isArray(data.highlightMoments)) return data.highlightMoments;
+    if (Array.isArray(data.highlightMoments)) {
+        return data.highlightMoments.map((item: any) => ({
+            type: item.type === 'award' ? 'award' : 'dailyRecord',
+            description: item.description || '',
+            imageUrl: item.imageUrl || '',
+            defaultImageKey: '',
+        }));
+    }
     return (data.highlights || []).map((item: any) => ({
         type: item.isAward ? 'award' : 'dailyRecord',
         description: item.description || item.achievement || '',
         imageUrl: item.imageUrl || '',
-        defaultImageKey: item.isAward ? 'award-certificate-default' : 'daily-default-growth',
+        defaultImageKey: '',
     }));
 };
 
@@ -1180,12 +1275,11 @@ const HighlightImagePreview = ({ image, onClose }: { image: string; onClose: () 
     );
 };
 
-const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, key?: any }) => {
+const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false, hideEdit = false }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, hideEdit?: boolean, key?: any }) => {
     const data = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
-    const [highlights, setHighlights] = useState<HighlightMoment[]>(normalizeHighlightMoments(data));
+    const [highlights, setHighlights] = useState<HighlightMoment[]>(() => normalizeHighlightMoments(data));
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
-    const [imagePickerIndex, setImagePickerIndex] = useState<number | null>(null);
     const [uploadSheetIndex, setUploadSheetIndex] = useState<number | null>(null);
     const [sheetBounds, setSheetBounds] = useState({
         left: 0,
@@ -1195,7 +1289,13 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
     });
 
     useEffect(() => {
-        if (imagePickerIndex === null && uploadSheetIndex === null) return;
+        setHighlights(normalizeHighlightMoments(data));
+        setIsEditing(false);
+        setUploadSheetIndex(null);
+    }, [student.id, student.gender]);
+
+    useEffect(() => {
+        if (uploadSheetIndex === null) return;
 
         const updateBounds = () => {
             const target = document.getElementById('main-scroll-container') || document.getElementById('report-scroll-container');
@@ -1215,7 +1315,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
             window.removeEventListener('resize', updateBounds);
             window.removeEventListener('scroll', updateBounds, true);
         };
-    }, [imagePickerIndex, uploadSheetIndex]);
+    }, [uploadSheetIndex]);
 
     const handleAdd = () => {
         setIsEditing(true);
@@ -1225,7 +1325,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
                 type: 'dailyRecord',
                 description: '请填写这个学期里真实、具体、值得被看见的高光时刻。',
                 imageUrl: '',
-                defaultImageKey: 'daily-default-growth'
+                defaultImageKey: ''
             }
         ]);
     };
@@ -1242,21 +1342,12 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
         setHighlights(newList);
     };
 
-    const handleDefaultImageSelect = (index: number, key: HighlightImageKey) => {
-        const nextType = key === 'award-certificate-default' ? 'award' : highlights[index].type;
-        const newList = [...highlights];
-        newList[index] = { ...newList[index], type: nextType, imageUrl: '', defaultImageKey: key };
-        setHighlights(newList);
-        setImagePickerIndex(null);
-    };
-
     const handleFileChange = (index: number, file?: File) => {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
             if (typeof reader.result === 'string') {
                 handleChange(index, 'imageUrl', reader.result);
-                setImagePickerIndex(null);
                 setUploadSheetIndex(null);
             }
         };
@@ -1290,89 +1381,138 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
             <div className={flatMobile ? (a4Compact && highlights.length > 1 ? 'tm-sr-a4-highlight-grid' : 'tm-sr-highlight-list') : 'grid grid-cols-1 gap-4'}>
                 {highlights.map((item, idx) => {
                     const resolvedImage = getHighlightImage(item);
-                    const canPreview = Boolean(item.imageUrl);
-                    const cardContent = (
-                        <>
-                            {isEditing && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleDelete(idx)}
-                                    className="absolute right-2 top-2 z-30 flex h-8 w-8 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-[var(--tm-status-negative,#E03A3A)] text-white shadow-md active:scale-95"
-                                    aria-label="删除这条高光时刻"
-                                >
-                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                </button>
-                            )}
-                            <div className={flatMobile ? '' : 'flex flex-col h-full overflow-hidden rounded-[var(--tm-radius-card-compact,12px)]'}>
-                                <div
-                                    className={`${flatMobile ? 'tm-sr-highlight-item__media' : 'w-full h-48 bg-[var(--tm-bg-surface-soft,#F3F6FA)] relative overflow-hidden'} transition-transform ${!isEditing && canPreview ? 'cursor-pointer active:scale-[0.99]' : ''}`}
-                                    onClick={() => !isEditing && canPreview && setPreviewImage(resolvedImage)}
-                                >
-                                    <img
-                                        src={resolvedImage}
-                                        alt="高光时刻"
-                                        className={`w-full h-full object-cover transition-transform duration-300 ${!isEditing && canPreview ? 'active:scale-105' : ''}`}
-                                    />
+                    const hasImage = Boolean(resolvedImage);
+                    const indexLabel = String(idx + 1).padStart(2, '0');
+                    const editableMode = !hideEdit && !a4Compact && isEditing;
 
-                                    <div className="absolute inset-0 bg-gradient-to-b from-black/15 to-transparent pointer-events-none"></div>
-                                    {isEditing ? (
-                                        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--tm-mask)] backdrop-blur-[2px]">
-                                            <button
-                                                type="button"
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    setImagePickerIndex(idx);
-                                                }}
-                                                className="inline-flex items-center gap-2 rounded-full bg-[var(--tm-brand-primary,#FFCE26)] px-5 py-3 text-base font-bold text-[var(--tm-brand-primary-foreground,#4A2B04)] shadow-xl active:bg-[var(--tm-brand-primary-pressed,#F2B807)]"
-                                            >
-                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                                更换图片
-                                            </button>
-                                        </div>
-                                    ) : canPreview ? (
-                                        <div className="absolute bottom-3 right-3 bg-black/50 backdrop-blur-sm text-white text-xs px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow-sm">
-                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" /></svg>
-                                            点击查看大图
-                                        </div>
-                                    ) : null}
+                    const mediaNode = hasImage ? (
+                        <div
+                            className={`${flatMobile ? 'tm-sr-highlight-item__media' : 'w-full h-48 bg-[var(--tm-bg-surface-soft,#F3F6FA)] relative overflow-hidden rounded-[var(--tm-radius-control-compact,8px)]'} transition-transform ${!editableMode ? 'cursor-pointer active:scale-[0.99]' : ''}`}
+                            onClick={() => !editableMode && setPreviewImage(resolvedImage)}
+                        >
+                            <img
+                                src={resolvedImage}
+                                alt={`高光时刻 ${indexLabel}`}
+                                className={`w-full h-full object-cover transition-transform duration-300 ${!editableMode ? 'active:scale-105' : ''}`}
+                            />
+
+                            {editableMode ? (
+                                <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-[var(--tm-mask)] backdrop-blur-[2px]">
+                                    <button
+                                        type="button"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            setUploadSheetIndex(idx);
+                                        }}
+                                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[var(--tm-brand-primary,#FFCE26)] px-3.5 text-xs font-semibold text-[var(--tm-brand-primary-foreground,#4A2B04)] shadow-sm active:bg-[var(--tm-brand-primary-pressed,#F2B807)]"
+                                    >
+                                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                        更换图片
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            handleChange(idx, 'imageUrl', '');
+                                        }}
+                                        className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-white/90 px-3 text-xs font-semibold text-[var(--tm-text-primary,#262D34)] shadow-sm"
+                                    >
+                                        移除图片
+                                    </button>
                                 </div>
+                            ) : (
+                                <div className="absolute bottom-2.5 right-2.5 bg-black/50 backdrop-blur-sm text-white text-[11px] px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" /></svg>
+                                    查看大图
+                                </div>
+                            )}
+                        </div>
+                    ) : editableMode ? (
+                        <button
+                            type="button"
+                            onClick={() => setUploadSheetIndex(idx)}
+                            className="tm-sr-highlight-item__add-photo"
+                        >
+                            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+                            <span>添加照片（可选）</span>
+                        </button>
+                    ) : null;
 
-                                <div className={flatMobile ? 'tm-sr-highlight-item__body' : 'p-5 relative bg-[var(--tm-bg-surface,#FFFFFF)] flex-1'}>
-                                    {!flatMobile && (
-                                        <div className="absolute top-2 left-4 text-4xl font-serif opacity-30 text-[var(--tm-brand-primary-strong,#9E5D00)] pointer-events-none">"</div>
-                                    )}
-                                    {isEditing ? (
-                                        <div className="space-y-4">
+                    if (flatMobile) {
+                        return (
+                            <div key={idx} className="tm-sr-highlight-item">
+                                <div className="tm-sr-highlight-item__rail" aria-hidden="true">
+                                    <span className="tm-sr-highlight-item__num">{indexLabel}</span>
+                                </div>
+                                <div className="tm-sr-highlight-item__main">
+                                    {editableMode ? (
+                                        <>
+                                            <div className="tm-sr-highlight-item__edit-bar">
+                                                <span className="tm-sr-highlight-item__edit-label">第 {indexLabel} 条</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(idx)}
+                                                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--tm-status-negative-soft,#FFF4F2)] text-[var(--tm-status-negative-text,#D13232)]"
+                                                    aria-label={`删除第${idx + 1}条高光时刻`}
+                                                >
+                                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                </button>
+                                            </div>
                                             <textarea
-                                                className="relative z-10 min-h-[120px] w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] p-3 pt-2 text-[14px] leading-[1.7] text-[var(--tm-input-text)] outline-none focus-visible:border-[var(--tm-input-focus-border)] focus-visible:ring-2 focus-visible:ring-[var(--tm-input-focus-ring)]"
+                                                className="w-full min-h-[88px] resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] p-2.5 text-[13px] leading-[1.65] text-[var(--tm-input-text)] outline-none focus-visible:border-[var(--tm-input-focus-border)] focus-visible:ring-2 focus-visible:ring-[var(--tm-input-focus-ring)]"
                                                 value={item.description}
                                                 onChange={(e) => handleChange(idx, 'description', e.target.value)}
                                                 placeholder="请输入真实、具体、适合展示给学生和家长的高光时刻..."
                                             />
-                                        </div>
+                                        </>
                                     ) : (
-                                        <div className={flatMobile ? 'text-[14px] leading-[1.7] text-[var(--tm-text-primary,#262D34)]' : 'text-[15px] leading-[1.8] relative z-10 pt-1 text-[var(--tm-text-primary,#262D34)] text-justify tracking-wide'}>
-                                            {item.description}
-                                        </div>
+                                        <p className="tm-sr-highlight-item__body">{item.description}</p>
                                     )}
+                                    {mediaNode}
                                 </div>
                             </div>
-                        </>
-                    );
+                        );
+                    }
 
-                    return flatMobile ? (
-                        <div key={idx} className="tm-sr-highlight-item">
-                            {cardContent}
-                        </div>
-                    ) : (
-                        <ReportCard key={idx} className="overflow-visible p-0 border border-[var(--tm-border-subtle,#EAEFF5)] [box-shadow:var(--tm-shadow-card)] relative group/card rounded-[var(--tm-radius-card-compact,12px)] bg-[var(--tm-bg-surface,#FFFFFF)]">
-                            {cardContent}
+                    return (
+                        <ReportCard key={idx} className="overflow-visible p-4 border border-[var(--tm-border-subtle,#EAEFF5)] [box-shadow:var(--tm-shadow-card)] relative group/card rounded-[var(--tm-radius-card-compact,12px)] bg-[var(--tm-bg-surface,#FFFFFF)]">
+                            <div className="flex items-start gap-3">
+                                <div className="tm-sr-highlight-item__rail" aria-hidden="true">
+                                    <span className="tm-sr-highlight-item__num">{indexLabel}</span>
+                                </div>
+                                <div className="tm-sr-highlight-item__main">
+                                    {editableMode ? (
+                                        <>
+                                            <div className="tm-sr-highlight-item__edit-bar">
+                                                <span className="tm-sr-highlight-item__edit-label">第 {indexLabel} 条</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(idx)}
+                                                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--tm-status-negative-soft,#FFF4F2)] text-[var(--tm-status-negative-text,#D13232)]"
+                                                    aria-label={`删除第${idx + 1}条高光时刻`}
+                                                >
+                                                    <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                </button>
+                                            </div>
+                                            <textarea
+                                                className="w-full min-h-[100px] resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] p-2.5 text-[14px] leading-[1.7] text-[var(--tm-input-text)] outline-none focus-visible:border-[var(--tm-input-focus-border)] focus-visible:ring-2 focus-visible:ring-[var(--tm-input-focus-ring)]"
+                                                value={item.description}
+                                                onChange={(e) => handleChange(idx, 'description', e.target.value)}
+                                                placeholder="请输入真实、具体、适合展示给学生和家长的高光时刻..."
+                                            />
+                                        </>
+                                    ) : (
+                                        <p className="tm-sr-highlight-item__body">{item.description}</p>
+                                    )}
+                                    {mediaNode}
+                                </div>
+                            </div>
                         </ReportCard>
                     );
                 })}
             </div>
 
-            {(isEditing || highlights.length === 0) && (
+            {!hideEdit && !a4Compact && (isEditing || highlights.length === 0) && (
                 <button
                     type="button"
                     onClick={handleAdd}
@@ -1390,47 +1530,6 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
 
     const highlightModals = (
         <>
-            {imagePickerIndex !== null && renderPhoneSheet(
-                    <div
-                        className="w-full max-w-[360px] rounded-[22px] bg-[var(--tm-bg-surface,#FFFFFF)] p-4 [box-shadow:var(--tm-shadow-sheet)]"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        <div className="mb-3 flex items-center justify-between">
-                            <div className="text-[16px] font-semibold text-[var(--tm-text-primary,#262D34)]">更换图片</div>
-                            <button
-                                type="button"
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--tm-gold-sheet-secondary-btn-bg,#F3F6FA)] text-[var(--tm-text-secondary,#646E7A)] active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,#EAEFF5)]"
-                                onClick={() => setImagePickerIndex(null)}
-                                aria-label="关闭图片选择"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setUploadSheetIndex(imagePickerIndex)}
-                            className="mb-[var(--tm-layout-card-gap)] flex h-11 w-full items-center justify-center gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary,#FFCE26)] px-4 text-sm font-semibold text-[var(--tm-brand-primary-foreground,#4A2B04)] active:bg-[var(--tm-brand-primary-pressed,#F2B807)]"
-                        >
-                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16" /></svg>
-                            上传图片
-                        </button>
-                        <div className="grid grid-cols-4 gap-2">
-                            {HIGHLIGHT_DEFAULT_OPTIONS.map(option => (
-                                <button
-                                    key={option.key}
-                                    type="button"
-                                    onClick={() => handleDefaultImageSelect(imagePickerIndex, option.key)}
-                                    aria-label="选择内置高光图片"
-                                    className={`overflow-hidden rounded-[var(--tm-radius-card-compact)] border bg-[var(--tm-bg-surface,#FFFFFF)] shadow-sm transition-all ${highlights[imagePickerIndex]?.defaultImageKey === option.key && !highlights[imagePickerIndex]?.imageUrl ? 'border-[var(--tm-gold-sheet-option-active-border,#F2B807)] ring-2 ring-[var(--tm-brand-primary-soft-strong,#FFF5C8)]' : 'border-[var(--tm-border-subtle,#EAEFF5)]'}`}
-                                >
-                                    <img src={(ASSETS.HIGHLIGHT_DEFAULTS as Record<string, string>)[option.key]} alt="内置高光图片" className="h-14 w-full object-cover" />
-                                </button>
-                            ))}
-                        </div>
-                    </div>,
-                9998,
-                () => setImagePickerIndex(null)
-            )}
 
             {uploadSheetIndex !== null && renderPhoneSheet(
                     <div
@@ -1496,7 +1595,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
             <ReportSectionCard
                 id={id}
                 title="高光时刻"
-                onEdit={a4Compact ? undefined : () => setIsEditing(!isEditing)}
+                onEdit={a4Compact || hideEdit ? undefined : () => setIsEditing(!isEditing)}
                 editLabel={isEditing ? '完成' : '编辑'}
                 editActive={isEditing}
                 className="scroll-mt-[100px]"
@@ -2366,7 +2465,7 @@ const PageParentChildActivities = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile'
 
     return (
         <ReportPageContainer mode={mode} id={id}>
-            <ReportSectionHeader title="亲子活动指南" subTitle="Parent-Child Activities" icon={HeartHandshake} />
+            <ReportSectionHeader title="家校共育" subTitle="Parent-Child Activities" icon={HeartHandshake} />
 
             <ReportCaption className="mb-4">
                 以下是老师为您家庭精心设计的亲子活动建议,通过高质量的陪伴促进孩子全面发展：
@@ -2692,6 +2791,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     studentReportContent,
     reportVisibilityMeta,
     studentSwitcher,
+    onTermReportConfirmed,
     portraitChartStyle,
 }) => {
     const [storedPortraitChartStyle, setStoredPortraitChartStyle] = useState<TermReportPortraitChartStyle>(
@@ -2715,6 +2815,38 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         ? getTeacherClassDisplayName(classInfo, currentSpace)
         : student.class;
     const isConfiguredPreview = enabledSections !== undefined;
+    const [reportVersion, setReportVersion] = useState<TermReportVersionMode>(
+        () => getTermReportVersionPreviewSnapshot().version,
+    );
+    const [viewerRole, setViewerRole] = useState<TermReportViewerRole>(
+        () => getTermReportVersionPreviewSnapshot().role,
+    );
+    useEffect(() => {
+        if (isConfiguredPreview || typeof window === 'undefined') return;
+        const unregister = registerTermReportVersionHost();
+        const unsubscribe = subscribeTermReportVersionPreview(() => {
+            const nextSnapshot = getTermReportVersionPreviewSnapshot();
+            setReportVersion(nextSnapshot.version);
+            setViewerRole(nextSnapshot.role);
+        });
+        const initialSnapshot = getTermReportVersionPreviewSnapshot();
+        setReportVersion(initialSnapshot.version);
+        setViewerRole(initialSnapshot.role);
+        return () => {
+            unsubscribe();
+            unregister();
+        };
+    }, [isConfiguredPreview]);
+    const isCaotangVersion = !isConfiguredPreview && reportVersion === 'caotang';
+    const isChuandaVersion = !isConfiguredPreview && reportVersion === 'chuanda';
+    const showMessagesSection = isChuandaVersion;
+    const isParentViewer = !isConfiguredPreview && viewerRole === 'parent';
+    useEffect(() => {
+        if (!isCaotangVersion) return;
+        setShowSubjectSubPage(false);
+        setViewMode('mobile');
+        document.getElementById('report-scroll-container')?.scrollTo({ top: 0, behavior: 'auto' });
+    }, [isCaotangVersion]);
     const coverAppearance = useReportAppearance(currentSpace.id, currentSpace.type === 'school' ? currentSpace.title : '');
     const tagKey = termReportTagKey(currentSpace.id, student.id, TERM_REPORT_PERIOD.id);
     const defaultTags = studentReportContent?.tags ?? (isMale ? MOCK_TERM_REPORT_AI_DATA.studentTags : MOCK_TERM_REPORT_AI_DATA_FEMALE.studentTags);
@@ -2729,12 +2861,17 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     }, [tagToast]);
     const sectionEnabled = (id: TermReportSectionId) => enabledSections?.[id] !== false;
     const hiddenSectionSet = useMemo(() => new Set<TermReportSectionId>(hiddenSections), [hiddenSections]);
+    const chuandaDimensions = useMemo(
+        () => buildChuandaNebulaDimensions(student),
+        [student.id, student.gender],
+    );
     const schoolGrowthProps = {
-        showSubjectResults: !hiddenSectionSet.has('subject-results'),
+        showSubjectResults: !isChuandaVersion && !hiddenSectionSet.has('subject-results'),
         showHighlights: !hiddenSectionSet.has('highlights'),
         showFiveEducationHighlights: !hiddenSectionSet.has('five-education-highlights'),
-        radarDimensions,
-        portraitChartStyle: resolvedPortraitChartStyle,
+        radarDimensions: isChuandaVersion ? chuandaDimensions : radarDimensions,
+        portraitChartStyle: isChuandaVersion ? 'radiance' as const : 'radar' as const,
+        enableNebulaPreview: isChuandaVersion,
     };
     const configuredSectionOrder = useMemo<TermReportSectionId[]>(() => {
         const defaultOrder: TermReportSectionId[] = [
@@ -2747,16 +2884,16 @@ const TermReportView: React.FC<TermReportViewProps> = ({
 
     const configuredAnchorMap: Partial<Record<TermReportSectionId, TermReportAnchorItem[]>> = {
         'teacher-attention': [{ id: 'section-teacher', label: '教师关注' }],
-        'growth-radar': [{ id: 'section-growth-radar', label: '五育雷达图' }],
+        'growth-radar': [{ id: 'section-growth-radar', label: '发展雷达图' }],
         'five-education-detail': [{ id: 'section-five-education-detail', label: '五育成长表现' }],
-        'subject-results': [{ id: 'section-subject-results', label: '学科成绩' }],
+        'subject-results': [{ id: 'section-subject-results', label: '学科学习' }],
         'school-achievement': additionalMobileAnchorItems,
         highlights: [{ id: 'section-highlights', label: '高光时刻' }],
         medals: additionalMedalMobileAnchorItems,
-        overall: [{ id: 'section-overall', label: '总体评价' }],
+        overall: [{ id: 'section-overall', label: '老师眼中的你' }],
         'future-potential': [{ id: 'section-future', label: '未来潜力' }],
         'growth-suggestions': [{ id: 'section-future-suggestions', label: '成长建议' }],
-        'parent-activities': [{ id: 'section-activities', label: '亲子活动指南' }],
+        'parent-activities': [{ id: 'section-activities', label: '家校共育' }],
         'parent-feedback': [{ id: 'section-parent', label: '家长自评' }],
         'student-feedback': [{ id: 'section-student', label: '学生自评' }],
     };
@@ -2831,7 +2968,15 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             orderLabel={schoolGrowthProps.showHighlights ? '03' : '02'}
             growthAdvice={studentReportContent?.growthAdvice}
             parentActivityGuide={studentReportContent?.parentActivityGuide}
+            showFiveForces={isChuandaVersion}
         />,
+        ...(showMessagesSection ? [
+            <PageA4Messages
+                key="messages"
+                student={student}
+                orderLabel={schoolGrowthProps.showHighlights ? '04' : '03'}
+            />,
+        ] : []),
     ];
 
     const renderConfiguredPages = (mode: 'a4' | 'mobile'): React.ReactNode[] => {
@@ -2961,7 +3106,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 id="section-imprints"
                 title={TERM_REPORT_CATEGORY_MAP.imprints.title}
             >
-                <HighbrightMomentsContent student={student} id="section-highlights" flatMobile />
+                <HighbrightMomentsContent student={student} id="section-highlights" flatMobile hideEdit={isParentViewer} />
             </ReportCategory>,
         ] : []),
         ...additionalMobilePages,
@@ -2970,10 +3115,22 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             id="section-guidance"
             title={TERM_REPORT_CATEGORY_MAP.guidance.title}
         >
-            <TermOverallEvaluationCard key="overall" student={student} id="section-overall" />
-            <PageComprehensiveGrowthAdvice key="advice" student={student} mode="mobile" id="section-advice" growthAdvice={studentReportContent?.growthAdvice} />
-            <PageSimpleParentChildActivities key="activities" student={student} mode="mobile" id="section-activities" parentActivityGuide={studentReportContent?.parentActivityGuide} />
-        </ReportCategory>
+            <TermOverallEvaluationCard key="overall" student={student} id="section-overall" showEdit={!isParentViewer} />
+            {isChuandaVersion && (
+                <ChuandaFiveForcesCard key="five-forces" student={student} id="section-five-forces" hideEdit={isParentViewer} />
+            )}
+            <PageComprehensiveGrowthAdvice key="advice" student={student} mode="mobile" id="section-advice" growthAdvice={studentReportContent?.growthAdvice} hideEdit={isParentViewer} />
+            <PageSimpleParentChildActivities key="activities" student={student} mode="mobile" id="section-activities" parentActivityGuide={studentReportContent?.parentActivityGuide} hideEdit={isParentViewer} />
+        </ReportCategory>,
+        ...(showMessagesSection ? [
+            <TermReportMessagesSection
+                key="messages"
+                studentKey={student.id}
+                period={TERM_REPORT_PERIOD.id}
+                id="section-messages"
+                editable
+            />,
+        ] : []),
     ];
 
     const resolvedMobilePages = isConfiguredPreview ? renderConfiguredPages('mobile') : mobilePagesLegacy;
@@ -3004,7 +3161,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 </div>
                 <div className="font-bold text-[var(--tm-text-primary,#262D34)] text-base">{showSubjectSubPage ? '学科报告' : '学期报告'}</div>
                 <div className="flex-1 flex justify-end gap-1">
-                    {viewMode === 'a4' && (
+                    {!isCaotangVersion && viewMode === 'a4' && (
                         <button
                             onClick={handlePrint}
                             className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--tm-brand-primary-strong,#9E5D00)] active:bg-[var(--tm-brand-primary-soft,#FFFDF2)]"
@@ -3014,7 +3171,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                             <Printer className="h-4 w-4" />
                         </button>
                     )}
-                    {showViewModeToggle && (
+                    {!isCaotangVersion && showViewModeToggle && (
                         <button
                             onClick={() => {
                                 setViewMode(mode => mode === 'mobile' ? 'a4' : 'mobile');
@@ -3057,7 +3214,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             )}
 
             {/* Mobile Anchor Navigation (Only in Mobile Mode) */}
-            {!showSubjectSubPage && !isConfiguredPreview && studentSwitcher && (
+            {!showSubjectSubPage && !isConfiguredPreview && !isParentViewer && studentSwitcher && (
                 <ReportStudentSwitcherBar
                     studentName={student.name}
                     currentIndex={studentSwitcher.currentIndex}
@@ -3077,8 +3234,12 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 id="report-scroll-container"
             >
 
-                {/* 学科报告页叠加层 */}
-                {showSubjectSubPage ? (
+                {/* 草堂小学定制版《成长足迹》或普通版/川大附小定制版报告 */}
+                {isCaotangVersion ? (
+                    <div className="w-full print:hidden">
+                        <CustomFootprintReport student={student} classLabel={displayStudentClassName} viewerRole={viewerRole} />
+                    </div>
+                ) : showSubjectSubPage ? (
                     <div className="flex min-h-full w-full flex-col bg-white animate-in slide-in-from-right duration-300">
                         <PageSubjectReportDetail student={student} activeSubject={currentSubjectName} />
                     </div>
@@ -3102,7 +3263,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 )}
             </div>
 
-            {!showSubjectSubPage && !isConfiguredPreview && (
+            {!showSubjectSubPage && !isConfiguredPreview && !isParentViewer && (
                 <ReportParentVisibilityBar
                     spaceId={currentSpace.id}
                     studentId={student.id}
@@ -3113,6 +3274,12 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                     generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
                     onExport={handlePrint}
                     onToast={setTagToast}
+                    onStateChange={nextState => {
+                        if ((reportVisibilityMeta?.kind ?? 'term') === 'term' && nextState.visibleToParent) {
+                            return onTermReportConfirmed?.(student.id);
+                        }
+                        return undefined;
+                    }}
                 />
             )}
         </div>

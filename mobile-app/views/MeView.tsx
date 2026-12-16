@@ -17,6 +17,7 @@ import {
     MessageCircle,
     MonitorSmartphone,
     Settings,
+    Tag,
     UsersRound,
 } from 'lucide-react';
 import { ASSETS } from '../assets/images';
@@ -56,6 +57,7 @@ interface MeViewProps {
     onOpenWeeklyDutySchedule?: () => void;
     onOpenParentRecordingSettings?: () => void;
     onOpenParentEvaluationVisibility?: () => void;
+    onOpenRecordTagManagement?: () => void;
     onOpenClassPetSettings?: () => void;
     onOpenMedalSettings?: () => void;
     onOpenHomeworkBatchImport?: () => void;
@@ -142,6 +144,7 @@ const MeView: React.FC<MeViewProps> = ({
     onOpenWeeklyDutySchedule,
     onOpenParentRecordingSettings,
     onOpenParentEvaluationVisibility,
+    onOpenRecordTagManagement,
     onOpenClassPetSettings,
     onOpenMedalSettings,
     onOpenHomeworkBatchImport,
@@ -269,6 +272,12 @@ const MeView: React.FC<MeViewProps> = ({
             onClick: onOpenParentEvaluationVisibility,
         },
         {
+            id: 'recordTagManagement',
+            title: '记录标签',
+            icon: Tag,
+            onClick: onOpenRecordTagManagement,
+        },
+        {
             id: 'questionnaire',
             title: '问卷采集',
             icon: ClipboardList,
@@ -337,7 +346,7 @@ const MeView: React.FC<MeViewProps> = ({
                             className="relative shrink-0 overflow-visible rounded-full text-left"
                             aria-label="编辑教师信息"
                         >
-                            <div className="h-20 w-20 rounded-full bg-[linear-gradient(145deg,var(--tm-bg-surface),var(--tm-brand-primary-soft-strong),var(--tm-brand-secondary-soft))] p-[3px] [box-shadow:var(--tm-shadow-avatar)] ring-1 ring-white/90">
+                            <div className="h-20 w-20 rounded-full bg-[var(--tm-bg-surface)] p-[3px] [box-shadow:var(--tm-shadow-avatar)] ring-1 ring-white/90">
                                 <span className="block h-full w-full overflow-hidden rounded-full bg-white">
                                     <img
                                         src={teacherProfile.avatar}
@@ -346,7 +355,7 @@ const MeView: React.FC<MeViewProps> = ({
                                     />
                                 </span>
                             </div>
-                            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-icon)]" aria-hidden="true">
+                            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-action-icon-neutral)] [box-shadow:var(--tm-shadow-control)]" aria-hidden="true">
                                 <Camera className="h-4 w-4" strokeWidth={2.3} />
                             </span>
                         </button>

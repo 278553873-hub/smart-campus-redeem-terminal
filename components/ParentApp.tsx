@@ -1,4 +1,5 @@
 import ParentRecordCard from './parent-app/ParentRecordCard';
+import ParentTermReportMessages from './parent-app/ParentTermReportMessages';
 import MobileBottomSheet from '../mobile-app/components/ui/MobileBottomSheet';
 import StackedGlassCardBackground from '../mobile-app/components/ui/StackedGlassCardBackground';
 import { readSchoolMedalSettings, readSchoolStudentMedalTerms } from '../mobile-app/data/schoolMedalStore';
@@ -2377,6 +2378,13 @@ const ParentApp: React.FC<ParentAppProps> = ({
             <h3 className="text-[16px] font-bold text-[var(--pm-text-primary)]">建议</h3>
             <p className="mt-2 text-[length:var(--pm-font-size-body)] font-bold leading-relaxed text-[var(--pm-text-secondary)]">{activeReport.suggestion}</p>
           </ParentCard>
+
+          {activeReport.type === 'term' && (
+            <ParentTermReportMessages
+              studentKey={activeChild.id}
+              period={activeReport.period}
+            />
+          )}
         </section>
       </ParentPageShell>
     );

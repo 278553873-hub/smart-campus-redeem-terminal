@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
+import { collectFilterableRecordTags } from '../../../shared/recordTags';
+import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
@@ -55,6 +57,7 @@ const resolveInitialDraft = (
             result: 'all',
             authorId: value.authorId.startsWith('family:') ? value.authorId : 'all',
             indicatorPath: [],
+            tagId: 'all',
         };
     }
     return {
@@ -63,6 +66,7 @@ const resolveInitialDraft = (
         result: value.result,
         authorId: value.authorId.startsWith('family:') ? 'all' : value.authorId,
         indicatorPath: value.indicatorPath,
+        tagId: value.tagId ?? 'all',
     };
 };
 
@@ -83,6 +87,7 @@ export default function StudentDetailTimelineFilterSheet({
     onClose,
 }: StudentDetailTimelineFilterSheetProps) {
     const [draft, setDraft] = useState<StudentTimelineFilterState>(() => resolveInitialDraft(value, summary));
+    const { tags: schoolTags } = useSchoolRecordTagConfig();
 
     useEffect(() => {
         if (open) {
@@ -110,7 +115,43 @@ export default function StudentDetailTimelineFilterSheet({
         [activeTime, records, validAuthorId, weekRange],
     );
 
-    // 第 3 层：评价指标基于学校真实学生指标目录，并叠加全局时间 + 评价人 + 评价结果下的实时计数（自动隐藏 0 条项）
+    // 第 2.5 层：记录标签计数与可选标签（含启用标签 + 历史已使用停用标签）
+    const scopedTagData = useMemo(() => {
+        if (activeDomain !== 'school') return { tags: [], counts: new Map<string, number>(), total: 0 };
+        const baseRecords = records.filter(record => matchesRecordFilter(record, {
+            type: 'school',
+            time: activeTime,
+            authorId: validAuthorId,
+            result: draft.result,
+            indicatorPath: [],
+            tagId: 'all',
+        }, indicators, weekRange));
+        const counts = new Map<string, number>();
+        const usedIds = new Set<string>();
+        baseRecords.forEach(record => {
+            (record.tagIds ?? []).forEach(id => {
+                usedIds.add(id);
+                counts.set(id, (counts.get(id) ?? 0) + 1);
+            });
+        });
+        records.forEach(record => {
+            (record.tagIds ?? []).forEach(id => usedIds.add(id));
+        });
+        return {
+            tags: collectFilterableRecordTags(schoolTags, usedIds),
+            counts,
+            total: baseRecords.length,
+        };
+    }, [activeDomain, activeTime, draft.result, indicators, records, schoolTags, validAuthorId, weekRange]);
+
+    const validTagId = activeDomain === 'school'
+        && draft.tagId
+        && draft.tagId !== 'all'
+        && scopedTagData.tags.some(tag => tag.id === draft.tagId)
+        ? draft.tagId
+        : 'all';
+
+    // 第 3 层：评价指标基于学校真实学生指标目录，并叠加全局时间 + 评价人 + 评价结果 + 记录标签下的实时计数（自动隐藏 0 条项）
     const scopedIndicatorRecords = useMemo(() => {
         if (activeDomain !== 'school') return [];
         return records.filter(record => matchesRecordFilter(record, {
@@ -118,11 +159,12 @@ export default function StudentDetailTimelineFilterSheet({
             time: activeTime,
             authorId: validAuthorId,
             result: draft.result,
+            tagId: validTagId,
             indicatorPath: [],
         }, indicators, weekRange) && getStudentEvaluationIndicatorScores(record).some(({ indicatorPath }) =>
             indicatorPath.some(label => label.trim()),
         ));
-    }, [activeDomain, activeTime, draft.result, indicators, records, validAuthorId, weekRange]);
+    }, [activeDomain, activeTime, draft.result, indicators, records, validAuthorId, validTagId, weekRange]);
     const scopedIndicatorTree = useMemo(
         () => buildCatalogIndicatorTree(scopedIndicatorRecords, indicators),
         [scopedIndicatorRecords, indicators],
@@ -138,8 +180,9 @@ export default function StudentDetailTimelineFilterSheet({
         time: activeTime,
         result: activeDomain === 'school' ? draft.result : 'all',
         authorId: validAuthorId,
+        tagId: validTagId,
         indicatorPath: activeDomain === 'school' ? validIndicatorPath : [],
-    }), [activeDomain, activeTime, draft.result, validAuthorId, validIndicatorPath]);
+    }), [activeDomain, activeTime, draft.result, validAuthorId, validIndicatorPath, validTagId]);
 
     const scopedIndicatorTotal = scopedIndicatorRecords.length;
 
@@ -182,6 +225,7 @@ export default function StudentDetailTimelineFilterSheet({
             time: activeTime,
             result: 'all',
             authorId: 'all',
+            tagId: 'all',
             indicatorPath: [],
         });
     };
@@ -199,6 +243,14 @@ export default function StudentDetailTimelineFilterSheet({
             ...current,
             type: 'school',
             result,
+        }));
+    };
+
+    const selectTag = (tagId: string) => {
+        setDraft(current => ({
+            ...current,
+            type: 'school',
+            tagId: tagId === 'all' || validTagId === tagId ? 'all' : tagId,
         }));
     };
 
@@ -388,6 +440,41 @@ export default function StudentDetailTimelineFilterSheet({
                                         })}
                                     </div>
                                 </section>
+
+                                {scopedTagData.tags.length > 0 && (
+                                    <section aria-label="记录标签">
+                                        <h3 className="mb-2.5 text-[13px] font-bold text-[var(--tm-text-primary)]">记录标签</h3>
+                                        <div className="flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                aria-pressed={effectiveDraft.tagId === 'all' || !effectiveDraft.tagId}
+                                                className={pillButtonClass}
+                                                style={pillButtonStyle(effectiveDraft.tagId === 'all' || !effectiveDraft.tagId)}
+                                                onClick={() => selectTag('all')}
+                                            >
+                                                <span>全部</span>
+                                                <span className="text-[11px] opacity-70 tabular-nums">{scopedTagData.total}</span>
+                                            </button>
+                                            {scopedTagData.tags.map(tag => {
+                                                const active = effectiveDraft.tagId === tag.id;
+                                                const count = scopedTagData.counts.get(tag.id) ?? 0;
+                                                return (
+                                                    <button
+                                                        key={tag.id}
+                                                        type="button"
+                                                        aria-pressed={active}
+                                                        className={pillButtonClass}
+                                                        style={pillButtonStyle(active, count === 0)}
+                                                        onClick={() => selectTag(tag.id)}
+                                                    >
+                                                        <span>{tag.name}</span>
+                                                        <span className="text-[11px] opacity-70 tabular-nums">{count}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </section>
+                                )}
 
                                 {scopedIndicatorTree.length > 0 && (
                                     <section aria-label="评价指标">

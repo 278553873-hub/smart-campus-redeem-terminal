@@ -53,7 +53,7 @@ const SubjectGradesChart: React.FC<SubjectGradesChartProps> = ({
       {/* 标题 */}
       {!hideTitle && (
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[var(--tm-text-primary,#262D34)]">学科成绩分布</h3>
+          <h3 className="text-sm font-bold text-[var(--tm-text-primary,#262D34)]">学科学习</h3>
         </div>
       )}
 

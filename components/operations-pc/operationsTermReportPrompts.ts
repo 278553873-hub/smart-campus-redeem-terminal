@@ -39,6 +39,7 @@ export const REPORT_CATEGORY_OPTIONS: ReadonlyArray<{ value: TermReportCategoryI
   { value: 'overview', label: '01 成长概览' },
   { value: 'imprints', label: '02 成长印记' },
   { value: 'guidance', label: '03 综合评价与建议' },
+  { value: 'messages', label: '04 成长留言' },
 ];
 
 export const CARD_SURFACE_OPTIONS: ReadonlyArray<{

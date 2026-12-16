@@ -26,8 +26,7 @@ const toolCardSurfaceClass = 'bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-sha
 
 export const ToolSection: React.FC<ToolSectionProps> = ({ title, children }) => (
     <section className={`relative overflow-hidden rounded-[var(--tm-radius-card-compact)] p-4 ${toolCardSurfaceClass}`}>
-        <h3 className="flex items-center gap-3 text-[17px] font-bold leading-snug text-[var(--tm-text-primary)]">
-            <span className="h-7 w-1.5 rounded-full bg-[var(--tm-brand-primary)]" aria-hidden="true" />
+        <h3 className="text-[17px] font-bold leading-snug text-[var(--tm-text-primary)]">
             {title}
         </h3>
         {children}

@@ -158,7 +158,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
 
   return (
     <section
-      className="w-full self-start max-h-[calc(100dvh-96px)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/85 bg-white/95 p-2.5 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-xl max-[900px]:hidden"
+      className="w-full shrink-0 self-start rounded-2xl border border-slate-200/85 bg-white/95 p-2.5 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-xl max-[900px]:hidden"
       aria-label="成长星云分值模拟预览"
     >
       <div className="flex items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
@@ -177,40 +177,17 @@ const TermReportNebulaPreviewControls: React.FC = () => {
         </button>
       </div>
 
-      {/* 视觉风格切换：黑色/白色背景 + 成长星云/太阳光谱图 */}
+      {/* 视觉风格切换：图表样式（成长星云/太阳光谱/雷达图）+ 画布背景（黑色/白色） */}
       <div className="mt-2 space-y-1.5 border-b border-slate-100 pb-2">
-        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
-          <span>画布背景</span>
-          <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="tablist" aria-label="画布背景切换">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={snapshot.backdrop === 'dark'}
-              onClick={() => setTermReportNebulaBackdrop('dark')}
-              className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.backdrop === 'dark' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              黑色
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={snapshot.backdrop === 'light'}
-              onClick={() => setTermReportNebulaBackdrop('light')}
-              className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.backdrop === 'light' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              白色
-            </button>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+        <div className="space-y-1 text-[10px] text-slate-500">
           <span>图表样式</span>
-          <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="tablist" aria-label="图表样式切换">
+          <div className="grid grid-cols-3 gap-0.5 rounded-md bg-slate-100 p-0.5" role="tablist" aria-label="图表样式切换">
             <button
               type="button"
               role="tab"
               aria-selected={snapshot.armShape === 'spiral'}
               onClick={() => setTermReportNebulaArmShape('spiral')}
-              className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'spiral' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'spiral' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               成长星云
             </button>
@@ -219,12 +196,46 @@ const TermReportNebulaPreviewControls: React.FC = () => {
               role="tab"
               aria-selected={snapshot.armShape === 'radial'}
               onClick={() => setTermReportNebulaArmShape('radial')}
-              className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'radial' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'radial' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
-              太阳光谱图
+              太阳光谱
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={snapshot.armShape === 'radar'}
+              onClick={() => setTermReportNebulaArmShape('radar')}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'radar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              雷达图
             </button>
           </div>
         </div>
+        {snapshot.armShape !== 'radar' && (
+          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <span>画布背景</span>
+            <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="tablist" aria-label="画布背景切换">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={snapshot.backdrop === 'dark'}
+                onClick={() => setTermReportNebulaBackdrop('dark')}
+                className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.backdrop === 'dark' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                黑色
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={snapshot.backdrop === 'light'}
+                onClick={() => setTermReportNebulaBackdrop('light')}
+                className={`rounded px-2 py-0.5 text-[10px] font-semibold transition-colors ${snapshot.backdrop === 'light' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                白色
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 典型场景快捷切换 */}

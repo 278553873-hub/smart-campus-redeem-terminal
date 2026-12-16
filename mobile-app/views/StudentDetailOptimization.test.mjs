@@ -248,7 +248,7 @@ for (const legacyColor of ['blue-', 'purple-', 'violet-', 'indigo-', 'cyan-', 'p
 }
 for (const required of [
   'studentDetailPageVariables',
-  '--tm-brand-primary-soft',
+  '--tm-page-plain-content-bg',
   '办理离校',
 ]) {
   requireText(dashboardSource, required, `学生详情页未完整接入新设计 Token：${required}`);
@@ -426,9 +426,15 @@ if (timelineFilterSheetSource.includes('border-t ')) {
 }
 requireText(evaluationDetailSource, '家庭', '家庭记录详情应使用轻量“家庭”徽标。');
 requireText(evaluationDetailSource, 'detailDateTime', '评价详情应同时展示日期与具体时间。');
-requireText(evaluationDetailSource, '语音转写', '录音评价详情应明确标识语音转写并展示转写文案。');
+requireText(evaluationDetailSource, '原始记录', '评价详情应保留原始记录只读展示。');
 requireText(evaluationDetailSource, '播放原始录音', '录音评价详情应支持点击收听原声录音与暂停切换。');
-requireText(evaluationDetailSource, 'AI 评语', '评价详情应清晰区分 AI 评语与只读原始记录。');
+requireText(evaluationDetailSource, '评语', '评价详情应简洁展示评语区块。');
+requireText(evaluationDetailSource, '追加指标', '可编辑评价详情应支持追加指标。');
+for (const forbidden of ['修改记录', '语音转写', 'LockKeyhole']) {
+  if (evaluationDetailSource.includes(forbidden)) {
+    throw new Error(`评价详情弹窗应精简信息、取消冗余元素：${forbidden}`);
+  }
+}
 requireText(evaluationEditFormSource, '<EvaluationIndicatorCascadePicker', '评价编辑应使用真实学校三级指标级联选择器，取代手工输入。');
 requireText(evaluationEditFormSource, '<MobileSunlitDatePickerSheet', '评价编辑日期应复用晨光晴金公共日期选择抽屉，避免系统原生日期框。');
 requireText(evaluationEditFormSource, 'SCORE_PRESETS', '评价编辑分值应提供常用快选与步进微调。');
@@ -688,10 +694,11 @@ requireText(appSource, 'onViewGrowthReport={report => handleViewTermReport(repor
 requireText(evaluationRecordsSource, '>评价记录</h3>', '评价记录应保留完整板块。');
 requireText(dashboardSource, 'title="评价详情"', '单条评价记录详情必须使用公共底部抽屉。');
 requireText(dashboardSource, 'open={Boolean(activeEvaluationRecord)}', '评价详情抽屉应由当前选中的记录控制。');
-requireText(dashboardSource, '<EvaluationRecordDetailContent record={activeEvaluationRecord} />', '评价详情抽屉必须复用通用详情内容。');
-requireText(dashboardSource, '<InlineEvaluationEditor', '评价修改应在同一个晨光晴金详情抽屉内切换完成，避免卸载首页导致返回顶部白条与丢失滚动位置。');
-requireText(dashboardSource, '保存修改', '同抽屉编辑态底部应提供清晰的保存修改与取消操作。');
-requireText(dashboardSource, 'buildUpdatedStudentEvaluationRecord', '保存修改后应同步更新时间戳日期并记录修改留痕。');
+requireText(dashboardSource, '<EvaluationRecordDetailContent', '评价详情抽屉必须复用通用详情内容。');
+requireText(dashboardSource, '<RecordScoreEditSheet', '学生详情页动态指标编辑必须复用记录页的指标与分值编辑抽屉。');
+requireText(dashboardSource, '<RecordCommentEditSheet', '学生详情页动态评语编辑必须复用记录页的评语编辑抽屉。');
+requireText(dashboardSource, '<MobileSunlitDatePickerSheet', '学生详情页动态时间编辑必须复用晨光晴金公共日期选择抽屉。');
+requireText(dashboardSource, 'buildUpdatedStudentEvaluationRecord', '保存修改后应同步更新时间戳日期与指标分值。');
 if (dashboardSource.includes('initialRecordPage="edit"')) {
   throw new Error('学生详情页编辑评价不应再卸载首页跳去老版独立红主题编辑页。');
 }

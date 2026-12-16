@@ -3,7 +3,10 @@ import { MOCK_CLASSES } from '../../mobile-app/constants';
 import { DEFAULT_TEACHER_PROFILE, INITIAL_TEACHER_PROFILES_BY_SPACE, TEACHER_PROFILE_SUBJECTS, TEACHER_PROFILE_DEPARTMENTS } from '../../mobile-app/data/teacherProfile';
 import { TEACHER_SPACE_OPTIONS } from '../../mobile-app/data/teacherSpaces';
 import { canTeacherSpaceRecordClass, getTeacherClassDisplayName } from '../../mobile-app/domain/teacherSpaceAccess';
-import type { TeacherGradientPreviewConfig } from '../../mobile-app/styles/teacherGradientPreview';
+import {
+    defaultTeacherGradientPreview,
+    type TeacherGradientPreviewConfig,
+} from '../../mobile-app/styles/teacherGradientPreview';
 import TeacherBottomNavigation, { type TeacherBottomTab } from '../../mobile-app/components/TeacherBottomNavigation';
 import TeacherMobileScreenBackground from '../../mobile-app/components/TeacherMobileScreenBackground';
 import MobilePageHeader from '../../mobile-app/components/ui/MobilePageHeader';
@@ -47,7 +50,7 @@ export default function TeacherPad({ initialPage = 'record', features = teacherP
         const timer = window.setTimeout(() => setFeedbackToast(''), 1800);
         return () => window.clearTimeout(timer);
     }, [feedbackToast]);
-    const [gradientPreview, setGradientPreview] = useState<TeacherGradientPreviewConfig>({ schemeId: 'scheme-6', styleId: 'diffuse' });
+    const [gradientPreview, setGradientPreview] = useState<TeacherGradientPreviewConfig>(defaultTeacherGradientPreview);
     const currentSpace = padSpaces.find(space => space.id === spaceId) ?? padSchool;
     const profile = profiles[currentSpace.id] ?? DEFAULT_TEACHER_PROFILE;
     const homeroomClasses = MOCK_CLASSES.filter(c => profile.homeroomClassIds.includes(c.id));

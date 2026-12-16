@@ -111,8 +111,9 @@
 }
 
 .student-growth-report-card__badge[data-visibility-tone='pending'] {
-    background: var(--tm-brand-primary-soft, #FFFDF2);
-    color: var(--tm-brand-primary-strong, #784400);
+    border: 1px solid var(--tm-accent-apricot-soft-strong, #FFE6CC);
+    background: var(--tm-accent-apricot-soft, #FFF7F0);
+    color: var(--tm-accent-apricot-strong, #B84F04);
 }
 
 .student-growth-report-card__badge[data-visibility-tone='neutral'] {

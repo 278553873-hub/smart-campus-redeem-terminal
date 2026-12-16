@@ -65,7 +65,18 @@ import {
     saveClassEvaluationReport,
     type SavedClassEvaluationReport,
 } from '../services/classEvaluationAssistantV2ReportStore';
-import type { ClassInfo } from '../types';
+import {
+    buildHeadteacherRecordTagAnswer,
+    isRecordTagQuestion,
+    mergeSchoolSuggestedQuestions,
+} from '../domain/recordTagAssistant';
+import { buildClassReportEvaluationRecords, getClassReportRecordRange, type ClassReportEvaluationRecord } from '../domain/classReportEvaluationRecords';
+import { buildStudentCoverageRows } from '../domain/classStudentCoverage';
+import { classReportIndicatorDemoPaths } from '../data/classReportIndicatorDemo';
+import { MOCK_STUDENTS_CLASS_1 } from '../constants';
+import { localToday } from '../components/ui/mobileDatePickerModel';
+import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
+import type { ClassInfo, Student } from '../types';
 
 interface AiHeadteacherAssistantV2ViewProps {
     onBack: () => void;
@@ -77,6 +88,9 @@ interface AiHeadteacherAssistantV2ViewProps {
     onOpenWeeklyActionAdvice: (classId: string) => void;
     onOpenEvaluationReview: (classId: string) => void;
     getClassLabel?: (classInfo: ClassInfo) => string;
+    getStudentsForClass?: (classId: string) => Student[];
+    extraStudentRecords?: readonly ClassReportEvaluationRecord[];
+    currentTeacherName?: string;
 }
 
 type ChatMessageAnswer =
@@ -798,7 +812,11 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
     onOpenWeeklyActionAdvice,
     onOpenEvaluationReview,
     getClassLabel = classInfo => classInfo.name,
+    getStudentsForClass,
+    extraStudentRecords = [],
+    currentTeacherName = '刘飞',
 }) => {
+    const { tags: schoolRecordTags, assistantSuggestedQuestions: schoolTagQuestions } = useSchoolRecordTagConfig();
     const resolvedClassId = homeroomClasses.some(classInfo => classInfo.id === activeClassId)
         ? activeClassId
         : homeroomClasses[0]?.id ?? 'c_2025_4';
@@ -822,8 +840,46 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
         showClassEvaluation,
         showStudentEvaluation,
     }), [showClassEvaluation, showStudentEvaluation]);
-    /** 新会话的固定建议问题：都开通时先给班级评比问题，仅学生评价时给更短的学生评价问题。 */
-    const OVERVIEW_RECOMMENDED_QUESTIONS = getInitialSuggestedQuestions(capabilities);
+    /** 新会话的固定建议问题：开通学生评价时合并分校配置的记录标签推荐问题。 */
+    const OVERVIEW_RECOMMENDED_QUESTIONS = useMemo(() => {
+        const base = getInitialSuggestedQuestions(capabilities);
+        if (!capabilities.showStudentEvaluation) return base;
+        return mergeSchoolSuggestedQuestions(base, schoolTagQuestions.headteacher, schoolRecordTags, 4);
+    }, [capabilities, schoolRecordTags, schoolTagQuestions.headteacher]);
+    const activeClassStudents = useMemo(
+        () => (getStudentsForClass ? getStudentsForClass(resolvedClassId) : MOCK_STUDENTS_CLASS_1),
+        [getStudentsForClass, resolvedClassId],
+    );
+    const activeClassMonthRecords = useMemo(() => {
+        const range = getClassReportRecordRange('month', localToday());
+        const studentCounts = buildStudentCoverageRows({
+            students: activeClassStudents,
+            coveredStudentCount: Math.max(1, Math.round(activeClassStudents.length * 0.85)),
+            totalEvaluationCount: Math.max(activeClassStudents.length * 2, 48),
+            maxTeacherCount: 4,
+        });
+        const generated = buildClassReportEvaluationRecords({
+            classId: resolvedClassId,
+            studentCounts,
+            count: Math.max(activeClassStudents.length * 2, 48),
+            positiveCount: Math.round(Math.max(activeClassStudents.length * 2, 48) * 0.8),
+            paths: classReportIndicatorDemoPaths,
+            teachers: [
+                { id: 'mine', name: currentTeacherName },
+                { id: 'teacher_li', name: '李明远' },
+                { id: 'teacher_zhou', name: '周颖' },
+            ],
+            start: range.start,
+            end: range.end,
+        });
+        const studentIdSet = new Set(activeClassStudents.map(student => student.id));
+        const live = extraStudentRecords.filter(record => {
+            if (!studentIdSet.has(record.studentId)) return false;
+            const date = record.evaluation_date.slice(0, 10);
+            return !date || (date >= range.start && date <= range.end);
+        });
+        return live.length > 0 ? [...live, ...generated] : generated;
+    }, [activeClassStudents, currentTeacherName, extraStudentRecords, resolvedClassId]);
     const assistantIntro = useMemo(getAssistantIntro, []);
     const typedIntro = useAssistantTypewriter(assistantIntro);
     const [savedReports, setSavedReports] = useState<SavedClassEvaluationReport[]>(() => listSavedClassEvaluationReports());
@@ -964,6 +1020,18 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
         route: HeadteacherAssistantQuestionRoute,
         question: string,
     ): ChatMessageAnswer => {
+        if (isRecordTagQuestion(question, schoolRecordTags)) {
+            if (!capabilities.showStudentEvaluation) {
+                return buildCapabilityNoticeAnswer('student', capabilities);
+            }
+            return buildHeadteacherRecordTagAnswer({
+                question,
+                className: activeClass ? getClassLabel(activeClass) : '当前班级',
+                students: activeClassStudents,
+                records: activeClassMonthRecords,
+                allTags: schoolRecordTags,
+            });
+        }
         if (route.capability === 'student') {
             return route.enabled
                 ? askStudentEvaluationQuestion({ question, snapshot: studentSnapshot })
@@ -997,7 +1065,10 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
         }, { id: replyId, role: 'assistant' }]);
         if (!regenerateId) setDraft('');
         setIsReplying(true);
-        const route = resolveQuestionRoute(question, capabilities);
+        const isTagQuery = isRecordTagQuestion(question, schoolRecordTags);
+        const route = isTagQuery
+            ? { capability: 'student' as const, enabled: capabilities.showStudentEvaluation }
+            : resolveQuestionRoute(question, capabilities);
         setReplyingCapability(route.enabled ? route.capability : 'unknown');
 
         replyTimerRef.current = window.setTimeout(() => {

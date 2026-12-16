@@ -4,16 +4,29 @@ import {
   teacherMobileSunlitGoldPalette,
 } from '../styles/teacherMobileTokens';
 
-const RADAR_PALETTE = {
-  surface: teacherMobileSunlitGoldPalette.neutral[50],
-  grid: teacherMobileSunlitGoldPalette.neutral[100],
-  axisText: teacherMobileSunlitGoldPalette.neutral[700],
-  avgLine: teacherMobileSunlitGoldPalette.neutral[500],
-  startLine: teacherMobileSunlitAccentPalettes.sky[500],
-  endFill: 'rgba(255, 206, 38, 0.24)',
-  endStroke: teacherMobileSunlitGoldPalette.gold[600],
-  endDotFill: '#FFFFFF',
-  endDotLegend: teacherMobileSunlitGoldPalette.gold[400],
+const RADAR_PALETTES = {
+  gold: {
+    surface: teacherMobileSunlitGoldPalette.neutral[50],
+    grid: teacherMobileSunlitGoldPalette.neutral[100],
+    axisText: teacherMobileSunlitGoldPalette.neutral[700],
+    avgLine: teacherMobileSunlitGoldPalette.neutral[500],
+    startLine: teacherMobileSunlitAccentPalettes.sky[500],
+    endFill: 'rgba(255, 206, 38, 0.24)',
+    endStroke: teacherMobileSunlitGoldPalette.gold[600],
+    endDotFill: '#FFFFFF',
+    endDotLegend: teacherMobileSunlitGoldPalette.gold[400],
+  },
+  green: {
+    surface: '#FAFBFD',
+    grid: '#E6ECF2',
+    axisText: teacherMobileSunlitGoldPalette.neutral[700],
+    avgLine: teacherMobileSunlitGoldPalette.neutral[500],
+    startLine: teacherMobileSunlitAccentPalettes.sky[500],
+    endFill: 'rgba(36, 180, 116, 0.16)',
+    endStroke: '#22A86B',
+    endDotFill: '#FFFFFF',
+    endDotLegend: '#24B474',
+  },
 } as const;
 
 interface DimensionData {
@@ -25,9 +38,17 @@ interface FiveEducationRadarSimpleProps {
   dimensions: DimensionData[];
   startDimensions?: DimensionData[]; // 期初数据
   classAverageDimensions?: DimensionData[]; // 班级平均数据
+  /** 主题配色：默认 gold（平台标准），校本绿系定制报告传 green */
+  accentPalette?: keyof typeof RADAR_PALETTES;
 }
 
-const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({ dimensions, startDimensions, classAverageDimensions }) => {
+const FiveEducationRadarSimple: React.FC<FiveEducationRadarSimpleProps> = ({
+  dimensions,
+  startDimensions,
+  classAverageDimensions,
+  accentPalette = 'gold',
+}) => {
+  const RADAR_PALETTE = RADAR_PALETTES[accentPalette];
   const size = 280;
   const center = size / 2;
   const radius = 95;

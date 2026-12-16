@@ -17,6 +17,12 @@ import {
     type PrincipalAssistantAnswer,
 } from '../domain/principalAssistantConversation';
 import {
+    buildPrincipalRecordTagAnswer,
+    isRecordTagQuestion,
+    mergeSchoolSuggestedQuestions,
+} from '../domain/recordTagAssistant';
+import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
+import {
     getPrincipalTermReportAvailability,
     type SchoolTermConfig,
 } from '../domain/principalTermReport';
@@ -100,6 +106,7 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
     const { messages, setMessages } = conversationHistory;
     const [draft, setDraft] = useState('');
     const [isReplying, setIsReplying] = useState(false);
+    const { tags: schoolRecordTags, assistantSuggestedQuestions: schoolTagQuestions } = useSchoolRecordTagConfig();
     const snapshot = useMemo(() => getPrincipalAssistantSnapshot(), []);
     const scrollRef = useRef<HTMLDivElement>(null);
     const resumeFollowing = useAssistantScrollFollow(scrollRef, messages.length > 0);
@@ -144,7 +151,9 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
         setIsReplying(true);
 
         replyTimerRef.current = window.setTimeout(() => {
-            const answer = askPrincipalAssistantQuestion({ question, snapshot });
+            const answer = isRecordTagQuestion(question, schoolRecordTags)
+                ? buildPrincipalRecordTagAnswer({ question, allTags: schoolRecordTags, snapshotId: snapshot.id })
+                : askPrincipalAssistantQuestion({ question, snapshot });
             setMessages(current => current.map(message => message.id === replyId ? { ...message, answer } : message));
             replyTimerRef.current = null;
         }, 620);
@@ -154,9 +163,13 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
     const latestAnswer = [...messages]
         .reverse()
         .find(message => message.role === 'assistant' && message.answer)?.answer;
+    const initialSuggestedQuestions = useMemo(
+        () => mergeSchoolSuggestedQuestions(PRINCIPAL_ASSISTANT_SUGGESTED_QUESTIONS, schoolTagQuestions.principal, schoolRecordTags, 4),
+        [schoolRecordTags, schoolTagQuestions.principal],
+    );
     const suggestedQuestions = latestAnswer
         ? PRINCIPAL_ASSISTANT_FOLLOW_UP_QUESTIONS[latestAnswer.answerType]
-        : PRINCIPAL_ASSISTANT_SUGGESTED_QUESTIONS;
+        : initialSuggestedQuestions;
 
     return (
         <div className="ai-assistant-theme-principal relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent font-sans text-[var(--tm-text-primary)]">

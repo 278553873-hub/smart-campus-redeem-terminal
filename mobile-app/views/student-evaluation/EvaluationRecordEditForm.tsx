@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, ChevronDown, Minus, Plus } from 'lucide-react';
+import { Calendar, Check, ChevronDown, Minus, Plus } from 'lucide-react';
+import {
+  getEnabledRecordTags,
+  getRecordTagColorStyle,
+  normalizeRecordTagIds,
+  sortSchoolRecordTags,
+  toggleRecordTagId,
+} from '../../../shared/recordTags';
+import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import EvaluationIndicatorCascadePicker from '../../components/evaluation/EvaluationIndicatorCascadePicker';
 import MobileSunlitDatePickerSheet from '../../components/ui/MobileSunlitDatePickerSheet';
 import { normalizeRecordIndicatorPath } from '../../components/student-detail/studentDetailTimelineFilter';
@@ -14,6 +22,7 @@ export interface EvaluationRecordEditDraftState {
   indicatorPath: [string, string, string];
   scoreChange: number;
   aiComment: string;
+  tagIds: string[];
   reason: string;
   validationAttempted: boolean;
   isValid: boolean;
@@ -21,6 +30,7 @@ export interface EvaluationRecordEditDraftState {
   setIndicatorPath: React.Dispatch<React.SetStateAction<[string, string, string]>>;
   updateScore: (nextScore: number) => void;
   setAiComment: (next: string) => void;
+  toggleTagId: (tagId: string) => void;
   setReason: (next: string) => void;
   submit: () => void;
 }
@@ -59,6 +69,7 @@ export const useEvaluationRecordEditDraft = ({
   );
   const [scoreChange, setScoreChange] = useState(record.scoreChange);
   const [aiComment, setAiComment] = useState(record.aiComment);
+  const [tagIds, setTagIds] = useState<string[]>(() => normalizeRecordTagIds(record.tagIds));
   const [reason, setReason] = useState('');
   const [validationAttempted, setValidationAttempted] = useState(false);
 
@@ -67,6 +78,7 @@ export const useEvaluationRecordEditDraft = ({
     setIndicatorPath(resolveInitialIndicatorTuple(record.indicatorPath, catalog));
     setScoreChange(record.scoreChange);
     setAiComment(record.aiComment);
+    setTagIds(normalizeRecordTagIds(record.tagIds));
     setReason('');
     setValidationAttempted(false);
   }, [catalog, record.id]);
@@ -76,17 +88,18 @@ export const useEvaluationRecordEditDraft = ({
     && evaluationDate >= termStartDate
     && evaluationDate <= termEndDate
     && indicatorPath.every(item => item.trim().length > 0)
-    && scoreChange !== 0
     && scoreChange >= -5
     && scoreChange <= 5
-    && aiComment.trim().length > 0
-    && (!isEditingOthersRecord || reason.trim().length > 0)
-  ), [aiComment, evaluationDate, indicatorPath, isEditingOthersRecord, reason, scoreChange, termEndDate, termStartDate]);
+  ), [evaluationDate, indicatorPath, scoreChange, termEndDate, termStartDate]);
 
   const updateScore = (nextScore: number) => {
     let adjusted = nextScore;
     if (adjusted === 0) adjusted += scoreChange > 0 ? -1 : 1;
     setScoreChange(Math.max(-5, Math.min(5, adjusted)));
+  };
+
+  const toggleTagId = (tagId: string) => {
+    setTagIds(current => toggleRecordTagId(current, tagId));
   };
 
   const submit = () => {
@@ -97,6 +110,7 @@ export const useEvaluationRecordEditDraft = ({
       indicatorPath: indicatorPath.map(item => item.trim()),
       scoreChange,
       aiComment: aiComment.trim(),
+      tagIds,
       reason: reason.trim(),
     });
   };
@@ -106,6 +120,7 @@ export const useEvaluationRecordEditDraft = ({
     indicatorPath,
     scoreChange,
     aiComment,
+    tagIds,
     reason,
     validationAttempted,
     isValid,
@@ -113,6 +128,7 @@ export const useEvaluationRecordEditDraft = ({
     setIndicatorPath,
     updateScore,
     setAiComment,
+    toggleTagId,
     setReason,
     submit,
   };
@@ -144,6 +160,15 @@ const EvaluationRecordEditForm: React.FC<EvaluationRecordEditFormProps> = ({
 }) => {
   const [showIndicatorPicker, setShowIndicatorPicker] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const { tags: schoolTags } = useSchoolRecordTagConfig();
+  const selectableTags = useMemo(() => {
+    const enabled = getEnabledRecordTags(schoolTags);
+    const enabledSet = new Set(enabled.map(tag => tag.id));
+    const disabledSelected = sortSchoolRecordTags(schoolTags).filter(
+      tag => !enabledSet.has(tag.id) && draft.tagIds.includes(tag.id),
+    );
+    return [...enabled, ...disabledSelected];
+  }, [draft.tagIds, schoolTags]);
 
   const cascadeOptions = useMemo<readonly [readonly string[], readonly string[], readonly string[]]>(() => {
     const l1Names = catalog.map(item => item.name);
@@ -335,31 +360,56 @@ const EvaluationRecordEditForm: React.FC<EvaluationRecordEditFormProps> = ({
         />
       </section>
 
-      {/* 5. 修改原因（仅班主任修改他人评价时必填） */}
-      {isEditingOthersRecord && (
-        <section aria-label="修改原因">
-          <div className="flex items-center gap-1.5">
-            <label htmlFor="evaluation-edit-reason" className="text-[13px] font-semibold text-[var(--tm-text-primary)]">
-              修改原因
-            </label>
-            <span className="text-[11px] font-medium text-[var(--tm-record-negative-text)]">必填</span>
+      {/* 5. 记录标签（多选，仅学校存在启用标签或记录已有历史标签时展示） */}
+      {selectableTags.length > 0 && (
+        <section aria-label="记录标签">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-[var(--tm-text-primary)]">记录标签</h3>
+            <span className="text-[11px] font-medium text-[var(--tm-text-tertiary)]">可多选</span>
           </div>
-          <textarea
-            id="evaluation-edit-reason"
-            value={draft.reason}
-            onChange={event => draft.setReason(event.target.value)}
-            rows={2}
-            placeholder="请简要说明修改原因"
-            className="mt-2 min-h-[76px] w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 py-2.5 text-[14px] font-medium leading-5 text-[var(--tm-input-text)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)]"
-          />
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="选择记录标签">
+            {selectableTags.map(tag => {
+              const active = draft.tagIds.includes(tag.id);
+              const palette = getRecordTagColorStyle(tag.color);
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={active}
+                  onClick={() => draft.toggleTagId(tag.id)}
+                  style={active
+                    ? {
+                      backgroundColor: palette.activeBg,
+                      color: palette.activeText,
+                      borderColor: 'transparent',
+                    }
+                    : {
+                      backgroundColor: 'var(--tm-bg-surface-soft)',
+                      color: 'var(--tm-text-primary)',
+                      borderColor: 'transparent',
+                    }}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors active:opacity-80 ${focusClass}`}
+                >
+                  {active ? (
+                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: palette.dot }} aria-hidden="true" />
+                  )}
+                  <span>{tag.name}</span>
+                  {tag.status === 'disabled' && (
+                    <span className="text-[10px] opacity-80">已停用</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </section>
       )}
 
       {draft.validationAttempted && !draft.isValid && (
         <p role="alert" className="rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-record-negative-bg)] px-3 py-2.5 text-[12px] font-medium text-[var(--tm-record-negative-text)]">
-          {isEditingOthersRecord && !draft.reason.trim()
-            ? '修改其他老师的评价时，请填写修改原因。'
-            : '请完整填写评价信息，分值为 -5 至 +5 且不能为 0。'}
+          请完整填写评价信息，分值为 -5 至 +5。
         </p>
       )}
 

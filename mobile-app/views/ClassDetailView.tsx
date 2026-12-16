@@ -1,4 +1,4 @@
-import { CircleHelp } from 'lucide-react';
+import { ChevronRight, CircleHelp } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
 import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
@@ -63,9 +63,12 @@ interface ClassDetailViewProps {
     demoLoadDuration?: number;
     demoLoadKey?: number;
     demoHoldLoading?: boolean;
-    onStudentListViewChange?: (active: boolean) => void;
     currentTeacherName: string;
     onSelectStudent: (student: Student) => void;
+    /** 本班期末综合素质报告待确认的学生 ID 集合 */
+    pendingTermReportStudentIds?: ReadonlySet<string>;
+    /** 点击顶部“期末报告待确认”提醒条，直达第一位待确认学生连续审阅 */
+    onReviewPendingTermReports?: (firstPendingStudent: Student) => void;
     // Lifted selection props
     isSelectionMode: boolean;
     onToggleSelectionMode: () => void;
@@ -207,9 +210,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     demoLoadDuration = 0,
     demoLoadKey = 0,
     demoHoldLoading = false,
-    onStudentListViewChange,
     currentTeacherName,
     onSelectStudent,
+    pendingTermReportStudentIds,
+    onReviewPendingTermReports,
     isSelectionMode,
     onToggleSelectionMode,
     selectedIds,
@@ -341,10 +345,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         demoHoldLoading,
         sessionKey: studentListSessionKey,
     });
-    useEffect(() => {
-        onStudentListViewChange?.(activeView === 'student');
-        return () => onStudentListViewChange?.(false);
-    }, [activeView, onStudentListViewChange]);
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
     const studentsByGender = useMemo(() => ({
         male: activeStudents.filter(student => student.gender === 'male'),
@@ -1159,8 +1159,40 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         </ClassDetailTabToolbar>
     );
 
-    const renderStudentGrid = () => (
+    const renderStudentGrid = () => {
+        const pendingTermReportStudents = pendingTermReportStudentIds && pendingTermReportStudentIds.size > 0
+            ? students.filter(student => (student.status ?? 'active') === 'active' && pendingTermReportStudentIds.has(student.id))
+            : [];
+        const showPendingTermReportBanner = !showStudentSkeletonCards
+            && !isStudentSelectionActive
+            && pendingTermReportStudents.length > 0
+            && Boolean(onReviewPendingTermReports);
+
+        return (
         <div key="student" data-record-scroll data-teacher-demo-context="student-roster-loading" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3" ref={listScrollRef} onScroll={syncScrollEdges}>
+            {showPendingTermReportBanner && (
+                <button
+                    type="button"
+                    data-term-report-pending-banner=""
+                    onClick={() => onReviewPendingTermReports?.(pendingTermReportStudents[0])}
+                    aria-label={`期末报告有${pendingTermReportStudents.length}人待确认，去确认`}
+                    className="mb-3 flex min-h-11 w-full shrink-0 items-center justify-between gap-2 rounded-[var(--tm-radius-card-compact,12px)] border border-[var(--tm-accent-apricot-soft-strong,#FFE6CC)] bg-[var(--tm-accent-apricot-soft,#FFF7F0)] px-3 py-2 text-left transition-colors active:opacity-85"
+                >
+                    <span className="flex min-w-0 items-center gap-2">
+                        <span
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full bg-[var(--tm-accent-apricot-graphic,#FF9240)] ring-[3px] ring-[var(--tm-accent-apricot-soft-strong,#FFE6CC)]"
+                        />
+                        <span className="truncate text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+                            期末报告有 <span className="tm-numeral text-[15px] font-bold">{pendingTermReportStudents.length}</span> 人待确认
+                        </span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--tm-accent-apricot-soft-strong,#FFE6CC)] bg-[var(--tm-bg-surface,#FFFFFF)] px-2.5 py-1 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+                        <span>去确认</span>
+                        <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
+                    </span>
+                </button>
+            )}
             <MobileSkeletonList key={studentListLoadKey} loading={studentListLoading} label="学生列表">
                 <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3" ref={listContentRef}>
                     {showStudentSkeletonCards ? (
@@ -1212,7 +1244,8 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
 
             <div data-record-scroll-spacer className="h-10 shrink-0" aria-hidden="true" />
         </div>
-    );
+        );
+    };
 
     const clearableGroupIds = useMemo(() => (
         activeGroupPlan?.groups

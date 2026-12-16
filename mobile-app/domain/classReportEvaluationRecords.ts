@@ -53,12 +53,27 @@ export function buildClassReportEvaluationRecords({ classId, studentCounts, coun
     const scoreChange = negative ? -1 : 2;
     const timestamp = endMs - Math.round((endMs - startMs) * index / Math.max(1, count - 1));
     const date = new Date(timestamp + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+    const studentHash = Array.from(student.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    // 演示存量手动标签：仅给部分正向记录分配稳定标签，保留一定比例未覆盖学生以便老师体验客观覆盖自查。
+    const tagIds: string[] = [];
+    if (scoreChange > 0) {
+      if ((studentHash % 10) < 6 && index % 2 === 0) {
+        tagIds.push('tag_typical_event');
+      }
+      if ((studentHash + index) % 7 === 0) {
+        tagIds.push('tag_home_school');
+      }
+      if ((studentHash + index) % 9 === 0) {
+        tagIds.push('tag_growth_highlight');
+      }
+    }
     return {
       id: `${classId}:${start}:${end}:${index}`, studentId: student.id, studentName: student.name,
       teacherId: teacher.id, teacherName: teacher.name, evaluation_date: date,
       indicatorPath: [...path], scoreChange, isBad: scoreChange < 0,
       description: scoreChange > 0 ? `在“${path.at(-1)}”方面获得表扬。` : `“${path.at(-1)}”方面需要继续改进。`,
       aiComment: '',
+      ...(tagIds.length > 0 ? { tagIds } : {}),
     };
   });
 }

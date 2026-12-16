@@ -68,7 +68,7 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({ schoolId 
   const handleEnableScoresDataSourceAndSection = () => {
     const result = toggleTermReportDataSource(config, SUBJECT_SCORES_DATA_SOURCE_ID);
     setConfig(result.next);
-    Message.info('已开启「学生的学科成绩」数据源及「学科成绩」板块');
+    Message.info('已开启「学生的学科成绩」数据源及「学科学习」板块');
   };
 
   const handleChangeSubjectDisplayMode = (mode: SubjectGradeDisplayMode) => {
@@ -256,7 +256,7 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({ schoolId 
                           <div
                             className="inline-flex shrink-0 items-center rounded bg-[#F2F3F5] p-0.5"
                             role="radiogroup"
-                            aria-label="学科成绩展示方式"
+                            aria-label="学科学习展示方式"
                           >
                             {SUBJECT_DISPLAY_MODE_OPTIONS.map(option => {
                               const active = config.subjectDisplayMode === option.value;

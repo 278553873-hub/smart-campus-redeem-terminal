@@ -84,7 +84,7 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
     name: '学生的学科成绩',
     description: '各学科期末成绩或等级评价结果',
     enabled: true,
-    relationTag: '关联学科成绩板块',
+    relationTag: '关联学科学习板块',
   },
   {
     id: 'subjectDetailIndicators',
@@ -106,7 +106,7 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
   },
   {
     id: SUBJECT_SCORES_SECTION_ID,
-    name: '学科成绩',
+    name: '学科学习',
     category: 'overview',
     enabled: true,
     description: '可选择仅展示各学科分数/等级，或同时展示学科明细报告。',
@@ -120,7 +120,7 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
   },
   {
     id: 'overallEvaluation',
-    name: '总体评价',
+    name: '老师眼中的你',
     category: 'guidance',
     enabled: true,
     description: '汇总学生本学期综合表现。',
@@ -134,10 +134,24 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
   },
   {
     id: 'parentChildActivityGuide',
-    name: '亲子活动指南',
+    name: '家校共育',
     category: 'guidance',
     enabled: true,
     description: '提供家庭共育活动方向。',
+  },
+  {
+    id: 'parentMessage',
+    name: '家长留言',
+    category: 'messages',
+    enabled: true,
+    description: '报告生成后由家长填写对孩子本学期的反馈与寄语，供日后回顾。',
+  },
+  {
+    id: 'studentMessage',
+    name: '学生留言',
+    category: 'messages',
+    enabled: true,
+    description: '报告生成后由学生写下本学期收获与想法，供日后回顾。',
   },
 ] as const;
 
@@ -187,7 +201,7 @@ export const toggleTermReportDataSource = (
       );
       subjectDisplayMode = 'score_only';
       if (wasSectionEnabled) {
-        notice = '已关闭「学生的学科成绩」数据源，同步关闭「学科成绩」板块';
+        notice = '已关闭「学生的学科成绩」数据源，同步关闭「学科学习」板块';
       }
     } else {
       sections = sections.map(section =>
@@ -198,7 +212,7 @@ export const toggleTermReportDataSource = (
 
   if (sourceId === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID && !nextEnabled && subjectDisplayMode === 'detailed_report') {
     subjectDisplayMode = 'score_only';
-    notice = '已关闭「学科的明细指标」数据源，学科成绩已切回「仅展示分数」';
+    notice = '已关闭「学科的明细指标」数据源，学科学习已切回「仅展示分数」';
   }
 
   return {

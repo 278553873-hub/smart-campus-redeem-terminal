@@ -9,9 +9,6 @@ import { COIN_RULE_PAGE_EVENT, COIN_RULE_PREVIEW_EVENT, COIN_RULE_SCENARIOS, typ
 import PreviewSegmentTrack from './components/PreviewSegmentTrack';
 import { ASSISTANT_HISTORY_OPEN_EVENT, ASSISTANT_HISTORY_MODE_EVENT, type AssistantHistoryPreviewMode } from './shared/assistantHistoryPreview';
 import ClassReportOutlinePreviewControls from './components/ClassReportOutlinePreviewControls';
-import ClassListLoadingPreviewControls from './components/ClassListLoadingPreviewControls';
-import { defaultClassListLoadingPreview } from './shared/classListLoadingPreview';
-import { defaultStudentListLoadingPreview } from './shared/studentListLoadingSession';
 import { createDefaultClassReportOutline, normalizeClassReportOutline } from './shared/classReportOutline';
 import { GrowthCoinIcon, GrowthCoinName, GrowthCoinScope, useGrowthCoinTerms } from './components/GrowthCoinBranding';
 
@@ -39,6 +36,7 @@ import ParentEvaluationVisibilityPreviewControls from './components/ParentEvalua
 import ParentEvaluationFeaturePreviewControls from './components/ParentEvaluationFeaturePreviewControls';
 import ParentRecordDataPreviewControls from './components/ParentRecordDataPreviewControls';
 import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
+import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
 import TerminalLoginMethodPreviewControls, { type StudentLoginPreviewMode } from './components/TerminalLoginMethodPreviewControls';
 import TerminalShopLayoutPreviewControls from './components/TerminalShopLayoutPreviewControls';
 import TeacherCMobileLowFi from './components/TeacherCMobileLowFi';
@@ -1620,15 +1618,6 @@ const AppSwitcher: React.FC = () => {
   const [isTeacherGradientControlsOpen, setIsTeacherGradientControlsOpen] = useState(false);
   const [studentTeamInvitePreview, setStudentTeamInvitePreview] = useState(false);
   const [isStudentTeamListViewActive, setIsStudentTeamListViewActive] = useState(false);
-  const [classListLoadingPreview, setClassListLoadingPreview] = useState(defaultClassListLoadingPreview);
-  const [isStudentRosterListViewActive, setIsStudentRosterListViewActive] = useState(false);
-  const [studentListLoadingPreview, setStudentListLoadingPreview] = useState(defaultStudentListLoadingPreview);
-
-  useEffect(() => {
-    if (!isStudentRosterListViewActive) {
-      setStudentListLoadingPreview(current => (current.mode === 'hold' ? { ...current, mode: 'timed' } : current));
-    }
-  }, [isStudentRosterListViewActive]);
   const [coinRulePageVisible, setCoinRulePageVisible] = useState(false);
   const [coinRulePreviewScenario, setCoinRulePreviewScenario] = useState<CoinRuleScenario>('periodic-periodic');
   useEffect(() => {
@@ -2070,9 +2059,6 @@ const AppSwitcher: React.FC = () => {
             studentTeamInvitePreview={currentApp === 'admin' && studentTeamInvitePreview}
             onStudentTeamInvitePreviewChange={setStudentTeamInvitePreview}
             onStudentTeamListViewChange={setIsStudentTeamListViewActive}
-            classListLoadingPreview={classListLoadingPreview}
-            onStudentListViewChange={setIsStudentRosterListViewActive}
-            studentListLoadingPreview={studentListLoadingPreview}
             gradientPreview={{ schemeId: teacherGradientScheme, styleId: teacherGradientStyle }}
             onGradientPreviewChange={config => {
               setTeacherGradientScheme(config.schemeId);
@@ -2185,7 +2171,7 @@ const AppSwitcher: React.FC = () => {
           style={isTeacherTabletPreview && teacherTabletPreviewDockPosition
             ? { ...teacherTabletPreviewDockPosition, right: 'auto' }
             : undefined}>
-          <div className={`flex flex-col items-end gap-3 max-[900px]:w-[172px] ${currentApp === 'teacher-mobile-lite' ? 'w-[272px]' : 'w-[232px]'}`}>
+          <div className={`flex max-h-[calc(100dvh-32px)] flex-col items-end gap-2.5 overflow-y-auto overscroll-contain pb-2 max-[900px]:w-[172px] ${currentApp === 'teacher-mobile-lite' ? 'w-[272px]' : 'w-[232px]'}`}>
             <div className="flex w-full items-center gap-1">
               <button
                 type="button"
@@ -2324,14 +2310,7 @@ const AppSwitcher: React.FC = () => {
               </section>
             )}
 
-            {isStudentTeamListViewActive && (
-              <ClassListLoadingPreviewControls value={classListLoadingPreview} onChange={setClassListLoadingPreview} />
-            )}
-
-            {isStudentRosterListViewActive && (
-              <ClassListLoadingPreviewControls value={studentListLoadingPreview} onChange={setStudentListLoadingPreview} />
-            )}
-
+            <TermReportVersionPreviewControls />
             <TermReportNebulaPreviewControls />
 
             {showClassActionsPreview && (

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
   createStudentListLoadingSession,
   resolveStudentListLoadingState,
 } from '../../shared/studentListLoadingSession.ts';
+
+import { LIST_DEMO_LOAD_MS } from '../../shared/classListLoadingPreview.ts';
+
+assert.equal(LIST_DEMO_LOAD_MS, 500);
 
 // 1. 验证首次进入与会话缓存状态机
 {
@@ -16,7 +19,7 @@ import {
   const firstEnterA = resolveStudentListLoadingState({
     hasLoaded: true,
     hasItems: true,
-    demoLoadDuration: DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
+    demoLoadDuration: LIST_DEMO_LOAD_MS,
     sessionKey: classAKey,
     session,
     completedSessionKey: null,
@@ -29,7 +32,7 @@ import {
   const revisitA = resolveStudentListLoadingState({
     hasLoaded: true,
     hasItems: true,
-    demoLoadDuration: DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
+    demoLoadDuration: LIST_DEMO_LOAD_MS,
     sessionKey: classAKey,
     session,
     completedSessionKey: null,
@@ -41,7 +44,7 @@ import {
   const replayA = resolveStudentListLoadingState({
     hasLoaded: true,
     hasItems: true,
-    demoLoadDuration: DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
+    demoLoadDuration: LIST_DEMO_LOAD_MS,
     demoLoadKey: 1,
     sessionKey: classAKey,
     session,
@@ -68,7 +71,7 @@ import {
   const firstEnterB = resolveStudentListLoadingState({
     hasLoaded: true,
     hasItems: true,
-    demoLoadDuration: DEFAULT_STUDENT_LIST_DEMO_LOAD_MS,
+    demoLoadDuration: LIST_DEMO_LOAD_MS,
     sessionKey: classBKey,
     session,
     completedSessionKey: null,
@@ -139,12 +142,10 @@ assert.match(rosterCardSource, /skeletonBlock\(/, '真实花名册卡片内容�
 assert.match(avatarImageSource, /data-avatar-load-state=\{loadState\}/, '头像图片组件应暴露加载态用于浅灰占位与淡入过渡');
 assert.match(avatarPerformanceSource, /onError=\{\(\) => setImageError\(true\)\}/, '头像加载失败时应回退姓氏默认圆底');
 assert.match(mobileCssSource, /\.tm-student-avatar-img\[data-avatar-load-state='loading'\]/, '头像加载中应保留骨架同色浅灰占位底');
-assert.match(appSource, /studentListLoadingPreview\?\.replayKey/, '教师手机端主入口应透传学生列表重播序号');
-assert.match(appSource, /studentListLoadingPreview\?\.mode === 'hold'/, '教师手机端主入口应透传学生列表保持骨架模式');
-
 const rootAppSource = fs.readFileSync(new URL('../../App.tsx', import.meta.url), 'utf8');
 const devNotesSource = fs.readFileSync(new URL('../../components/TeacherMobileDeveloperNotes.tsx', import.meta.url), 'utf8');
-assert.match(rootAppSource, /isStudentRosterListViewActive && \(\s*<ClassListLoadingPreviewControls value=\{studentListLoadingPreview\}/, '学生列表页应在手机壳外侧复用列表加载演示控制面板');
+assert.doesNotMatch(rootAppSource, /ClassListLoadingPreviewControls/);
+assert.equal(appSource.match(/demoLoadDuration=\{LIST_DEMO_LOAD_MS\}/g)?.length, 3);
 assert.match(rootAppSource, /querySelector\('\[data-teacher-demo-context="student-roster-loading"\]'\)/, '学生列表页应自动触发外侧开发标注上下文');
 assert.match(devNotesSource, /'student-roster-loading': \{ title: '学生列表首载骨架屏'/, '外侧开发标注应包含学生列表首载骨架屏实现规格');
 

@@ -19,6 +19,7 @@ interface StudentDetailOverviewProps {
     archiveCount: number;
     questionnaireCount: number;
     reportCount: number;
+    hasPendingTermReport?: boolean;
     campusCoinDetail: CampusCoinDetail;
     onBack: () => void;
     onEdit: () => void;
@@ -46,6 +47,7 @@ export default function StudentDetailOverview({
     archiveCount,
     questionnaireCount,
     reportCount,
+    hasPendingTermReport = false,
     campusCoinDetail,
     onBack,
     onEdit,
@@ -175,12 +177,16 @@ export default function StudentDetailOverview({
                     type="button"
                     className="student-detail-shortcut student-detail-shortcut--reports"
                     onClick={onOpenReports}
-                    aria-label={`成长报告，${reportCount}份`}
+                    aria-label={hasPendingTermReport ? `成长报告，${reportCount}份，期末报告待确认` : `成长报告，${reportCount}份`}
                 >
                     <span className="student-detail-shortcut-copy">
                         <span className="student-detail-shortcut-header">
                             <span className="student-detail-shortcut-title">成长报告</span>
-                            <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
+                            {hasPendingTermReport ? (
+                                <span className="student-detail-shortcut-pending-badge">待确认</span>
+                            ) : (
+                                <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
+                            )}
                         </span>
                         <span className="student-detail-shortcut-count">
                             <strong className="student-detail-shortcut-value">{reportCount}</strong>

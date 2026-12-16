@@ -56,7 +56,6 @@ const SaaSPortal: React.FC<SaaSPortalProps> = ({ isLoggedIn, teacherProfile, ava
   if (!isLoggedIn) {
     return (
       <SchoolPcLogin
-        isSchoolAdministrator={teacherProfile.role === '学校管理员'}
         onLogin={(username) => {
           const trimmed = username.trim();
           const name = trimmed.endsWith('老师') ? trimmed : `${trimmed}老师`;

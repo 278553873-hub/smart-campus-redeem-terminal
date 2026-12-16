@@ -21,7 +21,7 @@ export interface ReportParentVisibilityBarProps {
   exporting?: boolean;
   exportLabel?: string;
   onToast?: (message: string) => void;
-  onStateChange?: (state: StudentReportParentVisibilityState) => void;
+  onStateChange?: (state: StudentReportParentVisibilityState) => string | void;
 }
 
 /**
@@ -54,11 +54,16 @@ export const ReportParentVisibilityBar: React.FC<ReportParentVisibilityBarProps>
 
   const handleDirectAction = () => {
     const { nextState, toastMessage } = commitToggle(presentation.nextCheckedOnAction);
-    onStateChange?.(nextState);
-    onToast?.(toastMessage);
+    const customToast = onStateChange?.(nextState);
+    onToast?.(typeof customToast === 'string' && customToast ? customToast : toastMessage);
   };
 
   const isPrimaryAction = presentation.actionEmphasis === 'primary';
+  const hideActionButton = kind === 'term' && presentation.switchChecked;
+
+  if (!onExport && hideActionButton) {
+    return null;
+  }
 
   return (
     <div
@@ -86,22 +91,24 @@ export const ReportParentVisibilityBar: React.FC<ReportParentVisibilityBarProps>
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={handleDirectAction}
-        className={`tm-sr-float-pill ${
-          isPrimaryAction ? 'tm-sr-float-pill--primary' : 'tm-sr-float-pill--status'
-        }`}
-      >
-        {!isPrimaryAction && (
-          <span
-            className="tm-sr-float-pill__dot"
-            data-tone={presentation.badgeTone}
-            aria-hidden="true"
-          />
-        )}
-        <span>{presentation.actionLabel}</span>
-      </button>
+      {!hideActionButton && (
+        <button
+          type="button"
+          onClick={handleDirectAction}
+          className={`tm-sr-float-pill ${
+            isPrimaryAction ? 'tm-sr-float-pill--primary' : 'tm-sr-float-pill--status'
+          }`}
+        >
+          {!isPrimaryAction && (
+            <span
+              className="tm-sr-float-pill__dot"
+              data-tone={presentation.badgeTone}
+              aria-hidden="true"
+            />
+          )}
+          <span>{presentation.actionLabel}</span>
+        </button>
+      )}
     </div>
   );
 };

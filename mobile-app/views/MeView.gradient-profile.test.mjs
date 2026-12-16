@@ -41,7 +41,7 @@ requireText(screenBackgroundSource, 'radial-gradient(ellipse 84% 50% at -8% 24%'
 requireText(screenBackgroundSource, 'linear-gradient(180deg, transparent 52%, var(--tm-me-gradient-tail-field) 100%)', '我的页面下半屏应延续当前辅助色的极浅续色，避免白卡落在纯白背景上。');
 requireText(source, 'flex min-h-[132px] items-center', '教师信息区应保留适度高度，并将内容垂直居中。');
 requireText(source, 'Camera', '教师头像右下角应使用相机图标。');
-requireText(source, 'border border-white bg-white text-[var(--tm-brand-primary-strong)]', '我的页头像相机图标应使用白色实底和深金品牌图标。');
+requireText(source, 'border border-white bg-white text-[var(--tm-action-icon-neutral)]', '我的页头像相机图标应使用白色实底和中性冷灰图标，适配多套学校主题背景。');
 requireText(source, "const settingsButtonClass = 'flex h-11 w-11 shrink-0 items-center justify-end text-[var(--tm-text-secondary)]';", '设置图标应在姓名行内占据独立触控区域，右侧与卡片对齐，并与教师姓名视觉居中。');
 requireText(source, 'aria-label="设置"', '我的页应保留设置入口的无障碍名称。');
 requireText(source, 'Settings className="h-[22px] w-[22px]"', '设置图标应在原 20px 基础上放大 10%。');

@@ -1,5 +1,8 @@
 export type StudentReportKind = 'term' | 'monthly' | 'imaging';
 
+export const TERM_REPORT_ID = 'term-report';
+export const DEFAULT_TERM_REPORT_GENERATED_AT = '2026-11-30';
+
 export type ReportVisibilityBadgeTone = 'positive' | 'pending' | 'neutral';
 
 export interface StudentReportParentVisibilityState {
@@ -122,8 +125,15 @@ export function getDefaultStudentReportVisibility(
   };
 }
 
+export function isTermReportPendingConfirmation(
+  state: StudentReportParentVisibilityState,
+): boolean {
+  return !state.visibleToParent;
+}
+
 export function resolveReportVisibilityPresentation(
   state: StudentReportParentVisibilityState,
+  options?: { kind?: StudentReportKind },
 ): ReportVisibilityPresentation {
   const scheduledDateText = formatShortZhDate(state.scheduledPushDate);
   const isScheduledPending = Boolean(
@@ -154,6 +164,19 @@ export function resolveReportVisibilityPresentation(
       actionLabel: '已推送 · 撤回',
       actionEmphasis: 'secondary',
       nextCheckedOnAction: false,
+    };
+  }
+
+  if (options?.kind === 'term') {
+    return {
+      badgeLabel: '待确认',
+      badgeTone: 'pending',
+      switchChecked: false,
+      summaryText: '待确认',
+      isScheduledPending: false,
+      actionLabel: '确认并推送给家长',
+      actionEmphasis: 'primary',
+      nextCheckedOnAction: true,
     };
   }
 

@@ -78,3 +78,40 @@ export const sortStudentCoverageRows = (
     || left.student.name.localeCompare(right.student.name, 'zh-Hans-CN')
   ));
 };
+
+export interface TaggedStudentCoverageRecord {
+  studentId: string;
+  teacherId: string;
+  tagIds?: readonly string[];
+}
+
+/**
+ * 按指定记录标签统计班级每个学生的客观覆盖情况（成长记录条数与涉及老师数）。
+ * 只统计手动打上该标签的真实记录，未覆盖学生自然为 0 条。
+ */
+export const buildTaggedStudentCoverageRows = (
+  students: readonly Student[],
+  records: readonly TaggedStudentCoverageRecord[],
+  tagId: string,
+): StudentCoverageRow[] => {
+  const countsByStudent = new Map<string, { count: number; teachers: Set<string> }>();
+  for (const record of records) {
+    if (!record.tagIds?.includes(tagId)) continue;
+    let bucket = countsByStudent.get(record.studentId);
+    if (!bucket) {
+      bucket = { count: 0, teachers: new Set<string>() };
+      countsByStudent.set(record.studentId, bucket);
+    }
+    bucket.count += 1;
+    if (record.teacherId) bucket.teachers.add(record.teacherId);
+  }
+
+  return students.map(student => {
+    const bucket = countsByStudent.get(student.id);
+    return {
+      student,
+      evaluationCount: bucket?.count ?? 0,
+      teacherCount: bucket?.teachers.size ?? 0,
+    };
+  });
+};

@@ -39,7 +39,7 @@ import MobileTag from '../components/ui/MobileTag';
 import MobileGradePickerSheet from '../components/ui/MobileGradePickerSheet';
 import MobileEmptyState from '../components/ui/MobileEmptyState';
 import MobileSettingsSwitchRow from '../components/ui/MobileSettingsSwitchRow';
-import MobileSlidingSegmentedControl from '../components/ui/MobileSlidingSegmentedControl';
+import MobileFramelessTabBar from '../components/ui/MobileFramelessTabBar';
 import MobileToast from '../components/ui/MobileToast';
 import StudentTeamEditorView, { type StudentTeamEditorMode, type StudentTeamEditorValue, type StudentTeamSearchResult } from './student-team/StudentTeamEditorView';
 import StudentTeamCreateView from './student-team/StudentTeamCreateView';
@@ -211,7 +211,7 @@ export const TeacherClassListCard: React.FC<{
                             onClick={() => onSelectClass(classInfo.id)}
                             className="pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                         >
-                            <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
+                            <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-action-icon-neutral)] [stroke-width:2.2]" aria-hidden="true" />
                             学生列表
                         </button>}
                         {onViewClassReport && <button
@@ -221,7 +221,7 @@ export const TeacherClassListCard: React.FC<{
                             data-skeleton-anchor={`class-action-end-${classInfo.id}`}
                             className="pointer-events-auto flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                         >
-                            <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
+                            <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-action-icon-neutral)] [stroke-width:2.2]" aria-hidden="true" />
                             班级报告
                         </button>}
                         {onSelectClass && onViewClassReport && <span data-skeleton-decoration className="pointer-events-none absolute left-1/2 top-1/2 h-[var(--tm-class-list-divider-vertical-height)] w-[var(--tm-class-list-divider-thickness)] -translate-x-1/2 -translate-y-1/2 bg-[var(--tm-class-list-divider)]" aria-hidden="true" />}
@@ -653,7 +653,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                         onClick={() => onSelectStudentTeam(team.id)}
                         className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
+                        <UsersIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-action-icon-neutral)] [stroke-width:2.2]" aria-hidden="true" />
                         成员列表
                     </button>
                     <button
@@ -663,7 +663,7 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                         data-skeleton-anchor={`team-action-end-${team.id}`}
                         className="flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-action)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-brand-primary-strong)] [stroke-width:2.2]" aria-hidden="true" />
+                        <ChartIcon className="h-[var(--tm-class-list-action-icon-size)] w-[var(--tm-class-list-action-icon-size)] text-[var(--tm-action-icon-neutral)] [stroke-width:2.2]" aria-hidden="true" />
                         数据概览
                     </button>
                     <span data-skeleton-decoration className="pointer-events-none absolute left-1/2 top-1/2 h-[var(--tm-class-list-divider-vertical-height)] w-[var(--tm-class-list-divider-thickness)] -translate-x-1/2 -translate-y-1/2 bg-[var(--tm-class-list-divider)]" aria-hidden="true" />
@@ -721,26 +721,14 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                 <section className="space-y-0 px-1">
                     <div className="flex h-[var(--mini-program-title-bar-height,44px)] items-center [padding-right:var(--mini-program-capsule-right-inset,0px)]">
                         {isSchoolSpace ? (
-                            <MobileSlidingSegmentedControl
-                                shape="subtle"
+                            <MobileFramelessTabBar
                                 value={activeListTab}
                                 items={[
-                                    {
-                                        value: 'class',
-                                        label: '班级',
-                                        indicatorClassName: 'bg-[var(--tm-brand-primary)]',
-                                        activeTextClassName: 'text-[var(--tm-brand-primary-foreground)]',
-                                    },
-                                    {
-                                        value: 'team',
-                                        label: '社团与团队',
-                                        indicatorClassName: 'bg-[var(--tm-brand-primary)]',
-                                        activeTextClassName: 'text-[var(--tm-brand-primary-foreground)]',
-                                    },
+                                    { value: 'class', label: '班级' },
+                                    { value: 'team', label: '社团与团队' },
                                 ]}
                                 onChange={onListTabChange}
                                 ariaLabel="班级内容分类"
-                                className="w-[192px]"
                             />
                         ) : (
                             <h1 className="text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">班级</h1>

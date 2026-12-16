@@ -93,7 +93,7 @@ for (const [token, value] of [
   ['--tm-selection-segment-compact-track-height', '36px'],
   ['--tm-selection-segment-compact-active-height', '32px'],
   ['--tm-selection-segment-compact-font-size', '15px'],
-  ['--tm-selection-segment-compact-inset', '2px'],
+  ['--tm-selection-segment-compact-inset', '3px'],
   ['--tm-selection-segment-compact-track-radius', 'var(--tm-radius-inner)'],
   ['--tm-selection-segment-settings-item-width', '72px'],
   ['--tm-selection-segment-slide-duration', '220ms'],

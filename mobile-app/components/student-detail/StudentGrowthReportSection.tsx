@@ -9,7 +9,9 @@ import {
     isInitialImagingReportInPeriod,
 } from '../../data/studentInitialImagingReport';
 import {
-    resolveReportVisibilityPresentation,
+    DEFAULT_TERM_REPORT_GENERATED_AT,
+    isTermReportPendingConfirmation,
+    TERM_REPORT_ID,
     type ReportVisibilityBadgeTone,
 } from '../../domain/studentReportVisibility';
 import type { StudentTermOption } from '../../domain/studentTerms';
@@ -44,12 +46,10 @@ interface GrowthReportCardEntry {
     generatedDateLabel: string;
     kind: ReportCardKind;
     iconSrc: string;
-    visibilityBadgeLabel: string;
-    visibilityBadgeTone: ReportVisibilityBadgeTone;
+    visibilityBadgeLabel?: string;
+    visibilityBadgeTone?: ReportVisibilityBadgeTone;
     onOpen?: () => void;
 }
-
-const DEFAULT_TERM_REPORT_GENERATED_AT = '2026-11-30';
 
 const formatGeneratedDateZh = (value: string): string => {
     const fullMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -92,23 +92,23 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
         const list: GrowthReportCardEntry[] = [];
 
         if (selectedTermOption.isCurrent && onViewTermReport) {
-            const visibility = resolveReportVisibilityPresentation(
+            const isPendingConfirm = isTermReportPendingConfirmation(
                 loadStudentReportVisibility({
                     spaceId,
                     studentId,
-                    reportId: 'term-report',
+                    reportId: TERM_REPORT_ID,
                     kind: 'term',
                     generatedAt: termReportGeneratedAt,
                 }),
             );
             list.push({
-                id: 'term-report',
+                id: TERM_REPORT_ID,
                 title: '期末综合素质报告',
                 generatedDateLabel: formatGeneratedDateZh(termReportGeneratedAt),
                 kind: 'term',
                 iconSrc: reportTermPorcelain,
-                visibilityBadgeLabel: visibility.badgeLabel,
-                visibilityBadgeTone: visibility.badgeTone,
+                visibilityBadgeLabel: isPendingConfirm ? '待确认' : undefined,
+                visibilityBadgeTone: isPendingConfirm ? 'pending' : undefined,
                 onOpen: onViewTermReport,
             });
         }
@@ -123,23 +123,12 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
         for (const report of monthlyReports) {
             const reportId = `monthly-${report.id}`;
             const generatedAt = report.generatedAt ?? report.date;
-            const visibility = resolveReportVisibilityPresentation(
-                loadStudentReportVisibility({
-                    spaceId,
-                    studentId,
-                    reportId,
-                    kind: 'monthly',
-                    generatedAt,
-                }),
-            );
             list.push({
                 id: reportId,
                 title: formatMonthlyReportTitle(report.title),
                 generatedDateLabel: formatGeneratedDateZh(generatedAt),
                 kind: 'monthly',
                 iconSrc: reportMonthlyPorcelain,
-                visibilityBadgeLabel: visibility.badgeLabel,
-                visibilityBadgeTone: visibility.badgeTone,
                 onOpen: () => {
                     if (onViewGrowthReport) onViewGrowthReport(report);
                     else onViewTermReport?.();
@@ -151,23 +140,12 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
             onViewInitialImagingReport
             && isInitialImagingReportInPeriod(selectedTermOption.startDate, selectedTermOption.endDate)
         ) {
-            const visibility = resolveReportVisibilityPresentation(
-                loadStudentReportVisibility({
-                    spaceId,
-                    studentId,
-                    reportId: STUDENT_INITIAL_IMAGING_REPORT.id,
-                    kind: 'imaging',
-                    generatedAt: STUDENT_INITIAL_IMAGING_REPORT.date,
-                }),
-            );
             list.push({
                 id: STUDENT_INITIAL_IMAGING_REPORT.id,
                 title: '学生初成像',
                 generatedDateLabel: formatGeneratedDateZh(STUDENT_INITIAL_IMAGING_REPORT.date),
                 kind: 'imaging',
                 iconSrc: reportInitialImagingPorcelain,
-                visibilityBadgeLabel: visibility.badgeLabel,
-                visibilityBadgeTone: visibility.badgeTone,
                 onOpen: onViewInitialImagingReport,
             });
         }
@@ -237,12 +215,14 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
                                         <span className="student-growth-report-card__date tm-numeral">
                                             {entry.generatedDateLabel}
                                         </span>
-                                        <span
-                                            className="student-growth-report-card__badge"
-                                            data-visibility-tone={entry.visibilityBadgeTone}
-                                        >
-                                            {entry.visibilityBadgeLabel}
-                                        </span>
+                                        {entry.visibilityBadgeLabel && (
+                                            <span
+                                                className="student-growth-report-card__badge"
+                                                data-visibility-tone={entry.visibilityBadgeTone}
+                                            >
+                                                {entry.visibilityBadgeLabel}
+                                            </span>
+                                        )}
                                     </span>
                                 </span>
                                 <ChevronRight

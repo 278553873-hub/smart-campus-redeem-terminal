@@ -26,6 +26,10 @@ export interface RecordStudentListSheetProps {
     classes?: readonly ClassInfo[];
     currentSpace?: TeacherSpaceOption;
     formatClassReferences?: (value: string) => string;
+    allowEmpty?: boolean;
+    groupMembers?: readonly RecordTarget[];
+    onSetGroupOnly?: () => void;
+    onSyncAllGroupMembers?: () => void;
     onClose: () => void;
     onSwapStudent: (currentStudent: RecordTarget, nextStudent: RecordTarget, onConfirmed?: () => void) => void;
     onAddStudents?: (addedStudents: RecordTarget[]) => void;
@@ -38,6 +42,10 @@ interface StudentListContentProps {
     classes?: readonly ClassInfo[];
     currentSpace?: TeacherSpaceOption;
     formatClassReferences?: (value: string) => string;
+    allowEmpty?: boolean;
+    groupMembers?: readonly RecordTarget[];
+    onSetGroupOnly?: () => void;
+    onSyncAllGroupMembers?: () => void;
     initialQuery?: string;
     initialSwapTarget?: RecordTarget | null;
     initialMode?: ListSheetMode;
@@ -55,6 +63,10 @@ const useStudentListSheetModel = ({
     classes,
     currentSpace,
     formatClassReferences,
+    allowEmpty = false,
+    groupMembers,
+    onSetGroupOnly,
+    onSyncAllGroupMembers,
     initialQuery = '',
     initialSwapTarget = null,
     initialMode,
@@ -107,6 +119,7 @@ const useStudentListSheetModel = ({
     const addViewModel = useStudentAddViewModel({
         existingTargets: students,
         candidates,
+        preferredGroupMembers: groupMembers,
         classes,
         currentSpace,
         formatClassReferences,
@@ -193,7 +206,7 @@ const useStudentListSheetModel = ({
         );
     };
 
-    const canRemove = students.length > 1 && Boolean(onRemoveStudent);
+    const canRemove = (allowEmpty ? students.length >= 1 : students.length > 1) && Boolean(onRemoveStudent);
 
     const renderBody = () => {
         if (isSwapping) return swapViewModel.renderBody(handleCompleteSwap);
@@ -204,6 +217,20 @@ const useStudentListSheetModel = ({
                 data-record-student-list-body
                 className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--tm-space-4)] pb-6 pt-0 space-y-[var(--tm-space-2)] no-scrollbar"
             >
+                {allowEmpty && students.length > 0 && onSetGroupOnly && (
+                    <div className="mb-1 flex items-center justify-between gap-2 rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3.5 py-2.5">
+                        <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
+                            默认同步计入以下学生个人分
+                        </span>
+                        <button
+                            type="button"
+                            onClick={onSetGroupOnly}
+                            className="shrink-0 rounded-full bg-[var(--tm-bg-surface)] px-2.5 py-1 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        >
+                            仅给小组加分
+                        </button>
+                    </div>
+                )}
                 {filteredStudents.length > 0 ? (
                     filteredStudents.map(student => {
                         const parsed = parseTargetDisplay(student, formatClassReferences);
@@ -262,6 +289,24 @@ const useStudentListSheetModel = ({
                             </div>
                         );
                     })
+                ) : students.length === 0 && allowEmpty ? (
+                    <div className="flex flex-col items-center px-[var(--tm-space-4)] py-10 text-center">
+                        <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
+                            当前仅给小组加分，未同步计入学生个人
+                        </p>
+                        <p className="mt-1 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">
+                            可一键同步全部组员，或点击下方“追加学生”只勾选部分学生
+                        </p>
+                        {onSyncAllGroupMembers && (groupMembers?.length ?? 0) > 0 && (
+                            <button
+                                type="button"
+                                onClick={onSyncAllGroupMembers}
+                                className="mt-4 inline-flex h-9 items-center justify-center rounded-full bg-[var(--tm-bg-surface-soft)] px-4 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                            >
+                                同步全部组员（{groupMembers?.length}人）
+                            </button>
+                        )}
+                    </div>
                 ) : (
                     <div className="py-12 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
                         未找到匹配学生
@@ -328,6 +373,10 @@ const RecordStudentListSheet: React.FC<RecordStudentListSheetProps> = ({
     classes,
     currentSpace,
     formatClassReferences,
+    allowEmpty,
+    groupMembers,
+    onSetGroupOnly,
+    onSyncAllGroupMembers,
     onClose,
     onSwapStudent,
     onAddStudents,
@@ -340,6 +389,10 @@ const RecordStudentListSheet: React.FC<RecordStudentListSheetProps> = ({
         classes,
         currentSpace,
         formatClassReferences,
+        allowEmpty,
+        groupMembers,
+        onSetGroupOnly,
+        onSyncAllGroupMembers,
         onClose,
         onSwapStudent,
         onAddStudents,

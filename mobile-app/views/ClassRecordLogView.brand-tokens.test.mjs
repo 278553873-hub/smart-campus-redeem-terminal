@@ -35,6 +35,8 @@ assert.match(record, /<MobileEmptyState/, '空态应复用公共 MobileEmptyStat
 assert.match(record, /暂无德育记录/, '德育管理空态不得误写为暂无学生记录');
 assert.match(record, /actionLabel=\{toastState\.undoSnapshot \? '撤销' : undefined\}/, '简单可逆删除应使用底部轻提示撤销而非二次确认弹窗');
 assert.match(record, /<MobileSunlitDatePickerSheet/, '发生日期直改应复用晨光晴金公共日期选择');
+assert.match(record, /<MobileFramelessTabBar/, '记录页顶部双对象切换应使用无框大字顶栏页签 MobileFramelessTabBar');
+assert.match(yellowTheme, /'--tm-record-tab-indicator':/, '记录页应具备无框顶栏页签晨光金短指示线令牌');
 assert.match(record, /data-record-scroll[\s\S]*showRecordScopeSwitch && renderIndicatorToolRow\(true\)/, '双对象滑动时仅吸顶记录学生/德育管理，指标与AI声明应随滚动区收起');
 assert.match(record, /text-\[12px\] font-semibold/, '副栏（指标 >、内容由AI生成）应统一为 12px / 600 字重');
 assert.match(actionSheets, /<MobileBottomSheet[\s\S]*sheetClassName="tm-gold-sheet"/, '所有评价操作与编辑弹层应复用公共 MobileBottomSheet');
@@ -66,32 +68,49 @@ assert.doesNotMatch(record, /showToast\(`已移除|showToast\(`已替换为/, '�
 assert.match(studentListSheet, /全部学生（\$\{students\.length\}）/, '多人名单弹窗应清晰展示全部学生人数');
 assert.match(studentListSheet, /useStudentSwapViewModel/, '多人名单弹窗内点击替换应同弹窗复用替换学生视图避免闪烁');
 assert.match(actionSheets, /export const RecordScoreEditSheet/, '应提供单条聚焦指标修改与追加抽屉');
+assert.match(actionSheets, /layout="proportional"/, '指标修改与追加应采用非等宽紧凑三列级联布局');
 assert.match(actionSheets, /inputMode="decimal"[\s\S]*data-score-decimal-input|data-score-decimal-input[\s\S]*inputMode="decimal"/, '指标分值应支持自由小数和 0 分输入');
-assert.doesNotMatch(actionSheets, /添加另一条评价指标|<span>加指标<\/span>/, '指标修改弹窗不得保留重复的加指标入口');
+assert.doesNotMatch(actionSheets, /添加另一条评价指标|<span>加指标<\/span>|data-score-live-preview|QUICK_SCORE_MAGNITUDES/, '指标修改弹窗不得保留重复加指标入口、冗余顶部预览条或拍脑门快捷分值');
 assert.match(actionSheets, /export const RecordCommentEditSheet/, '应提供独立评语修改抽屉');
 assert.match(actionSheets, /export const RecordEventPhotosSheet/, '应提供独立事件补图证明抽屉');
 assert.match(actionSheets, /export const RecordEventActionSheet/, '应提供单条事件轻量操作抽屉');
 
 // 4. 方案 1：晶透玻璃母卡四周 8px 包裹、多事件间距 8px、14px 圆角与透光玻璃 S 角标
-assert.match(yellowTheme, /'--tm-record-header-start': '#FFE47A'/, '记录页应具备晨光暖金头部渐变令牌');
+assert.match(yellowTheme, /'--tm-record-header-start': '#FFF8DF'/, '记录页应具备柔润晨雾淡金头部渐变令牌');
 assert.match(yellowTheme, /'--tm-record-events-inset': '8px'/, '母卡应以 8px 内边距四周包裹窄子卡');
 assert.match(yellowTheme, /'--tm-record-events-gap': '8px'/, '多事件子卡之间间距应为 8px');
 assert.match(yellowTheme, /'--tm-record-event-radius': '14px'/, '子卡四角应保持 14px 苹果同心圆角');
 assert.match(yellowTheme, /'--tm-record-positive-surface':[\s\S]*'--tm-record-negative-surface':/, '拆分事件应具备正负柔光玻璃渐变令牌');
 assert.match(cardsCss, /tm-rec-glass-veil[\s\S]*backdrop-filter:\s*blur\(12px\)/, '子卡应具备透光磨砂玻璃 S 曲线角标');
-assert.match(cardsCss, /tm-rec-raw-text-wrap--collapsed[\s\S]*mask-image:/, '原始录入超过两行时应使用柔和透明度渐隐折叠');
+assert.match(cardsCss, /\[data-event-tone='neutral'\] \.tm-rec-glass-core[\s\S]*--tm-record-neutral-glass-core/, '0 分中性事件角标应使用独立冷灰令牌，不得复用橙色');
+assert.match(cardsCss, /\[data-event-tone='neutral'\] \.tm-rec-more-bar[\s\S]*background:\s*transparent;[\s\S]*color:\s*var\(--tm-text-secondary\)/, '0 分中性事件的「等共N名学生」应无背景色且为中性灰文案');
+assert.match(cardsCss, /\[data-event-tone='neutral'\] \.tm-rec-ind-bar[\s\S]*--tm-record-neutral-bar-bg/, '0 分中性事件的指标条应使用中性冷灰底而非橙色');
+assert.match(yellowTheme, /'--tm-record-card-surface': '#FFFFFF'/, '母卡应采用纯净纯白实色底以衬托彩色子事件卡');
+assert.match(cardsCss, /tm-rec-raw-text-wrap--collapsed[\s\S]*-webkit-line-clamp:\s*2;/, '原始录入超过两行时应使用清晰 2 行省略截断，不再做第二行透明度模糊');
 assert.match(submissionCard, /data-record-raw-box/, '原始录入应独立收拢于弱层级溯源区');
+assert.match(
+  submissionCard,
+  /tm-rec-raw-head-meta[\s\S]*<time className="tm-rec-raw-time">\{log\.time\}<\/time>[\s\S]*isVoice &&/,
+  '原始录入时间应固定在顶行左侧，有语音时语音按钮紧跟在时间右侧',
+);
+assert.doesNotMatch(
+  submissionCard,
+  /className="tm-rec-raw-foot">(?:(?!<\/div>)[\s\S])*tm-rec-raw-time/,
+  '原始录入底栏仅用于展开/收起，不得再随语音状态把时间移到下方',
+);
 assert.doesNotMatch(submissionCard, /老师记录|原录音|个事件/, '不得出现“老师记录 / 原录音 / N个事件”冗余文案');
+assert.doesNotMatch(submissionCard, /播放中|暂停语音|<Pause\b/, '语音播放按钮不得显示“播放中”或暂停态');
+assert.match(submissionCard, /tm-rec-voice-progress/, '语音播放应使用背景进度条展示当前播放进度');
+assert.match(cardsCss, /tm-rec-voice-progress[\s\S]*--tm-record-audio-progress-bg/, '语音播放进度条应消费晨光晴金进度色令牌');
 assert.match(submissionCard, /AI 正在识别并拆分事件/);
 assert.match(submissionCard, /网络开小差了，暂未完成识别/);
 assert.match(submissionCard, /编辑文案/);
 assert.doesNotMatch(submissionCard, /手动补充/, '失败卡片不再并排展示手动补充按钮');
 assert.match(eventCard, /选择\{entityLabel\}并继续/, '未匹配对象阻断卡应提供单一主按钮选择对象并继续');
-assert.match(actionSheets, /修改文案并重新分析[\s\S]*直接重新分析[\s\S]*删除本次录入/, '父级原始录入菜单应严格收敛为 3 项操作');
-assert.doesNotMatch(actionSheets, /复制评价内容|举报异常内容/, '父级原始录入菜单不得再包含复制与举报');
-assert.match(actionSheets, /export const RecordEventDescriptionEditSheet/, '应提供子事件描述编辑并重分析抽屉');
-assert.match(actionSheets, /追加学生[\s\S]*追加指标[\s\S]*修改描述重分析[\s\S]*重新分析[\s\S]*删除事件/, '事件更多操作菜单应采用精简分组布局（上排追加 + 下排操作）');
-assert.doesNotMatch(actionSheets, /补充事件图片|子事件操作/, '事件更多操作菜单不再重复展示补图与冗长标题');
+assert.match(actionSheets, /编辑内容[\s\S]*重新分析[\s\S]*复制评价内容[\s\S]*删除/, '父级原始录入更多操作应包含：编辑内容、重新分析、复制评价内容、删除');
+assert.doesNotMatch(actionSheets, /举报异常内容|针对整段原始录入执行操作|仅针对原始录入重新识别/, '父级原始录入更多操作不得保留冗长副标题或举报入口');
+assert.match(actionSheets, /追加小组[\s\S]*追加学生[\s\S]*追加班级[\s\S]*追加指标[\s\S]*删除事件/, '子事件更多操作应聚焦子事件卡片内容：追加对象（小组/学生/班级）、追加指标与删除事件');
+assert.doesNotMatch(actionSheets, /补充事件图片|子事件操作|修改描述重分析/, '子事件更多操作菜单不再包含补图、冗长标题与重分析入口');
 assert.match(record, /handleReanalyzeSingleEvent/, '记录页应支持单独重新分析单个子事件而不覆盖同卡其他事件');
 assert.match(eventCard, /事件 \{eventIndex \+ 1\}/, '子卡左上角透光玻璃标应统一展示「事件 N」');
 assert.match(eventCard, />时间</, '应显式标出时间字段');

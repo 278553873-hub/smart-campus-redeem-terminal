@@ -16,6 +16,7 @@ async function loadModule(relativePath) {
 const {
   applyStudentReportVisibilityToggle,
   getDefaultStudentReportVisibility,
+  isTermReportPendingConfirmation,
   pickNextTermReportReviewStudent,
   resolveReportVisibilityPresentation,
 } = await loadModule('./studentReportVisibility.ts');
@@ -47,8 +48,11 @@ assert.equal(resolveReportVisibilityPresentation(defaultImaging).actionEmphasis,
 
 const defaultTerm = getDefaultStudentReportVisibility('term');
 assert.equal(defaultTerm.visibleToParent, false);
-assert.equal(resolveReportVisibilityPresentation(defaultTerm).badgeLabel, '未推送');
-assert.equal(resolveReportVisibilityPresentation(defaultTerm).actionLabel, '推送给家长');
+assert.equal(isTermReportPendingConfirmation(defaultTerm), true);
+assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).badgeLabel, '待确认');
+assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).badgeTone, 'pending');
+assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).actionLabel, '确认并推送给家长');
+assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).actionEmphasis, 'primary');
 
 const defaultPendingMonthly = getDefaultStudentReportVisibility('monthly', { generatedAt: '2026-11-01' });
 assert.equal(defaultPendingMonthly.visibleToParent, true);

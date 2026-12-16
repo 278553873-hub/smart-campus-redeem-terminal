@@ -1,24 +1,26 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, Button, Drawer, Input, Message, Popover, Radio, Switch } from '@arco-design/web-react';
+import { Button, Drawer, Input, Message, Popover, Radio, Select, Switch } from '@arco-design/web-react';
 import {
-  ArrowDown, ArrowUp, Award, BarChart3, Bell, BookOpen, Check, Compass,
-  Heart, ImagePlus, PenLine, Plus, School, Sparkles, Trash2, Trophy, Upload, User, Users, X,
+  Award, BarChart3, Bell, BookOpen, Compass, Heart, ImagePlus, PenLine, RotateCcw,
+  School, Sparkles, Trophy, Upload, User, Users,
   type LucideIcon,
 } from 'lucide-react';
+import PlatformBrandMark from '../PlatformBrandMark';
 import type { SchoolCustomer } from './operationsCustomers';
 import { confirmDiscardOperationsDraft } from './operationsDialogs';
 import {
-  calculateColorContrastRatio,
   createDefaultBottomNav,
-  isValidHexColor,
+  getSchoolPageBackgroundOption,
   SCHOOL_ACTION_LABELS,
   schoolNavIconOptions,
-  schoolSplashPresets,
-  schoolThemePresets,
+  schoolPageBackgroundOptions,
+  schoolTermReportTemplateOptions,
   validateSchoolBrandCustomization,
   type SchoolBottomNavItem,
   type SchoolBrandCustomization,
   type SchoolNavIconKey,
+  type SchoolPageBackgroundKey,
+  type SchoolTermReportTemplateKey,
 } from './operationsSchoolConfig';
 
 const navIconComponents: Record<SchoolNavIconKey, LucideIcon> = {
@@ -37,8 +39,9 @@ const navIconComponents: Record<SchoolNavIconKey, LucideIcon> = {
 };
 
 const MAX_SPLASH_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_REPORT_COVER_BYTES = 5 * 1024 * 1024;
 const MAX_ICON_IMAGE_BYTES = 512 * 1024;
-const DEFAULT_BOTTOM_NAV = createDefaultBottomNav().filter(item => item.enabled);
+const DEFAULT_BOTTOM_NAV = createDefaultBottomNav();
 
 const readImageFile = (file: File, maxBytes: number): Promise<string> => new Promise((resolve, reject) => {
   if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) {
@@ -72,34 +75,23 @@ interface SchoolCustomizationDrawerProps {
 export default function SchoolCustomizationDrawer({ school, onSave, onClose }: SchoolCustomizationDrawerProps) {
   const initialSnapshot = useMemo(() => JSON.stringify(school.brandCustomization), [school.brandCustomization]);
   const [draft, setDraft] = useState<SchoolBrandCustomization>(() => JSON.parse(initialSnapshot));
-  const [previewMode, setPreviewMode] = useState<'home' | 'splash'>('home');
+  const [previewMode, setPreviewMode] = useState<'home' | 'splash' | 'termReport'>('home');
   const [activePreviewTab, setActivePreviewTab] = useState<SchoolBottomNavItem['id']>('record');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [iconPopoverId, setIconPopoverId] = useState<SchoolBottomNavItem['id'] | null>(null);
   const splashInputRef = useRef<HTMLInputElement>(null);
   const iconUploadTargetRef = useRef<SchoolBottomNavItem['id'] | null>(null);
   const iconInputRef = useRef<HTMLInputElement>(null);
+  const reportCoverInputRef = useRef<HTMLInputElement>(null);
+  const reportLogoInputRef = useRef<HTMLInputElement>(null);
 
   const isDirty = JSON.stringify(draft) !== initialSnapshot;
-  const enabledTabs = useMemo(() => draft.bottomNav.filter(item => item.enabled), [draft.bottomNav]);
-  const availableAddTabs = useMemo(() => draft.bottomNav.filter(item => !item.enabled), [draft.bottomNav]);
-  const previewTabs = draft.bottomNavEnabled ? enabledTabs : DEFAULT_BOTTOM_NAV;
-  const selectedPreviewTab = previewTabs.some(item => item.id === activePreviewTab)
-    ? activePreviewTab
-    : (previewTabs[0]?.id ?? 'record');
-  const activeTabInfo = previewTabs.find(item => item.id === selectedPreviewTab) ?? previewTabs[0];
-  const activeSplashPreset = schoolSplashPresets.find(item => item.key === draft.splash.presetKey) ?? schoolSplashPresets[0];
+  const previewTabs = draft.bottomNavEnabled ? draft.bottomNav : DEFAULT_BOTTOM_NAV;
+  const activeTabInfo = previewTabs.find(item => item.id === activePreviewTab) ?? previewTabs[0];
 
-  const effectiveBgColor = draft.theme.enabled && isValidHexColor(draft.theme.backgroundColor)
-    ? draft.theme.backgroundColor
-    : '#F6F8FB';
-  const effectivePrimaryColor = draft.theme.enabled && isValidHexColor(draft.theme.primaryColor)
-    ? draft.theme.primaryColor
-    : '#D48A00';
-  const contrastRatio = useMemo(
-    () => draft.theme.enabled ? calculateColorContrastRatio(draft.theme.primaryColor, draft.theme.backgroundColor) : null,
-    [draft.theme.enabled, draft.theme.primaryColor, draft.theme.backgroundColor],
-  );
+  const activeBackground = draft.pageBackground.enabled
+    ? getSchoolPageBackgroundOption(draft.pageBackground.gradientKey)
+    : schoolPageBackgroundOptions[0];
 
   const clearError = (key: string) => setErrors(current => {
     if (!current[key]) return current;
@@ -117,8 +109,12 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     setDraft(current => ({ ...current, splash: { ...current.splash, ...patch } }));
   };
 
-  const updateTheme = (patch: Partial<SchoolBrandCustomization['theme']>) => {
-    setDraft(current => ({ ...current, theme: { ...current.theme, ...patch } }));
+  const updatePageBackground = (patch: Partial<SchoolBrandCustomization['pageBackground']>) => {
+    setDraft(current => ({ ...current, pageBackground: { ...current.pageBackground, ...patch } }));
+  };
+
+  const updateTermReport = (patch: Partial<SchoolBrandCustomization['termReport']>) => {
+    setDraft(current => ({ ...current, termReport: { ...current.termReport, ...patch } }));
   };
 
   const updateNavItem = (id: SchoolBottomNavItem['id'], patch: Partial<SchoolBottomNavItem>) => {
@@ -128,29 +124,13 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     }));
   };
 
-  const moveEnabledNavItem = (id: SchoolBottomNavItem['id'], delta: -1 | 1) => {
-    setDraft(current => {
-      const enabledIds = current.bottomNav.filter(item => item.enabled).map(item => item.id);
-      const pos = enabledIds.indexOf(id);
-      const targetPos = pos + delta;
-      if (pos < 0 || targetPos < 0 || targetPos >= enabledIds.length) return current;
-      const targetId = enabledIds[targetPos];
-      const indexA = current.bottomNav.findIndex(item => item.id === id);
-      const indexB = current.bottomNav.findIndex(item => item.id === targetId);
-      const next = [...current.bottomNav];
-      [next[indexA], next[indexB]] = [next[indexB], next[indexA]];
-      return { ...current, bottomNav: next };
-    });
-  };
-
   const handleSplashUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     try {
       const dataUrl = await readImageFile(file, MAX_SPLASH_IMAGE_BYTES);
-      updateSplash({ mode: 'upload', imageDataUrl: dataUrl, imageName: file.name, enabled: true });
-      clearError('splashImage');
+      updateSplash({ imageDataUrl: dataUrl, imageName: file.name, enabled: true });
       setPreviewMode('splash');
     } catch (error) {
       Message.error(error instanceof Error ? error.message : '上传失败');
@@ -177,6 +157,27 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     }
   };
 
+  const handleReportImageUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    slot: 'cover' | 'logo',
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await readImageFile(file, slot === 'cover' ? MAX_REPORT_COVER_BYTES : MAX_SPLASH_IMAGE_BYTES);
+      if (slot === 'cover') {
+        updateTermReport({ coverEnabled: true, coverImageDataUrl: dataUrl, coverImageName: file.name });
+      } else {
+        updateTermReport({ coverEnabled: true, logoImageDataUrl: dataUrl, logoImageName: file.name });
+      }
+      clearError('termReportCover');
+      setPreviewMode('termReport');
+    } catch (error) {
+      Message.error(error instanceof Error ? error.message : '上传失败');
+    }
+  };
+
   const handleSave = () => {
     const nextErrors = validateSchoolBrandCustomization(draft);
     setErrors(nextErrors);
@@ -187,13 +188,18 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     try {
       const cleaned: SchoolBrandCustomization = {
         ...draft,
-        enabled: draft.splash.enabled || draft.bottomNavEnabled || draft.theme.enabled,
-        splash: { ...draft.splash, slogan: draft.splash.slogan.trim() },
+        enabled: draft.splash.enabled || draft.bottomNavEnabled || draft.pageBackground.enabled || draft.termReport.enabled,
+        splash: {
+          ...draft.splash,
+          title: draft.splash.title.trim(),
+          slogan: draft.splash.slogan.trim(),
+        },
         bottomNav: draft.bottomNav.map(item => ({ ...item, label: item.label.trim() })),
-        theme: {
-          ...draft.theme,
-          backgroundColor: draft.theme.backgroundColor.trim().toUpperCase(),
-          primaryColor: draft.theme.primaryColor.trim().toUpperCase(),
+        termReport: {
+          ...draft.termReport,
+          prefaceTitle: draft.termReport.prefaceTitle.trim(),
+          prefaceContent: draft.termReport.prefaceContent.trim(),
+          prefaceSignature: draft.termReport.prefaceSignature.trim(),
         },
       };
       onSave(school.id, cleaned);
@@ -204,7 +210,11 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     }
   };
 
-  const previewBackground = `linear-gradient(180deg, color-mix(in oklab, ${effectivePrimaryColor} 14%, #ffffff) 0%, ${effectiveBgColor} 38%, ${effectiveBgColor} 100%)`;
+  const splashTitle = draft.splash.enabled ? (draft.splash.title.trim() || school.name) : '乐途AI智慧教育';
+  const splashSlogan = draft.splash.enabled ? draft.splash.slogan.trim() : '';
+  const isFootprintTemplate = draft.termReport.enabled && draft.termReport.templateKey === 'custom-footprint';
+  const showCustomCover = draft.termReport.enabled && draft.termReport.coverEnabled;
+  const showCustomPreface = draft.termReport.enabled && draft.termReport.prefaceEnabled;
 
   return (
     <Drawer
@@ -240,19 +250,33 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
         className="ops-visually-hidden"
         onChange={handleCustomIconUpload}
       />
+      <input
+        ref={reportCoverInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="ops-visually-hidden"
+        onChange={event => handleReportImageUpload(event, 'cover')}
+      />
+      <input
+        ref={reportLogoInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="ops-visually-hidden"
+        onChange={event => handleReportImageUpload(event, 'logo')}
+      />
 
       <div className="ops-custom-workbench">
         <div className="ops-custom-form-col">
-          {/* 1. 专属启动页 */}
+          {/* 1. 启动页 */}
           <section className={`ops-feature-row${draft.splash.enabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-splash">
             <div className="ops-feature-row-head">
-              <span id="ops-custom-splash" className="ops-feature-row-title">专属启动页</span>
+              <span id="ops-custom-splash" className="ops-feature-row-title">启动页</span>
               <Switch
                 checked={draft.splash.enabled}
                 aria-labelledby="ops-custom-splash"
                 onChange={checked => {
                   updateSplash({ enabled: checked });
-                  clearError('splashImage');
+                  clearError('splashTitle');
                   clearError('splashSlogan');
                   setPreviewMode(checked ? 'splash' : 'home');
                 }}
@@ -264,50 +288,66 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                 <div className="ops-subconfig-row ops-subconfig-row-top">
                   <span className="ops-subconfig-label">启动页图</span>
                   <div className="ops-subconfig-control">
-                    <div className="ops-splash-compact-row">
-                      {schoolSplashPresets.map(preset => {
-                        const selected = draft.splash.mode === 'preset' && draft.splash.presetKey === preset.key;
-                        return (
-                          <button
-                            key={preset.key}
-                            type="button"
-                            className={`ops-splash-chip${selected ? ' is-selected' : ''}`}
-                            onClick={() => {
-                              updateSplash({ mode: 'preset', presetKey: preset.key });
-                              clearError('splashImage');
-                              setPreviewMode('splash');
-                            }}
+                    <div className="ops-splash-image-control">
+                      <div className="ops-splash-thumb-box" aria-hidden="true">
+                        {draft.splash.imageDataUrl ? (
+                          <img src={draft.splash.imageDataUrl} alt="" className="ops-splash-thumb-img" />
+                        ) : (
+                          <div className="ops-splash-default-mark">
+                            <PlatformBrandMark size={20} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="ops-splash-image-actions">
+                        <span className="ops-splash-image-name">
+                          {draft.splash.imageDataUrl ? (draft.splash.imageName || '已上传自定义图') : '默认产品图标'}
+                        </span>
+                        <div className="ops-actions">
+                          <Button
+                            size="mini"
+                            type="outline"
+                            icon={<ImagePlus size={13} aria-hidden="true" />}
+                            onClick={() => splashInputRef.current?.click()}
                           >
-                            <span className="ops-splash-chip-swatch" style={{ background: preset.background }}>
-                              <span style={{ background: preset.accent }} />
-                            </span>
-                            <span>{preset.name.replace('风', '')}</span>
-                          </button>
-                        );
-                      })}
-                      <Button
-                        size="small"
-                        type={draft.splash.mode === 'upload' && draft.splash.imageDataUrl ? 'primary' : 'outline'}
-                        icon={<ImagePlus size={14} aria-hidden="true" />}
-                        onClick={() => splashInputRef.current?.click()}
-                      >
-                        {draft.splash.imageDataUrl ? '更换图片' : '上传图片'}
-                      </Button>
-                      {draft.splash.imageDataUrl && (
-                        <Button
-                          size="small"
-                          type="text"
-                          status="danger"
-                          icon={<Trash2 size={14} aria-hidden="true" />}
-                          aria-label="清除上传图片"
-                          onClick={() => updateSplash({ mode: 'preset', imageDataUrl: '', imageName: '' })}
-                        />
-                      )}
+                            {draft.splash.imageDataUrl ? '更换图片' : '上传图片'}
+                          </Button>
+                          {draft.splash.imageDataUrl && (
+                            <Button
+                              size="mini"
+                              type="text"
+                              icon={<RotateCcw size={13} aria-hidden="true" />}
+                              onClick={() => {
+                                updateSplash({ imageDataUrl: '', imageName: '' });
+                                setPreviewMode('splash');
+                              }}
+                            >
+                              恢复默认
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    {draft.splash.mode === 'upload' && draft.splash.imageName && (
-                      <span className="ops-subconfig-hint">{draft.splash.imageName}</span>
-                    )}
-                    {errors.splashImage && <p className="ops-error-text" role="alert">{errors.splashImage}</p>}
+                  </div>
+                </div>
+
+                <div className="ops-subconfig-row">
+                  <label className="ops-subconfig-label" htmlFor="ops-splash-title">标题</label>
+                  <div className="ops-subconfig-control">
+                    <Input
+                      id="ops-splash-title"
+                      size="small"
+                      value={draft.splash.title}
+                      maxLength={20}
+                      placeholder="输入启动页标题，最多 20 字"
+                      error={Boolean(errors.splashTitle)}
+                      aria-invalid={Boolean(errors.splashTitle)}
+                      onFocus={() => setPreviewMode('splash')}
+                      onChange={value => {
+                        updateSplash({ title: value });
+                        clearError('splashTitle');
+                      }}
+                    />
+                    {errors.splashTitle && <p className="ops-error-text" role="alert">{errors.splashTitle}</p>}
                   </div>
                 </div>
 
@@ -321,6 +361,7 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                       maxLength={20}
                       placeholder="选填，最多 20 字"
                       error={Boolean(errors.splashSlogan)}
+                      aria-invalid={Boolean(errors.splashSlogan)}
                       onFocus={() => setPreviewMode('splash')}
                       onChange={value => {
                         updateSplash({ slogan: value });
@@ -334,7 +375,7 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
             )}
           </section>
 
-          {/* 2. 底部导航 */}
+          {/* 2. 底部导航（固定 3 项：记录、班级、我的，仅可改图标与名称） */}
           <section className={`ops-feature-row${draft.bottomNavEnabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-nav">
             <div className="ops-feature-row-head">
               <span id="ops-custom-nav" className="ops-feature-row-title">底部导航</span>
@@ -343,7 +384,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                 aria-labelledby="ops-custom-nav"
                 onChange={checked => {
                   setDraft(current => ({ ...current, bottomNavEnabled: checked }));
-                  clearError('bottomNav');
                   setPreviewMode('home');
                 }}
               />
@@ -351,15 +391,19 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
 
             {draft.bottomNavEnabled && (
               <div className="ops-feature-subconfig">
-                {errors.bottomNav && <p className="ops-error-text" role="alert">{errors.bottomNav}</p>}
-
+                <div className="ops-nav-fixed-header" aria-hidden="true">
+                  <span>原始名称</span>
+                  <span>图标</span>
+                  <span>显示名称</span>
+                </div>
                 <div className="ops-nav-compact-list">
-                  {enabledTabs.map((item, index) => {
+                  {draft.bottomNav.map(item => {
                     const labelError = errors[`navLabel:${item.id}`];
-                    const canRemove = !item.locked && enabledTabs.length > 2;
                     return (
                       <div key={item.id} className="ops-nav-compact-row">
-                        <div className="ops-nav-compact-main">
+                        <div className="ops-nav-fixed-row">
+                          <span className="ops-nav-original-name">{item.originalName}</span>
+
                           <Popover
                             trigger="click"
                             position="bottom"
@@ -413,7 +457,7 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                             <button
                               type="button"
                               className="ops-nav-icon-btn"
-                              aria-label={`更换「${item.slotName}」图标`}
+                              aria-label={`更换「${item.originalName}」图标`}
                               title="更换图标"
                             >
                               {renderNavIcon(item, 16)}
@@ -424,8 +468,8 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                             size="small"
                             value={item.label}
                             maxLength={4}
-                            placeholder={item.slotName}
-                            aria-label={`${item.slotName}按钮名称`}
+                            placeholder={item.originalName}
+                            aria-label={`${item.originalName}显示名称`}
                             aria-invalid={Boolean(labelError)}
                             error={Boolean(labelError)}
                             onFocus={() => {
@@ -437,177 +481,278 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                               clearError(`navLabel:${item.id}`);
                             }}
                           />
-
-                          <div className="ops-nav-order-actions">
-                            <Button
-                              type="text"
-                              size="mini"
-                              disabled={index === 0}
-                              aria-label={`上移${item.slotName}`}
-                              icon={<ArrowUp size={14} aria-hidden="true" />}
-                              onClick={() => moveEnabledNavItem(item.id, -1)}
-                            />
-                            <Button
-                              type="text"
-                              size="mini"
-                              disabled={index === enabledTabs.length - 1}
-                              aria-label={`下移${item.slotName}`}
-                              icon={<ArrowDown size={14} aria-hidden="true" />}
-                              onClick={() => moveEnabledNavItem(item.id, 1)}
-                            />
-                            <Button
-                              type="text"
-                              size="mini"
-                              disabled={!canRemove}
-                              aria-label={`移除${item.slotName}`}
-                              icon={<X size={14} aria-hidden="true" />}
-                              onClick={() => {
-                                updateNavItem(item.id, { enabled: false });
-                                clearError('bottomNav');
-                              }}
-                            />
-                          </div>
                         </div>
                         {labelError && <p className="ops-error-text ops-nav-row-error" role="alert">{labelError}</p>}
                       </div>
                     );
                   })}
                 </div>
-
-                {availableAddTabs.length > 0 && (
-                  <div className="ops-nav-add-bar">
-                    {availableAddTabs.map(item => (
-                      <Button
-                        key={item.id}
-                        size="mini"
-                        type="outline"
-                        icon={<Plus size={12} aria-hidden="true" />}
-                        onClick={() => {
-                          updateNavItem(item.id, { enabled: true });
-                          setPreviewMode('home');
-                          setActivePreviewTab(item.id);
-                        }}
-                      >
-                        添加{item.slotName}
-                      </Button>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
           </section>
 
-          {/* 3. 背景主题色 */}
-          <section className={`ops-feature-row${draft.theme.enabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-theme">
+          {/* 3. 页面背景（下拉选择渐变颜色） */}
+          <section className={`ops-feature-row${draft.pageBackground.enabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-bg">
             <div className="ops-feature-row-head">
-              <span id="ops-custom-theme" className="ops-feature-row-title">背景主题色</span>
+              <span id="ops-custom-bg" className="ops-feature-row-title">页面背景</span>
               <Switch
-                checked={draft.theme.enabled}
-                aria-labelledby="ops-custom-theme"
+                checked={draft.pageBackground.enabled}
+                aria-labelledby="ops-custom-bg"
                 onChange={checked => {
-                  updateTheme({ enabled: checked });
-                  clearError('backgroundColor');
-                  clearError('primaryColor');
+                  updatePageBackground({ enabled: checked });
+                  clearError('pageBackground');
                   setPreviewMode('home');
                 }}
               />
             </div>
 
-            {draft.theme.enabled && (
+            {draft.pageBackground.enabled && (
               <div className="ops-feature-subconfig">
-                <div className="ops-theme-swatch-row" role="radiogroup" aria-label="预设主题色">
-                  {schoolThemePresets.map(preset => {
-                    const selected = draft.theme.backgroundColor.toUpperCase() === preset.backgroundColor.toUpperCase()
-                      && draft.theme.primaryColor.toUpperCase() === preset.primaryColor.toUpperCase();
-                    return (
-                      <button
-                        key={preset.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        className={`ops-theme-chip${selected ? ' is-selected' : ''}`}
-                        onClick={() => {
-                          updateTheme({ presetKey: preset.key, backgroundColor: preset.backgroundColor, primaryColor: preset.primaryColor });
-                          clearError('backgroundColor');
-                          clearError('primaryColor');
-                          setPreviewMode('home');
-                        }}
-                      >
-                        <span className="ops-color-swatch" style={{ backgroundColor: preset.primaryColor }} aria-hidden="true" />
-                        <span>{preset.name}</span>
-                        {selected && <Check size={13} className="ops-selected-mark" aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="ops-color-inputs-grid">
-                  <div className="ops-color-field">
-                    <label htmlFor="ops-bg-hex">背景色</label>
-                    <div className="ops-color-input-row">
-                      <input
-                        type="color"
-                        aria-label="选择背景色"
-                        className="ops-native-color-picker"
-                        value={isValidHexColor(draft.theme.backgroundColor) ? draft.theme.backgroundColor : '#F6F8FB'}
-                        onChange={event => {
-                          updateTheme({ presetKey: 'custom', backgroundColor: event.target.value.toUpperCase() });
-                          clearError('backgroundColor');
-                          setPreviewMode('home');
-                        }}
-                      />
-                      <Input
-                        id="ops-bg-hex"
-                        size="small"
-                        value={draft.theme.backgroundColor}
-                        maxLength={7}
-                        error={Boolean(errors.backgroundColor)}
-                        aria-invalid={Boolean(errors.backgroundColor)}
-                        onChange={value => {
-                          updateTheme({ presetKey: 'custom', backgroundColor: value.toUpperCase() });
-                          clearError('backgroundColor');
-                          setPreviewMode('home');
-                        }}
-                      />
-                    </div>
-                    {errors.backgroundColor && <p className="ops-error-text" role="alert">{errors.backgroundColor}</p>}
+                <div className="ops-subconfig-row">
+                  <span className="ops-subconfig-label" id="ops-bg-select-label">渐变背景</span>
+                  <div className="ops-subconfig-control">
+                    <Select
+                      aria-labelledby="ops-bg-select-label"
+                      value={draft.pageBackground.gradientKey}
+                      onChange={value => {
+                        updatePageBackground({ gradientKey: value as SchoolPageBackgroundKey });
+                        clearError('pageBackground');
+                        setPreviewMode('home');
+                      }}
+                      renderFormat={option => {
+                        const matched = getSchoolPageBackgroundOption(String(option?.value ?? 'morning-gold'));
+                        return (
+                          <span className="ops-gradient-option">
+                            <span className="ops-gradient-swatch" style={{ background: matched.gradient }} aria-hidden="true" />
+                            <span>{matched.name}</span>
+                          </span>
+                        );
+                      }}
+                    >
+                      {schoolPageBackgroundOptions.map(option => (
+                        <Select.Option key={option.key} value={option.key}>
+                          <span className="ops-gradient-option">
+                            <span className="ops-gradient-swatch" style={{ background: option.gradient }} aria-hidden="true" />
+                            <span>{option.name}</span>
+                          </span>
+                        </Select.Option>
+                      ))}
+                    </Select>
+                    {errors.pageBackground && <p className="ops-error-text" role="alert">{errors.pageBackground}</p>}
                   </div>
+                </div>
+              </div>
+            )}
+          </section>
 
-                  <div className="ops-color-field">
-                    <label htmlFor="ops-primary-hex">主色</label>
-                    <div className="ops-color-input-row">
-                      <input
-                        type="color"
-                        aria-label="选择主色"
-                        className="ops-native-color-picker"
-                        value={isValidHexColor(draft.theme.primaryColor) ? draft.theme.primaryColor : '#D48A00'}
-                        onChange={event => {
-                          updateTheme({ presetKey: 'custom', primaryColor: event.target.value.toUpperCase() });
-                          clearError('primaryColor');
-                          setPreviewMode('home');
-                        }}
-                      />
-                      <Input
-                        id="ops-primary-hex"
-                        size="small"
-                        value={draft.theme.primaryColor}
-                        maxLength={7}
-                        error={Boolean(errors.primaryColor)}
-                        aria-invalid={Boolean(errors.primaryColor)}
-                        onChange={value => {
-                          updateTheme({ presetKey: 'custom', primaryColor: value.toUpperCase() });
-                          clearError('primaryColor');
-                          setPreviewMode('home');
-                        }}
-                      />
-                    </div>
-                    {errors.primaryColor && <p className="ops-error-text" role="alert">{errors.primaryColor}</p>}
+          {/* 4. 期末报告（模板绑定 + 专属封面 + 开篇导语） */}
+          <section className={`ops-feature-row${draft.termReport.enabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-term-report">
+            <div className="ops-feature-row-head">
+              <span id="ops-custom-term-report" className="ops-feature-row-title">期末报告</span>
+              <Switch
+                checked={draft.termReport.enabled}
+                aria-labelledby="ops-custom-term-report"
+                onChange={checked => {
+                  updateTermReport({ enabled: checked });
+                  clearError('termReportTemplate');
+                  clearError('termReportCover');
+                  clearError('termReportPrefaceTitle');
+                  clearError('termReportPrefaceContent');
+                  clearError('termReportPrefaceSignature');
+                  setPreviewMode(checked ? 'termReport' : 'home');
+                }}
+              />
+            </div>
+
+            {draft.termReport.enabled && (
+              <div className="ops-feature-subconfig">
+                {/* 报告模板绑定 */}
+                <div className="ops-subconfig-row">
+                  <span className="ops-subconfig-label" id="ops-report-template-label">报告模板</span>
+                  <div className="ops-subconfig-control">
+                    <Select
+                      aria-labelledby="ops-report-template-label"
+                      value={draft.termReport.templateKey}
+                      onChange={value => {
+                        updateTermReport({ templateKey: value as SchoolTermReportTemplateKey });
+                        clearError('termReportTemplate');
+                        setPreviewMode('termReport');
+                      }}
+                    >
+                      {schoolTermReportTemplateOptions.map(option => (
+                        <Select.Option key={option.key} value={option.key}>
+                          {option.name}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                    {errors.termReportTemplate && <p className="ops-error-text" role="alert">{errors.termReportTemplate}</p>}
                   </div>
                 </div>
 
-                {contrastRatio !== null && contrastRatio < 3 && (
-                  <Alert type="warning" content={`主色与背景色对比度为 ${contrastRatio}:1，建议调深主色以保证清晰度。`} />
-                )}
+                {/* 专属封面覆盖 */}
+                <div className="ops-subconfig-block ops-subconfig-divider">
+                  <div className="ops-subconfig-row">
+                    <span className="ops-subconfig-label" id="ops-report-cover-toggle">专属封面</span>
+                    <div className="ops-subconfig-switch-line">
+                      <Switch
+                        size="small"
+                        checked={draft.termReport.coverEnabled}
+                        aria-labelledby="ops-report-cover-toggle"
+                        onChange={checked => {
+                          updateTermReport({ coverEnabled: checked });
+                          clearError('termReportCover');
+                          setPreviewMode('termReport');
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {draft.termReport.coverEnabled && (
+                    <div className="ops-report-cover-uploads">
+                      <div className="ops-subconfig-row">
+                        <span className="ops-subconfig-label">封面图</span>
+                        <div className="ops-actions">
+                          <Button
+                            size="mini"
+                            type="outline"
+                            icon={<ImagePlus size={13} aria-hidden="true" />}
+                            onClick={() => reportCoverInputRef.current?.click()}
+                          >
+                            {draft.termReport.coverImageDataUrl ? '更换封面图' : '上传封面图'}
+                          </Button>
+                          {draft.termReport.coverImageDataUrl && (
+                            <>
+                              <span className="ops-splash-image-name">{draft.termReport.coverImageName || '已上传'}</span>
+                              <Button
+                                size="mini"
+                                type="text"
+                                onClick={() => updateTermReport({ coverImageDataUrl: '', coverImageName: '' })}
+                              >
+                                清除
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="ops-subconfig-row">
+                        <span className="ops-subconfig-label">校徽</span>
+                        <div className="ops-actions">
+                          <Button
+                            size="mini"
+                            type="outline"
+                            icon={<Upload size={13} aria-hidden="true" />}
+                            onClick={() => reportLogoInputRef.current?.click()}
+                          >
+                            {draft.termReport.logoImageDataUrl ? '更换校徽' : '上传校徽'}
+                          </Button>
+                          {draft.termReport.logoImageDataUrl && (
+                            <>
+                              <span className="ops-splash-image-name">{draft.termReport.logoImageName || '已上传'}</span>
+                              <Button
+                                size="mini"
+                                type="text"
+                                onClick={() => updateTermReport({ logoImageDataUrl: '', logoImageName: '' })}
+                              >
+                                清除
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {errors.termReportCover && <p className="ops-error-text" role="alert">{errors.termReportCover}</p>}
+                    </div>
+                  )}
+                </div>
+
+                {/* 开篇导语 */}
+                <div className="ops-subconfig-block ops-subconfig-divider">
+                  <div className="ops-subconfig-row">
+                    <span className="ops-subconfig-label" id="ops-report-preface-toggle">开篇导语</span>
+                    <div className="ops-subconfig-switch-line">
+                      <Switch
+                        size="small"
+                        checked={draft.termReport.prefaceEnabled}
+                        aria-labelledby="ops-report-preface-toggle"
+                        onChange={checked => {
+                          updateTermReport({ prefaceEnabled: checked });
+                          clearError('termReportPrefaceTitle');
+                          clearError('termReportPrefaceContent');
+                          clearError('termReportPrefaceSignature');
+                          setPreviewMode('termReport');
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {draft.termReport.prefaceEnabled && (
+                    <div className="ops-report-preface-fields">
+                      <div className="ops-subconfig-row">
+                        <label className="ops-subconfig-label" htmlFor="ops-preface-title">导语标题</label>
+                        <div className="ops-subconfig-control">
+                          <Input
+                            id="ops-preface-title"
+                            size="small"
+                            value={draft.termReport.prefaceTitle}
+                            maxLength={16}
+                            placeholder="如：卷首语、校长寄语"
+                            error={Boolean(errors.termReportPrefaceTitle)}
+                            aria-invalid={Boolean(errors.termReportPrefaceTitle)}
+                            onFocus={() => setPreviewMode('termReport')}
+                            onChange={value => {
+                              updateTermReport({ prefaceTitle: value });
+                              clearError('termReportPrefaceTitle');
+                            }}
+                          />
+                          {errors.termReportPrefaceTitle && <p className="ops-error-text" role="alert">{errors.termReportPrefaceTitle}</p>}
+                        </div>
+                      </div>
+
+                      <div className="ops-subconfig-row ops-subconfig-row-top">
+                        <label className="ops-subconfig-label" htmlFor="ops-preface-content">导语正文</label>
+                        <div className="ops-subconfig-control">
+                          <Input.TextArea
+                            id="ops-preface-content"
+                            value={draft.termReport.prefaceContent}
+                            maxLength={300}
+                            showWordLimit
+                            autoSize={{ minRows: 3, maxRows: 5 }}
+                            placeholder="输入展示在封面后的开篇导语内容"
+                            error={Boolean(errors.termReportPrefaceContent)}
+                            aria-invalid={Boolean(errors.termReportPrefaceContent)}
+                            onFocus={() => setPreviewMode('termReport')}
+                            onChange={value => {
+                              updateTermReport({ prefaceContent: value });
+                              clearError('termReportPrefaceContent');
+                            }}
+                          />
+                          {errors.termReportPrefaceContent && <p className="ops-error-text" role="alert">{errors.termReportPrefaceContent}</p>}
+                        </div>
+                      </div>
+
+                      <div className="ops-subconfig-row">
+                        <label className="ops-subconfig-label" htmlFor="ops-preface-sign">落款</label>
+                        <div className="ops-subconfig-control">
+                          <Input
+                            id="ops-preface-sign"
+                            size="small"
+                            value={draft.termReport.prefaceSignature}
+                            maxLength={24}
+                            placeholder="选填，如：青禾实验小学 · 2026年夏"
+                            error={Boolean(errors.termReportPrefaceSignature)}
+                            aria-invalid={Boolean(errors.termReportPrefaceSignature)}
+                            onFocus={() => setPreviewMode('termReport')}
+                            onChange={value => {
+                              updateTermReport({ prefaceSignature: value });
+                              clearError('termReportPrefaceSignature');
+                            }}
+                          />
+                          {errors.termReportPrefaceSignature && <p className="ops-error-text" role="alert">{errors.termReportPrefaceSignature}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </section>
@@ -620,10 +765,11 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
               type="button"
               size="small"
               value={previewMode}
-              onChange={value => setPreviewMode(value as 'home' | 'splash')}
+              onChange={value => setPreviewMode(value as 'home' | 'splash' | 'termReport')}
             >
               <Radio value="home">首页</Radio>
               <Radio value="splash">启动页</Radio>
+              <Radio value="termReport">期末报告</Radio>
             </Radio.Group>
 
             <div className="ops-phone-frame">
@@ -633,31 +779,67 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
               </div>
 
               {previewMode === 'splash' ? (
-                <div
-                  className="ops-phone-splash"
-                  style={draft.splash.enabled && draft.splash.mode === 'upload' && draft.splash.imageDataUrl
-                    ? { backgroundImage: `url(${draft.splash.imageDataUrl})` }
-                    : { background: draft.splash.enabled ? activeSplashPreset.background : 'linear-gradient(165deg, #FFF7E0 0%, #F6F8FB 100%)' }}
-                >
+                <div className="ops-phone-splash" style={{ background: activeBackground.gradient }}>
                   <span className="ops-phone-skip-pill">跳过 3s</span>
-                  {!(draft.splash.enabled && draft.splash.mode === 'upload' && draft.splash.imageDataUrl) && (
-                    <div className="ops-phone-splash-center">
-                      <div
-                        className="ops-phone-school-emblem"
-                        style={{ backgroundColor: draft.splash.enabled ? activeSplashPreset.accent : '#D48A00' }}
-                      >
-                        {school.name.slice(0, 1)}
+                  <div className="ops-phone-splash-center">
+                    {draft.splash.enabled && draft.splash.imageDataUrl ? (
+                      <img src={draft.splash.imageDataUrl} alt="" className="ops-phone-splash-custom-img" />
+                    ) : (
+                      <div className="ops-phone-product-emblem" style={{ backgroundColor: activeBackground.primaryColor }}>
+                        <PlatformBrandMark size={28} />
                       </div>
-                      <strong>{school.name}</strong>
-                      <p>{draft.splash.enabled ? (draft.splash.slogan.trim() || '看见每一次成长') : '默认启动页'}</p>
+                    )}
+                    <strong>{splashTitle}</strong>
+                    {splashSlogan && <p>{splashSlogan}</p>}
+                  </div>
+                </div>
+              ) : previewMode === 'termReport' ? (
+                <div className={`ops-phone-report${isFootprintTemplate ? ' is-footprint' : ''}`}>
+                  <div
+                    className={`ops-phone-report-cover${isFootprintTemplate ? ' is-footprint' : ''}`}
+                    style={showCustomCover && draft.termReport.coverImageDataUrl
+                      ? { backgroundImage: `linear-gradient(180deg, rgba(15,23,42,0.18), rgba(15,23,42,0.48)), url(${draft.termReport.coverImageDataUrl})` }
+                      : undefined}
+                  >
+                    <div className="ops-phone-report-school">
+                      {showCustomCover && draft.termReport.logoImageDataUrl ? (
+                        <img src={draft.termReport.logoImageDataUrl} alt="" className="ops-phone-report-logo" />
+                      ) : (
+                        <span className="ops-phone-report-school-dot" aria-hidden="true" />
+                      )}
+                      <span>{school.name}</span>
                     </div>
-                  )}
-                  {draft.splash.enabled && draft.splash.mode === 'upload' && draft.splash.imageDataUrl && draft.splash.slogan.trim() && (
-                    <div className="ops-phone-splash-overlay-caption">{draft.splash.slogan.trim()}</div>
-                  )}
+                    <strong className="ops-phone-report-title">
+                      {isFootprintTemplate ? '成长足迹' : '学期成长报告'}
+                    </strong>
+                    <span className="ops-phone-report-period">2026—2027 学年 · 上学期</span>
+                    <span className="ops-phone-report-student">张明宇 · 三年级一班</span>
+                  </div>
+
+                  <div className="ops-phone-report-body">
+                    {showCustomPreface && (
+                      <div className="ops-phone-report-preface">
+                        <h4>{draft.termReport.prefaceTitle.trim() || '卷首语'}</h4>
+                        <p>{draft.termReport.prefaceContent.trim() || '导语正文将展示在这里…'}</p>
+                        {draft.termReport.prefaceSignature.trim() && (
+                          <span className="ops-phone-report-preface-sign">{draft.termReport.prefaceSignature.trim()}</span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="ops-phone-demo-card">
+                      <div className="ops-phone-report-cat">01 成长概览</div>
+                      <div className="ops-phone-skeleton-title" />
+                      <div className="ops-phone-skeleton-line" />
+                    </div>
+                    <div className="ops-phone-demo-card">
+                      <div className="ops-phone-report-cat">04 成长留言</div>
+                      <div className="ops-phone-skeleton-line is-short" />
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <div className="ops-phone-home" style={{ background: previewBackground }}>
+                <div className="ops-phone-home" style={{ background: activeBackground.gradient }}>
                   <div className="ops-phone-nav-header">
                     <strong>{activeTabInfo?.label || '记录'}</strong>
                     <span>{school.name}</span>
@@ -667,7 +849,7 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                     <div className="ops-phone-hero-card">
                       <span
                         className="ops-phone-hero-badge"
-                        style={{ backgroundColor: `color-mix(in oklab, ${effectivePrimaryColor} 16%, #ffffff)`, color: effectivePrimaryColor }}
+                        style={{ backgroundColor: `color-mix(in oklab, ${activeBackground.primaryColor} 16%, #ffffff)`, color: activeBackground.primaryColor }}
                       >
                         {school.schoolType}
                       </span>
@@ -686,17 +868,17 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
 
                   <nav className="ops-phone-tabbar" aria-label="底部导航预览">
                     {previewTabs.map(item => {
-                      const active = item.id === selectedPreviewTab;
+                      const active = item.id === activePreviewTab;
                       return (
                         <button
                           key={item.id}
                           type="button"
                           className={`ops-phone-tabbar-item${active ? ' is-active' : ''}`}
-                          style={active ? { color: effectivePrimaryColor } : undefined}
+                          style={active ? { color: activeBackground.primaryColor } : undefined}
                           onClick={() => setActivePreviewTab(item.id)}
                         >
                           {renderNavIcon(item, 18)}
-                          <span>{item.label || item.slotName}</span>
+                          <span>{item.label || item.originalName}</span>
                         </button>
                       );
                     })}

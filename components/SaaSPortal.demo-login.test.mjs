@@ -10,12 +10,8 @@ const requiredSnippets = [
   '演示登录可使用任意手机号和验证码。',
   'onClick={getDemoCode}',
   "const [view, setView] = useState<LoginView>('scan')",
-  'if (isSchoolAdministrator && isPassword)',
-  "setView('verify')",
-  '管理员登录，双重验证',
-  '账号密码校验通过，为保障系统安全，请扫码完成二次验证',
-  "mode={isVerifying ? 'verify' : 'login'} onComplete={completeScan}",
-  "onLogin(isVerifying ? username : '')",
+  'onLogin(username);',
+  'mode="login" onComplete={() => onLogin(\'\')}',
 ];
 
 for (const snippet of requiredSnippets) {
@@ -28,7 +24,11 @@ if (source.includes('DEMO_VERIFICATION_CODE')) {
   throw new Error('学校电脑端演示应接受任意验证码。');
 }
 
-if (!portal.includes("isSchoolAdministrator={teacherProfile.role === '学校管理员'}") || !portal.includes('onLoginSuccess(/[一-龥]/.test(trimmed)')) {
+if (source.includes("setView('verify')")) {
+  throw new Error('学校电脑端演示账号密码登录应直接进入门户。');
+}
+
+if (!portal.includes('<SchoolPcLogin') || !portal.includes('onLoginSuccess(/[一-龥]/.test(trimmed)')) {
   throw new Error('学校电脑端应使用新登录页并保留演示教师名称处理。');
 }
 

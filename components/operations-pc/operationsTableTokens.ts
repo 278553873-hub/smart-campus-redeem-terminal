@@ -37,6 +37,6 @@ export const operationsTableTokens = {
     studentCount: 112,
     level: 112,
     region: 256,
-    action: 240,
+    action: 256,
   },
 } as const;

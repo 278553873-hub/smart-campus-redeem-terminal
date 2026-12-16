@@ -9,7 +9,6 @@
   border-radius: var(--tm-record-card-radius, 20px);
   padding: 0;
   background: var(--tm-record-card-surface);
-  border: 1.5px solid var(--tm-record-card-border);
   box-shadow: var(--tm-record-card-shadow);
   overflow: hidden;
   contain: layout style;
@@ -26,28 +25,76 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 6px;
-  min-height: 20px;
+  min-height: 22px;
+}
+
+.tm-rec-raw-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .tm-rec-voice-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 21px;
-  padding: 0 8px 0 6px;
+  min-width: 60px;
+  height: 18px;
+  padding: 0 9px 0 7px;
   border-radius: 999px;
   background: var(--tm-record-audio-bg);
   color: var(--tm-record-audio-text);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  transition: background var(--tm-duration-fast, 150ms) ease, color var(--tm-duration-fast, 150ms) ease;
+  transition: color var(--tm-duration-fast, 150ms) ease;
 }
 
 .tm-rec-voice-btn--playing {
-  background: var(--tm-record-audio-active-bg);
-  color: var(--tm-record-audio-active-text);
+  background: var(--tm-record-audio-bg);
+  color: var(--tm-record-audio-text);
+}
+
+.tm-rec-voice-progress {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--tm-record-audio-progress-bg);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  animation: tm-rec-voice-progress-fill var(--tm-voice-duration, 3000ms) linear forwards;
+}
+
+.tm-rec-voice-btn-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tm-rec-voice-icon {
+  display: inline-flex;
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes tm-rec-voice-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .tm-rec-raw-more {
@@ -81,17 +128,18 @@
 }
 
 .tm-rec-raw-text-wrap--collapsed .tm-rec-raw-text {
-  max-height: 38px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, 0.34) 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 50%, rgba(0, 0, 0, 0.34) 100%);
+  text-overflow: ellipsis;
 }
 
 .tm-rec-raw-foot {
   margin-top: 6px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   min-height: 16px;
 }
@@ -102,6 +150,7 @@
   color: var(--tm-record-raw-meta);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tm-rec-expand-btn {
@@ -168,7 +217,7 @@
 }
 
 .tm-rec-evt-card[data-event-tone='neutral'] {
-  background: var(--tm-bg-surface-soft);
+  background: var(--tm-record-neutral-surface);
 }
 
 /* 4. 透光磨砂玻璃 S 曲线角标（精准 S 曲线彩标 + 羽化柔光雾 + 中层径向渐隐真毛玻璃罩 + 顶层无缝接棒折边高光） */
@@ -206,9 +255,12 @@
   background: var(--tm-record-negative-glass-core);
 }
 
-.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-core,
-.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-core {
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-core {
   background: var(--tm-record-unmatched-glass-core);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-core {
+  background: var(--tm-record-neutral-glass-core);
 }
 
 .tm-rec-glass-bloom {
@@ -231,9 +283,12 @@
   background: var(--tm-record-negative-glass-bloom);
 }
 
-.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-bloom,
-.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-bloom {
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-bloom {
   background: var(--tm-record-unmatched-glass-bloom);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-bloom {
+  background: var(--tm-record-neutral-glass-bloom);
 }
 
 .tm-rec-glass-veil {
@@ -271,9 +326,12 @@
   background: var(--tm-record-negative-glass-veil);
 }
 
-.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-veil,
-.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-veil {
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-glass-veil {
   background: var(--tm-record-unmatched-glass-veil);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-glass-veil {
+  background: var(--tm-record-neutral-glass-veil);
 }
 
 .tm-rec-glass-rim {
@@ -467,10 +525,14 @@
   color: var(--tm-record-negative-more-text);
 }
 
-.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-more-bar,
-.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-more-bar {
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-more-bar {
   background: var(--tm-record-unmatched-bar-bg);
   color: var(--tm-record-unmatched-text);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-more-bar {
+  background: transparent;
+  color: var(--tm-text-secondary);
 }
 
 /* 8. 得分指标条：光学负边距（-8px），与上下字段左右 0.0px 严丝合缝 */
@@ -489,7 +551,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
   text-align: left;
 }
 
@@ -501,9 +563,12 @@
   background: var(--tm-record-negative-bar-bg);
 }
 
-.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-ind-bar,
-.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-ind-bar {
+.tm-rec-evt-card[data-event-tone='unmatched'] .tm-rec-ind-bar {
   background: var(--tm-record-unmatched-bar-bg);
+}
+
+.tm-rec-evt-card[data-event-tone='neutral'] .tm-rec-ind-bar {
+  background: var(--tm-record-neutral-bar-bg);
 }
 
 .tm-rec-ind-right {
@@ -559,9 +624,45 @@
   background: #FFFFFF;
 }
 
+/* 10. 更多操作抽屉（方案 A · 极净纯白左对齐列表：14px/500、零灰底块、零红底、零分割线） */
+.tm-rec-action-sheet-body {
+  padding: 4px var(--tm-gold-sheet-inline, 16px) 0;
+  background: var(--tm-bg-surface, #FFFFFF);
+}
+
+.tm-rec-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tm-rec-action-row {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  margin-inline: -10px;
+  width: calc(100% + 20px);
+  border-radius: var(--tm-radius-control, 8px);
+  background: transparent;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease;
+}
+
+.tm-rec-action-row:active {
+  background: rgba(38, 45, 52, 0.045);
+}
+
+.tm-rec-action-row--danger {
+  margin-top: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tm-rec-voice-btn,
-  .tm-rec-expand-icon {
+  .tm-rec-expand-icon,
+  .tm-rec-action-row {
     transition: none;
   }
 }

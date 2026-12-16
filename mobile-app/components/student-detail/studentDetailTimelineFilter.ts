@@ -16,6 +16,7 @@ export interface StudentTimelineFilterState {
     result: TimelineResultFilter;
     authorId: string;
     indicatorPath: string[];
+    tagId?: string;
 }
 
 export interface TimelineTimeRange {
@@ -62,6 +63,7 @@ export const DEFAULT_TIMELINE_FILTER: StudentTimelineFilterState = {
     result: 'all',
     authorId: 'all',
     indicatorPath: [],
+    tagId: 'all',
 };
 
 const chinaDateFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -256,6 +258,11 @@ export const matchesRecordFilter = (
         if (filter.result === 'praise' && improve) return false;
     }
 
+    if (filter.tagId && filter.tagId !== 'all') {
+        if (isFamily) return false;
+        if (!(record.tagIds ?? []).includes(filter.tagId)) return false;
+    }
+
     if (filter.indicatorPath.length > 0) {
         if (isFamily) return false;
         return getStudentEvaluationIndicatorScores(record).some(({ indicatorPath }) =>
@@ -274,6 +281,7 @@ export const matchesMilestoneFilter = (
     if (filter.type !== 'all' && filter.type !== 'milestone') return false;
     if (filter.result !== 'all') return false;
     if (filter.authorId !== 'all') return false;
+    if (filter.tagId && filter.tagId !== 'all') return false;
     if (filter.indicatorPath.length > 0) return false;
     if (filter.time !== 'all' && milestoneDate && !matchesTimeFilter(milestoneDate, filter.time, weekRange)) {
         return false;
@@ -285,6 +293,7 @@ export const countDeepFilters = (filter: StudentTimelineFilterState): number => 
     let total = 0;
     if (filter.result !== 'all') total += 1;
     if (filter.authorId !== 'all') total += 1;
+    if (filter.tagId && filter.tagId !== 'all') total += 1;
     if (filter.indicatorPath.length > 0) total += 1;
     return total;
 };

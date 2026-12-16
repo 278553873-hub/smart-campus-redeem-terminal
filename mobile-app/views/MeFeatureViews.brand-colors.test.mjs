@@ -50,7 +50,7 @@ const styleOptionsSource = source.slice(
   source.indexOf('const StaticRow'),
 );
 requireText(styleOptionsSource, "schemeId: 'scheme-exclusive'", '页面风格应保留小班化专属。');
-requireText(styleOptionsSource, "{ schemeId: 'scheme-6', label: '清新校园' }", '页面风格应以面向老师的名称展示通用风格。');
+requireText(styleOptionsSource, "{ schemeId: 'scheme-4', label: '清新校园' }", '页面风格应以面向老师的名称展示通用风格。');
 if (styleOptionsSource.includes("schemeId: 'scheme-2'") || styleOptionsSource.includes('蓝金晨光')) {
   throw new Error('页面风格不应继续提供蓝金晨光选项。');
 }

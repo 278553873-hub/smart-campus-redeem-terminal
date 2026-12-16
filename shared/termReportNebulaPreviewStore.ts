@@ -6,7 +6,7 @@
  */
 
 export type NebulaBackdropMode = 'dark' | 'light';
-export type NebulaArmShapeMode = 'spiral' | 'radial';
+export type NebulaArmShapeMode = 'spiral' | 'radial' | 'radar';
 
 export interface NebulaPreviewDimensionRow {
   label: string;
@@ -25,8 +25,10 @@ export interface TermReportNebulaPreviewSnapshot {
   overrideRows: NebulaPreviewDimensionRow[] | null;
   /** 星云画布背景色模式：深空黑 / 纯净白 */
   backdrop: NebulaBackdropMode;
-  /** 星臂线条形态：弯曲螺旋 / 笔直放射 */
+  /** 图表样式：成长星云（spiral） / 太阳光谱（radial） / 雷达图（radar） */
   armShape: NebulaArmShapeMode;
+  /** 用户是否在预览卡片中手动切换过图表样式 */
+  armShapeOverridden: boolean;
 }
 
 const listeners = new Set<() => void>();
@@ -37,6 +39,7 @@ let snapshot: TermReportNebulaPreviewSnapshot = {
   overrideRows: null,
   backdrop: 'dark',
   armShape: 'spiral',
+  armShapeOverridden: false,
 };
 
 let activeMountCount = 0;
@@ -101,21 +104,28 @@ export const setTermReportNebulaBackdrop = (backdrop: NebulaBackdropMode): void 
 };
 
 export const setTermReportNebulaArmShape = (armShape: NebulaArmShapeMode): void => {
-  if (snapshot.armShape === armShape) return;
+  if (snapshot.armShape === armShape && snapshot.armShapeOverridden) return;
   snapshot = {
     ...snapshot,
     armShape,
+    armShapeOverridden: true,
   };
   emit();
 };
 
 export const resetTermReportNebulaOverride = (): void => {
-  if (snapshot.overrideRows === null && snapshot.backdrop === 'dark' && snapshot.armShape === 'spiral') return;
+  if (
+    snapshot.overrideRows === null
+    && snapshot.backdrop === 'dark'
+    && snapshot.armShape === 'spiral'
+    && !snapshot.armShapeOverridden
+  ) return;
   snapshot = {
     ...snapshot,
     overrideRows: null,
     backdrop: 'dark',
     armShape: 'spiral',
+    armShapeOverridden: false,
   };
   emit();
 };

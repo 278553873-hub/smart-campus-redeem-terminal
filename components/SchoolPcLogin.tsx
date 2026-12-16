@@ -6,14 +6,13 @@ import SchoolPcScanLogin from './SchoolPcScanLogin';
 import './schoolPcLogin.css';
 
 type LoginMethod = 'password' | 'code';
-type LoginView = 'scan' | 'account' | 'verify';
+type LoginView = 'scan' | 'account';
 
 interface SchoolPcLoginProps {
-  isSchoolAdministrator: boolean;
   onLogin: (username: string) => void;
 }
 
-export default function SchoolPcLogin({ isSchoolAdministrator, onLogin }: SchoolPcLoginProps) {
+export default function SchoolPcLogin({ onLogin }: SchoolPcLoginProps) {
   const id = useId();
   const [method, setMethod] = useState<LoginMethod>('password');
   const [username, setUsername] = useState('');
@@ -28,13 +27,11 @@ export default function SchoolPcLogin({ isSchoolAdministrator, onLogin }: School
   const phoneField = useRef<HTMLInputElement | null>(null);
   const credentialField = useRef<HTMLInputElement | null>(null);
   const isPassword = method === 'password';
-  const showScan = view !== 'account';
-  const isVerifying = view === 'verify';
+  const showScan = view === 'scan';
   const credentialLabel = isPassword ? '密码' : '验证码';
   const messageId = `${id}-credential-message`;
   const scanToggleLabel = showScan ? '切换为账号登录' : '微信扫码更便捷';
   const titleId = `${id}-${view}-title`;
-  const completeScan = () => onLogin(isVerifying ? username : '');
 
   useEffect(() => () => {
     if (loginTimer.current !== null) window.clearTimeout(loginTimer.current);
@@ -81,11 +78,7 @@ export default function SchoolPcLogin({ isSchoolAdministrator, onLogin }: School
       setIsLoading(false);
       setCredential('');
       setDemoCode('');
-      if (isSchoolAdministrator && isPassword) {
-        setView('verify');
-      } else {
-        onLogin(username);
-      }
+      onLogin(username);
     }, 800);
   };
 
@@ -121,15 +114,8 @@ export default function SchoolPcLogin({ isSchoolAdministrator, onLogin }: School
             <div className="school-pc-login__content">
               {showScan && (
                 <section className="school-pc-login__pane">
-                  <h1 id={titleId} className={isVerifying ? 'school-pc-login__verify-title' : undefined}>
-                    {isVerifying ? '管理员登录，双重验证' : '微信扫码，安全登录'}
-                  </h1>
-                  {isVerifying && (
-                    <p className="school-pc-login__message school-pc-login__verify-description">
-                      账号密码校验通过，为保障系统安全，请扫码完成二次验证
-                    </p>
-                  )}
-                  <SchoolPcScanLogin key={view} mode={isVerifying ? 'verify' : 'login'} onComplete={completeScan} />
+                  <h1 id={titleId}>微信扫码，安全登录</h1>
+                  <SchoolPcScanLogin mode="login" onComplete={() => onLogin('')} />
                 </section>
               )}
               <section className="school-pc-login__pane" inert={showScan}>

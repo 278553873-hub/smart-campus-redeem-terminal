@@ -1,0 +1,1334 @@
+/* 定制版学期报告：《成长足迹》
+ * 绘本手账感 · 有温度的春芽绿意风格：
+ * 在定制版局部作用域内调暖页面纸感底色与春芽绿强调色，融合云朵/纸飞机/小脚印/草坡等克制童趣微元素，
+ * 同时保持清晰的信息层级与可读性；学科评价星星采用无边框小红花红星 + 红色虚线空星。 */
+
+.tm-cf-report {
+  --tm-brand-primary: #269B69;
+  --tm-brand-primary-pressed: #1D7D54;
+  --tm-brand-primary-foreground: #FFFFFF;
+  --tm-brand-primary-strong: #1B6F4B;
+  --tm-brand-primary-soft: #F2FAF6;
+  --tm-brand-primary-soft-strong: #DFF4E8;
+  --tm-bg-surface-soft: #F7F9FB;
+  --tm-border-subtle: #EAEFF5;
+  --tm-focus-ring: #18573C;
+  --tm-gold-card-accent-bar: linear-gradient(180deg, #43B57E 0%, #1F7A52 100%);
+  --tm-gold-card-border: #E8EEF3;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: #F6F8FA;
+  color: var(--tm-text-primary, #262D34);
+}
+
+/* 绘本手账卡片：干净纯白 + 轻盈中性边框，告别满屏浅绿套浅绿 */
+.tm-cf-report .tm-sr-card {
+  position: relative;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border-color: #EAEFF5;
+  box-shadow: 0 6px 20px -16px rgba(15, 23, 42, 0.14);
+}
+
+/* 总评与开篇导语卡：100% 纯净纯白底 + 纯翠绿同色系顶条（杜绝绿到黄发脏） */
+.tm-cf-report .tm-sr-card[data-surface='highlight'] {
+  background: #FFFFFF;
+  border-color: #E4EFEA;
+}
+
+.tm-cf-report .tm-sr-card[data-surface='highlight']::before {
+  height: 3.5px;
+  background: linear-gradient(90deg, #43C68A 0%, #229864 100%);
+}
+
+.tm-cf-report .tm-sr-card__quote-mark {
+  color: rgba(38, 155, 105, 0.11);
+}
+
+/* 卡片底层绘本花纹系统：绝对定位铺满整张卡片最底层（z-index: 0），不占任何布局空间，清透淡彩角晕+手绘底纹 */
+.tm-cf-report .tm-sr-card > .tm-cf-card-pattern {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tm-cf-card-pattern__svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tm-cf-card-pattern__svg--top {
+  top: 0;
+}
+
+.tm-cf-card-pattern__svg--bottom {
+  bottom: 0;
+}
+
+/* 各卡片清透淡彩角晕（高明度低饱和柔光，保持卡片主体 92% 以上纯净纯白、绝不发脏） */
+.tm-cf-card-pattern--letter {
+  background:
+    radial-gradient(circle at 96% 4%, rgba(92, 212, 152, 0.14) 0%, rgba(92, 212, 152, 0) 42%),
+    radial-gradient(circle at 4% 96%, rgba(124, 218, 174, 0.09) 0%, rgba(124, 218, 174, 0) 36%);
+}
+
+.tm-cf-card-pattern--growth {
+  background:
+    radial-gradient(circle at 96% 6%, rgba(96, 182, 250, 0.12) 0%, rgba(96, 182, 250, 0) 40%),
+    radial-gradient(circle at 6% 94%, rgba(86, 210, 148, 0.11) 0%, rgba(86, 210, 148, 0) 38%);
+}
+
+.tm-cf-card-pattern--subjects {
+  background:
+    radial-gradient(circle at 95% 4%, rgba(255, 208, 102, 0.13) 0%, rgba(255, 208, 102, 0) 36%),
+    radial-gradient(circle at 6% 96%, rgba(88, 208, 152, 0.1) 0%, rgba(88, 208, 152, 0) 34%);
+}
+
+.tm-cf-card-pattern--moments {
+  background:
+    radial-gradient(circle at 95% 5%, rgba(248, 148, 138, 0.13) 0%, rgba(248, 148, 138, 0) 38%),
+    radial-gradient(circle at 5% 96%, rgba(255, 212, 118, 0.1) 0%, rgba(255, 212, 118, 0) 34%);
+}
+
+.tm-cf-card-pattern--overall {
+  background:
+    radial-gradient(circle at 96% 95%, rgba(84, 208, 146, 0.13) 0%, rgba(84, 208, 146, 0) 42%);
+}
+
+.tm-cf-card-pattern--advice {
+  background:
+    radial-gradient(circle at 96% 5%, rgba(94, 178, 248, 0.13) 0%, rgba(94, 178, 248, 0) 40%);
+}
+
+.tm-cf-card-pattern--family {
+  background:
+    radial-gradient(circle at 96% 6%, rgba(248, 156, 142, 0.12) 0%, rgba(248, 156, 142, 0) 38%),
+    radial-gradient(circle at 92% 94%, rgba(96, 210, 154, 0.08) 0%, rgba(96, 210, 154, 0) 34%);
+}
+
+.tm-cf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 14px 16px 34px;
+}
+
+/* =========================
+ * 1. 清透绘本水彩封面（顶部白云纸飞机 + 中央大片纯白留白 + 底部春草野花坡）
+ * ========================= */
+.tm-cf-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  padding: 36px 24px 36px;
+  background-color: #FFFFFF;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center bottom;
+}
+
+/* 封面最底缘极轻羽化，顺滑衔接到纯净浅灰白正文背景 */
+.tm-cf-cover__bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(246, 248, 250, 0) 0%, #F6F8FA 100%);
+  pointer-events: none;
+}
+
+/* 封面书名与学年度（居中亲和、主次分明） */
+.tm-cf-cover__heading {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.tm-cf-cover__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+  color: #16402C;
+}
+
+.tm-cf-cover__title-wave {
+  width: 72px;
+  height: 8px;
+  margin-top: 6px;
+}
+
+.tm-cf-cover__term {
+  margin: 8px 0 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(56, 168, 114, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: #366950;
+}
+
+/* 中央吉祥物 / 照片舞台 */
+.tm-cf-cover__art-stage {
+  position: relative;
+  z-index: 1;
+  margin: 22px auto 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tm-cf-cover__art-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tm-cf-cover__art-frame--mascot {
+  width: 214px;
+  height: 222px;
+}
+
+.tm-cf-cover__art-frame--photo {
+  width: 194px;
+  height: 216px;
+  padding: 7px 7px 14px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1px solid rgba(64, 168, 114, 0.16);
+  box-shadow: 0 14px 30px -16px rgba(20, 74, 48, 0.22);
+}
+
+/* 上传照片顶部的手账和纸胶带微饰 */
+.tm-cf-cover__tape {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  z-index: 3;
+  width: 54px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(134, 218, 170, 0.68);
+  box-shadow: 0 1px 3px rgba(24, 68, 46, 0.1);
+  pointer-events: none;
+}
+
+.tm-cf-cover__art-halo {
+  position: absolute;
+  inset: 14px 6px 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.45) 54%, rgba(255, 255, 255, 0) 76%);
+  pointer-events: none;
+}
+
+.tm-cf-cover__dashed-ring {
+  position: absolute;
+  inset: 6px 2px 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(62, 174, 116, 0.28);
+  pointer-events: none;
+}
+
+.tm-cf-cover__art-button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tm-cf-cover__art-button:focus-visible {
+  outline: 2px solid #1E6B4B;
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.tm-cf-cover__art-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.tm-cf-cover__art-img--mascot {
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(20, 62, 44, 0.14));
+}
+
+.tm-cf-cover__art-img--photo {
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+/* 家长端右下角极轻相机微圆点：不抢封面视觉，又清晰传达可换图 */
+.tm-cf-cover__camera-dot {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #2C6149;
+  box-shadow: 0 3px 10px -2px rgba(20, 54, 40, 0.22);
+}
+
+/* 家长端极克制水印式轻提示（无底色、无边框） */
+.tm-cf-cover__photo-hint-bar {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-cf-cover__photo-hint-link {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgba(34, 84, 61, 0.62);
+  cursor: pointer;
+}
+
+.tm-cf-cover__photo-hint-link:active {
+  color: #143627;
+}
+
+.tm-cf-cover__photo-hint-sep {
+  font-size: 11px;
+  color: rgba(34, 84, 61, 0.35);
+}
+
+/* 底部扉页落款：手账虚线 + 一对小脚印点题，直落纸面呈现姓名班级与无框四列体格行 */
+.tm-cf-cover__colophon {
+  position: relative;
+  z-index: 1;
+  padding-top: 2px;
+}
+
+.tm-cf-cover__colophon-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tm-cf-cover__colophon-line {
+  flex: 1;
+  height: 0;
+  border-top: 1px dashed rgba(42, 114, 76, 0.22);
+}
+
+.tm-cf-cover__footprints {
+  width: 34px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+/* 封面底缘春草山坡弧波 */
+.tm-cf-cover__hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 28px;
+  display: block;
+  pointer-events: none;
+}
+
+.tm-cf-cover__student-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tm-cf-cover__student-identity {
+  text-align: center;
+}
+
+.tm-cf-cover__student-name {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  padding-left: 0.08em;
+  color: #143627;
+}
+
+.tm-cf-cover__student-class {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #466E5B;
+}
+
+.tm-cf-cover__edit-link {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: #3E6B56;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tm-cf-cover__edit-link--active {
+  min-height: 28px;
+  padding: 0 11px;
+  background: var(--tm-brand-primary, #FFCE26);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+}
+
+/* 扉页无框四列细排体格行（零灰方块，以极细竖线轻隔） */
+.tm-cf-vitals {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+}
+
+.tm-cf-vital-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px;
+}
+
+.tm-cf-vital-cell + .tm-cf-vital-cell::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 22px;
+  background: rgba(28, 92, 63, 0.14);
+}
+
+.tm-cf-vital-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #547A68;
+  line-height: 1.3;
+}
+
+.tm-cf-vital-value {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #163B2B;
+  white-space: nowrap;
+}
+
+.tm-cf-vital-unit {
+  margin-left: 1px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #547A68;
+}
+
+.tm-cf-vitals--editing {
+  gap: 8px;
+}
+
+.tm-cf-vital-input-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tm-cf-vital-input {
+  margin-top: 4px;
+  width: 100%;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(28, 92, 63, 0.24);
+  background: rgba(255, 255, 255, 0.92);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tm-text-primary, #262D34);
+  outline: none;
+}
+
+.tm-cf-vital-input:focus-visible {
+  border-color: var(--tm-brand-primary-pressed, #F2B807);
+}
+
+/* =========================
+ * 2. 开篇导语（遵循平台设计 Token）
+ * ========================= */
+.tm-cf-preface {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-cf-preface__p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.75;
+  text-indent: 2em;
+  color: var(--tm-text-primary, #262D34);
+  text-wrap: pretty;
+}
+
+/* =========================
+ * 3. 成长画像（五维雷达图，遵循平台设计 Token）
+ * ========================= */
+.tm-cf-radar-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* =========================
+ * 4. 学科成绩分布（纯净白底格 + 优/良/合格/待合格明快色彩徽标区分）
+ * ========================= */
+.tm-cf-subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tm-cf-subject-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 78px;
+  padding: 10px 10px 11px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E9EFF5;
+  box-shadow: 0 2px 8px -6px rgba(15, 23, 42, 0.12);
+  text-align: left;
+  transition: background-color var(--tm-duration-fast, 160ms) ease, border-color var(--tm-duration-fast, 160ms) ease, transform var(--tm-duration-fast, 160ms) ease;
+}
+
+.tm-cf-subject-tile--editing {
+  background: #FFFFFF;
+  border-color: var(--tm-border-control, #C3CCD6);
+}
+
+.tm-cf-subject-tile:active {
+  background: #FAFBFD;
+  border-color: #CBD6E2;
+  transform: scale(0.985);
+}
+
+.tm-cf-subject-tile:focus-visible {
+  outline: 2px solid var(--tm-focus-ring, #18573C);
+  outline-offset: -2px;
+}
+
+.tm-cf-subject-tile__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.tm-cf-subject-tile__name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-cf-subject-tile__arrow {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--tm-text-disabled, #A6B0BC);
+}
+
+.tm-cf-subject-tile__grade-wrap {
+  display: flex;
+  align-items: center;
+}
+
+/* 等级色彩区分：优=鲜亮翠绿 / 良=晴空蓝 / 合格=暖阳橙 / 待合格=柔和珊瑚红 */
+.tm-cf-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.tm-cf-grade-pill--excellent {
+  background: #EAF9F1;
+  color: #169254;
+}
+
+.tm-cf-grade-pill--good {
+  background: #ECF5FF;
+  color: #2176E2;
+}
+
+.tm-cf-grade-pill--pass {
+  background: #FFF5E4;
+  color: #C9700A;
+}
+
+.tm-cf-grade-pill--pending {
+  background: #FFF0EE;
+  color: #DC4B45;
+}
+
+.tm-cf-grade-pill--neutral {
+  background: #F3F6FA;
+  color: #262D34;
+}
+
+.tm-cf-subject-grade-select {
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--tm-border-control, #C3CCD6);
+  background: var(--tm-bg-surface-soft, #F7F9FB);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tm-text-primary, #262D34);
+  outline: none;
+}
+
+/* 抽屉内学科等级胶囊（复用同源优/良/合格/待合格色彩） */
+.tm-cf-grade-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* =========================
+ * 五星展示与点选编辑组件（实心星 + 空心星）
+ * ========================= */
+.tm-cf-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tm-cf-stars__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tm-cf-star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tm-cf-star-btn:active {
+  background: var(--tm-brand-primary-soft, #FFFDF2);
+}
+
+.tm-cf-star-btn:focus-visible {
+  outline: 2px solid var(--tm-focus-ring, #784400);
+  outline-offset: -1px;
+}
+
+.tm-cf-star {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* 实心小红花红星（无边框） + 红色虚线空心星 */
+.tm-cf-star--filled {
+  fill: #E84C3D;
+  stroke: none;
+  stroke-width: 0;
+}
+
+.tm-cf-star--empty {
+  fill: rgba(232, 76, 61, 0.04);
+  stroke: #E85D4E;
+  stroke-width: 1.5;
+  stroke-dasharray: 2.5 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tm-cf-stars__score {
+  min-width: 26px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+/* =========================
+ * 5. 高光时刻（去框细线分隔 + 清晰 01/02/03 编号轨，兼容有图与无图）
+ * ========================= */
+.tm-cf-highlight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.tm-cf-highlight-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px dashed #D9ECE0;
+}
+
+.tm-cf-highlight-row:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.tm-cf-highlight-row:last-child {
+  padding-bottom: 0;
+}
+
+.tm-cf-highlight-row__rail {
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.tm-cf-highlight-row__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--tm-brand-primary-soft-strong, #FFF5C8);
+  color: var(--tm-brand-primary-strong, #9E5D00);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tm-cf-highlight-row__main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-cf-highlight-row__desc {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.72;
+  color: var(--tm-text-primary, #262D34);
+  text-wrap: pretty;
+}
+
+.tm-cf-highlight-media-btn {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  cursor: pointer;
+}
+
+.tm-cf-highlight-media-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+}
+
+.tm-cf-highlight-media__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tm-cf-highlight-media__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--tm-mask, rgba(38, 45, 52, 0.45));
+  backdrop-filter: blur(2px);
+}
+
+.tm-cf-highlight-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tm-cf-highlight-edit-bar__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-cf-media-overlay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--tm-text-primary, #262D34);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tm-cf-media-overlay-btn--primary {
+  background: var(--tm-brand-primary, #FFCE26);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+}
+
+.tm-cf-highlight-add-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  border-radius: var(--tm-radius-control, 8px);
+  border: 1.5px dashed var(--tm-border-control, #C3CCD6);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  color: var(--tm-brand-primary-strong, #9E5D00);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 通用原地编辑控件（遵循平台设计 Token） */
+.tm-cf-edit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-cf-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-cf-edit-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--tm-radius-control, 8px);
+  border: 1px solid var(--tm-border-control, #C3CCD6);
+  background: var(--tm-input-bg, #FFFFFF);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tm-text-primary, #262D34);
+  outline: none;
+}
+
+.tm-cf-edit-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--tm-radius-control, 8px);
+  border: 1px solid var(--tm-border-control, #C3CCD6);
+  background: var(--tm-input-bg, #FFFFFF);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--tm-text-primary, #262D34);
+  resize: vertical;
+  outline: none;
+}
+
+.tm-cf-edit-input:focus-visible,
+.tm-cf-edit-textarea:focus-visible {
+  border-color: var(--tm-brand-primary-pressed, #F2B807);
+  box-shadow: 0 0 0 2px var(--tm-brand-primary-soft-strong, #FFF5C8);
+}
+
+.tm-cf-inline-del-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--tm-status-negative-soft, #FFF4F2);
+  color: var(--tm-status-negative-text, #D13232);
+}
+
+.tm-cf-add-btn {
+  margin-top: 14px;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--tm-radius-control, 8px);
+  border: 1.5px dashed var(--tm-border-control, #C3CCD6);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  color: var(--tm-brand-primary-strong, #9E5D00);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================
+ * 6. 综合评价与建议（总体评价正文，成长建议与家校共育复用 .tm-sr-inline-list 普通样式）
+ * ========================= */
+.tm-cf-prose {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--tm-text-primary, #262D34);
+  text-wrap: pretty;
+}
+
+/* 页尾温暖收束小脚印 */
+.tm-cf-footer-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 16px 0;
+}
+
+.tm-cf-footer-mark__line {
+  flex: 1;
+  height: 0;
+  border-top: 1px dashed rgba(68, 132, 92, 0.22);
+}
+
+.tm-cf-footer-mark__svg {
+  width: 64px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* =========================
+ * 7. 学科成绩分布详情底部抽屉（遵循平台设计 Token）
+ * ========================= */
+.tm-cf-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 16px 10px;
+  scrollbar-width: none;
+}
+
+.tm-cf-sheet-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tm-cf-sheet-tab {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  color: var(--tm-text-secondary, #646E7A);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color var(--tm-duration-fast, 160ms) ease, color var(--tm-duration-fast, 160ms) ease;
+}
+
+.tm-cf-sheet-tab--active {
+  background: var(--tm-brand-primary, #FFCE26);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+}
+
+.tm-cf-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.tm-cf-sheet-card {
+  border-radius: var(--tm-radius-card-compact, 12px);
+  background: var(--tm-bg-surface, #FFFFFF);
+  border: 1px solid var(--tm-border-subtle, #EAEFF5);
+  padding: 14px;
+}
+
+.tm-cf-sheet-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tm-cf-sheet-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-cf-sheet-card__title--with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-cf-sheet-summary__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tm-cf-sheet-summary__top--spaced {
+  margin-bottom: 12px;
+}
+
+.tm-cf-sheet-summary__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tm-cf-sheet-summary__name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tm-text-primary, #262D34);
+}
+
+/* 抽屉内教师端等级选择器 */
+.tm-cf-grade-editor {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tm-cf-grade-editor__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary, #646E7A);
+  flex-shrink: 0;
+}
+
+.tm-cf-grade-editor__options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tm-cf-grade-option {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid var(--tm-border-subtle, #EAEFF5);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-cf-grade-option--active {
+  background: var(--tm-brand-primary, #FFCE26);
+  border-color: var(--tm-brand-primary, #FFCE26);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+}
+
+.tm-cf-dim-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tm-cf-dim-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+}
+
+.tm-cf-dim-item__left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tm-cf-dim-item__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-cf-bonus-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--tm-accent-apricot-soft, #FFF7F0);
+  color: var(--tm-accent-apricot-strong, #A64600);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tm-cf-parent-bonus-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-accent-apricot-soft, #FFF7F0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tm-cf-parent-bonus-box__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.tm-cf-parent-bonus-box__tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tm-accent-apricot-strong, #A64600);
+}
+
+.tm-cf-parent-bonus-box__rule {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-cf-parent-bonus-box__record {
+  margin: 4px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tm-status-positive-text, #16984A);
+}
+
+.tm-cf-parent-bonus-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--tm-brand-primary, #FFCE26);
+  color: var(--tm-brand-primary-foreground, #4A2B04);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tm-cf-parent-bonus-btn--done {
+  background: var(--tm-bg-surface, #FFFFFF);
+  color: var(--tm-status-positive-text, #16984A);
+  border: 1px solid rgba(22, 152, 74, 0.25);
+}
+
+.tm-cf-health-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tm-cf-health-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 11px 6px;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-bg-surface-soft, #F3F6FA);
+}
+
+.tm-cf-health-cell__label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-cf-health-cell__value-row {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+
+.tm-cf-health-cell__value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--tm-text-primary, #262D34);
+}
+
+.tm-cf-health-cell__unit {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--tm-text-secondary, #646E7A);
+}
+
+.tm-cf-sheet-eval__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.tm-cf-sheet-eval__text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.75;
+  text-indent: 2em;
+  color: var(--tm-text-primary, #262D34);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+/* =========================
+ * 8. 高光大图预览浮层
+ * ========================= */
+.tm-cf-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.tm-cf-lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.78);
+  border: 0;
+  padding: 0;
+}
+
+.tm-cf-lightbox__content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.tm-cf-lightbox__close {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.tm-cf-lightbox__img {
+  width: 100%;
+  max-height: 68vh;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #0F172A;
+}
