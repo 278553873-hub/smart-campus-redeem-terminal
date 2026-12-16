@@ -172,9 +172,15 @@ function ReportExportSheet<K extends string = string>({
     }
   };
 
-  const shareFile = async (file: File) => {
+  const shareFile = async (file: File, canShare: boolean) => {
     const controller = operationRef.current;
     if (!controller || sharing) return;
+    if (!canShare) {
+      setDeliveryError(
+        "演示环境暂不直接调起微信，正式环境将拉起微信转发面板；当前可点击「保存到设备」查看文件。",
+      );
+      return;
+    }
     setSharing(true);
     setDeliveryError("");
     try {
@@ -342,36 +348,24 @@ function ReportExportSheet<K extends string = string>({
                     {deliveryError}
                   </p>
                 )}
-                <div
-                  className={
-                    task.canShare
-                      ? "tm-report-export-actions tm-bottom-action-safe-area"
-                      : singleActionClass
-                  }
-                >
+                <div className="tm-report-export-actions tm-bottom-action-safe-area">
                   <button
                     ref={saveButtonRef}
                     type="button"
                     disabled={sharing}
                     onClick={() => saveFile(task.file)}
-                    className={`tm-report-export-btn ${
-                      task.canShare
-                        ? "tm-report-export-btn--secondary"
-                        : "tm-report-export-btn--primary"
-                    }`}
+                    className="tm-report-export-btn tm-report-export-btn--secondary"
                   >
                     保存到设备
                   </button>
-                  {task.canShare && (
-                    <button
-                      type="button"
-                      disabled={sharing}
-                      onClick={() => shareFile(task.file)}
-                      className="tm-report-export-btn tm-report-export-btn--primary"
-                    >
-                      转发到微信
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={sharing}
+                    onClick={() => shareFile(task.file, task.canShare)}
+                    className="tm-report-export-btn tm-report-export-btn--primary"
+                  >
+                    转发到微信
+                  </button>
                 </div>
               </>
             )}
