@@ -1,0 +1,327 @@
+/* ============================================================================
+ * 教师手机端「我的」页 · 方案 1 轻磨砂晶透体系
+ * 全部色值、圆角与阴影统一消费 mobile-app/styles/teacherMobileTokens.ts
+ * ============================================================================ */
+
+.tm-me-frosted-card {
+  position: relative;
+  border-radius: var(--tm-me-card-radius, 16px);
+  background: var(--tm-me-card-surface);
+  border: 1px solid var(--tm-me-card-border);
+  box-shadow: var(--tm-me-card-shadow);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+}
+
+/* 待办采集条：纯洁极净轻磨砂条（无彩色渐变背景） */
+.tm-me-todo-bar {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 14px;
+  padding: 8px 14px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease;
+}
+
+.tm-me-todo-bar:active {
+  background: var(--tm-bg-surface);
+}
+
+.tm-me-todo-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--tm-radius-control, 8px);
+  background: var(--tm-brand-primary-soft-strong);
+  color: var(--tm-brand-primary-strong);
+}
+
+/* AI 助理区：始终保持 2 列半宽规格，单助理永不拉伸 */
+.tm-me-ai-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tm-me-ai-card {
+  position: relative;
+  display: flex;
+  height: 60px;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: var(--tm-me-card-radius, 16px);
+  border: 1px solid var(--tm-me-card-border);
+  padding: 0 11px;
+  text-align: left;
+  box-shadow: var(--tm-me-card-shadow);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  -webkit-tap-highlight-color: transparent;
+  transition: filter var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-ai-card:active {
+  filter: brightness(0.97);
+  transform: scale(0.985);
+}
+
+.tm-me-ai-card--headteacher {
+  background: var(--tm-me-assistant-ht-surface);
+}
+
+.tm-me-ai-card--principal {
+  background: var(--tm-me-assistant-pr-surface);
+}
+
+.tm-me-ai-avatar {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 3px 10px -4px rgba(34, 41, 48, 0.10), inset 0 1px 0 #FFFFFF;
+}
+
+.tm-me-ai-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tm-me-ai-pill {
+  display: inline-flex;
+  height: 15px;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tm-me-ai-card--headteacher .tm-me-ai-pill {
+  background: var(--tm-me-assistant-ht-badge-bg);
+  color: var(--tm-accent-teal-strong);
+}
+
+.tm-me-ai-card--principal .tm-me-ai-pill {
+  background: var(--tm-me-assistant-pr-badge-bg);
+  color: var(--tm-brand-primary-strong);
+}
+
+/* 报表与报告：无冗余标题、无彩色背景，固定 3 列等宽承托光学玻璃图标（单报告也不拉伸） */
+.tm-me-report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 8px;
+}
+
+.tm-me-report-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--tm-me-subtile-radius, 12px);
+  padding: 6px 4px;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-report-tile:active {
+  background: var(--tm-bg-surface-soft);
+  transform: scale(0.98);
+}
+
+.tm-me-report-art {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.tm-me-report-tile--sky .tm-me-report-art {
+  filter: var(--tm-student-detail-report-imaging-art-shadow);
+}
+
+.tm-me-report-tile--gold .tm-me-report-art {
+  filter: var(--tm-student-detail-report-term-art-shadow);
+}
+
+.tm-me-report-tile .tm-tool-shimmer-badge {
+  top: -6px;
+  right: 2px;
+  z-index: 6;
+  font-size: 9.5px;
+}
+
+.tm-me-report-tile--apricot .tm-me-report-art {
+  filter: drop-shadow(0 3px 6px rgb(235 114 22 / 14%));
+}
+
+/* 更多工具：横向滑屏 2 屏 + 统一中性浅灰托盘（无颜色区分，适配后台自定义排序） */
+.tm-me-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding: 12px 0 4px;
+  cursor: grab;
+}
+
+.tm-me-carousel:active {
+  cursor: grabbing;
+}
+
+.tm-me-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.tm-me-carousel-slide {
+  display: grid;
+  width: 100%;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  column-gap: 4px;
+  row-gap: 10px;
+  padding: 0 10px;
+}
+
+.tm-me-more-btn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  border-radius: var(--tm-radius-inner, 10px);
+  padding: 5px 2px;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease, transform 100ms ease;
+}
+
+.tm-me-more-btn:active {
+  background: var(--tm-bg-surface-soft);
+  transform: scale(0.96);
+}
+
+.tm-me-tool-tray {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--tm-me-tool-tray-bg);
+  border: 0.5px solid var(--tm-me-tool-tray-border);
+  color: var(--tm-me-tool-tray-icon);
+}
+
+.tm-me-carousel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 13px;
+}
+
+.tm-me-carousel-dot {
+  height: 5px;
+  width: 5px;
+  border-radius: 999px;
+  background: var(--tm-me-carousel-dot-inactive);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 240ms ease;
+}
+
+.tm-me-carousel-dot.is-active {
+  width: 16px;
+  background: var(--tm-me-carousel-dot-active);
+}
+
+/* 极净分组列表（服务入口 & 工具 ≤ 3 项兼容） */
+.tm-me-list-wrap {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+}
+
+.tm-me-list-row {
+  display: flex;
+  min-height: 48px;
+  width: 100%;
+  align-items: center;
+  gap: 11px;
+  border-radius: var(--tm-radius-inner, 10px);
+  padding: 0 10px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease;
+}
+
+.tm-me-list-row:active {
+  background: var(--tm-bg-surface-soft);
+}
+
+.tm-me-list-divider {
+  height: 0.5px;
+  background: var(--tm-me-divider);
+  margin: 0 10px 0 51px;
+}
+
+.tm-me-list-icon {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--tm-bg-surface-soft);
+  color: var(--tm-me-tool-tray-icon);
+}
+
+.tm-me-list-icon--brand {
+  background: var(--tm-brand-primary-soft-strong);
+  color: var(--tm-brand-primary-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-me-todo-bar,
+  .tm-me-ai-card,
+  .tm-me-report-tile,
+  .tm-me-more-btn,
+  .tm-me-carousel-dot,
+  .tm-me-list-row {
+    transition: none;
+  }
+
+  .tm-me-carousel {
+    scroll-behavior: auto;
+  }
+}

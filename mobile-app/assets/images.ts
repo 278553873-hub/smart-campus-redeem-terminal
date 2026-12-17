@@ -58,6 +58,9 @@ import dailyArtCreativityMobileImg from './resources/highlight-defaults/daily-ar
 import schoolReportV2Icon from './resources/school-report-v2.png';
 import classEvaluationReportIcon from './resources/class-evaluation-report.png';
 import termReportV2Icon from './resources/term-report-v2.png';
+import meStudentReportGlassIcon from './resources/me-student-report-glass.png';
+import meClassReportGlassIcon from './resources/me-class-report-glass.png';
+import meTermReportGlassIcon from './resources/me-term-report-glass.png';
 import teacherBottomNavRecordActive from './resources/teacher-bottom-navigation/record-active.png';
 import teacherBottomNavRecordDefault from './resources/teacher-bottom-navigation/record-default.png';
 import teacherBottomNavClassActive from './resources/teacher-bottom-navigation/class-active.png';
@@ -187,6 +190,9 @@ export const ASSETS = {
     SCHOOL_REPORT_V2: schoolReportV2Icon,
     CLASS_EVALUATION_REPORT: classEvaluationReportIcon,
     TERM_REPORT_V2: termReportV2Icon,
+    ME_STUDENT_REPORT_GLASS: meStudentReportGlassIcon,
+    ME_CLASS_REPORT_GLASS: meClassReportGlassIcon,
+    ME_TERM_REPORT_GLASS: meTermReportGlassIcon,
     AI_BOT: aiBotImg,
     AI_ART_BADGE: aiArtBadgeImg,
     AI_HEADTEACHER_ASSISTANT_CHARACTER: aiHeadteacherAssistantCharacterImg,

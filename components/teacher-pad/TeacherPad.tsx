@@ -81,7 +81,7 @@ export default function TeacherPad({ initialPage = 'record', features = teacherP
                 </div>
                 {page === 'class' && <PadClassList key={currentSpace.id} currentSpace={currentSpace} teacherProfile={profile} showLeaderboard={features.classLeaderboard} onViewLeaderboard={() => openPage('ranking')} />}
                 {page === 'me' && <div className="pad-me-page">
-                    <MeView teacherProfile={profile} currentSpace={currentSpace} isSpaceSheetOpen={spaceSheetOpen}
+                    <MeView teacherProfile={profile} currentSpace={currentSpace} canSwitchSpace={padSpaces.length > 1} isSpaceSheetOpen={spaceSheetOpen}
                         pendingCollectionCount={0} onEditTeacherProfile={() => openPage('profile')}
                         onOpenSettings={() => openPage('settings')} onToggleSpaceSheet={() => setSpaceSheetOpen(true)}
                         onOpenAiHeadteacherAssistant={features.managementTools ? () => openPage('assistant') : undefined}

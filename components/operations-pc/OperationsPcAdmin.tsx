@@ -3,18 +3,25 @@ import { Avatar, Breadcrumb, Menu } from '@arco-design/web-react';
 import PlatformBrandMark from '../PlatformBrandMark';
 import OperationsAdvertising from './OperationsAdvertising';
 import OperationsCustomerList from './OperationsCustomerList';
+import OperationsFeedbackList, { type FeedbackNavigationTarget } from './OperationsFeedbackList';
+import OperationsHome from './OperationsHome';
 import OperationsPromptManagement from './OperationsPromptManagement';
 import OperationsTeacherSupportAccess from './OperationsTeacherSupportAccess';
+import OperationsTermReportApplications, { type TermReportNavigationTarget } from './OperationsTermReportApplications';
+import type { OperationsTodoStatus } from './operationsTodos';
 import { operationsNavigation, operationsPages } from './operationsNavigation';
 import { confirmDiscardOperationsDraft } from './operationsDialogs';
 import './operationsTokens.css';
 import './operationsPc.css';
 
 const pageComponents = {
+  'home': OperationsHome,
   'advertising': OperationsAdvertising,
+  'feedback': OperationsFeedbackList,
   'prompts': OperationsPromptManagement,
   'school-list': OperationsCustomerList,
   'teacher-support-access': OperationsTeacherSupportAccess,
+  'term-report-applications': OperationsTermReportApplications,
 };
 
 type PageKey = keyof typeof pageComponents;
@@ -26,13 +33,14 @@ const renderMenuItem = (key: string, label: React.ReactNode) => {
 };
 
 const OperationsPcAdmin: React.FC = () => {
-  const [activePage, setActivePage] = useState<PageKey>('school-list');
+  const [activePage, setActivePage] = useState<PageKey>('home');
   const [navigationScrolling, setNavigationScrolling] = useState(false);
   const scrollbarTimer = useRef<number | undefined>(undefined);
   const [customerTitle, setCustomerTitle] = useState('学校列表');
   const [customerDirty, setCustomerDirty] = useState(false);
+  const [feedbackTarget, setFeedbackTarget] = useState<FeedbackNavigationTarget | null>(null);
+  const [termReportTarget, setTermReportTarget] = useState<TermReportNavigationTarget | null>(null);
   const page = operationsPages.find(item => item.key === activePage)!;
-  const CurrentPage = pageComponents[activePage];
   const title = page.key === 'school-list' ? customerTitle : page.title;
 
   useEffect(() => () => window.clearTimeout(scrollbarTimer.current), []);
@@ -45,9 +53,29 @@ const OperationsPcAdmin: React.FC = () => {
 
   const selectPage = (key: string) => {
     if (key === activePage || !isAvailablePage(key)) return;
-    const navigate = () => { setActivePage(key); setCustomerTitle('学校列表'); setCustomerDirty(false); };
+    const navigate = () => {
+      setActivePage(key);
+      setCustomerTitle('学校列表');
+      setCustomerDirty(false);
+      if (key !== 'feedback') setFeedbackTarget(null);
+      if (key !== 'term-report-applications') setTermReportTarget(null);
+    };
     if (customerDirty) confirmDiscardOperationsDraft(navigate);
     else navigate();
+  };
+
+  const navigateToFeedback = (statuses?: OperationsTodoStatus[]) => {
+    setFeedbackTarget({ statuses, nonce: Date.now() });
+    setActivePage('feedback');
+    setCustomerTitle('学校列表');
+    setCustomerDirty(false);
+  };
+
+  const navigateToTermReports = (statuses?: OperationsTodoStatus[]) => {
+    setTermReportTarget({ statuses, nonce: Date.now() });
+    setActivePage('term-report-applications');
+    setCustomerTitle('学校列表');
+    setCustomerDirty(false);
   };
 
   return (
@@ -96,14 +124,29 @@ const OperationsPcAdmin: React.FC = () => {
             <Breadcrumb.Item key="page">{page.title}</Breadcrumb.Item>
             {title !== page.title && <Breadcrumb.Item key="flow">{title}</Breadcrumb.Item>}
           </Breadcrumb>
-          <section className="operations-pc-page" aria-labelledby="operations-pc-page-title" key={page.key}>
-            <div className="operations-pc-page-heading">
-              <h1 id="operations-pc-page-title">{title}</h1>
-              {page.key === 'teacher-support-access' && (
+          <section className="operations-pc-page" aria-label={title} key={page.key}>
+            {page.key === 'teacher-support-access' && (
+              <div className="operations-pc-page-heading">
                 <p className="operations-pc-page-description">获授权人员可在教师小程序的「我的 → 设置 → 账号安全」长按「登录账号」，输入目标手机号切换账号。首次使用或重置后需验证安全码。</p>
-              )}
-            </div>
-            <CurrentPage onDirtyChange={setCustomerDirty} onTitleChange={setCustomerTitle} />
+              </div>
+            )}
+            {activePage === 'home' && (
+              <OperationsHome
+                onNavigateFeedback={navigateToFeedback}
+                onNavigateTermReports={navigateToTermReports}
+              />
+            )}
+            {activePage === 'school-list' && (
+              <OperationsCustomerList
+                onDirtyChange={setCustomerDirty}
+                onTitleChange={setCustomerTitle}
+              />
+            )}
+            {activePage === 'feedback' && <OperationsFeedbackList initialTarget={feedbackTarget} />}
+            {activePage === 'term-report-applications' && <OperationsTermReportApplications initialTarget={termReportTarget} />}
+            {activePage === 'advertising' && <OperationsAdvertising />}
+            {activePage === 'prompts' && <OperationsPromptManagement />}
+            {activePage === 'teacher-support-access' && <OperationsTeacherSupportAccess />}
           </section>
         </main>
       </div>

@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Empty, Form, Input, Link, Message, Select, Table, Tabs, Tag, type TableColumnProps } from '@arco-design/web-react';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal } from 'lucide-react';
 import {
   getIndicatorScheme, getOrganizationAuthorizationStatus, getOrganizationStatistics, getSchoolAuthorizationStatus, getSchoolOrganizations, maskPhone, organizationKindLabels, saveOrganization,
-  updateSchoolBrandCustomization, updateSchoolServiceConfig,
+  updatePersonalServiceConfig, updateSchoolBrandCustomization, updateSchoolServiceConfig,
   type CustomerEdition, type OrganizationCustomer, type OrganizationDraft, type PersonalCustomer, type SchoolCustomer,
 } from './operationsCustomers';
-import { SCHOOL_ACTION_LABELS, type SchoolBrandCustomization, type SchoolServiceConfig } from './operationsSchoolConfig';
+import { personalFeatureCatalog, SCHOOL_ACTION_LABELS, type PersonalServiceConfig, type SchoolBrandCustomization, type SchoolServiceConfig } from './operationsSchoolConfig';
 import useOperationsCustomers from './useOperationsCustomers';
 import OperationsCustomerDetails, { type CustomerDetailSelection } from './OperationsCustomerDetails';
+import PersonalServiceConfigDrawer from './PersonalServiceConfigDrawer';
 import SchoolServiceConfigDrawer from './SchoolServiceConfigDrawer';
 import SchoolCustomizationDrawer from './SchoolCustomizationDrawer';
 import SchoolPromptConfigDrawer from './SchoolPromptConfigDrawer';
@@ -36,18 +37,42 @@ const initialFilters = (): Record<CustomerEdition, Filters> => ({ personal: empt
 const statusTag = (status: string) => <OperationsStatus value={status} />;
 const statisticValue = (value: number | null) => value === null ? '—' : <span className="ops-statistic-value">{value.toLocaleString('zh-CN')}</span>;
 
-export default function OperationsCustomerList({ onDirtyChange, onTitleChange }: {
+export default function OperationsCustomerList({ onDirtyChange, onTitleChange, initialTarget }: {
   onDirtyChange: (dirty: boolean) => void;
   onTitleChange: (title: string) => void;
+  initialTarget?: { edition: CustomerEdition; status?: string; nonce: number } | null;
 }) {
   const { data, save } = useOperationsCustomers();
-  const [edition, setEdition] = useState<CustomerEdition>('school');
-  const [inputs, setInputs] = useState(initialFilters);
-  const [queries, setQueries] = useState(initialFilters);
+  const [edition, setEdition] = useState<CustomerEdition>(initialTarget?.edition ?? 'school');
+  const [inputs, setInputs] = useState(() => {
+    const base = initialFilters();
+    if (initialTarget?.edition && initialTarget.status) {
+      base[initialTarget.edition] = { ...base[initialTarget.edition], status: initialTarget.status };
+    }
+    return base;
+  });
+  const [queries, setQueries] = useState(() => {
+    const base = initialFilters();
+    if (initialTarget?.edition && initialTarget.status) {
+      base[initialTarget.edition] = { ...base[initialTarget.edition], status: initialTarget.status };
+    }
+    return base;
+  });
   const [pages, setPages] = useState({ personal: 1, school: 1, organization: 1 });
   const [detail, setDetail] = useState<CustomerDetailSelection | null>(null);
   const [setup, setSetup] = useState<{ existing?: OrganizationCustomer } | null>(null);
   const [schoolDrawer, setSchoolDrawer] = useState<{ kind: 'service' | 'customization' | 'prompt'; schoolId: string } | null>(null);
+  const [personalConfigOpen, setPersonalConfigOpen] = useState(false);
+
+  useEffect(() => {
+    if (!initialTarget) return;
+    setEdition(initialTarget.edition);
+    const nextFilter: Filters = initialTarget.status ? { keyword: '', status: initialTarget.status } : emptyFilters();
+    setInputs(current => ({ ...current, [initialTarget.edition]: nextFilter }));
+    setQueries(current => ({ ...current, [initialTarget.edition]: nextFilter }));
+    setPages(current => ({ ...current, [initialTarget.edition]: 1 }));
+    setDetail(null);
+  }, [initialTarget]);
   const input = inputs[edition];
   const query = queries[edition];
   const keyword = query.keyword.trim().toLocaleLowerCase();
@@ -66,6 +91,7 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
     }}>{label}</Link>;
   const disabledActionLink = (label: string) => <Link hoverable={false} disabled className="ops-action-disabled-link" aria-disabled="true" title="本期暂未开放">{label}</Link>;
   const detailAction = (selectedEdition: CustomerEdition, id: string) => actionLink('查看', () => showDetail(selectedEdition, id));
+  const savePersonalServices = (config: PersonalServiceConfig) => save(updatePersonalServiceConfig(data, config));
   const saveSchoolServices = (schoolId: string, config: SchoolServiceConfig) => save(updateSchoolServiceConfig(data, schoolId, config));
   const saveSchoolCustomization = (schoolId: string, customization: SchoolBrandCustomization) => save(updateSchoolBrandCustomization(data, schoolId, customization));
   const openSetup = (existing?: OrganizationCustomer) => {
@@ -176,9 +202,24 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
         <Form.Item label={edition === 'personal' ? '状态' : '授权状态'}><Select value={input.status} onChange={value => setInput({ status: value })} placeholder="全部状态" allowClear aria-label={edition === 'personal' ? '筛选状态' : '筛选授权状态'} options={statusOptions} /></Form.Item>
         <Form.Item><div className="ops-actions"><Button type="primary" htmlType="submit" icon={<Search size={14} aria-hidden="true" />}>查询</Button><Button onClick={reset}>重置</Button></div></Form.Item>
       </Form>
-      {edition !== 'personal' && <div className="ops-list-toolbar"><h2>{editions.find(item => item.key === edition)?.listTitle}</h2>
-        {edition === 'organization' && <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => openSetup()}>新建组织</Button>}
-      </div>}
+      {edition === 'personal' ? (
+        <div className="ops-list-toolbar">
+          <span className="ops-secondary">
+            当前开放功能：{personalFeatureCatalog
+              .filter(item => data.personalServiceConfig.enabledFeatures.includes(item.id))
+              .map(item => item.name)
+              .join('、') || '暂无'}
+          </span>
+          <Button type="primary" icon={<SlidersHorizontal size={15} aria-hidden="true" />} onClick={() => setPersonalConfigOpen(true)}>
+            功能配置
+          </Button>
+        </div>
+      ) : (
+        <div className="ops-list-toolbar">
+          <h2>{editions.find(item => item.key === edition)?.listTitle}</h2>
+          {edition === 'organization' && <Button type="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => openSetup()}>新建组织</Button>}
+        </div>
+      )}
       {edition === 'personal' && <Table<PersonalCustomer> rowKey="id" columns={personalColumns} data={personalRows} border={false} size="middle" tableLayoutFixed scroll={{ x: personalTableMinWidth }} pagination={pagination} noDataElement={emptyState} />}
       {edition === 'school' && <Table<SchoolCustomer> rowKey="id" columns={schoolColumns} data={schoolRows} border={false} size="middle" tableLayoutFixed scroll={{ x: schoolTableWidth }} pagination={pagination} noDataElement={emptyState} />}
       {edition === 'organization' && <Table<OrganizationCustomer> rowKey="id" columns={organizationColumns} data={organizationRows} border={false} size="middle" tableLayoutFixed scroll={{ x: organizationTableWidth }} pagination={pagination} noDataElement={emptyState} />}
@@ -189,6 +230,13 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange }:
       {editions.map(item => <Tabs.TabPane key={item.key} title={item.title}>{edition === item.key ? listContent : null}</Tabs.TabPane>)}
     </Tabs>
     {detail && <OperationsCustomerDetails key={`${detail.edition}-${detail.id}-${detail.tab}`} selection={detail} data={data} onClose={() => setDetail(null)} />}
+    {personalConfigOpen && (
+      <PersonalServiceConfigDrawer
+        config={data.personalServiceConfig}
+        onSave={savePersonalServices}
+        onClose={() => setPersonalConfigOpen(false)}
+      />
+    )}
     {activeSchool && schoolDrawer?.kind === 'service' && (
       <SchoolServiceConfigDrawer
         key={`service-${activeSchool.id}`}

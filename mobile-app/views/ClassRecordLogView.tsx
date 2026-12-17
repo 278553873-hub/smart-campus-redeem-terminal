@@ -1152,18 +1152,11 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 <span>指标</span>
                 <ChevronRightIcon className="h-3 w-3" />
             </button>
-            <p
-                className={
-                    headerRightAccessory
-                        ? 'min-w-0 flex-1 truncate px-1 text-center text-[12px] font-semibold leading-4 text-[var(--tm-text-tertiary)]'
-                        : inlineInScroll
-                            ? 'ml-auto text-right text-[12px] font-semibold leading-4 text-[var(--tm-text-tertiary)]'
-                            : 'pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-[12px] font-semibold leading-4 text-[var(--tm-text-tertiary)]'
-                }
-            >
-                内容由AI生成
-            </p>
-            {headerRightAccessory}
+            {headerRightAccessory && (
+                <div className="ml-auto shrink-0">
+                    {headerRightAccessory}
+                </div>
+            )}
         </div>
     );
 
@@ -1173,7 +1166,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             style={recordHomePageVariables as React.CSSProperties}
             className="relative flex h-full flex-col overflow-hidden bg-transparent"
         >
-            {/* 顶部固定吸顶区：双对象时仅吸顶「记录学生 / 德育管理」，指标与声明随列表滚动收起 */}
+            {/* 顶部固定吸顶区：双对象时仅吸顶「记录学生 / 德育管理」，指标行随列表滚动收起 */}
             <div className={`shrink-0 z-30 ${addDemoTopBreathingSpace ? 'pt-2' : ''} ${showRecordScopeSwitch ? 'pb-1.5' : ''}`}>
                 <div className="px-5 pt-0">
                     {!isMainView && (

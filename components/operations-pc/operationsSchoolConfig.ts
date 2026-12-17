@@ -31,7 +31,7 @@ export const schoolFeatureCatalog: SchoolFeatureItem[] = [
     helpTitle: '学生评价说明',
     helpContent: [
       '开启后，教师可通过小程序记录学生日常五育表现，形成成长记录与期末报告。',
-      '记分周期用于确定全校学生个人积分及排行榜的统计结算周期，支持按学期或按学年。',
+      '记分周期固定按学期结算，用于确定全校学生个人积分及排行榜的统计周期。',
     ],
   },
   {
@@ -112,14 +112,17 @@ export const schoolFeatureCatalog: SchoolFeatureItem[] = [
 
 export const allSchoolFeatureIds = schoolFeatureCatalog.map(item => item.id);
 export const baseSchoolFeatureIds = schoolFeatureCatalog.filter(item => item.tier === 'base').map(item => item.id);
+export const defaultAiFeatureIds = schoolFeatureCatalog.filter(item => item.subgroup === 'ai').map(item => item.id);
+export const defaultEnabledSchoolFeatureIds = schoolFeatureCatalog
+  .filter(item => item.tier === 'base' || item.subgroup === 'ai')
+  .map(item => item.id);
 
-export type StudentEvaluationCycle = 'term' | 'year';
+export type StudentEvaluationCycle = 'term';
 export type ClassEvaluationCycle = 'week' | 'month';
 export type VendingLoginMethod = 'password' | 'face';
 
 export const studentEvaluationCycleOptions: Array<{ value: StudentEvaluationCycle; label: string }> = [
   { value: 'term', label: '按学期' },
-  { value: 'year', label: '按学年' },
 ];
 
 export const classEvaluationCycleOptions: Array<{ value: ClassEvaluationCycle; label: string }> = [
@@ -147,8 +150,8 @@ export interface SchoolServiceConfig {
 export const createDefaultSchoolServiceConfig = (
   overrides?: Partial<Omit<SchoolServiceConfig, 'vending'>> & { vending?: Partial<SchoolVendingServiceConfig> },
 ): SchoolServiceConfig => ({
-  enabledFeatures: normalizeSchoolFeatures(overrides?.enabledFeatures ?? baseSchoolFeatureIds),
-  studentEvaluationCycle: overrides?.studentEvaluationCycle ?? 'term',
+  enabledFeatures: normalizeSchoolFeatures(overrides?.enabledFeatures ?? defaultEnabledSchoolFeatureIds),
+  studentEvaluationCycle: 'term',
   classEvaluationCycle: overrides?.classEvaluationCycle ?? 'week',
   vending: {
     allowedLoginMethods: overrides?.vending?.allowedLoginMethods?.length
@@ -180,9 +183,7 @@ export const sanitizeSchoolServiceConfig = (raw: unknown, fallback?: SchoolServi
     enabledFeatures: Array.isArray(candidate.enabledFeatures)
       ? normalizeSchoolFeatures(candidate.enabledFeatures.filter((id): id is string => typeof id === 'string'))
       : base.enabledFeatures,
-    studentEvaluationCycle: candidate.studentEvaluationCycle === 'year'
-      ? 'year'
-      : 'term',
+    studentEvaluationCycle: 'term',
     classEvaluationCycle: candidate.classEvaluationCycle === 'month' ? 'month' : 'week',
     vending: {
       allowedLoginMethods: rawMethods.length ? [...new Set(rawMethods)] : ['password'],
@@ -196,8 +197,8 @@ export const validateSchoolServiceConfig = (config: SchoolServiceConfig): Record
   if (!config.enabledFeatures.length) {
     errors.enabledFeatures = '请至少开通一项功能';
   }
-  if (config.enabledFeatures.includes('student_evaluation') && !['term', 'year'].includes(config.studentEvaluationCycle)) {
-    errors.studentEvaluationCycle = '请选择学生评价记分周期';
+  if (config.enabledFeatures.includes('student_evaluation') && config.studentEvaluationCycle !== 'term') {
+    errors.studentEvaluationCycle = '学生评价仅支持按学期记分';
   }
   if (config.enabledFeatures.includes('class_evaluation') && !['week', 'month'].includes(config.classEvaluationCycle)) {
     errors.classEvaluationCycle = '请选择班级评价记分周期';
@@ -228,6 +229,127 @@ export const summarizeServiceConfigChanges = (previous: SchoolServiceConfig, nex
     configChanged,
     changed: featureDiff.changed || configChanged,
   };
+};
+
+export const personalFeatureCatalog: SchoolFeatureItem[] = [
+  {
+    id: 'student_evaluation',
+    name: '学生评价',
+    tier: 'base',
+    subgroup: 'core',
+    helpTitle: '学生评价说明',
+    helpContent: [
+      '开启后，个人版教师可使用通用评价指标记录学生日常五育表现，形成成长记录与期末综合报告。',
+      '记分周期固定按学期结算，用于班级内学生个人积分及排行榜统计。',
+    ],
+  },
+  {
+    id: 'ai_headteacher_assistant',
+    name: 'AI 班主任助理',
+    tier: 'addon',
+    subgroup: 'ai',
+    helpTitle: 'AI 班主任助理说明',
+    helpContent: [
+      '开启后，个人版教师可在小程序中使用 AI 班主任助理，辅助日常带班与育人行动建议。',
+    ],
+  },
+  {
+    id: 'monthly_report',
+    name: '月度报告',
+    tier: 'addon',
+    subgroup: 'tools',
+    helpTitle: '月度报告说明',
+    helpContent: [
+      '开启后，个人版教师所带班级将在每月 1 日自动生成学生上月成长报告。',
+      '关闭后个人版仅保留期末综合报告。',
+    ],
+  },
+  {
+    id: 'questionnaire_collection',
+    name: '问卷采集',
+    tier: 'addon',
+    subgroup: 'tools',
+    helpTitle: '问卷采集说明',
+    helpContent: [
+      '开启后，个人版教师可下发问卷或实践证据采集任务，收集家长反馈与学生作品。',
+    ],
+  },
+  {
+    id: 'growth_archive',
+    name: '档案设计',
+    tier: 'addon',
+    subgroup: 'tools',
+    helpTitle: '档案设计说明',
+    helpContent: [
+      '开启后，个人版教师可使用成长档案模板设计功能，导出学生成长档案。',
+    ],
+  },
+];
+
+export const allPersonalFeatureIds = personalFeatureCatalog.map(item => item.id);
+export const requiredPersonalFeatureIds = ['student_evaluation'] as const;
+export const defaultPersonalFeatureIds = personalFeatureCatalog
+  .filter(item => item.tier === 'base' || item.subgroup === 'ai')
+  .map(item => item.id);
+
+export interface PersonalServiceConfig {
+  enabledFeatures: string[];
+}
+
+export const normalizePersonalFeatures = (featureIds: readonly string[]): string[] => {
+  const validSet = new Set(allPersonalFeatureIds);
+  const next = new Set<string>();
+  for (const id of featureIds) {
+    if (validSet.has(id)) next.add(id);
+  }
+  return allPersonalFeatureIds.filter(id => next.has(id));
+};
+
+export const createDefaultPersonalServiceConfig = (
+  overrides?: Partial<PersonalServiceConfig>,
+): PersonalServiceConfig => ({
+  enabledFeatures: normalizePersonalFeatures(overrides?.enabledFeatures ?? defaultPersonalFeatureIds),
+});
+
+export const sanitizePersonalServiceConfig = (
+  raw: unknown,
+  fallback?: PersonalServiceConfig,
+): PersonalServiceConfig => {
+  const base = fallback ?? createDefaultPersonalServiceConfig();
+  if (!raw || typeof raw !== 'object') {
+    return {
+      enabledFeatures: normalizePersonalFeatures([...base.enabledFeatures, ...requiredPersonalFeatureIds]),
+    };
+  }
+  const candidate = raw as Partial<PersonalServiceConfig>;
+  const enabledFeatures = Array.isArray(candidate.enabledFeatures)
+    ? normalizePersonalFeatures([
+      ...candidate.enabledFeatures.filter((id): id is string => typeof id === 'string'),
+      ...requiredPersonalFeatureIds,
+    ])
+    : normalizePersonalFeatures([...base.enabledFeatures, ...requiredPersonalFeatureIds]);
+  return { enabledFeatures };
+};
+
+export const validatePersonalServiceConfig = (config: PersonalServiceConfig): Record<string, string> => {
+  const errors: Record<string, string> = {};
+  if (!config.enabledFeatures.length) {
+    errors.enabledFeatures = '请至少开通一项功能';
+  } else if (requiredPersonalFeatureIds.some(id => !config.enabledFeatures.includes(id))) {
+    errors.enabledFeatures = '个人版学生评价为基础必选功能，不可关闭';
+  }
+  return errors;
+};
+
+export const summarizePersonalServiceConfigChanges = (
+  previous: PersonalServiceConfig,
+  next: PersonalServiceConfig,
+) => {
+  const prevSet = new Set(normalizePersonalFeatures(previous.enabledFeatures));
+  const nextSet = new Set(normalizePersonalFeatures(next.enabledFeatures));
+  const added = [...nextSet].filter(id => !prevSet.has(id));
+  const removed = [...prevSet].filter(id => !nextSet.has(id));
+  return { added, removed, changed: added.length > 0 || removed.length > 0 };
 };
 
 export type SchoolNavIconKey =

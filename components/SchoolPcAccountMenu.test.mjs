@@ -23,17 +23,22 @@ try {
         import { getDemoSchoolPcMemberships } from './components/schoolPcMemberships';
 
         const workspaces = getDemoSchoolPcMemberships();
-        const [star, qizhong, qinghe, personal] = workspaces;
+        const [star, qizhong, qinghe, personal, collab] = workspaces;
         const schools = [star, qizhong, qinghe];
-        assert.deepEqual(workspaces.map(workspace => workspace.id), ['school-star', 'school-qizhong', 'school-qinghe', 'personal']);
+        assert.deepEqual(workspaces.map(workspace => workspace.id), ['school-star', 'school-qizhong', 'school-qinghe', 'personal', 'collab-li']);
         assert.equal(star.canManageSchool, true);
         assert.equal(qizhong.canManageSchool, false);
         assert.equal(qinghe.canManageSchool, false);
+        assert.equal(personal.name, '我创建的班级');
+        assert.equal(collab.name, '李明老师的班级');
+        assert.equal(collab.type, 'collaboration');
         assert.deepEqual(schools.map(school => school.schoolTypeLabel), ['十二年一贯制', '小学', '小学']);
         assert.deepEqual(qizhong.classroomClassNames, ['2025级4班']);
         assert.deepEqual(qinghe.classroomClassNames, ['2025级3班', '2025级6班']);
         assert.deepEqual(personal.classroomClassNames, ['2025级1班']);
-        assert.deepEqual(personal.availableApps, ['smart-big-screen']);
+        assert.deepEqual(collab.classroomClassNames, ['2025级2班']);
+        assert.deepEqual(personal.availableApps, ['teacher', 'smart-big-screen']);
+        assert.deepEqual(collab.availableApps, ['teacher', 'smart-big-screen']);
 
         const noop = () => {};
         const renderMenu = (current, options) => renderToStaticMarkup(
@@ -46,19 +51,25 @@ try {
         assert.match(trigger, /<img[^>]*src="\\/teacher-avatar.png"[^>]*>.*?>郭老师<.*?>成都七中初中附属小学</);
         assert.match(trigger, /class="[^"]*font-medium[^"]*" title="成都七中初中附属小学"/);
         assert.match(multi, /role="menu"[^>]*aria-label="账号菜单"/);
-        assert.equal((multi.match(/role="menuitemradio"/g) ?? []).length, 4);
+        assert.equal((multi.match(/role="menuitemradio"/g) ?? []).length, 5);
         assert.equal((multi.match(/>学校版</g) ?? []).length, 3);
-        assert.match(multi, /lucide-user-round.*?>个人版</);
+        assert.equal((multi.match(/>个人版</g) ?? []).length, 2);
+        assert.match(multi, /lucide-user-round.*?title="我创建的班级".*?>个人版</);
+        assert.match(multi, /lucide-users-round.*?title="李明老师的班级".*?>个人版<.*?>协作</);
         assert.equal((multi.match(/lucide-building-2/g) ?? []).length, 3);
         assert.match(multi, /lucide-building-2[^"]*text-blue-600/);
         assert.match(multi, /role="menuitemradio"[^>]*aria-checked="true"[^>]*>.*?title="成都七中初中附属小学"/);
-        assert.match(multi, />十二年一贯制<.*?title="成都七中初中附属小学".*?>小学</);
-        assert.match(multi, /切换空间/);
-        assert.doesNotMatch(multi, /退出登录/);
+        assert.doesNotMatch(multi, />十二年一贯制<|>小学<|>初中<|>高中<|>九年一贯制<|>完全中学</);
+        assert.match(multi, /切换学校/);
+        assert.doesNotMatch(multi, /切换空间|个人空间|退出登录/);
+        const collabTrigger = renderMenu(collab, workspaces).match(/<button[^>]*aria-haspopup="menu"[^>]*>.*?<\\/button>/)?.[0] ?? '';
+        assert.match(collabTrigger, /title="李明老师的班级"/);
+        assert.doesNotMatch(collabTrigger, />协作</);
         const single = renderMenu(qinghe, [qinghe]);
         assert.match(single, /青禾实验小学/);
         assert.doesNotMatch(single, /切换学校|menuitemradio/);
-        assert.match(single, />学校版<.*?>小学</);
+        assert.match(single, />学校版</);
+        assert.doesNotMatch(single, />小学</);
 
         const sixthSchool = { ...star, id: 'school-sixth', name: '第六所学校' };
         const six = renderMenu(star, [...schools, { ...star, id: 'school-fourth' }, { ...star, id: 'school-fifth' }, sixthSchool]);
@@ -80,9 +91,15 @@ try {
         }
         assert.doesNotMatch(renderHome(qizhong), /星河实验学校|开通学生：2530|积分银行/);
         const personalHome = renderHome(personal);
-        assert.match(personalHome, /个人空间/);
+        assert.match(personalHome, /我创建的班级/);
+        assert.match(personalHome, /管理后台/);
         assert.match(personalHome, /课堂大屏/);
-        assert.doesNotMatch(personalHome, /管理后台|积分银行/);
+        assert.doesNotMatch(personalHome, /积分银行|个人空间/);
+        const collabHome = renderHome(collab);
+        assert.match(collabHome, /李明老师的班级/);
+        assert.match(collabHome, /管理后台/);
+        assert.match(collabHome, /课堂大屏/);
+        assert.doesNotMatch(collabHome, /积分银行/);
 
         const teachingDashboard = renderToStaticMarkup(<SchoolPcTeachingDashboard classNames={qizhong.classroomClassNames} />);
         assert.match(teachingDashboard, /班级管理/);
@@ -122,6 +139,13 @@ try {
   await import(pathToFileURL(outfile).href);
   const app = fs.readFileSync(path.join(root, 'App.tsx'), 'utf8');
   assert.match(app, /<SchoolPcAccountMenu\b[^>]*\/>\s*<\/div>\s*<Button\b[\s\S]*?aria-label="退出登录"[\s\S]*?!font-medium[\s\S]*?onClick=\{handleLogout\}/);
+  assert.match(app, /case 'teacher':[\s\S]*?<TeacherDashboard[\s\S]*?menuMode=\{workspace\.type\}/);
+  assert.doesNotMatch(app, /<SchoolPcTeachingDashboard\b/);
+  const teacherDashboard = fs.readFileSync(path.join(root, 'components/TeacherDashboard.tsx'), 'utf8');
+  assert.match(teacherDashboard, /title: '货柜机配置中心'[\s\S]*?children: \['货柜超市', '终端设备'\]/);
+  assert.match(teacherDashboard, /title: '成长币管理'[\s\S]*?children: \['成长币发放', '发币记录', '储蓄银行'\]/);
+  assert.match(teacherDashboard, /personal:\s*\{\s*'成长币管理': \['成长币发放', '发币记录'\],\s*'基础信息配置': \['部门管理', '科目管理', '考试等级管理'\],\s*'报告配置': \['期末报告配置'\],\s*'数据中心': \['成绩录入\/查看'\],\s*\}/);
+  assert.match(teacherDashboard, /collaboration:\s*\{\s*'数据中心': \['成绩录入\/查看'\],\s*\}/);
 } finally {
   fs.rmSync(directory, { recursive: true, force: true });
 }

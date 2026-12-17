@@ -12,6 +12,7 @@
   --ops-color-divider: var(--color-border-1);
   --ops-color-danger: rgb(var(--danger-6));
   --ops-color-success: rgb(var(--success-6));
+  --ops-color-warning: rgb(var(--warning-6));
   --ops-color-on-primary: var(--color-white);
   --ops-font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --ops-font-caption: 13px;

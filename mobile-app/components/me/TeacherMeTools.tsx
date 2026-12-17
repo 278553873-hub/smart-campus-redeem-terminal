@@ -1,19 +1,302 @@
-import React from 'react';
+import React, { useId, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import './TeacherMe.css';
+
+const SHIMMER_BADGE_PATH =
+    'M 8 0.5 H 42 A 7.5 7.5 0 0 1 42 15.5 H 29.2 C 27.5 15.5 26.4 17.6 25.5 18.2 C 25.2 18.4 24.8 18.4 24.5 18.2 C 23.6 17.6 22.5 15.5 20.8 15.5 H 8 A 7.5 7.5 0 0 1 8 0.5 Z';
+
+export const ToolShimmerBadge: React.FC<{ text: string; tone?: 'brand' | 'success' }> = ({ text, tone = 'brand' }) => {
+    const svgId = useId().replace(/:/g, '');
+    const isSuccess = tone === 'success';
+    return (
+        <span className={`tm-tool-shimmer-badge${isSuccess ? ' is-success' : ''}`} aria-hidden="true">
+            <svg className="tm-tool-shimmer-badge-svg" viewBox="0 0 50 19" preserveAspectRatio="none">
+                <defs>
+                    <clipPath id={`${svgId}-clip`}>
+                        <path d={SHIMMER_BADGE_PATH} />
+                    </clipPath>
+                    <linearGradient id={`${svgId}-bg`} x1="0" y1="0" x2="1" y2="1">
+                        {isSuccess ? (
+                            <>
+                                <stop offset="0%" stopColor="#E6FCEF" />
+                                <stop offset="55%" stopColor="#CEF5DD" />
+                                <stop offset="100%" stopColor="#B8EECB" />
+                            </>
+                        ) : (
+                            <>
+                                <stop offset="0%" stopColor="#FFE169" />
+                                <stop offset="55%" stopColor="#FFCE26" />
+                                <stop offset="100%" stopColor="#F5B700" />
+                            </>
+                        )}
+                    </linearGradient>
+                    <linearGradient id={`${svgId}-sheen`} x1="0" y1="0" x2="1" y2="0.2">
+                        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+                        <stop offset="40%" stopColor="#FFFFFF" stopOpacity={isSuccess ? '0.55' : '0.48'} />
+                        <stop offset="52%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                        <stop offset="68%" stopColor="#FFFFFF" stopOpacity={isSuccess ? '0.42' : '0.38'} />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </linearGradient>
+                </defs>
+                <path d={SHIMMER_BADGE_PATH} fill={`url(#${svgId}-bg)`} />
+                <g clipPath={`url(#${svgId}-clip)`}>
+                    <rect
+                        className="tm-tool-shimmer-badge-sheen"
+                        x="-24"
+                        y="-2"
+                        width="22"
+                        height="24"
+                        fill={`url(#${svgId}-sheen)`}
+                    />
+                </g>
+            </svg>
+            <span className="tm-tool-shimmer-badge-text">{text}</span>
+        </span>
+    );
+};
 
 export interface MenuEntry<TId extends string = string> {
     id: TId;
     title: string;
+    shortLabel?: string;
     labelLines?: readonly string[];
     icon?: LucideIcon;
     imageSrc?: string;
     imageAlt?: string;
     imageClassName?: string;
-    imageBadgeSrc?: string;
-    imageBadgeAlt?: string;
+    cornerBadgeText?: string;
+    cornerBadgeTone?: 'brand' | 'success';
+    tone?: 'sky' | 'gold' | 'apricot' | 'headteacher' | 'principal';
     onClick?: () => void;
     plainImage?: boolean;
 }
+
+/** AI 助理独立半宽卡：始终保持 2 列固定宽，单助理永不拉伸。 */
+export const AssistantEntryRow: React.FC<{ items: readonly MenuEntry[] }> = ({ items }) => {
+    if (items.length === 0) return null;
+
+    return (
+        <div className="tm-me-ai-grid" aria-label="AI 助理">
+            {items.map(item => {
+                const roleClass = item.tone === 'principal'
+                    ? 'tm-me-ai-card--principal'
+                    : 'tm-me-ai-card--headteacher';
+                return (
+                    <button
+                        key={item.id}
+                        type="button"
+                        aria-label={item.title}
+                        onClick={item.onClick}
+                        className={`tm-me-ai-card ${roleClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                    >
+                        {item.imageSrc && (
+                            <span className="tm-me-ai-avatar">
+                                <img src={item.imageSrc} alt={item.imageAlt ?? item.title} />
+                            </span>
+                        )}
+                        <span className="flex min-w-0 flex-1 items-center gap-1">
+                            <span className="truncate text-[13.5px] font-bold leading-tight text-[var(--tm-text-primary)]">
+                                {item.title}
+                            </span>
+                            <span className="tm-me-ai-pill" aria-hidden="true">AI</span>
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+};
+
+/** 报表与报告轻磨砂卡：无冗余标题，四周 8px 包裹固定 3 列同心子卡（单报告也不拉伸）。 */
+export const ReportEntryCard: React.FC<{ items: readonly MenuEntry[] }> = ({ items }) => {
+    if (items.length === 0) return null;
+
+    return (
+        <section className="tm-me-frosted-card" aria-label="报表与报告">
+            <div className="tm-me-report-grid">
+                {items.map(item => {
+                    const toneClass = item.tone === 'sky'
+                        ? 'tm-me-report-tile--sky'
+                        : item.tone === 'apricot'
+                            ? 'tm-me-report-tile--apricot'
+                            : 'tm-me-report-tile--gold';
+                    const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            aria-label={item.cornerBadgeText ? `${item.title}，${item.cornerBadgeText}` : item.title}
+                            onClick={item.onClick}
+                            className={`tm-me-report-tile ${toneClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                        >
+                            {item.cornerBadgeText && (
+                                <ToolShimmerBadge
+                                    text={item.cornerBadgeText}
+                                    tone={item.cornerBadgeTone}
+                                />
+                            )}
+                            {item.imageSrc && (
+                                <img
+                                    src={item.imageSrc}
+                                    alt={item.imageAlt ?? item.title}
+                                    className="tm-me-report-art"
+                                />
+                            )}
+                            <span className="truncate text-[12.5px] font-semibold leading-[16px] text-[var(--tm-text-primary)]">
+                                {displayLabel}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        </section>
+    );
+};
+
+const MORE_TOOLS_PAGE_SIZE = 8;
+
+/** 更多工具轻磨砂卡：所有版本统一 4 列浅灰托盘网格（不区分颜色）；超 8 项自动左右滑屏并显示底部圆点。 */
+export const MoreToolsCard: React.FC<{ title?: string; items: readonly MenuEntry[] }> = ({
+    title = '更多工具',
+    items,
+}) => {
+    const carouselRef = useRef<HTMLDivElement>(null);
+    const dragStateRef = useRef<{ active: boolean; startX: number; startScroll: number; dragged: boolean }>({
+        active: false,
+        startX: 0,
+        startScroll: 0,
+        dragged: false,
+    });
+    const suppressClickRef = useRef(false);
+    const [activePage, setActivePage] = useState(0);
+
+    if (items.length === 0) return null;
+
+    const pages: MenuEntry[][] = [];
+    for (let i = 0; i < items.length; i += MORE_TOOLS_PAGE_SIZE) {
+        pages.push(items.slice(i, i + MORE_TOOLS_PAGE_SIZE));
+    }
+
+    const handleScroll = () => {
+        const track = carouselRef.current;
+        if (!track || track.clientWidth <= 0) return;
+        const nextPage = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+        if (nextPage !== activePage) setActivePage(nextPage);
+    };
+
+    const goToPage = (pageIndex: number) => {
+        const track = carouselRef.current;
+        if (!track) return;
+        setActivePage(pageIndex);
+        track.scrollTo({ left: pageIndex * track.clientWidth, behavior: 'smooth' });
+    };
+
+    const finishPointerDrag = () => {
+        const drag = dragStateRef.current;
+        const track = carouselRef.current;
+        if (!drag.active || !track) return;
+        drag.active = false;
+        const width = track.clientWidth || 1;
+        const targetPage = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / width)));
+        track.style.scrollBehavior = 'smooth';
+        track.style.scrollSnapType = 'x mandatory';
+        track.scrollTo({ left: targetPage * width, behavior: 'smooth' });
+        setActivePage(targetPage);
+        if (drag.dragged) {
+            suppressClickRef.current = true;
+            window.setTimeout(() => { suppressClickRef.current = false; }, 80);
+        }
+    };
+
+    return (
+        <section className="tm-me-frosted-card">
+            <div className="px-[15px] pt-[13px]">
+                <h3 className="text-[length:var(--tm-font-size-card-title)] font-semibold leading-snug text-[var(--tm-text-primary)]">
+                    {title}
+                </h3>
+            </div>
+            <div
+                ref={carouselRef}
+                className="tm-me-carousel"
+                onScroll={handleScroll}
+                onPointerDown={event => {
+                    if (pages.length <= 1 || event.pointerType !== 'mouse' || event.button !== 0) return;
+                    const track = carouselRef.current;
+                    if (!track) return;
+                    dragStateRef.current = {
+                        active: true,
+                        startX: event.clientX,
+                        startScroll: track.scrollLeft,
+                        dragged: false,
+                    };
+                    track.style.scrollSnapType = 'none';
+                    track.style.scrollBehavior = 'auto';
+                    track.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={event => {
+                    const drag = dragStateRef.current;
+                    const track = carouselRef.current;
+                    if (!drag.active || !track) return;
+                    const dx = event.clientX - drag.startX;
+                    if (Math.abs(dx) > 6) drag.dragged = true;
+                    track.scrollLeft = drag.startScroll - dx;
+                }}
+                onPointerUp={finishPointerDrag}
+                onPointerCancel={finishPointerDrag}
+            >
+                {pages.map((pageItems, pageIndex) => (
+                    <div key={pageIndex} className="tm-me-carousel-slide">
+                        {pageItems.map(item => {
+                            const Icon = item.icon;
+                            const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    aria-label={item.title}
+                                    onClick={event => {
+                                        if (suppressClickRef.current) {
+                                            event.preventDefault();
+                                            return;
+                                        }
+                                        item.onClick?.();
+                                    }}
+                                    className="tm-me-more-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+                                >
+                                    {Icon && (
+                                        <span className="tm-me-tool-tray" aria-hidden="true">
+                                            <Icon size={19} strokeWidth={1.85} absoluteStrokeWidth />
+                                        </span>
+                                    )}
+                                    <span className="max-w-[72px] truncate text-[11.5px] font-medium leading-4 text-[var(--tm-text-primary)]">
+                                        {displayLabel}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                ))}
+            </div>
+            {pages.length > 1 ? (
+                <div className="tm-me-carousel-dots" role="tablist" aria-label="更多工具分页">
+                    {pages.map((_, idx) => (
+                        <button
+                            key={idx}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === activePage}
+                            aria-label={`第 ${idx + 1} 页`}
+                            onClick={() => goToPage(idx)}
+                            className={`tm-me-carousel-dot${idx === activePage ? ' is-active' : ''}`}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <div className="h-2" aria-hidden="true" />
+            )}
+        </section>
+    );
+};
 
 interface ToolSectionProps {
     title: string;
@@ -22,11 +305,9 @@ interface ToolSectionProps {
 
 const secondaryIconClass = 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]';
 
-const toolCardSurfaceClass = 'bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-card-ambient)]';
-
 export const ToolSection: React.FC<ToolSectionProps> = ({ title, children }) => (
-    <section className={`relative overflow-hidden rounded-[var(--tm-radius-card-compact)] p-4 ${toolCardSurfaceClass}`}>
-        <h3 className="text-[17px] font-bold leading-snug text-[var(--tm-text-primary)]">
+    <section className="tm-me-frosted-card p-4">
+        <h3 className="text-[length:var(--tm-font-size-card-title)] font-semibold leading-snug text-[var(--tm-text-primary)]">
             {title}
         </h3>
         {children}
@@ -34,58 +315,26 @@ export const ToolSection: React.FC<ToolSectionProps> = ({ title, children }) => 
 );
 
 export const ToolGrid: React.FC<{ items: MenuEntry[]; columns?: 2 | 3 | 4; variant?: 'primary' | 'secondary' | 'outline' }> = ({ items, columns = 4, variant = 'primary' }) => (
-    <div className={`teacher-me-tool-grid mt-4 grid ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-x-3 ${variant === 'primary' ? 'gap-y-4' : 'gap-y-3'} mb-[var(--tm-space-1)]`}>
+    <div className={`teacher-me-tool-grid mt-3 grid ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-x-2 ${variant === 'primary' ? 'gap-y-3' : 'gap-y-2.5'}`}>
         {items.map(item => {
             const Icon = item.icon;
-            const isSecondary = variant !== 'primary';
             const isOutline = variant === 'outline';
+            const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
             return (
                 <button
                     key={item.id}
                     type="button"
                     aria-label={item.title}
                     onClick={item.onClick}
-                    className={`${isSecondary ? 'min-h-[72px]' : 'min-h-[82px]'} group flex flex-col items-center justify-start gap-2 rounded-[var(--tm-radius-control-compact)] py-1 text-center ${isOutline ? 'active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]' : ''}`}
+                    className="tm-me-more-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                 >
-                    {item.imageSrc ? (
-                        <span className="relative flex h-12 w-12 items-center justify-center overflow-visible rounded-[var(--tm-radius-inner)]">
-                            {item.plainImage ? (
-                                <img
-                                    src={item.imageSrc}
-                                    alt={item.imageAlt ?? item.title}
-                                    className={item.imageClassName ?? 'h-12 w-12 rounded-[var(--tm-radius-inner)] object-cover [box-shadow:var(--tm-shadow-icon)]'}
-                                />
-                            ) : (
-                                <span className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-[var(--tm-radius-inner)] bg-[linear-gradient(145deg,var(--tm-brand-primary-soft),var(--tm-brand-secondary-soft))] [box-shadow:var(--tm-shadow-icon)] ring-1 ring-[var(--tm-brand-primary-soft-strong)]">
-                                    <img src={item.imageSrc} alt={item.imageAlt ?? item.title} className={item.imageClassName ?? 'relative h-11 w-11 object-contain'} />
-                                </span>
-                            )}
-                            {item.imageBadgeSrc && (
-                                <img
-                                    src={item.imageBadgeSrc}
-                                    alt={item.imageBadgeAlt ?? ''}
-                                    className="pointer-events-none absolute -bottom-1 -right-2 h-6 w-6 object-contain"
-                                />
-                            )}
+                    {Icon && (
+                        <span className={isOutline ? 'tm-me-tool-tray' : `flex h-11 w-11 items-center justify-center rounded-[var(--tm-radius-card)] ${secondaryIconClass}`} aria-hidden="true">
+                            <Icon size={19} strokeWidth={1.85} absoluteStrokeWidth />
                         </span>
-                    ) : isSecondary && Icon ? (
-                        <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center ${isOutline ? 'text-[var(--tm-action-icon-neutral)]' : `rounded-full ${secondaryIconClass}`}`}>
-                            <Icon
-                                size={isOutline ? 22 : 19}
-                                strokeWidth={isOutline ? 2 : 2.35}
-                                absoluteStrokeWidth={isOutline}
-                                aria-hidden="true"
-                            />
-                        </span>
-                    ) : Icon ? (
-                        <span className={`relative flex h-12 w-12 items-center justify-center rounded-[var(--tm-radius-control-compact)] ${secondaryIconClass}`}>
-                            <Icon className="relative h-[23px] w-[23px]" strokeWidth={2.15} />
-                        </span>
-                    ) : (
-                        null
                     )}
-                    <span className={`max-w-[72px] text-[12px] font-medium leading-[18px] ${isOutline ? 'w-[calc(100%_+_8px)] whitespace-normal text-[var(--tm-text-primary)]' : 'whitespace-nowrap text-[#595451]'}`}>
-                        {item.labelLines?.map(line => <span key={line} className="block">{line}</span>) ?? item.title}
+                    <span className="max-w-[72px] truncate text-[11.5px] font-medium leading-4 text-[var(--tm-text-primary)]">
+                        {displayLabel}
                     </span>
                 </button>
             );

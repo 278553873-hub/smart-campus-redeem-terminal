@@ -30,4 +30,4 @@ requireText('handleOpenExamLevelModal', '考试等级管理应支持新增和编
 requireText('handleSaveExamLevel', '考试等级管理应支持保存。');
 requireText('handleDeleteExamLevel', '考试等级管理应支持删除。');
 requireText('window.confirm(`确认删除考试等级“${level.name}”吗？`)', '删除考试等级应有二次确认。');
-requireText('考试等级将作为考试数据批量设置的可选值。', '页面应说明考试等级对考试数据批量设置的影响。');
+requireText('考试等级将作为成绩录入/查看批量设置的可选值。', '页面应说明考试等级对成绩录入/查看批量设置的影响。');

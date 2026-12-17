@@ -60,6 +60,7 @@ export default function TeacherCampaignPreview({ campaign }: TeacherCampaignPrev
                         onCameraClick={() => undefined}
                         onVoicePointerDown={() => undefined}
                         onKeyboardClick={() => undefined}
+                        footerNotice="内容由AI生成"
                         themeStyle={recordHomePageVariables as React.CSSProperties}
                     />
 

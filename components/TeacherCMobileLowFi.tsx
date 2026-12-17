@@ -6108,9 +6108,6 @@ const TeacherCMobileLowFi: React.FC = () => {
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
                     <span className="rounded-lg bg-gray-100 px-2 py-1 text-[11px] font-black text-gray-600">{getTeacherSpaceTag(space)}</span>
-                    {getTeacherSchoolTypeLabel(space) && (
-                      <span className="rounded-lg bg-gray-100 px-2 py-1 text-[11px] font-black text-gray-600">{getTeacherSchoolTypeLabel(space)}</span>
-                    )}
                     {active && <span className="rounded-lg bg-gray-900 px-2 py-1 text-[11px] font-black text-white">当前</span>}
                   </span>
                 </button>

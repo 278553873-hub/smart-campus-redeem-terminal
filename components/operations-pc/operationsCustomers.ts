@@ -2,12 +2,17 @@ import {
   allSchoolFeatureIds,
   baseSchoolFeatureIds,
   createDefaultBottomNav,
+  createDefaultPersonalServiceConfig,
   createDefaultSchoolBrandCustomization,
   createDefaultSchoolServiceConfig,
+  defaultAiFeatureIds,
+  sanitizePersonalServiceConfig,
   sanitizeSchoolBrandCustomization,
   sanitizeSchoolServiceConfig,
+  validatePersonalServiceConfig,
   validateSchoolBrandCustomization,
   validateSchoolServiceConfig,
+  type PersonalServiceConfig,
   type SchoolBrandCustomization,
   type SchoolServiceConfig,
 } from './operationsSchoolConfig';
@@ -17,6 +22,23 @@ export type OrganizationKind = 'city' | 'district' | 'group';
 export const schoolTypes = ['小学', '初中', '高中', '九年一贯制', '十二年一贯制', '幼儿园'] as const;
 export type SchoolAuthorizationStatus = '合作中' | '已到期' | '未开始';
 export type OrganizationAuthorizationStatus = SchoolAuthorizationStatus | '待开通' | '未配置';
+export type PersonalOnboardingStage = 'pending_class' | 'pending_student' | 'pending_record' | 'active';
+
+export interface OperationsHomeSummary {
+  schools: {
+    total: number;
+    pendingStart: number;
+    active: number;
+    expired: number;
+  };
+  personal: {
+    total: number;
+    pendingClass: number;
+    pendingStudent: number;
+    pendingRecord: number;
+    active: number;
+  };
+}
 
 export interface AuthorizationPeriod {
   authorizationStartsAt: string;
@@ -87,6 +109,7 @@ export interface IndicatorScheme {
 
 export interface OperationsCustomers {
   personal: PersonalCustomer[];
+  personalServiceConfig: PersonalServiceConfig;
   schools: SchoolCustomer[];
   organizations: OrganizationCustomer[];
 }
@@ -126,8 +149,12 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     { id: 'U10021', adminAccount: '13800000001', name: '林老师', schoolName: '青禾实验小学', statistics: { createdClassCount: 3, createdStudentCount: 126, evaluationRecordCount: 2680 }, registeredAt: '2026-11-16 09:32', status: '正常' },
     { id: 'U10020', adminAccount: '13800000002', name: '陈老师', schoolName: '明远小学', statistics: { createdClassCount: 2, createdStudentCount: 83, evaluationRecordCount: 1246 }, registeredAt: '2026-11-15 14:08', status: '正常' },
     { id: 'U10019', adminAccount: '13800000003', name: '周老师', schoolName: '云川中学', statistics: { createdClassCount: 1, createdStudentCount: 45, evaluationRecordCount: 832 }, registeredAt: '2026-11-13 10:46', status: '正常' },
+    { id: 'U10024', adminAccount: '13800000007', name: '杨老师', schoolName: '梧桐实验学校', statistics: { createdClassCount: 2, createdStudentCount: 68, evaluationRecordCount: 0 }, registeredAt: '2026-11-17 11:18', status: '正常' },
+    { id: 'U10023', adminAccount: '13800000006', name: '何老师', schoolName: '明远第二小学', statistics: { createdClassCount: 1, createdStudentCount: 0, evaluationRecordCount: 0 }, registeredAt: '2026-11-17 08:45', status: '正常' },
+    { id: 'U10022', adminAccount: '13800000005', name: '徐老师', schoolName: '青禾实验小学', statistics: { createdClassCount: 0, createdStudentCount: 0, evaluationRecordCount: 0 }, registeredAt: '2026-11-16 18:10', status: '正常' },
     { id: 'U10018', adminAccount: '13800000004', name: '许老师', schoolName: '青禾第二小学', statistics: { createdClassCount: 0, createdStudentCount: 0, evaluationRecordCount: 0 }, registeredAt: '2026-11-11 16:25', status: '已停用' },
   ],
+  personalServiceConfig: createDefaultPersonalServiceConfig(),
   schools: [
     {
       id: '1053', name: '青禾实验小学', region: '四川省 / 成都市 / 高新区', administrator: '李老师', phone: '13900000001', schoolType: '小学', level: 5, teacherCount: 86, classCount: 36, studentCount: 1620, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通',
@@ -177,7 +204,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1052', name: '青禾第二小学', region: '四川省 / 成都市 / 高新区', administrator: '王老师', phone: '13900000002', schoolType: '小学', level: 4, teacherCount: 62, classCount: 24, studentCount: 1080, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, 'ai_headteacher_assistant', 'ai_principal_assistant', 'monthly_report', 'questionnaire_collection', 'growth_archive'],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'monthly_report', 'questionnaire_collection', 'growth_archive'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'month',
       }),
@@ -186,7 +213,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1051', name: '明远小学', region: '四川省 / 成都市 / 锦江区', administrator: '赵老师', phone: '13900000003', schoolType: '小学', level: 3, teacherCount: 48, classCount: 18, studentCount: 756, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, 'ai_headteacher_assistant'],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
       }),
@@ -195,7 +222,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1050', name: '明远第二小学', region: '四川省 / 成都市 / 武侯区', administrator: '孙老师', phone: '13900000004', schoolType: '小学', level: 3, teacherCount: 52, classCount: 20, studentCount: 840, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['student_evaluation'],
+        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
       }),
@@ -204,7 +231,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1049', name: '云川中学', region: '四川省 / 成都市 / 青羊区', administrator: '吴老师', phone: '13900000005', schoolType: '初中', level: 4, teacherCount: 96, classCount: 30, studentCount: 1380, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'secondary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['class_evaluation'],
+        enabledFeatures: ['class_evaluation', ...defaultAiFeatureIds],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'month',
       }),
@@ -213,7 +240,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1048', name: '梧桐实验学校', region: '四川省 / 成都市 / 成华区', administrator: '郑老师', phone: '13900000006', schoolType: '九年一贯制', level: 2, teacherCount: 72, classCount: 27, studentCount: 1188, authorizationStartsAt: '2027-02-01', authorizationEndsAt: '2028-01-31', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, 'vending_terminal'],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'vending_terminal'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
         vending: {
@@ -226,7 +253,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1047', name: '青禾第三小学', region: '四川省 / 成都市 / 金牛区', administrator: '钱老师', phone: '13900000007', schoolType: '小学', level: 1, teacherCount: 28, classCount: 12, studentCount: 480, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'primary-v1', status: '已停用',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['student_evaluation'],
+        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
       }),
@@ -254,6 +281,39 @@ const getAuthorizationStatus = (
 };
 
 export const getSchoolAuthorizationStatus = getAuthorizationStatus;
+
+/** 按个人用户当前达到的最高使用进度互斥归类：已录入评价不再计入前置阶段。 */
+export const getPersonalOnboardingStage = (user: PersonalCustomer): PersonalOnboardingStage => {
+  if (user.statistics.evaluationRecordCount > 0) return 'active';
+  if (user.statistics.createdStudentCount > 0) return 'pending_record';
+  if (user.statistics.createdClassCount > 0) return 'pending_student';
+  return 'pending_class';
+};
+
+/** 运营端首页基础统计：学校按授权状态互斥统计，个人用户按当前最高推进进度互斥统计。 */
+export const getOperationsHomeSummary = (
+  data: OperationsCustomers,
+  now = new Date(),
+): OperationsHomeSummary => {
+  const schools = { total: data.schools.length, pendingStart: 0, active: 0, expired: 0 };
+  for (const school of data.schools) {
+    const status = getSchoolAuthorizationStatus(school, now);
+    if (status === '未开始') schools.pendingStart += 1;
+    else if (status === '合作中') schools.active += 1;
+    else schools.expired += 1;
+  }
+
+  const personal = { total: data.personal.length, pendingClass: 0, pendingStudent: 0, pendingRecord: 0, active: 0 };
+  for (const user of data.personal) {
+    const stage = getPersonalOnboardingStage(user);
+    if (stage === 'pending_class') personal.pendingClass += 1;
+    else if (stage === 'pending_student') personal.pendingStudent += 1;
+    else if (stage === 'pending_record') personal.pendingRecord += 1;
+    else personal.active += 1;
+  }
+
+  return { schools, personal };
+};
 
 export const getOrganizationAuthorizationStatus = (organization: OrganizationCustomer, now = new Date()): OrganizationAuthorizationStatus => {
   if (organization.status === '待开通') return '待开通';
@@ -356,6 +416,19 @@ export const saveOrganization = (
     organizations: [organization, ...data.organizations.filter(item => item.id !== id).map(item => (
       options.activate && conflicts.organizations.some(related => related.id === item.id) ? { ...item, indicatorId: draft.indicatorId } : item
     ))],
+  };
+};
+
+export const updatePersonalServiceConfig = (
+  data: OperationsCustomers,
+  config: PersonalServiceConfig,
+): OperationsCustomers => {
+  const errors = validatePersonalServiceConfig(config);
+  if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
+  const sanitized = sanitizePersonalServiceConfig(config, data.personalServiceConfig);
+  return {
+    ...data,
+    personalServiceConfig: sanitized,
   };
 };
 

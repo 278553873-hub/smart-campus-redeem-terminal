@@ -147,12 +147,16 @@ export type TeacherMoreToolId =
     | 'reportManagement'
     | 'archiveDesign'
     | 'subjectManagement'
-    | 'departmentManagement'
+    | 'departmentManagement';
+
+export type TeacherServiceToolId =
+    | 'pcPortal'
     | 'suggestionFeedback';
 
 export interface TeacherSpaceMenuPolicy {
     managementTools: TeacherManagementToolId[];
     moreTools: TeacherMoreToolId[];
+    serviceTools: TeacherServiceToolId[];
 }
 
 export type TeacherClassMembership = 'created' | 'joined' | 'school';
@@ -196,6 +200,10 @@ const ALL_MORE_TOOLS: TeacherMoreToolId[] = [
     'archiveDesign',
     'subjectManagement',
     'departmentManagement',
+];
+
+const ALL_SERVICE_TOOLS: TeacherServiceToolId[] = [
+    'pcPortal',
     'suggestionFeedback',
 ];
 
@@ -203,27 +211,33 @@ const ALL_MORE_TOOLS: TeacherMoreToolId[] = [
 const SPACE_MENU_POLICIES: Record<TeacherSpaceRole, TeacherSpaceMenuPolicy> = {
     owner: {
         managementTools: ['termReport'],
-        moreTools: ['subjectManagement', 'departmentManagement', 'coinIssuance', 'suggestionFeedback'],
+        moreTools: ['subjectManagement', 'departmentManagement', 'coinIssuance'],
+        serviceTools: ALL_SERVICE_TOOLS,
     },
     collaborator: {
         managementTools: [],
-        moreTools: ['suggestionFeedback'],
+        moreTools: [],
+        serviceTools: ALL_SERVICE_TOOLS,
     },
     administrator: {
         managementTools: ALL_MANAGEMENT_TOOLS,
         moreTools: ALL_MORE_TOOLS,
+        serviceTools: ALL_SERVICE_TOOLS,
     },
     leader: {
         managementTools: ALL_MANAGEMENT_TOOLS,
         moreTools: ALL_MORE_TOOLS,
+        serviceTools: ALL_SERVICE_TOOLS,
     },
     homeroomTeacher: {
         managementTools: ['headteacherAssistant'],
-        moreTools: ['suggestionFeedback', 'questionnaire'],
+        moreTools: ['questionnaire'],
+        serviceTools: ALL_SERVICE_TOOLS,
     },
     teacher: {
         managementTools: [],
-        moreTools: ['suggestionFeedback', 'questionnaire'],
+        moreTools: ['questionnaire'],
+        serviceTools: ALL_SERVICE_TOOLS,
     },
 };
 
@@ -265,6 +279,7 @@ export const getTeacherSpaceMenuPolicy = (space: TeacherSpaceOption): TeacherSpa
     return {
         managementTools,
         moreTools,
+        serviceTools: [...policy.serviceTools],
     };
 };
 

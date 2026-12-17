@@ -53,10 +53,10 @@ for (const snippet of forbiddenSnippets) {
   }
 }
 
-if (!mainShell.includes("activeMenu === '考试数据' || activeMenu === '作业数据' || activeMenu === '设备基础配置'")) {
-  throw new Error('设备基础配置应与考试数据使用同样的内容区边距规则');
+if (!mainShell.includes("activeMenu === '成绩录入/查看' || activeMenu === '作业数据' || activeMenu === '设备基础配置'")) {
+  throw new Error('设备基础配置应与成绩录入/查看使用同样的内容区边距规则');
 }
 
-if (!mainShell.includes("activeMenu !== '考试数据' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置'")) {
+if (!mainShell.includes("activeMenu !== '成绩录入/查看' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置'")) {
   throw new Error('设备基础配置不应再渲染页面外标题');
 }

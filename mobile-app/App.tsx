@@ -46,6 +46,7 @@ import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGr
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
 import { LIST_DEMO_LOAD_MS } from '../shared/classListLoadingPreview';
 import MeView, { ClassSourceSheet, type TeacherSpaceOption } from './views/MeView';
+import PcPortalSheet from './components/me/PcPortalSheet';
 import WeeklyDutyScheduleView from './views/WeeklyDutyScheduleView';
 import MyFilesView from './views/MyFilesView';
 import ClassLeaderboardView from './views/ClassLeaderboardView';
@@ -86,6 +87,21 @@ import type { ClassReportEvaluationRecord } from './domain/classReportEvaluation
 import PrincipalPeriodicReportView from './views/PrincipalPeriodicReportView';
 import PrincipalReportHistoryView from './views/PrincipalReportHistoryView';
 import PrincipalTermReportView from './views/PrincipalTermReportView';
+import TermReportApplySheet from './components/term-report/TermReportApplySheet';
+import TermReportNotReadySheet from './components/term-report/TermReportNotReadySheet';
+import { createOperationsTodos } from '../components/operations-pc/operationsTodos';
+import {
+    appendTermReportApplicationToStore,
+    hasSubmittedTermReportApplication,
+    OPERATIONS_TODOS_EVENT,
+    readTermReportApplyEnabled,
+    removeTermReportApplicationFromStore,
+    saveTermReportApplyEnabled,
+    subscribeTermReportApplyEnabled,
+    TERM_REPORT_ME_PREVIEW_COMMAND_EVENT,
+    TERM_REPORT_ME_PREVIEW_STATE_EVENT,
+    type TermReportMePreviewStatus,
+} from '../shared/termReportApplicationStore';
 import {
     CoinIssuanceView,
     DeleteConfirmSheet,
@@ -838,6 +854,19 @@ const App: React.FC<MobileAppProps> = ({
         });
         return rows;
     }, [activeTeacherSpace.id, recordLogsByOwner, teacherProfileEdits]);
+    const usedRecordTagIds = useMemo(() => {
+        const used = new Set<string>();
+        liveClassReportRecords.forEach(record => {
+            record.tagIds?.forEach(id => used.add(id));
+        });
+        Object.values(evaluationRecordsByStudentId).forEach(records => {
+            records.forEach(record => record.tagIds?.forEach(id => used.add(id)));
+        });
+        schoolStudentEvaluationRecords.forEach(record => {
+            record.tagIds?.forEach(id => used.add(id));
+        });
+        return used;
+    }, [evaluationRecordsByStudentId, liveClassReportRecords, schoolStudentEvaluationRecords]);
     const activeStudentEvaluationRecords: StudentEvaluationRecord[] = [
         ...(recordEvaluationByStudentId[activeStudent.id] ?? []),
         ...schoolStudentEvaluationRecords,
@@ -994,6 +1023,7 @@ const App: React.FC<MobileAppProps> = ({
     const [questionnaireInitialRecordId, setQuestionnaireInitialRecordId] = useState('');
     const [pendingCollectionCount, setPendingCollectionCount] = useState(0);
     const [showTeacherSpaceSheet, setShowTeacherSpaceSheet] = useState(false);
+    const [showPcPortalSheet, setShowPcPortalSheet] = useState(false);
     const [schoolSubjects, setSchoolSubjects] = useState<SchoolSubjectItem[]>(INITIAL_SCHOOL_SUBJECTS);
     const [schoolDepartments, setSchoolDepartments] = useState<SchoolDepartmentItem[]>(INITIAL_SCHOOL_DEPARTMENTS);
     const [draggingSubjectId, setDraggingSubjectId] = useState<string | null>(null);
@@ -1144,6 +1174,10 @@ const App: React.FC<MobileAppProps> = ({
 
     // --- Modal States (Lifted from MeView) ---
     const [showGenModal, setShowGenModal] = useState(false);
+    const [showTermReportNotReadySheet, setShowTermReportNotReadySheet] = useState(false);
+    const [showTermReportApplySheet, setShowTermReportApplySheet] = useState(false);
+    const [termReportApplyEnabled, setTermReportApplyEnabled] = useState<boolean>(readTermReportApplyEnabled);
+    const [termReportAppliedVersion, setTermReportAppliedVersion] = useState(0);
     const [genModalType, setGenModalType] = useState<'subject' | 'term'>('subject'); // Track which report type
     const [selectedTerm, setSelectedTerm] = useState(DEFAULT_TERM);
     const [selectedGradeScope, setSelectedGradeScope] = useState(DEFAULT_GRADE_SCOPE);
@@ -2355,10 +2389,107 @@ const App: React.FC<MobileAppProps> = ({
     };
 
     const handleOpenTermGenModal = () => {
-        resetScopeSelections();
         closeAllSelectDropdowns();
-        setGenModalType('term');
-        setShowGenModal(true);
+        if (termReportApplyEnabled) {
+            setShowTermReportApplySheet(true);
+            return;
+        }
+        setShowTermReportNotReadySheet(true);
+    };
+
+    useEffect(() => subscribeTermReportApplyEnabled(setTermReportApplyEnabled), []);
+    useEffect(() => {
+        const handleTodosChange = () => setTermReportAppliedVersion(version => version + 1);
+        window.addEventListener(OPERATIONS_TODOS_EVENT, handleTodosChange);
+        return () => window.removeEventListener(OPERATIONS_TODOS_EVENT, handleTodosChange);
+    }, []);
+
+    const isPersonalTermReportSpace = activeTeacherSpace.type === 'personal';
+    const termReportEdition = isPersonalTermReportSpace ? 'personal' : 'school';
+    const termReportSchoolName = isPersonalTermReportSpace ? '个人版空间' : activeTeacherSpace.name;
+    const termReportStudentCount = useMemo(() => {
+        const currentStudents = classes.reduce(
+            (sum, item) => sum + (Array.isArray((item as any).students) ? (item as any).students.length : (item.studentCount ?? 0)),
+            0,
+        );
+        return isPersonalTermReportSpace ? currentStudents : Math.max(currentStudents, 1620);
+    }, [classes, isPersonalTermReportSpace]);
+    const termReportScopeSummary = isPersonalTermReportSpace
+        ? `共 ${classes.length} 个班级 · ${termReportStudentCount} 名学生`
+        : `全校范围 · 共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
+    const termReportApplied = useMemo(
+        () => hasSubmittedTermReportApplication(termReportSchoolName, DEFAULT_TERM),
+        [termReportSchoolName, termReportAppliedVersion],
+    );
+
+    const currentTermReportPreviewStatus: TermReportMePreviewStatus = !termReportApplyEnabled
+        ? 'closed'
+        : termReportApplied
+            ? 'applied'
+            : 'open';
+
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, { detail: currentTermReportPreviewStatus }));
+    }, [currentTermReportPreviewStatus]);
+
+    useEffect(() => {
+        const handlePreviewCommand = (event: Event) => {
+            const command = (event as CustomEvent<TermReportMePreviewStatus | 'sync'>).detail;
+            if (command === 'sync') {
+                window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, { detail: currentTermReportPreviewStatus }));
+                return;
+            }
+            if (command === 'closed') {
+                saveTermReportApplyEnabled(false);
+                setShowTermReportApplySheet(false);
+                return;
+            }
+            if (command === 'open') {
+                saveTermReportApplyEnabled(true);
+                removeTermReportApplicationFromStore(termReportSchoolName, DEFAULT_TERM, createOperationsTodos);
+                setShowTermReportNotReadySheet(false);
+                return;
+            }
+            if (command === 'applied') {
+                saveTermReportApplyEnabled(true);
+                if (!hasSubmittedTermReportApplication(termReportSchoolName, DEFAULT_TERM)) {
+                    appendTermReportApplicationToStore({
+                        schoolId: activeTeacherSpace.id,
+                        schoolName: termReportSchoolName,
+                        edition: isPersonalTermReportSpace ? '个人版' : '学校版',
+                        termName: DEFAULT_TERM,
+                        applicantName: teacherProfile.name || '刘飞',
+                        phone: teacherProfile.phone || '13900000001',
+                        studentCount: termReportStudentCount,
+                    }, createOperationsTodos);
+                }
+                setShowTermReportNotReadySheet(false);
+            }
+        };
+        window.addEventListener(TERM_REPORT_ME_PREVIEW_COMMAND_EVENT, handlePreviewCommand);
+        return () => window.removeEventListener(TERM_REPORT_ME_PREVIEW_COMMAND_EVENT, handlePreviewCommand);
+    }, [
+        activeTeacherSpace.id,
+        currentTermReportPreviewStatus,
+        isPersonalTermReportSpace,
+        teacherProfile.name,
+        teacherProfile.phone,
+        termReportSchoolName,
+        termReportStudentCount,
+    ]);
+
+    const handleSubmitTermReportApplication = () => {
+        appendTermReportApplicationToStore({
+            schoolId: activeTeacherSpace.id,
+            schoolName: termReportSchoolName,
+            edition: isPersonalTermReportSpace ? '个人版' : '学校版',
+            termName: DEFAULT_TERM,
+            applicantName: teacherProfile.name || '刘飞',
+            phone: teacherProfile.phone || '13900000001',
+            studentCount: termReportStudentCount,
+        }, createOperationsTodos);
+        setShowTermReportApplySheet(false);
+        setRecordContextToast('已提交期末报告生成申请，平台核对后将为您生成');
     };
 
     const getHeaderTitle = () => {
@@ -2495,6 +2626,7 @@ const App: React.FC<MobileAppProps> = ({
                 onKeyboardClick={() => setShowKeyboard(true)}
                 surfaceRef={currentView === 'class_detail' ? setClassDetailScrollFooter : undefined}
                 showScrollShadow={currentView === 'class_detail' && classDetailHasOverflowBelow}
+                footerNotice={currentView === 'home_log' ? '内容由AI生成' : undefined}
                 themeStyle={currentView === 'home_log'
                     ? (recordHomePageVariables as React.CSSProperties)
                     : undefined}
@@ -3363,10 +3495,13 @@ const App: React.FC<MobileAppProps> = ({
                                     showUnreleasedTools={showUnreleasedTools}
                                     teacherProfile={teacherProfile}
                                     currentSpace={activeTeacherSpace}
+                                    canSwitchSpace={teacherSpaceOptions.length > 1}
                                     isSpaceSheetOpen={showTeacherSpaceSheet}
                                     onNavigateToFiles={() => navigateTo('my_files')}
                                     onEditTeacherProfile={() => navigateTo('teacher_profile_edit')}
                                     onOpenTermGenerateModal={handleOpenTermGenModal}
+                                    termReportApplyEnabled={termReportApplyEnabled}
+                                    termReportApplied={termReportApplied}
                                     onViewLeaderReport={handleViewLeaderReport}
                                     onOpenMoralEducationCockpit={() => navigateTo('moral_education_cockpit')}
                                     onOpenWeeklyDutySchedule={() => navigateTo('weekly_duty_schedule')}
@@ -3382,6 +3517,7 @@ const App: React.FC<MobileAppProps> = ({
                                     onOpenCoinIssuance={() => navigateTo('coin_issuance')}
                                     onOpenVendingExchange={() => navigateTo('vending_exchange')}
                                     onOpenSuggestionFeedback={() => navigateTo('suggestion_feedback')}
+                                    onOpenPcPortal={() => setShowPcPortalSheet(true)}
                                     onOpenBluetoothDevices={features.bluetoothDevices ? () => navigateTo('airec_devices') : undefined}
                                     onOpenQuestionnaire={() => { setQuestionnaireEntryMode('owned'); setQuestionnaireInitialArchiveTemplateId(''); setQuestionnaireInitialRecordId(''); navigateTo('questionnaire'); }}
                                     pendingCollectionCount={features.assignedCollections ? pendingCollectionCount : 0}
@@ -3457,6 +3593,7 @@ const App: React.FC<MobileAppProps> = ({
                             {currentView === 'record_tag_management' && (
                                 <RecordTagManagementView
                                     config={schoolRecordTagConfig}
+                                    usedTagIds={usedRecordTagIds}
                                     onChangeConfig={updateSchoolRecordTagConfig}
                                     onNotify={setRecordContextToast}
                                 />
@@ -3807,6 +3944,13 @@ const App: React.FC<MobileAppProps> = ({
                             />
                         )}
 
+                        {currentView === 'me' && (
+                            <PcPortalSheet
+                                open={showPcPortalSheet}
+                                onClose={() => setShowPcPortalSheet(false)}
+                            />
+                        )}
+
                         <MobileToast message={recordContextToast} />
 
                         <MobileConfirmSheet shape="subtle"
@@ -3825,6 +3969,23 @@ const App: React.FC<MobileAppProps> = ({
 
 
                         {/* ================= MODALS & OVERLAYS (GLASS) ================= */}
+
+                        <TermReportNotReadySheet
+                            open={showTermReportNotReadySheet}
+                            onClose={() => setShowTermReportNotReadySheet(false)}
+                        />
+
+                        <TermReportApplySheet
+                            open={showTermReportApplySheet}
+                            schoolId={activeTeacherSpace.id}
+                            schoolName={termReportSchoolName}
+                            edition={termReportEdition}
+                            termName={DEFAULT_TERM}
+                            scopeSummary={termReportScopeSummary}
+                            alreadyApplied={termReportApplied}
+                            onSubmitApplication={handleSubmitTermReportApplication}
+                            onClose={() => setShowTermReportApplySheet(false)}
+                        />
 
                         {showGenModal && (
                             <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 bg-white/40 backdrop-blur-md animate-in fade-in duration-200">

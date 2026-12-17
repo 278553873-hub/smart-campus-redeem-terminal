@@ -16,7 +16,7 @@ function WorkspaceMenuLabel({ workspace, selected }: { workspace: SchoolPcMember
         <span className="block truncate text-sm font-medium leading-5 group-hover:text-blue-600" title={workspace.name}>{workspace.name}</span>
         <span className="mt-1 flex flex-wrap items-center gap-1">
           <Tag color="arcoblue" size="small">{workspace.type === 'school' ? '学校版' : '个人版'}</Tag>
-          {workspace.schoolTypeLabel && <Tag size="small">{workspace.schoolTypeLabel}</Tag>}
+          {workspace.type === 'collaboration' && <Tag color="green" size="small">协作</Tag>}
         </span>
       </span>
       {selected && <Check className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />}
@@ -38,7 +38,6 @@ export default function SchoolPcAccountMenu({ teacherName, avatar, current, work
     (menu?.querySelector<HTMLElement>(SCHOOL_MENU_ITEM_SELECTOR) ?? menu)?.focus({ preventScroll: true });
   }, []);
   const canSwitchWorkspace = workspaces.length > 1;
-  const scopeLabel = workspaces.some(workspace => workspace.type === 'personal') ? '空间' : '学校';
 
   const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' || event.key === 'Tab') {
@@ -88,7 +87,7 @@ export default function SchoolPcAccountMenu({ teacherName, avatar, current, work
         if (key !== current.id) onWorkspaceChange(key);
       }}
     >
-      <Menu.ItemGroup title={`${canSwitchWorkspace ? '切换' : '当前'}${scopeLabel}`}>
+      <Menu.ItemGroup title={`${canSwitchWorkspace ? '切换' : '当前'}学校`}>
         {canSwitchWorkspace ? (
           <div className="overflow-y-auto" style={{ maxHeight: SCHOOL_MENU_ROW_HEIGHT * SCHOOL_MENU_VISIBLE_ROWS }}>
             {workspaces.map(workspace => (

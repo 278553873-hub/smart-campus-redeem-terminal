@@ -1,17 +1,35 @@
 import {
+  DEFAULT_TERM_REPORT_CATEGORY_ORDER,
+  moveTermReportCategory,
+  moveTermReportModuleWithinCategory,
+  normalizeTermReportCategoryOrder,
+  reorderTermReportCategories,
   reorderTermReportModuleWithinCategory,
+  TERM_REPORT_CATEGORIES,
   type CategorizedTermReportModule,
   type TermReportCategoryId,
 } from './termReportStructure';
 
 export type TermReportDataSourceId =
   | 'teacherRawRecords'
+  | 'parentRawRecords'
   | 'schoolFeatures'
   | 'studentArchives'
   | 'studentQuestionnaires'
-  | 'studentMedals'
   | 'studentSubjectScores'
   | 'subjectDetailIndicators';
+
+export type TermReportConfigEdition = 'school' | 'personal';
+
+export const SCHOOL_ONLY_TERM_REPORT_DATA_SOURCE_IDS: readonly TermReportDataSourceId[] = [
+  'schoolFeatures',
+  'studentArchives',
+  'studentQuestionnaires',
+  'subjectDetailIndicators',
+] as const;
+
+export const isSchoolOnlyTermReportDataSource = (sourceId: TermReportDataSourceId): boolean =>
+  SCHOOL_ONLY_TERM_REPORT_DATA_SOURCE_IDS.includes(sourceId);
 
 export interface TermReportDataSourceConfig {
   id: TermReportDataSourceId;
@@ -23,6 +41,7 @@ export interface TermReportDataSourceConfig {
 }
 
 export type SubjectGradeDisplayMode = 'score_only' | 'detailed_report';
+export type FiveEducationChartStyle = 'radar' | 'nebula' | 'rays';
 
 export interface TermReportSectionConfig extends CategorizedTermReportModule {
   id: string;
@@ -32,15 +51,28 @@ export interface TermReportSectionConfig extends CategorizedTermReportModule {
   description: string;
 }
 
+export type TermReportCategoryTitles = Record<TermReportCategoryId, string>;
+
 export interface TermReportConfigState {
   dataSources: TermReportDataSourceConfig[];
+  categoryOrder: TermReportCategoryId[];
+  categoryTitles: TermReportCategoryTitles;
   sections: TermReportSectionConfig[];
   subjectDisplayMode: SubjectGradeDisplayMode;
+  fiveEducationChartStyle: FiveEducationChartStyle;
 }
+
+export const DEFAULT_TERM_REPORT_CATEGORY_TITLES: Readonly<TermReportCategoryTitles> = {
+  overview: TERM_REPORT_CATEGORIES[0].title,
+  imprints: TERM_REPORT_CATEGORIES[1].title,
+  guidance: TERM_REPORT_CATEGORIES[2].title,
+  messages: TERM_REPORT_CATEGORIES[3].title,
+};
 
 export const SUBJECT_SCORES_DATA_SOURCE_ID: TermReportDataSourceId = 'studentSubjectScores';
 export const SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID: TermReportDataSourceId = 'subjectDetailIndicators';
 export const SUBJECT_SCORES_SECTION_ID = 'subjectGradeDistribution';
+export const FIVE_EDUCATION_SECTION_ID = 'fiveEducationRadar';
 
 export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConfig[] = [
   {
@@ -51,31 +83,31 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
     enabled: true,
   },
   {
-    id: 'schoolFeatures',
+    id: 'parentRawRecords',
     order: 2,
+    name: '家长的原始记录',
+    description: '本学期家长日常成长观察与家庭记录',
+    enabled: true,
+  },
+  {
+    id: 'schoolFeatures',
+    order: 3,
     name: '学校的特色信息',
     description: '学校办学理念、育人目标与特色文化信息',
     enabled: true,
   },
   {
     id: 'studentArchives',
-    order: 3,
+    order: 4,
     name: '学生的档案数据',
-    description: '学生成长档案、体质健康与阶段记录',
+    description: '学生成长档案与阶段性发展记录',
     enabled: false,
   },
   {
     id: 'studentQuestionnaires',
-    order: 4,
+    order: 5,
     name: '学生的问卷数据',
     description: '学生自评、互评与家校问卷反馈数据',
-    enabled: false,
-  },
-  {
-    id: 'studentMedals',
-    order: 5,
-    name: '学生所获的奖章',
-    description: '本学期获得的学校勋章与成长荣誉记录',
     enabled: false,
   },
   {
@@ -102,7 +134,7 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
     name: '五育发展画像',
     category: 'overview',
     enabled: true,
-    description: '展示德智体美劳综合发展画像，支持切换成长星云或五育雷达图。',
+    description: '以五育雷达图展示德智体美劳综合发展画像。',
   },
   {
     id: SUBJECT_SCORES_SECTION_ID,
@@ -143,22 +175,106 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
     id: 'parentMessage',
     name: '家长留言',
     category: 'messages',
-    enabled: true,
+    enabled: false,
     description: '报告生成后由家长填写对孩子本学期的反馈与寄语，供日后回顾。',
   },
   {
     id: 'studentMessage',
     name: '学生留言',
     category: 'messages',
-    enabled: true,
+    enabled: false,
     description: '报告生成后由学生写下本学期收获与想法，供日后回顾。',
   },
 ] as const;
 
-export const createDefaultTermReportConfig = (): TermReportConfigState => ({
+export const applyTermReportEditionConstraints = (
+  config: TermReportConfigState,
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => {
+  if (edition !== 'personal') return config;
+  return {
+    ...config,
+    dataSources: config.dataSources.map(item =>
+      isSchoolOnlyTermReportDataSource(item.id) ? { ...item, enabled: false } : { ...item },
+    ),
+    subjectDisplayMode: 'score_only',
+    fiveEducationChartStyle: 'radar',
+  };
+};
+
+export const createDefaultTermReportConfig = (
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => applyTermReportEditionConstraints({
   dataSources: DEFAULT_TERM_REPORT_DATA_SOURCES.map(source => ({ ...source })),
+  categoryOrder: [...DEFAULT_TERM_REPORT_CATEGORY_ORDER],
+  categoryTitles: { ...DEFAULT_TERM_REPORT_CATEGORY_TITLES },
   sections: DEFAULT_TERM_REPORT_SECTIONS.map(section => ({ ...section })),
   subjectDisplayMode: 'score_only',
+  fiveEducationChartStyle: 'radar',
+}, edition);
+
+export const setTermReportFiveEducationChartStyle = (
+  config: TermReportConfigState,
+  style: FiveEducationChartStyle,
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => {
+  if (edition === 'personal') {
+    return applyTermReportEditionConstraints({ ...config, fiveEducationChartStyle: 'radar' }, edition);
+  }
+  return {
+    ...config,
+    fiveEducationChartStyle: style,
+  };
+};
+
+export const reorderTermReportConfigCategories = (
+  config: TermReportConfigState,
+  draggedCategoryId: TermReportCategoryId,
+  targetCategoryId: TermReportCategoryId,
+): TermReportConfigState => ({
+  ...config,
+  categoryOrder: reorderTermReportCategories(config.categoryOrder, draggedCategoryId, targetCategoryId),
+});
+
+export const moveTermReportConfigCategory = (
+  config: TermReportConfigState,
+  categoryId: TermReportCategoryId,
+  direction: 'up' | 'down',
+): TermReportConfigState => ({
+  ...config,
+  categoryOrder: moveTermReportCategory(config.categoryOrder, categoryId, direction),
+});
+
+export const moveTermReportConfigSection = (
+  config: TermReportConfigState,
+  sectionId: string,
+  direction: 'up' | 'down',
+): TermReportConfigState => ({
+  ...config,
+  sections: moveTermReportModuleWithinCategory(config.sections, sectionId, direction),
+});
+
+export const updateTermReportCategoryTitle = (
+  config: TermReportConfigState,
+  categoryId: TermReportCategoryId,
+  title: string,
+): TermReportConfigState => ({
+  ...config,
+  categoryTitles: {
+    ...config.categoryTitles,
+    [categoryId]: title,
+  },
+});
+
+export const updateTermReportSectionName = (
+  config: TermReportConfigState,
+  sectionId: string,
+  name: string,
+): TermReportConfigState => ({
+  ...config,
+  sections: config.sections.map(section =>
+    section.id === sectionId ? { ...section, name } : section,
+  ),
 });
 
 export const isTermReportDataSourceEnabled = (
@@ -172,20 +288,25 @@ export interface TermReportConfigActionResult {
 }
 
 /**
- * 切换数据源开关，并处理与报告板块的联动规则：
- * - 关闭「6、学生的学科成绩」→ 同步关闭「学科成绩」板块，并将学科展示重置为「仅展示分数」（关闭学科明细报告）。
- * - 开启「6、学生的学科成绩」→ 同步开启「学科成绩」板块，便于学校直接配置展示形式。
+ * 切换数据源开关，并处理与报告板块的完整联动规则：
+ * - 关闭「6、学生的学科成绩」→ 同步关闭「学科学习」板块、关闭「7、学科的明细指标」并将学科展示重置为「仅展示分数」。
+ * - 开启「6、学生的学科成绩」→ 同步开启「学科学习」板块，便于学校直接配置展示形式。
  * - 关闭「7、学科的明细指标」→ 若当前已选「含学科明细报告」，自动回退为「仅展示分数」。
+ * - 开启「7、学科的明细指标」→ 同步开启「6、学生的学科成绩」与「学科学习」板块，并切换为「含学科明细报告」。
  */
 export const toggleTermReportDataSource = (
   config: TermReportConfigState,
   sourceId: TermReportDataSourceId,
+  edition: TermReportConfigEdition = 'school',
 ): TermReportConfigActionResult => {
+  if (edition === 'personal' && isSchoolOnlyTermReportDataSource(sourceId)) {
+    return { next: applyTermReportEditionConstraints(config, edition) };
+  }
   const target = config.dataSources.find(item => item.id === sourceId);
   if (!target) return { next: config };
   const nextEnabled = !target.enabled;
 
-  const dataSources = config.dataSources.map(item =>
+  let dataSources = config.dataSources.map(item =>
     item.id === sourceId ? { ...item, enabled: nextEnabled } : item,
   );
 
@@ -196,12 +317,16 @@ export const toggleTermReportDataSource = (
   if (sourceId === SUBJECT_SCORES_DATA_SOURCE_ID) {
     if (!nextEnabled) {
       const wasSectionEnabled = sections.some(s => s.id === SUBJECT_SCORES_SECTION_ID && s.enabled);
+      const wasIndicatorsEnabled = isTermReportDataSourceEnabled(config, SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID);
+      dataSources = dataSources.map(item =>
+        item.id === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID ? { ...item, enabled: false } : item,
+      );
       sections = sections.map(section =>
         section.id === SUBJECT_SCORES_SECTION_ID ? { ...section, enabled: false } : section,
       );
       subjectDisplayMode = 'score_only';
-      if (wasSectionEnabled) {
-        notice = '已关闭「学生的学科成绩」数据源，同步关闭「学科学习」板块';
+      if (wasSectionEnabled || wasIndicatorsEnabled) {
+        notice = '已关闭「学生的学科成绩」数据源，同步关闭「学科学习」板块及「学科的明细指标」';
       }
     } else {
       sections = sections.map(section =>
@@ -210,21 +335,32 @@ export const toggleTermReportDataSource = (
     }
   }
 
-  if (sourceId === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID && !nextEnabled && subjectDisplayMode === 'detailed_report') {
-    subjectDisplayMode = 'score_only';
-    notice = '已关闭「学科的明细指标」数据源，学科学习已切回「仅展示分数」';
+  if (sourceId === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID) {
+    if (!nextEnabled && subjectDisplayMode === 'detailed_report') {
+      subjectDisplayMode = 'score_only';
+      notice = '已关闭「学科的明细指标」数据源，学科学习已切回「仅展示分数」';
+    } else if (nextEnabled) {
+      dataSources = dataSources.map(item =>
+        item.id === SUBJECT_SCORES_DATA_SOURCE_ID ? { ...item, enabled: true } : item,
+      );
+      sections = sections.map(section =>
+        section.id === SUBJECT_SCORES_SECTION_ID ? { ...section, enabled: true } : section,
+      );
+      subjectDisplayMode = 'detailed_report';
+      notice = '已开启「学科的明细指标」数据源，同步切换为「含学科明细报告」';
+    }
   }
 
   return {
-    next: { dataSources, sections, subjectDisplayMode },
+    next: { ...config, dataSources, sections, subjectDisplayMode },
     notice,
   };
 };
 
 /**
  * 切换报告板块开关：
- * - 开启「学科成绩」板块时，若数据源「6、学生的学科成绩」处于关闭状态，自动联动开启该数据源。
- * - 关闭「学科成绩」板块时，仅关闭板块展示（保留数据源供综合评价参考），并将学科明细报告恢复默认关闭状态。
+ * - 开启「学科学习」板块时，若数据源「6、学生的学科成绩」处于关闭状态，自动联动开启该数据源。
+ * - 关闭「学科学习」板块时，同步取消勾选「6、学生的学科成绩」与「7、学科的明细指标」，并将展示模式重置为「仅展示分数」。
  */
 export const toggleTermReportSection = (
   config: TermReportConfigState,
@@ -246,7 +382,19 @@ export const toggleTermReportSection = (
       notice = '已同步开启数据源「学生的学科成绩」';
     }
     if (!nextEnabled) {
+      const hadScores = isTermReportDataSourceEnabled(config, SUBJECT_SCORES_DATA_SOURCE_ID);
+      const hadIndicators = isTermReportDataSourceEnabled(config, SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID);
+      dataSources = dataSources.map(item =>
+        item.id === SUBJECT_SCORES_DATA_SOURCE_ID || item.id === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID
+          ? { ...item, enabled: false }
+          : item,
+      );
       subjectDisplayMode = 'score_only';
+      if (hadScores || hadIndicators) {
+        notice = hadIndicators
+          ? '已关闭「学科学习」板块，并同步取消勾选「学生的学科成绩」与「学科的明细指标」'
+          : '已关闭「学科学习」板块，并同步取消勾选「学生的学科成绩」';
+      }
     }
   }
 
@@ -255,20 +403,24 @@ export const toggleTermReportSection = (
   );
 
   return {
-    next: { dataSources, sections, subjectDisplayMode },
+    next: { ...config, dataSources, sections, subjectDisplayMode },
     notice,
   };
 };
 
 /**
- * 切换「学科成绩」板块的展示形式：
- * - score_only：仅展示分数（学科明细报告关闭）
+ * 切换「学科学习」板块的展示形式：
+ * - score_only：仅展示分数（同步取消勾选数据源「7、学科的明细指标」）
  * - detailed_report：含学科明细报告（同步确保数据源「6、学生的学科成绩」和「7、学科的明细指标」已开启）
  */
 export const setTermReportSubjectDisplayMode = (
   config: TermReportConfigState,
   mode: SubjectGradeDisplayMode,
+  edition: TermReportConfigEdition = 'school',
 ): TermReportConfigActionResult => {
+  if (edition === 'personal' && mode === 'detailed_report') {
+    return { next: applyTermReportEditionConstraints(config, edition) };
+  }
   const subjectSection = config.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID);
   if (!subjectSection?.enabled) return { next: config };
 
@@ -285,6 +437,14 @@ export const setTermReportSubjectDisplayMode = (
         return item;
       });
       notice = '已开启学科明细报告，并同步引用「学科的明细指标」数据源';
+    }
+  } else {
+    const hadIndicators = isTermReportDataSourceEnabled(config, SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID);
+    if (hadIndicators) {
+      dataSources = dataSources.map(item =>
+        item.id === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID ? { ...item, enabled: false } : item,
+      );
+      notice = '已切回「仅展示分数」，并同步取消勾选「学科的明细指标」数据源';
     }
   }
 
@@ -309,14 +469,36 @@ export const reorderTermReportConfigSections = (
 
 const STORAGE_KEY_PREFIX = 'school_term_report_config_v2:';
 
+const sanitizeTermReportNames = (config: TermReportConfigState): TermReportConfigState => {
+  const defaultSectionNameMap = new Map(DEFAULT_TERM_REPORT_SECTIONS.map(item => [item.id, item.name]));
+  const categoryTitles = { ...DEFAULT_TERM_REPORT_CATEGORY_TITLES };
+  (Object.keys(DEFAULT_TERM_REPORT_CATEGORY_TITLES) as TermReportCategoryId[]).forEach(categoryId => {
+    const trimmed = config.categoryTitles?.[categoryId]?.trim();
+    categoryTitles[categoryId] = trimmed || DEFAULT_TERM_REPORT_CATEGORY_TITLES[categoryId];
+  });
+  const sections = config.sections.map(section => ({
+    ...section,
+    name: section.name.trim() || defaultSectionNameMap.get(section.id) || section.name,
+  }));
+  return {
+    ...config,
+    categoryTitles,
+    sections,
+  };
+};
+
 const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
   const fallback = createDefaultTermReportConfig();
   if (!raw || typeof raw !== 'object') return fallback;
   const candidate = raw as Partial<{
     dataSourceEnabled: Record<string, boolean>;
+    categoryOrder: TermReportCategoryId[];
+    categoryTitles: Record<string, string>;
     sectionOrder: string[];
     sectionEnabled: Record<string, boolean>;
+    sectionNames: Record<string, string>;
     subjectDisplayMode: SubjectGradeDisplayMode;
+    fiveEducationChartStyle: FiveEducationChartStyle;
   }>;
 
   const dataSources = fallback.dataSources.map(item => ({
@@ -326,14 +508,27 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
       : item.enabled,
   }));
 
+  const categoryTitles: TermReportCategoryTitles = { ...fallback.categoryTitles };
+  (Object.keys(DEFAULT_TERM_REPORT_CATEGORY_TITLES) as TermReportCategoryId[]).forEach(categoryId => {
+    const stored = candidate.categoryTitles?.[categoryId];
+    if (typeof stored === 'string' && stored.trim()) {
+      categoryTitles[categoryId] = stored.trim();
+    }
+  });
+
   const sectionMap = new Map(fallback.sections.map(section => [section.id, { ...section }]));
   const orderedIds = Array.isArray(candidate.sectionOrder) ? candidate.sectionOrder : [];
   const sections: TermReportSectionConfig[] = [];
+  const resolveSectionName = (id: string, fallbackName: string) => {
+    const stored = candidate.sectionNames?.[id];
+    return typeof stored === 'string' && stored.trim() ? stored.trim() : fallbackName;
+  };
   for (const id of orderedIds) {
     const found = sectionMap.get(id);
     if (found) {
       sections.push({
         ...found,
+        name: resolveSectionName(id, found.name),
         enabled: typeof candidate.sectionEnabled?.[id] === 'boolean' ? candidate.sectionEnabled[id] : found.enabled,
       });
       sectionMap.delete(id);
@@ -342,6 +537,7 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
   for (const remaining of sectionMap.values()) {
     sections.push({
       ...remaining,
+      name: resolveSectionName(remaining.id, remaining.name),
       enabled: typeof candidate.sectionEnabled?.[remaining.id] === 'boolean'
         ? candidate.sectionEnabled[remaining.id]
         : remaining.enabled,
@@ -365,37 +561,67 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
       ? 'detailed_report'
       : 'score_only';
 
+  const normalizedDataSources = dataSources.map(item => {
+    if (item.id === SUBJECT_SCORES_DATA_SOURCE_ID && !subjectSectionEnabled) {
+      return { ...item, enabled: false };
+    }
+    if (item.id === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID && subjectDisplayMode !== 'detailed_report') {
+      return { ...item, enabled: false };
+    }
+    return item;
+  });
+
+  const fiveEducationChartStyle: FiveEducationChartStyle =
+    candidate.fiveEducationChartStyle === 'nebula' || candidate.fiveEducationChartStyle === 'rays'
+      ? candidate.fiveEducationChartStyle
+      : 'radar';
+
   return {
-    dataSources,
+    dataSources: normalizedDataSources,
+    categoryOrder: normalizeTermReportCategoryOrder(candidate.categoryOrder),
+    categoryTitles,
     sections: normalizedSections,
     subjectDisplayMode,
+    fiveEducationChartStyle,
   };
 };
 
-export const readTermReportConfig = (schoolId: string): TermReportConfigState => {
-  if (typeof window === 'undefined') return createDefaultTermReportConfig();
+export const readTermReportConfig = (
+  schoolId: string,
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => {
+  if (typeof window === 'undefined') return createDefaultTermReportConfig(edition);
   try {
     const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${schoolId}`);
-    if (!raw) return createDefaultTermReportConfig();
-    return normalizeStoredConfig(JSON.parse(raw));
+    if (!raw) return createDefaultTermReportConfig(edition);
+    return applyTermReportEditionConstraints(normalizeStoredConfig(JSON.parse(raw)), edition);
   } catch {
-    return createDefaultTermReportConfig();
+    return createDefaultTermReportConfig(edition);
   }
 };
 
-export const saveTermReportConfig = (schoolId: string, config: TermReportConfigState): TermReportConfigState => {
+export const saveTermReportConfig = (
+  schoolId: string,
+  config: TermReportConfigState,
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => {
+  const normalized = sanitizeTermReportNames(applyTermReportEditionConstraints(config, edition));
   if (typeof window !== 'undefined') {
     try {
       const payload = {
-        dataSourceEnabled: Object.fromEntries(config.dataSources.map(item => [item.id, item.enabled])),
-        sectionOrder: config.sections.map(item => item.id),
-        sectionEnabled: Object.fromEntries(config.sections.map(item => [item.id, item.enabled])),
-        subjectDisplayMode: config.subjectDisplayMode,
+        dataSourceEnabled: Object.fromEntries(normalized.dataSources.map(item => [item.id, item.enabled])),
+        categoryOrder: normalizeTermReportCategoryOrder(normalized.categoryOrder),
+        categoryTitles: normalized.categoryTitles,
+        sectionOrder: normalized.sections.map(item => item.id),
+        sectionEnabled: Object.fromEntries(normalized.sections.map(item => [item.id, item.enabled])),
+        sectionNames: Object.fromEntries(normalized.sections.map(item => [item.id, item.name])),
+        subjectDisplayMode: normalized.subjectDisplayMode,
+        fiveEducationChartStyle: normalized.fiveEducationChartStyle,
       };
       window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${schoolId}`, JSON.stringify(payload));
     } catch {
       // 忽略浏览器隐私模式下的存储异常
     }
   }
-  return config;
+  return normalized;
 };

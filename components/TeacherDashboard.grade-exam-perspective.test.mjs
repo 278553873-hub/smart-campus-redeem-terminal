@@ -89,8 +89,8 @@ requireText('<Input\n                                                value={grad
 requireText('<Button type="primary" onClick={() => {}}>查询</Button>', '考试数据查询按钮应使用 Arco 主按钮。');
 requireText('<Button type="primary" onClick={openGradeCreatePage}>', '考试数据新建考试应使用 Arco 主按钮。');
 
-const examListSectionStart = source.indexOf("{/* 考试数据 */}");
-const examListSectionEnd = source.indexOf('aria-label="返回考试数据列表"', examListSectionStart);
+const examListSectionStart = source.indexOf("{/* 成绩录入/查看 */}");
+const examListSectionEnd = source.indexOf('aria-label="返回成绩录入/查看列表"', examListSectionStart);
 const examListSection = examListSectionStart >= 0 && examListSectionEnd > examListSectionStart
   ? source.slice(examListSectionStart, examListSectionEnd)
   : '';

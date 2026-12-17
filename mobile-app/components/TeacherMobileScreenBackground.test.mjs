@@ -31,9 +31,6 @@ assert.match(
 );
 assert.doesNotMatch(source, /bottom-0 h-48/);
 assert.doesNotMatch(source, /linear-gradient\(180deg, var\(--tm-bg-page\) 0%, var\(--tm-bg-surface\) 100%\)/);
-assert.match(gradientPreview, /underlayScheme = exclusiveUnderlayTone/, '专属插画应复用内置暖金晴空底层弥散渐变');
-assert.match(gradientPreview, /backgroundSize: 'contain, auto, auto, auto, auto, auto'/, '专属插画应完整显示，不得使用 cover 裁切原图');
-assert.match(gradientPreview, /backgroundPosition: 'center bottom, center, center, center, center, center'/, '专属插画应与页面底部草地对齐');
 assert.match(gradientPreview, /direction: TeacherGradientDirection = 'forward'/, '渐变生成器应支持正向与反向配色');
 assert.match(gradientPreview, /direction === 'reverse' \? toneB : toneA/, '反向配色应交换左右主辅色');
 assert.match(source, /<PreviewBackgroundPanel visible preview=\{preview\} direction="forward" \/>/, '正向预览背景应始终保持完整，避免交叉淡入中段露出底色');

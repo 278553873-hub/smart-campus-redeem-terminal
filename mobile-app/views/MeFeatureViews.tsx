@@ -178,7 +178,6 @@ const TEACHER_DIFFUSE_STYLE_OPTIONS: ReadonlyArray<{
     label: string;
     exclusive?: boolean;
 }> = [
-    { schemeId: 'scheme-exclusive', label: '小班化专属', exclusive: true },
     { schemeId: 'scheme-4', label: '清新校园' },
 ];
 

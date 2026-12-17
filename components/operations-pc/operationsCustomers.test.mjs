@@ -12,9 +12,9 @@ const bundled = await build({
 });
 const model = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const {
-  createOperationsCustomers, getOrganizationAuthorizationStatus, getOrganizationStatistics,
-  getSchoolAuthorizationStatus, getSchoolOrganizations, collectIndicatorScope, getIndicatorConflicts,
-  saveOrganization, updateSchoolServiceConfig, updateSchoolBrandCustomization,
+  createOperationsCustomers, getOperationsHomeSummary, getOrganizationAuthorizationStatus, getOrganizationStatistics,
+  getPersonalOnboardingStage, getSchoolAuthorizationStatus, getSchoolOrganizations, collectIndicatorScope, getIndicatorConflicts,
+  saveOrganization, updatePersonalServiceConfig, updateSchoolServiceConfig, updateSchoolBrandCustomization,
 } = model;
 
 const configEntry = fileURLToPath(new URL('./operationsSchoolConfig.ts', import.meta.url));
@@ -27,8 +27,10 @@ const configBundled = await build({
 });
 const configModel = await import(`data:text/javascript;base64,${Buffer.from(configBundled.outputFiles[0].text).toString('base64')}`);
 const {
-  createDefaultSchoolBrandCustomization, createDefaultSchoolServiceConfig,
-  SCHOOL_ACTION_LABELS, summarizeServiceConfigChanges, validateSchoolBrandCustomization, validateSchoolServiceConfig,
+  createDefaultPersonalServiceConfig, createDefaultSchoolBrandCustomization, createDefaultSchoolServiceConfig,
+  sanitizePersonalServiceConfig, sanitizeSchoolServiceConfig,
+  SCHOOL_ACTION_LABELS, summarizePersonalServiceConfigChanges, summarizeServiceConfigChanges,
+  validatePersonalServiceConfig, validateSchoolBrandCustomization, validateSchoolServiceConfig,
 } = configModel;
 const seed = createOperationsCustomers();
 const original = JSON.stringify(seed);
@@ -94,6 +96,15 @@ const matching = saveOrganization(seed, { ...draft, indicatorId: 'primary-v1', s
 assert.equal(matching.organizations[0].status, '已开通', '无冲突时可直接建立关联');
 
 // 学校功能开通（基础/增值分层、独立开关、记分周期、货柜机配置）与品牌定制配置校验
+const defaultServiceConfig = createDefaultSchoolServiceConfig();
+assert.ok(defaultServiceConfig.enabledFeatures.includes('ai_headteacher_assistant'), '默认配置应开启 AI 班主任助理');
+assert.ok(defaultServiceConfig.enabledFeatures.includes('ai_principal_assistant'), '默认配置应开启 AI 校长助理');
+assert.equal(defaultServiceConfig.studentEvaluationCycle, 'term', '学生评价默认按学期记分');
+for (const school of seed.schools) {
+  assert.ok(school.serviceConfig.enabledFeatures.includes('ai_headteacher_assistant'), `演示学校「${school.name}」默认开启 AI 班主任助理`);
+  assert.ok(school.serviceConfig.enabledFeatures.includes('ai_principal_assistant'), `演示学校「${school.name}」默认开启 AI 校长助理`);
+}
+
 const serviceDraft = createDefaultSchoolServiceConfig({
   enabledFeatures: ['class_evaluation', 'ai_headteacher_assistant', 'monthly_report', 'vending_terminal', 'invalid_feature'],
   studentEvaluationCycle: 'term',
@@ -114,12 +125,22 @@ assert.equal(school1052.serviceConfig.classEvaluationCycle, 'month', '班级评�
 assert.equal(school1052.serviceConfig.vending.lowStockAlertEnabled, true, '缺货提醒开关生效（手机号在学校后台填写）');
 assert.equal(JSON.stringify(seed), original, '更新学校功能配置不改写原数据');
 
-const studentOnly = updateSchoolServiceConfig(seed, '1052', createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'], studentEvaluationCycle: 'year' }));
-assert.deepEqual(studentOnly.schools.find(item => item.id === '1052').serviceConfig.enabledFeatures, ['student_evaluation'], '支持仅开通学生评价而关闭班级评价');
-assert.equal(studentOnly.schools.find(item => item.id === '1052').serviceConfig.studentEvaluationCycle, 'year', '学生评价支持按学期与按学年');
+const studentOnly = updateSchoolServiceConfig(seed, '1052', createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'] }));
+assert.deepEqual(studentOnly.schools.find(item => item.id === '1052').serviceConfig.enabledFeatures, ['student_evaluation'], '支持仅开通学生评价并手动关闭 AI 助理与班级评价');
+assert.equal(studentOnly.schools.find(item => item.id === '1052').serviceConfig.studentEvaluationCycle, 'term', '学生评价固定按学期记分');
+assert.equal(
+  sanitizeSchoolServiceConfig({ enabledFeatures: ['student_evaluation'], studentEvaluationCycle: 'year' }).studentEvaluationCycle,
+  'term',
+  '历史缓存中的按学年配置自动归一化为按学期',
+);
+assert.throws(
+  () => updateSchoolServiceConfig(seed, '1052', { ...createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'] }), studentEvaluationCycle: 'year' }),
+  /按学期/,
+  '学生评价不再开放按学年记分',
+);
 assert.throws(
   () => updateSchoolServiceConfig(seed, '1052', { ...createDefaultSchoolServiceConfig({ enabledFeatures: ['student_evaluation'] }), studentEvaluationCycle: 'month' }),
-  /学生评价记分周期/,
+  /按学期/,
   '学生评价不再允许按月记分',
 );
 assert.throws(
@@ -207,4 +228,63 @@ const disabledBrand = updateSchoolBrandCustomization(seed, '1052', {
 });
 assert.equal(disabledBrand.schools.find(item => item.id === '1052').brandCustomization.enabled, false, '四项定制全部关闭时允许保存以恢复默认外观');
 
-console.log('✅ 运营模型验证通过：组织独立授权与指标一致性、学校功能开通与品牌定制配置校验');
+// 个人版全局功能配置校验
+assert.deepEqual(
+  seed.personalServiceConfig.enabledFeatures,
+  ['student_evaluation', 'ai_headteacher_assistant'],
+  '个人版默认开启学生评价与 AI 班主任助理',
+);
+const updatedPersonal = updatePersonalServiceConfig(
+  seed,
+  createDefaultPersonalServiceConfig({
+    enabledFeatures: ['student_evaluation', 'ai_headteacher_assistant', 'monthly_report', 'class_evaluation', 'vending_terminal'],
+  }),
+);
+assert.deepEqual(
+  updatedPersonal.personalServiceConfig.enabledFeatures,
+  ['student_evaluation', 'ai_headteacher_assistant', 'monthly_report'],
+  '个人版功能配置仅保留个人版支持的功能项，自动过滤学校级功能',
+);
+assert.equal(JSON.stringify(seed), original, '更新个人版功能配置不改写原数据');
+assert.deepEqual(
+  sanitizePersonalServiceConfig({ enabledFeatures: ['ai_principal_assistant'] }).enabledFeatures,
+  ['student_evaluation'],
+  '个人版配置清洗时自动剔除不属于个人版的功能标识，并强制保留学生评价',
+);
+assert.throws(
+  () => updatePersonalServiceConfig(seed, createDefaultPersonalServiceConfig({ enabledFeatures: ['ai_headteacher_assistant'] })),
+  /不可关闭/,
+  '个人版关闭学生评价时被拦截',
+);
+assert.throws(
+  () => updatePersonalServiceConfig(seed, createDefaultPersonalServiceConfig({ enabledFeatures: [] })),
+  /至少开通一项功能/,
+  '个人版全部功能关闭时拦截提示',
+);
+assert.ok(validatePersonalServiceConfig({ enabledFeatures: [] }).enabledFeatures, '个人版空配置校验报错');
+assert.deepEqual(
+  summarizePersonalServiceConfigChanges(
+    { enabledFeatures: ['student_evaluation', 'ai_headteacher_assistant'] },
+    { enabledFeatures: ['student_evaluation', 'monthly_report'] },
+  ),
+  { added: ['monthly_report'], removed: ['ai_headteacher_assistant'], changed: true },
+  '准确识别个人版功能的增删变更',
+);
+
+// 运营端首页基础统计：学校按授权状态互斥统计，个人用户按最高进度互斥归类
+assert.equal(getPersonalOnboardingStage({ statistics: { createdClassCount: 0, createdStudentCount: 0, evaluationRecordCount: 0 } }), 'pending_class', '未建班用户归入待建班');
+assert.equal(getPersonalOnboardingStage({ statistics: { createdClassCount: 2, createdStudentCount: 0, evaluationRecordCount: 0 } }), 'pending_student', '已建班未加学生归入待加学生');
+assert.equal(getPersonalOnboardingStage({ statistics: { createdClassCount: 2, createdStudentCount: 30, evaluationRecordCount: 0 } }), 'pending_record', '已加学生未录入归入待首次录入');
+assert.equal(getPersonalOnboardingStage({ statistics: { createdClassCount: 2, createdStudentCount: 30, evaluationRecordCount: 1 } }), 'active', '已录入评价只归入已开始使用');
+
+const homeSummary = getOperationsHomeSummary(seed, now);
+assert.deepEqual(homeSummary.schools, { total: 7, pendingStart: 1, active: 4, expired: 2 }, '学校基本统计按中国时区授权状态互斥汇总');
+assert.equal(homeSummary.schools.pendingStart + homeSummary.schools.active + homeSummary.schools.expired, homeSummary.schools.total);
+assert.deepEqual(homeSummary.personal, { total: 7, pendingClass: 2, pendingStudent: 1, pendingRecord: 1, active: 3 }, '个人用户推进进度按最高阶段互斥汇总');
+assert.equal(
+  homeSummary.personal.pendingClass + homeSummary.personal.pendingStudent + homeSummary.personal.pendingRecord + homeSummary.personal.active,
+  homeSummary.personal.total,
+  '个人用户四阶段人数之和严格等于总数',
+);
+
+console.log('✅ 运营模型验证通过：组织独立授权与指标一致性、个人版与学校版功能配置、品牌定制校验、运营首页基础统计');

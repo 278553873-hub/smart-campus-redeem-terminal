@@ -119,14 +119,14 @@ const TeacherMobileScreenBackground: React.FC<TeacherMobileScreenBackgroundProps
     if (variant === 'me') {
         return (
             <div
-                className="absolute inset-0 overflow-hidden bg-[var(--tm-me-gradient-base)]"
+                className="absolute inset-0 overflow-hidden bg-[var(--tm-me-gradient-page-end)]"
                 style={{
                     backgroundImage: [
-                        'linear-gradient(180deg, transparent 52%, var(--tm-me-gradient-tail-field) 100%)',
-                        'radial-gradient(ellipse 84% 50% at -8% 24%, var(--tm-me-gradient-primary-field) 0%, transparent 72%)',
-                        'radial-gradient(ellipse 82% 52% at 108% 34%, var(--tm-me-gradient-sky-field) 0%, transparent 74%)',
-                        'radial-gradient(ellipse 44% 24% at 20% -2%, var(--tm-me-gradient-jade-hint) 0%, transparent 70%)',
-                        'linear-gradient(180deg, var(--tm-me-gradient-base) 0%, var(--tm-bg-page-mid) 52%, var(--tm-bg-surface) 82%)',
+                        'radial-gradient(ellipse 90% 34% at 14% 2%, var(--tm-me-gradient-primary-field) 0%, var(--tm-me-gradient-primary-soft) 48%, transparent 80%)',
+                        'radial-gradient(ellipse 84% 34% at 96% 4%, var(--tm-me-gradient-sky-field) 0%, var(--tm-me-gradient-sky-soft) 52%, transparent 82%)',
+                        'radial-gradient(ellipse 72% 28% at 14% 52%, var(--tm-me-gradient-ambient-warm) 0%, transparent 72%)',
+                        'radial-gradient(ellipse 68% 28% at 88% 58%, var(--tm-me-gradient-ambient-sky) 0%, transparent 74%)',
+                        'linear-gradient(180deg, var(--tm-me-gradient-base) 0%, var(--tm-me-gradient-mid) 16%, var(--tm-bg-page) 36%, var(--tm-me-gradient-page-end) 100%)',
                     ].join(', '),
                 }}
                 aria-hidden="true"

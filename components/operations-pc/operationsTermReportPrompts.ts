@@ -292,8 +292,16 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       content: '- **老师的原始记录** `{{Teacher_Raw_Records}}`：提炼学生在课堂参与、日常习惯、同伴交往与责任担当中的稳定表现与进步趋势，不直接复述原始流水账。',
     },
     {
-      sourceId: 'schoolFeatures',
+      sourceId: 'parentRawRecords',
       order: 2,
+      name: '家长的原始记录',
+      variableKey: '{{Parent_Raw_Records}}',
+      summary: '注入本学期家长日常成长观察与家庭记录，补充家庭视角。',
+      content: '- **家长的原始记录** `{{Parent_Raw_Records}}`：结合家长记录的日常表现与家庭成长片段，形成家校协同观察，严禁虚构未记录事项。',
+    },
+    {
+      sourceId: 'schoolFeatures',
+      order: 3,
       name: '学校的特色信息',
       variableKey: '{{School_Features}}',
       summary: '注入学校办学理念与育人目标，使评价语言自然贴合校本文化。',
@@ -301,27 +309,19 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
     },
     {
       sourceId: 'studentArchives',
-      order: 3,
+      order: 4,
       name: '学生的档案数据',
       variableKey: '{{Student_Archives}}',
-      summary: '注入学生成长档案与阶段性体质/健康记录，补充全面发展视角。',
-      content: '- **学生的档案数据** `{{Student_Archives}}`：结合学生阶段性档案与身心成长记录补充综合观察，仅基于实际存在的字段描述。',
+      summary: '注入学生成长档案与阶段性发展记录，补充全面发展视角。',
+      content: '- **学生的档案数据** `{{Student_Archives}}`：结合学生阶段性成长档案记录补充综合观察，仅基于实际存在的字段描述。',
     },
     {
       sourceId: 'studentQuestionnaires',
-      order: 4,
+      order: 5,
       name: '学生的问卷数据',
       variableKey: '{{Student_Questionnaires}}',
       summary: '注入学生自评、互评与家校问卷反馈，补充主观感受与家庭协同视角。',
       content: '- **学生的问卷数据** `{{Student_Questionnaires}}`：参考学生自评与家校问卷反馈，关注兴趣意向、自我认知与家庭期待。',
-    },
-    {
-      sourceId: 'studentMedals',
-      order: 5,
-      name: '学生所获的奖章',
-      variableKey: '{{Student_Medals}}',
-      summary: '注入本学期获得的校级勋章与荣誉，作为成长亮点印证。',
-      content: '- **学生所获的奖章** `{{Student_Medals}}`：将本学期获得的成长勋章与荣誉作为正向行为印证，不夸大或虚构未获得的奖项。',
     },
     {
       sourceId: 'studentSubjectScores',
@@ -885,7 +885,7 @@ export const createSeedSchoolTermReportConfigs = (): Record<string, TermReportCo
   const fullWithDetails = createDefaultTermReportConfig();
   fullWithDetails.dataSources = fullWithDetails.dataSources.map(item => ({
     ...item,
-    enabled: ['teacherRawRecords', 'schoolFeatures', 'studentMedals', 'studentSubjectScores', 'subjectDetailIndicators'].includes(item.id),
+    enabled: ['teacherRawRecords', 'parentRawRecords', 'schoolFeatures', 'studentSubjectScores', 'subjectDetailIndicators'].includes(item.id),
   }));
   fullWithDetails.sections = fullWithDetails.sections.map(section => ({
     ...section,

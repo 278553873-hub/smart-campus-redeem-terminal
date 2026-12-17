@@ -52,6 +52,7 @@ interface TeacherDashboardProps {
     embedded?: boolean;
     schoolId?: string;
     schoolName?: string;
+    menuMode?: 'school' | 'personal' | 'collaboration';
     onSchoolBasicInfoEditStateChange?: (state: { dirty: boolean; busy: boolean } | null) => void;
 }
 
@@ -61,7 +62,7 @@ const AVAILABLE_SCHOOL_MENUS = new Set([
     '学生得分明细表',
     '学校基本信息', '角色管理', '考试等级管理',
     '期末报告配置',
-    '考试数据', '作业数据', '成长数据设置', '成长数据导入',
+    '成绩录入/查看', '作业数据', '成长数据设置', '成长数据导入',
 ]);
 
 /** 商品图上传说明：素材是 1:1 方图，没上传时前台与终端用默认商品图兜底 */
@@ -161,17 +162,31 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     embedded = false,
     schoolId = 'school-star',
     schoolName = TEACHER_SPACE_OPTIONS.find(space => space.id === schoolId)?.title ?? '星河实验学校',
+    menuMode = 'school',
     onSchoolBasicInfoEditStateChange,
 }) => {
     const coinTerms = useGrowthCoinTerms();
     // 侧边栏菜单展开状态控制
-    const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
-        '货柜机配置中心': true,
-        '基础信息配置': false,
-        '数据中心': true,
-    });
+    const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>(() => (
+        menuMode === 'personal'
+            ? { '成长币管理': true, '基础信息配置': true, '报告配置': true, '数据中心': true }
+            : menuMode === 'collaboration'
+                ? { '数据中心': true }
+                : {
+                    '货柜机配置中心': true,
+                    '成长币管理': true,
+                    '基础信息配置': false,
+                    '数据中心': true,
+                }
+    ));
 
-    const [activeMenu, setActiveMenu] = useState('货柜超市');
+    const [activeMenu, setActiveMenu] = useState(() => (
+        menuMode === 'personal'
+            ? '期末报告配置'
+            : menuMode === 'collaboration'
+                ? '成绩录入/查看'
+                : '货柜超市'
+    ));
     const [schoolBasicInfoDirty, setSchoolBasicInfoDirty] = useState(false);
     const [schoolBasicInfoBusy, setSchoolBasicInfoBusy] = useState(false);
     useEffect(() => {
@@ -202,10 +217,14 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         setExpandedMenus(prev => ({ ...prev, [title]: !prev[title] }));
     };
 
-    const menus = [
+    const schoolMenus = [
         {
             title: '货柜机配置中心', icon: <Package size={18} />,
-            children: ['货柜超市', '成长币发放', '发币记录', '储蓄银行', '终端设备']
+            children: ['货柜超市', '终端设备']
+        },
+        {
+            title: '成长币管理', icon: <Coins size={18} />,
+            children: ['成长币发放', '发币记录', '储蓄银行']
         },
         {
             title: '报表中心', icon: <FileText size={18} />,
@@ -225,11 +244,28 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         },
         {
             title: '数据中心', icon: <Database size={18} />,
-            children: ['资料文件', '考试数据', '作业数据', '成长数据设置', '成长数据导入']
+            children: ['资料文件', '成绩录入/查看', '作业数据', '成长数据设置', '成长数据导入']
         }
     ];
+    const restrictedMenusByMode: Record<'personal' | 'collaboration', Record<string, readonly string[]>> = {
+        personal: {
+            '成长币管理': ['成长币发放', '发币记录'],
+            '基础信息配置': ['部门管理', '科目管理', '考试等级管理'],
+            '报告配置': ['期末报告配置'],
+            '数据中心': ['成绩录入/查看'],
+        },
+        collaboration: {
+            '数据中心': ['成绩录入/查看'],
+        },
+    };
+    const allowedMenus = menuMode === 'school' ? null : restrictedMenusByMode[menuMode];
+    const menus = allowedMenus
+        ? schoolMenus
+            .filter(menu => menu.title in allowedMenus)
+            .map(menu => ({ ...menu, children: [...allowedMenus[menu.title]] }))
+        : schoolMenus;
     const activeMenuGroupObj = menus.find(menu => menu.children.includes(activeMenu));
-    const activeMenuGroup = activeMenuGroupObj?.title || '货柜机配置中心';
+    const activeMenuGroup = activeMenuGroupObj?.title || (menuMode === 'personal' ? '报告配置' : menuMode === 'collaboration' ? '数据中心' : '货柜机配置中心');
     const activeMenuGroupIcon = activeMenuGroupObj?.icon;
 
     // 学校自动发放规则，与教师手机端共用同一份配置语义。
@@ -2784,10 +2820,10 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 )}
 
                 {/* 内容区 - 采用精致的高端设计 */}
-                <main className={`flex-1 overflow-y-auto bg-[#f5f7fa] custom-scrollbar ${activeMenu === '考试数据' || activeMenu === '作业数据' || activeMenu === '设备基础配置' || activeMenu === '终端设备管理' || activeMenu === '终端设备' || activeMenu === '成长数据设置' || activeMenu === '成长数据导入' || activeMenu === '考试等级管理' || activeMenu === '期末报告配置' || activeMenu === '学生得分明细表' ? 'px-0 pt-0 pb-8' : embedded ? 'px-6 pt-4 pb-6' : 'p-8'}`}>
+                <main className={`flex-1 overflow-y-auto bg-[#f5f7fa] custom-scrollbar ${activeMenu === '成绩录入/查看' || activeMenu === '作业数据' || activeMenu === '设备基础配置' || activeMenu === '终端设备管理' || activeMenu === '终端设备' || activeMenu === '成长数据设置' || activeMenu === '成长数据导入' || activeMenu === '考试等级管理' || activeMenu === '期末报告配置' || activeMenu === '学生得分明细表' ? 'px-0 pt-0 pb-8' : embedded ? 'px-6 pt-4 pb-6' : 'p-8'}`}>
 
                     {/* 页面面包屑 */}
-                    {activeMenu !== '考试数据' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置' && activeMenu !== '终端设备管理' && activeMenu !== '终端设备' && activeMenu !== '成长数据设置' && activeMenu !== '成长数据导入' && activeMenu !== '考试等级管理' && activeMenu !== '期末报告配置' && activeMenu !== '学生得分明细表' && (
+                    {activeMenu !== '成绩录入/查看' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置' && activeMenu !== '终端设备管理' && activeMenu !== '终端设备' && activeMenu !== '成长数据设置' && activeMenu !== '成长数据导入' && activeMenu !== '考试等级管理' && activeMenu !== '期末报告配置' && activeMenu !== '学生得分明细表' && (
                         <div className="mb-4">
                             <Breadcrumb>
                                 <Breadcrumb.Item>
@@ -4475,7 +4511,13 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
 
                     {/* 期末报告配置 */}
-                    {activeMenu === '期末报告配置' && <TermReportConfigPanel schoolId={schoolId} />}
+                    {activeMenu === '期末报告配置' && (
+                        <TermReportConfigPanel
+                            schoolId={schoolId}
+                            schoolName={schoolName}
+                            edition={menuMode === 'personal' ? 'personal' : 'school'}
+                        />
+                    )}
 
                     {activeMenu === '学校基本信息' && <SchoolBasicInfoSettings schoolId={schoolId} schoolName={schoolName} onDirtyChange={setSchoolBasicInfoDirty} onBusyChange={setSchoolBasicInfoBusy} />}
                     {activeMenu === '成长数据设置' && <GrowthDataSettingsView spaceId={schoolId} />}
@@ -4494,7 +4536,7 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                                 <div className="mb-5 flex items-center justify-between">
                                     <div>
                                         <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129]">考试等级管理</h2>
-                                        <p className="m-0 mt-1 text-[13px] leading-5 text-[#86909C]">考试等级将作为考试数据批量设置的可选值。</p>
+                                        <p className="m-0 mt-1 text-[13px] leading-5 text-[#86909C]">考试等级将作为成绩录入/查看批量设置的可选值。</p>
                                     </div>
                                     <Button type="primary" onClick={() => handleOpenExamLevelModal()}>新增等级</Button>
                                 </div>
@@ -4504,26 +4546,26 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                                     data={examLevelOptions}
                                     pagination={false}
                                     border={false}
-                                    noDataElement={<div className="py-12 text-[#86909C]">暂无考试等级，请新增等级后再录入考试数据。</div>}
+                                    noDataElement={<div className="py-12 text-[#86909C]">暂无考试等级，请新增等级后再录入成绩。</div>}
                                 />
                             </div>
                         </div>
                     )}
 
-                    {/* 考试数据 */}
-                    {activeMenu === '考试数据' && (
+                    {/* 成绩录入/查看 */}
+                    {activeMenu === '成绩录入/查看' && (
                         gradePageMode === 'list' ? (
                             <div className="w-full font-sans text-sm text-[#4E5969] px-6 py-5 flex flex-col gap-4">
                                 <div className="flex h-5 items-center text-[13px] leading-[20px] text-[#86909C] mb-1">
                                     <span className="hover:text-[#1D2129] cursor-pointer">数据中心</span>
                                     <span className="mx-2 text-[#C9CDD4]">/</span>
-                                    <span className="text-[#1D2129]">考试数据</span>
+                                    <span className="text-[#1D2129]">成绩录入/查看</span>
                                 </div>
 
                                 <div className="bg-[#FFFFFF] rounded border border-[#E5E6EB] p-6 shadow-[0_4px_10px_rgba(0,0,0,0.02)] flex flex-col">
-                                    <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129] mb-5">考试数据</h2>
+                                    <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129] mb-5">成绩录入/查看</h2>
 
-                                    <div className="mb-4 inline-flex w-fit rounded border border-[#E5E6EB] bg-[#F7F8FA] p-1" role="tablist" aria-label="考试数据视角切换">
+                                    <div className="mb-4 inline-flex w-fit rounded border border-[#E5E6EB] bg-[#F7F8FA] p-1" role="tablist" aria-label="成绩录入/查看视角切换">
                                         {[
                                             { key: 'class' as const, label: '班级视角' },
                                             { key: 'exam' as const, label: '考试视角' }
@@ -4656,9 +4698,9 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                                         type="button"
                                         onClick={() => setGradePageMode('list')}
                                         className="cursor-pointer text-[#86909C] hover:text-[#1D2129] focus:outline-none bg-transparent border-0 p-0"
-                                        aria-label="返回考试数据列表"
+                                        aria-label="返回成绩录入/查看列表"
                                     >
-                                        考试数据
+                                        成绩录入/查看
                                     </button>
                                     <span className="mx-2 text-[#C9CDD4]">/</span>
                                     <span className="text-[#1D2129]">{gradePageMode === 'create' ? '新建考试' : gradePageMode === 'view' || gradePageMode === 'examView' ? '查看考试' : '编辑考试'}</span>

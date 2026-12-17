@@ -40,29 +40,34 @@ const policyFor = (type, role) => getTeacherSpaceMenuPolicy({ id: `${type}-${rol
 
 assert.deepEqual(policyFor('personal', 'owner'), {
   managementTools: ['termReport'],
-  moreTools: ['subjectManagement', 'departmentManagement', 'coinIssuance', 'suggestionFeedback'],
+  moreTools: ['subjectManagement', 'departmentManagement', 'coinIssuance'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 
 assert.deepEqual(policyFor('collaboration', 'collaborator'), {
   managementTools: [],
-  moreTools: ['suggestionFeedback'],
+  moreTools: [],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 
 for (const role of ['administrator', 'leader']) {
   assert.deepEqual(policyFor('school', role), {
     managementTools: ['schoolReport', 'moralEducationCockpit', 'termReport', 'headteacherAssistant', 'principalAssistant'],
-    moreTools: ['coinIssuance', 'vendingExchange', 'questionnaire', 'weeklyDutySchedule', 'parentEvaluationVisibility', 'parentRecordingSettings', 'classPetSettings', 'reportManagement', 'archiveDesign', 'subjectManagement', 'departmentManagement', 'suggestionFeedback', 'medalSettings'],
+    moreTools: ['coinIssuance', 'vendingExchange', 'questionnaire', 'weeklyDutySchedule', 'parentEvaluationVisibility', 'recordTagManagement', 'parentRecordingSettings', 'classPetSettings', 'reportManagement', 'archiveDesign', 'subjectManagement', 'departmentManagement', 'medalSettings'],
+    serviceTools: ['pcPortal', 'suggestionFeedback'],
   });
 }
 
 assert.deepEqual(policyFor('school', 'homeroomTeacher'), {
   managementTools: ['headteacherAssistant'],
-  moreTools: ['vendingExchange', 'suggestionFeedback', 'questionnaire'],
+  moreTools: ['vendingExchange', 'questionnaire'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 
 assert.deepEqual(policyFor('school', 'teacher'), {
   managementTools: [],
-  moreTools: ['vendingExchange', 'suggestionFeedback', 'questionnaire'],
+  moreTools: ['vendingExchange', 'questionnaire'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 
 const schoolWithTools = (enabledManagementTools) => getTeacherSpaceMenuPolicy({
@@ -75,15 +80,18 @@ const schoolWithTools = (enabledManagementTools) => getTeacherSpaceMenuPolicy({
 
 assert.deepEqual(schoolWithTools(['headteacherAssistant']), {
   managementTools: ['headteacherAssistant'],
-  moreTools: ['vendingExchange', 'suggestionFeedback', 'questionnaire'],
+  moreTools: ['vendingExchange', 'questionnaire'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 assert.deepEqual(schoolWithTools(['headteacherAssistantV2']), {
   managementTools: ['headteacherAssistant'],
-  moreTools: ['vendingExchange', 'suggestionFeedback', 'questionnaire'],
+  moreTools: ['vendingExchange', 'questionnaire'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 assert.deepEqual(schoolWithTools(['headteacherAssistant', 'headteacherAssistantV2']), {
   managementTools: ['headteacherAssistant'],
-  moreTools: ['vendingExchange', 'suggestionFeedback', 'questionnaire'],
+  moreTools: ['vendingExchange', 'questionnaire'],
+  serviceTools: ['pcPortal', 'suggestionFeedback'],
 });
 
 const assistantScopesFor = (enabledManagementTools) => getHeadteacherAssistantScopes({

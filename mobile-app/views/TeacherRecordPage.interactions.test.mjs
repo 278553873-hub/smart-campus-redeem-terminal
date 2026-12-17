@@ -49,13 +49,9 @@ forbidText(recordSource, 'bg-[var(--tm-bg-surface-muted)] p-1', '记录对象未
 forbidText(recordSource, "canRecordClass ? 'grid-cols-[176px_minmax(0,1fr)]' : 'grid-cols-1'", '记录对象切换与指标不应继续使用同一行网格布局。');
 forbidText(recordSource, '{canRecordClass && (\n                                <button', '“记录学生”不应作为始终可见的单项分段控件。');
 requireText(recordSource, 'aria-label={`查看${activeTab', '指标入口应通过无障碍名称明确从属于当前记录对象。');
-requireText(recordSource, '内容由AI生成', '记录页顶部应统一标注 AI 生成内容。');
-requireText(recordSource, "? 'ml-auto text-right text-[11px] font-medium leading-4 text-[var(--tm-text-disabled)]'", '双记录对象时，AI 生成声明应在指标行右对齐记录卡。');
-requireText(recordSource, ": 'pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-[11px] font-medium leading-4 text-[var(--tm-text-disabled)]'", '单一记录对象时，AI 生成声明应相对顶部工具行水平居中。');
-forbidText(recordSource, 'mt-2 px-0.5 text-right text-[11px]', '记录卡底部不应重复展示 AI 生成声明。');
-if ((recordSource.match(/内容由AI生成/g) ?? []).length !== 1) {
-  throw new Error('AI 生成声明应由顶部工具行统一渲染，禁止在记录卡内重复硬编码。');
-}
+forbidText(recordSource, '内容由AI生成', 'AI 生成声明已弱化并下移至输入控件下方，记录页顶部和记录卡内不再展示。');
+requireText(appSource, "footerNotice={currentView === 'home_log' ? '内容由AI生成' : undefined}", '仅记录页在输入控件下方展示 AI 生成声明。');
+requireText(inputBarSource, 'text-center text-[10px] font-normal leading-4 text-[var(--tm-text-disabled)] opacity-70', 'AI 生成声明应在输入控件下方弱化展示。');
 forbidText(recordSource, '<div className="pr-[116px]">', '顶部切换不应再通过右侧留白偏移。');
 requireText(appSource, 'canRecordClass={canRecordClassForActiveSpace}', '应将当前来源的班级记录权限传入记录页。');
 forbidText(appSource, "currentView === 'home_log' || currentView === 'class_list') && showTeacherSpaceSheet", '记录页不应再挂载班级来源选择抽屉。');

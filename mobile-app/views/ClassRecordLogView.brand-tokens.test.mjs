@@ -37,8 +37,11 @@ assert.match(record, /actionLabel=\{toastState\.undoSnapshot \? '撤销' : undef
 assert.match(record, /<MobileSunlitDatePickerSheet/, '发生日期直改应复用晨光晴金公共日期选择');
 assert.match(record, /<MobileFramelessTabBar/, '记录页顶部双对象切换应使用无框大字顶栏页签 MobileFramelessTabBar');
 assert.match(yellowTheme, /'--tm-record-tab-indicator':/, '记录页应具备无框顶栏页签晨光金短指示线令牌');
-assert.match(record, /data-record-scroll[\s\S]*showRecordScopeSwitch && renderIndicatorToolRow\(true\)/, '双对象滑动时仅吸顶记录学生/德育管理，指标与AI声明应随滚动区收起');
-assert.match(record, /text-\[12px\] font-semibold/, '副栏（指标 >、内容由AI生成）应统一为 12px / 600 字重');
+assert.match(record, /data-record-scroll[\s\S]*showRecordScopeSwitch && renderIndicatorToolRow\(true\)/, '双对象滑动时仅吸顶记录学生/德育管理，指标行应随滚动区收起');
+assert.match(record, /text-\[12px\] font-semibold/, '副栏（指标 >）应统一为 12px / 600 字重');
+assert.doesNotMatch(record, /内容由AI生成/, 'AI 生成声明已下移至输入控件下方，记录页顶部不再展示');
+assert.match(inputBar, /text-\[10px\] font-normal leading-4 text-\[var\(--tm-text-disabled\)\] opacity-70[\s\S]*\{footerNotice\}/, 'AI 生成声明应在输入控件下方以 10px 弱化浅灰展示');
+assert.match(app, /footerNotice=\{currentView === 'home_log' \? '内容由AI生成' : undefined\}/, 'AI 生成声明仅在教师手机端记录页输入控件下方展示');
 assert.match(actionSheets, /<MobileBottomSheet[\s\S]*sheetClassName="tm-gold-sheet"/, '所有评价操作与编辑弹层应复用公共 MobileBottomSheet');
 assert.match(actionSheets, /<EvaluationIndicatorCascadePicker/, '指标修改应复用三列级联选择器');
 assert.match(actionSheets, /export const RecordTargetEditSheet/, '应提供独立对象修改抽屉');

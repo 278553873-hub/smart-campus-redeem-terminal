@@ -43,16 +43,17 @@ const {
 
 const template = createDefaultTermReportPromptTemplate();
 
-// 1. 默认配置（数据源 1/2/6；高光时刻关闭；学科仅展示分数）
+// 1. 默认配置（数据源 1/2/3/6；高光时刻关闭；学科仅展示分数）
 const defaultConfig = createDefaultTermReportConfig();
 const defaultPlan = compileTermReportPrompts(template, defaultConfig);
 
 assert.equal(defaultPlan.overallEnabled, true, '默认配置应启用整体报告主任务。');
-assert.equal(defaultPlan.includedDataSourceCount, 3, '默认配置应仅注入 3 项数据源（1、2、6）。');
+assert.equal(defaultPlan.includedDataSourceCount, 4, '默认配置应注入 4 项数据源（1、2、3、6）。');
 assert.ok(defaultPlan.overallPrompt.includes('{{Teacher_Raw_Records}}'), '应注入数据源 1 变量。');
-assert.ok(defaultPlan.overallPrompt.includes('{{School_Features}}'), '应注入数据源 2 变量。');
+assert.ok(defaultPlan.overallPrompt.includes('{{Parent_Raw_Records}}'), '应注入数据源 2 变量。');
+assert.ok(defaultPlan.overallPrompt.includes('{{School_Features}}'), '应注入数据源 3 变量。');
 assert.ok(defaultPlan.overallPrompt.includes('{{Subject_Scores}}'), '应注入数据源 6 变量。');
-assert.ok(!defaultPlan.overallPrompt.includes('{{Student_Questionnaires}}'), '未开启的数据源 4 不应注入提示词。');
+assert.ok(!defaultPlan.overallPrompt.includes('{{Student_Questionnaires}}'), '未开启的数据源 5 不应注入提示词。');
 assert.ok(!defaultPlan.overallPrompt.includes('{{Subject_Detail_Indicators}}'), '未开启的数据源 7 不应注入提示词。');
 
 assert.ok(!defaultPlan.overallOutputFieldKeys.includes('highlightMoments'), '默认关闭的高光时刻不应出现在输出字段中。');

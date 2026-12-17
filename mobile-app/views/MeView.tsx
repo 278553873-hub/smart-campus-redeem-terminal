@@ -5,7 +5,6 @@ import {
     Bluetooth,
     PawPrint,
     CalendarRange,
-    Camera,
     Check,
     ChevronRight,
     ClipboardList,
@@ -13,26 +12,35 @@ import {
     Coins,
     FileCog,
     FileSliders,
+    Laptop,
     ScanLine,
     MessageCircle,
+    MessageCircleHeart,
     MonitorSmartphone,
+    Network,
     Settings,
     Tag,
-    UsersRound,
 } from 'lucide-react';
 import { ASSETS } from '../assets/images';
-import { ToolGrid, ToolSection, type MenuEntry } from '../components/me/TeacherMeTools';
+import {
+    AssistantEntryRow,
+    MoreToolsCard,
+    ReportEntryCard,
+    type MenuEntry,
+} from '../components/me/TeacherMeTools';
+import TeacherMeServiceCard, { type TeacherMeServiceItem } from '../components/me/TeacherMeServiceCard';
 import ClassSourceTrigger, { ClassSourceIcon } from '../components/ClassSourceTrigger';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import MobileTag from '../components/ui/MobileTag';
 import type { TeacherProfile } from '../types';
 import {
-    getTeacherSchoolTypeLabel,
     getTeacherSpaceMenuPolicy,
     type TeacherManagementToolId,
     type TeacherMoreToolId,
+    type TeacherServiceToolId,
     type TeacherSpaceOption,
 } from '../domain/teacherSpaceAccess';
+import '../components/me/TeacherMe.css';
 
 export type { TeacherSpaceOption } from '../domain/teacherSpaceAccess';
 
@@ -45,13 +53,17 @@ interface MeViewProps {
     availableTools?: {
         managementTools: readonly TeacherManagementToolId[];
         moreTools: readonly TeacherMoreToolId[];
+        serviceTools?: readonly TeacherServiceToolId[];
     };
     teacherProfile: TeacherProfile;
     currentSpace: TeacherSpaceOption;
+    canSwitchSpace?: boolean;
     isSpaceSheetOpen: boolean;
     onNavigateToFiles?: () => void;
     onEditTeacherProfile: () => void;
     onOpenTermGenerateModal?: () => void;
+    termReportApplyEnabled?: boolean;
+    termReportApplied?: boolean;
     onViewLeaderReport?: () => void;
     onOpenMoralEducationCockpit?: () => void;
     onOpenWeeklyDutySchedule?: () => void;
@@ -67,6 +79,7 @@ interface MeViewProps {
     onOpenCoinIssuance?: () => void;
     onOpenVendingExchange?: () => void;
     onOpenSuggestionFeedback?: () => void;
+    onOpenPcPortal?: () => void;
     onOpenBluetoothDevices?: () => void;
     onOpenQuestionnaire?: () => void;
     pendingCollectionCount: number;
@@ -78,11 +91,6 @@ interface MeViewProps {
     onToggleSpaceSheet: () => void;
 }
 
-const settingsButtonClass = 'flex h-11 w-11 shrink-0 items-center justify-end text-[var(--tm-text-secondary)]';
-const reportToolImageClass = 'h-14 w-14 max-w-none rounded-[var(--tm-radius-inner)] object-cover';
-const assistantToolImageClass = 'h-12 w-12 rounded-[var(--tm-radius-inner)] object-cover';
-const toolCardSurfaceClass = 'bg-[var(--tm-bg-surface)] [box-shadow:var(--tm-shadow-card-ambient)]';
-
 export const ClassSourceSheet: React.FC<{
     currentSpace: TeacherSpaceOption;
     spaceOptions: TeacherSpaceOption[];
@@ -93,7 +101,6 @@ export const ClassSourceSheet: React.FC<{
         <div className="space-y-[var(--tm-layout-card-gap)] py-[var(--tm-space-3)]">
             {spaceOptions.map(space => {
                 const isActive = space.id === currentSpace.id;
-                const schoolTypeLabel = getTeacherSchoolTypeLabel(space);
                 const sourceTypeLabel = getClassSourceTypeLabel(space);
                 const versionLabel = space.type === 'school' ? '学校版' : '个人版';
                 return (
@@ -101,7 +108,7 @@ export const ClassSourceSheet: React.FC<{
                         key={space.id}
                         type="button"
                         aria-pressed={isActive}
-                        aria-label={`${isActive ? '当前' : '切换至'}${space.title}，${versionLabel}，${sourceTypeLabel}${schoolTypeLabel ? `，${schoolTypeLabel}` : ''}`}
+                        aria-label={`${isActive ? '当前' : '切换至'}${space.title}，${versionLabel}，${sourceTypeLabel}`}
                         onClick={() => {
                             onClose();
                             onSelectSpace(space.id);
@@ -116,7 +123,6 @@ export const ClassSourceSheet: React.FC<{
                                 <span className="block truncate text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-text-primary)]">{space.title}</span>
                                 <span className="flex flex-wrap items-center gap-1.5">
                                     <MobileTag tone="brand">{versionLabel}</MobileTag>
-                                    {schoolTypeLabel && <MobileTag tone="secondary">{schoolTypeLabel}</MobileTag>}
                                 </span>
                             </span>
                         </span>
@@ -135,10 +141,12 @@ const MeView: React.FC<MeViewProps> = ({
     availableTools,
     teacherProfile,
     currentSpace,
+    canSwitchSpace = true,
     isSpaceSheetOpen,
-    onNavigateToFiles,
     onEditTeacherProfile,
     onOpenTermGenerateModal,
+    termReportApplyEnabled = false,
+    termReportApplied = false,
     onViewLeaderReport,
     onOpenMoralEducationCockpit,
     onOpenWeeklyDutySchedule,
@@ -154,6 +162,7 @@ const MeView: React.FC<MeViewProps> = ({
     onOpenCoinIssuance,
     onOpenVendingExchange,
     onOpenSuggestionFeedback,
+    onOpenPcPortal,
     onOpenBluetoothDevices,
     onOpenQuestionnaire,
     pendingCollectionCount,
@@ -167,19 +176,19 @@ const MeView: React.FC<MeViewProps> = ({
     const menuPolicy = getTeacherSpaceMenuPolicy(currentSpace);
     const allowedManagementTools = new Set(menuPolicy.managementTools.filter(id => !availableTools || availableTools.managementTools.includes(id)));
     const allowedMoreTools = new Set(menuPolicy.moreTools.filter(id => !availableTools || availableTools.moreTools.includes(id)));
+    const allowedServiceTools = new Set(
+        menuPolicy.serviceTools.filter(id => !availableTools || (availableTools.serviceTools ?? []).includes(id)),
+    );
     // 设备是 App 本机能力，由版本开放，不依赖学校管理工具权限。
     if (availableTools?.moreTools.includes('bluetoothDevices') && onOpenBluetoothDevices) allowedMoreTools.add('bluetoothDevices');
 
-    const allPrimaryTools: MenuEntry<TeacherManagementToolId | 'classEvaluationReportV2'>[] = [
+    const allAssistantTools: MenuEntry<TeacherManagementToolId>[] = [
         {
             id: 'headteacherAssistant',
             title: '班主任助理',
             imageSrc: ASSETS.MANAGEMENT.AI_HEADTEACHER_ASSISTANT,
             imageAlt: '班主任助理图标',
-            imageClassName: assistantToolImageClass,
-            imageBadgeSrc: ASSETS.MANAGEMENT.AI_ART_BADGE,
-            imageBadgeAlt: 'AI标签',
-            plainImage: true,
+            tone: 'headteacher',
             onClick: onOpenAiHeadteacherAssistant,
         },
         {
@@ -187,43 +196,47 @@ const MeView: React.FC<MeViewProps> = ({
             title: '校长助理',
             imageSrc: ASSETS.MANAGEMENT.AI_PRINCIPAL_ASSISTANT,
             imageAlt: '校长助理图标',
-            imageClassName: assistantToolImageClass,
-            imageBadgeSrc: ASSETS.MANAGEMENT.AI_ART_BADGE,
-            imageBadgeAlt: 'AI标签',
-            plainImage: true,
+            tone: 'principal',
             onClick: onOpenAiPrincipalAssistant,
         },
+    ];
+    const assistantTools = allAssistantTools.filter(item => (
+        allowedManagementTools.has(item.id)
+        && Boolean(item.onClick)
+    ));
+
+    const allReportTools: MenuEntry<TeacherManagementToolId>[] = [
         {
             id: 'schoolReport',
             title: '学生评价报表',
-            labelLines: ['学评报表'],
-            imageSrc: ASSETS.MANAGEMENT.SCHOOL_REPORT_V2,
+            shortLabel: '学评报表',
+            imageSrc: ASSETS.MANAGEMENT.ME_STUDENT_REPORT_GLASS,
             imageAlt: '学生评价报表图标',
-            imageClassName: reportToolImageClass,
-            plainImage: true,
+            tone: 'sky',
             onClick: onViewLeaderReport,
         },
         {
             id: 'moralEducationCockpit',
             title: '班级评价报表',
-            labelLines: ['班评报表'],
-            imageSrc: ASSETS.MANAGEMENT.CLASS_EVALUATION_REPORT,
+            shortLabel: '班评报表',
+            imageSrc: ASSETS.MANAGEMENT.ME_CLASS_REPORT_GLASS,
             imageAlt: '班级评价报表图标',
-            imageClassName: reportToolImageClass,
-            plainImage: true,
+            tone: 'gold',
             onClick: onOpenMoralEducationCockpit,
         },
         {
             id: 'termReport',
             title: '期末报告',
-            imageSrc: ASSETS.MANAGEMENT.TERM_REPORT_V2,
+            shortLabel: '期末报告',
+            imageSrc: ASSETS.MANAGEMENT.ME_TERM_REPORT_GLASS,
             imageAlt: '期末报告图标',
-            imageClassName: reportToolImageClass,
-            plainImage: true,
+            tone: 'apricot',
+            cornerBadgeText: termReportApplyEnabled ? (termReportApplied ? '已申请' : '可申请') : undefined,
+            cornerBadgeTone: termReportApplied ? 'success' : 'brand',
             onClick: onOpenTermGenerateModal,
         },
     ];
-    const primaryTools = allPrimaryTools.filter(item => (
+    const reportTools = allReportTools.filter(item => (
         allowedManagementTools.has(item.id)
         && Boolean(item.onClick)
     ));
@@ -232,97 +245,105 @@ const MeView: React.FC<MeViewProps> = ({
         {
             id: 'bluetoothDevices',
             title: '蓝牙设备',
+            shortLabel: '蓝牙设备',
             icon: Bluetooth,
             onClick: onOpenBluetoothDevices,
         },
         {
             id: 'coinIssuance',
             title: '成长币发放',
+            shortLabel: '成长币',
             icon: Coins,
             onClick: onOpenCoinIssuance,
         },
         {
             id: 'vendingExchange',
             title: '货柜管理',
+            shortLabel: '货柜管理',
             icon: PackageCheck,
             onClick: onOpenVendingExchange,
         },
         {
             id: 'weeklyDutySchedule',
             title: '值周安排',
+            shortLabel: '值周安排',
             icon: CalendarRange,
             onClick: onOpenWeeklyDutySchedule,
         },
         {
-            id: 'parentRecordingSettings',
-            title: '家长记录设置',
-            icon: UsersRound,
-            onClick: onOpenParentRecordingSettings,
+            id: 'questionnaire',
+            title: '问卷采集',
+            shortLabel: '问卷采集',
+            icon: ClipboardList,
+            onClick: onOpenQuestionnaire,
         },
         {
             id: 'medalSettings',
             title: '奖章设置',
+            shortLabel: '奖章设置',
             icon: Award,
             onClick: onOpenMedalSettings,
         },
         {
+            id: 'homeworkBatchImport',
+            title: '作业录入',
+            shortLabel: '作业录入',
+            icon: ScanLine,
+            onClick: onOpenHomeworkBatchImport,
+        },
+        {
+            id: 'parentRecordingSettings',
+            title: '家长记录设置',
+            shortLabel: '家长记录',
+            icon: MessageCircleHeart,
+            onClick: onOpenParentRecordingSettings,
+        },
+        {
             id: 'parentEvaluationVisibility',
             title: '家长端展示',
+            shortLabel: '家长展示',
             icon: MonitorSmartphone,
             onClick: onOpenParentEvaluationVisibility,
         },
         {
             id: 'recordTagManagement',
             title: '记录标签',
+            shortLabel: '记录标签',
             icon: Tag,
             onClick: onOpenRecordTagManagement,
         },
         {
-            id: 'questionnaire',
-            title: '问卷采集',
-            icon: ClipboardList,
-            onClick: onOpenQuestionnaire,
-        },
-        {
             id: 'archiveDesign',
             title: '档案设计',
+            shortLabel: '档案设计',
             icon: FileCog,
             onClick: onOpenArchiveDesign,
         },
         {
             id: 'subjectManagement',
             title: '科目管理',
+            shortLabel: '科目管理',
             icon: BookOpen,
             onClick: onOpenSubjectManagement,
         },
         {
             id: 'departmentManagement',
             title: '部门管理',
-            icon: UsersRound,
+            shortLabel: '部门管理',
+            icon: Network,
             onClick: onOpenDepartmentManagement,
-        },
-        {
-            id: 'suggestionFeedback',
-            title: '建议反馈',
-            icon: MessageCircle,
-            onClick: onOpenSuggestionFeedback,
-        },
-        {
-            id: 'homeworkBatchImport',
-            title: '作业录入',
-            labelLines: ['作业录入'],
-            icon: ScanLine,
-            onClick: onOpenHomeworkBatchImport,
         },
         {
             id: 'classPetSettings',
             title: 'AI宠物',
+            shortLabel: 'AI宠物',
             icon: PawPrint,
             onClick: onOpenClassPetSettings,
         },
         {
             id: 'reportManagement',
             title: '报告配置',
+            shortLabel: '报告配置',
             icon: FileSliders,
             onClick: onOpenReportManagement,
         },
@@ -330,93 +351,120 @@ const MeView: React.FC<MeViewProps> = ({
     const moreTools = allMoreTools.filter(item => allowedMoreTools.has(item.id) && Boolean(item.onClick)
         && (showUnreleasedTools || !['homeworkBatchImport', 'classPetSettings', 'reportManagement'].includes(item.id)));
 
+    const allServiceTools: TeacherMeServiceItem[] = [
+        {
+            id: 'pcPortal',
+            title: '电脑端',
+            ariaLabel: '电脑端后台',
+            tone: 'brand',
+            icon: Laptop,
+            onClick: onOpenPcPortal,
+        },
+        {
+            id: 'suggestionFeedback',
+            title: '建议反馈',
+            tone: 'neutral',
+            icon: MessageCircle,
+            onClick: onOpenSuggestionFeedback,
+        },
+    ];
+    const serviceTools: TeacherMeServiceItem[] = [
+        ...allServiceTools.filter(item => allowedServiceTools.has(item.id as TeacherServiceToolId) && Boolean(item.onClick)),
+        {
+            id: 'settings',
+            title: '设置',
+            ariaLabel: '设置',
+            tone: 'neutral',
+            icon: Settings,
+            onClick: onOpenSettings,
+        },
+    ];
+
     const teacherName = teacherProfile.name || '刘飞';
     const classSourceName = currentSpace.title || '成都市未来实验小学';
 
     return (
-        <div
-            className="relative overflow-hidden bg-transparent font-sans text-[var(--tm-text-primary)]"
-        >
-            <div className="relative px-5 pt-5">
-                <div className="relative z-10 flex min-h-[132px] items-center">
-                    <div className="relative z-10 flex w-full items-center gap-4">
-                        <button
-                            type="button"
-                            onClick={onEditTeacherProfile}
-                            className="relative shrink-0 overflow-visible rounded-full text-left"
-                            aria-label="编辑教师信息"
-                        >
-                            <div className="h-20 w-20 rounded-full bg-[var(--tm-bg-surface)] p-[3px] [box-shadow:var(--tm-shadow-avatar)] ring-1 ring-white/90">
-                                <span className="block h-full w-full overflow-hidden rounded-full bg-white">
-                                    <img
-                                        src={teacherProfile.avatar}
-                                        alt={`${teacherName}头像`}
-                                        className="h-full w-full object-cover object-center"
-                                    />
-                                </span>
-                            </div>
-                            <span className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-white text-[var(--tm-action-icon-neutral)] [box-shadow:var(--tm-shadow-control)]" aria-hidden="true">
-                                <Camera className="h-4 w-4" strokeWidth={2.3} />
-                            </span>
-                        </button>
+        <div className="relative overflow-hidden bg-transparent font-sans text-[var(--tm-text-primary)]">
+            {/* 顶部开放式身份区：严格避让微信右上角胶囊，头像/姓名/学校紧凑对齐，编辑按钮右侧对齐 */}
+            <div className="relative px-4 pt-[max(20px,calc(var(--mini-program-title-bar-height,44px)+6px))] pb-5">
+                <div className="relative z-10 flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={onEditTeacherProfile}
+                        className="relative h-[56px] w-[56px] shrink-0 overflow-hidden rounded-full bg-white/60 [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        aria-label="编辑教师信息"
+                    >
+                        <img
+                            src={teacherProfile.avatar}
+                            alt={`${teacherName}头像`}
+                            className="h-full w-full object-cover object-center"
+                        />
+                    </button>
 
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={onEditTeacherProfile}
-                                    className="flex min-h-11 max-w-full items-center text-left min-w-0 flex-1"
-                                    aria-label="编辑姓名"
-                                >
-                                    <h2 className="truncate text-[22px] font-extrabold leading-tight tracking-tight text-[var(--tm-text-primary)]">{teacherName}</h2>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={onOpenSettings}
-                                    className={settingsButtonClass}
-                                    aria-label="设置"
-                                >
-                                    <Settings className="h-[22px] w-[22px]" strokeWidth={2.2} />
-                                </button>
-                            </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                        <div className="flex min-w-0 items-center">
+                            <button
+                                type="button"
+                                onClick={onEditTeacherProfile}
+                                className="inline-flex min-w-0 items-center text-left [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] rounded-[var(--tm-radius-control)]"
+                                aria-label="编辑姓名"
+                            >
+                                <h2 className="truncate text-[20px] font-bold leading-[26px] tracking-tight text-[var(--tm-text-primary)]">
+                                    {teacherName}
+                                </h2>
+                            </button>
+                        </div>
+
+                        <div className="flex items-center">
                             <ClassSourceTrigger
                                 name={classSourceName}
                                 type={currentSpace.type}
                                 onClick={onToggleSpaceSheet}
                                 expanded={isSpaceSheetOpen}
-                                density="compact"
+                                variant="inline"
+                                canSwitch={canSwitchSpace}
                             />
                         </div>
                     </div>
+
+                    <button
+                        type="button"
+                        onClick={onEditTeacherProfile}
+                        className="inline-flex min-h-11 shrink-0 items-center justify-end gap-0.5 pl-2 pr-0 text-[12px] font-medium text-[var(--tm-brand-primary-strong)] opacity-85 [-webkit-tap-highlight-color:transparent] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] rounded-[var(--tm-radius-control)]"
+                        aria-label="编辑个人资料"
+                    >
+                        <span>编辑</span>
+                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.1} aria-hidden="true" />
+                    </button>
                 </div>
             </div>
 
-            <div className="relative z-10 space-y-[var(--tm-layout-card-gap)] px-5 pt-0">
+            <div className="relative z-10 space-y-[var(--tm-layout-card-gap)] px-4">
                 {pendingCollectionCount > 0 && (
                     <button
                         type="button"
                         onClick={onOpenAssignedCollections}
-                        className={`flex min-h-12 w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] px-4 text-left ${toolCardSurfaceClass}`}
+                        className="tm-me-todo-bar tm-me-frosted-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]"><ClipboardList className="h-4 w-4" /></span>
-                        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">待填写采集</span>
+                        <span className="tm-me-todo-icon" aria-hidden="true">
+                            <ClipboardList className="h-[15px] w-[15px]" strokeWidth={2} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--tm-text-primary)]">
+                            待填写采集
+                        </span>
                         <span className="flex shrink-0 items-center gap-1.5">
-                            <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--tm-status-negative)] px-1.5 text-[11px] font-bold tabular-nums text-white">{pendingCollectionCount}</span>
-                            <ChevronRight className="h-4 w-4 text-[var(--tm-text-disabled)]" />
+                            <span className="tm-numeral flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--tm-status-negative)] px-1.5 text-[11px] font-bold text-white">
+                                {pendingCollectionCount}
+                            </span>
+                            <ChevronRight className="h-4 w-4 text-[var(--tm-text-disabled)]" aria-hidden="true" />
                         </span>
                     </button>
                 )}
-                {primaryTools.length > 0 && (
-                    <ToolSection title="管理工具">
-                        <ToolGrid items={primaryTools} columns={4} />
-                    </ToolSection>
-                )}
 
-                {moreTools.length > 0 && (
-                    <ToolSection title="更多工具">
-                        <ToolGrid items={moreTools} columns={4} variant="outline" />
-                    </ToolSection>
-                )}
+                <AssistantEntryRow items={assistantTools} />
+                <ReportEntryCard items={reportTools} />
+                <MoreToolsCard title="更多工具" items={moreTools} />
+                <TeacherMeServiceCard items={serviceTools} />
             </div>
         </div>
     );

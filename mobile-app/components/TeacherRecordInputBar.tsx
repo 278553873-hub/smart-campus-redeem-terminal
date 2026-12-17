@@ -29,6 +29,7 @@ interface TeacherRecordInputBarProps {
     themeStyle?: React.CSSProperties;
     surfaceRef?: React.Ref<HTMLDivElement>;
     showScrollShadow?: boolean;
+    footerNotice?: string;
 }
 
 /** 记录页只管理悬浮位置、防粘连底雾及评价对象提示；面板与助理使用同一个输入组件。 */
@@ -37,7 +38,7 @@ export default function TeacherRecordInputBar({
     isMultiSelectMode, selectedTargetCount, selectedTargetUnit, voicePressState, voice,
     attachments, onRemoveAttachment,
     onInputChange = () => {}, onSubmit = () => {}, onCloseKeyboard, onCameraClick,
-    onVoicePointerDown, onKeyboardClick, onVoiceKeyboardActivate, themeStyle, surfaceRef, showScrollShadow = false,
+    onVoicePointerDown, onKeyboardClick, onVoiceKeyboardActivate, themeStyle, surfaceRef, showScrollShadow = false, footerNotice,
 }: TeacherRecordInputBarProps) {
     const voiceLabel = !hasSelectionTarget ? emptySelectionPrompt
         : isMultiSelectMode ? `按住说话 · ${selectedTargetCount}${selectedTargetUnit}` : '按住说话';
@@ -65,13 +66,18 @@ export default function TeacherRecordInputBar({
             style={themeStyle}
             data-has-photos={hasAttachments}
             data-has-tabbar={showTabBar}
+            data-has-notice={Boolean(footerNotice)}
             className={`teacher-record-input-bar__scrim pointer-events-none absolute inset-x-0 z-[45] ${showTabBar ? 'bottom-16' : 'bottom-0'}`}
         />
         <div
             data-placement="floating"
             data-has-photos={hasAttachments}
             style={themeStyle}
-            className={`pointer-events-none absolute inset-x-0 z-[60] mx-auto w-full max-w-md px-3 ${showTabBar ? 'bottom-[82px]' : 'bottom-4'}`}
+            className={`pointer-events-none absolute inset-x-0 z-[60] mx-auto w-full max-w-md px-3 ${
+                showTabBar
+                    ? (footerNotice ? 'bottom-[68px]' : 'bottom-[82px]')
+                    : (footerNotice ? 'bottom-[calc(6px+env(safe-area-inset-bottom))]' : 'bottom-4')
+            }`}
         >
             <div
                 ref={surfaceRef}
@@ -94,6 +100,11 @@ export default function TeacherRecordInputBar({
                     />
                 )}
             </div>
+            {footerNotice && (
+                <p className="pointer-events-none mt-1 text-center text-[10px] font-normal leading-4 text-[var(--tm-text-disabled)] opacity-70">
+                    {footerNotice}
+                </p>
+            )}
         </div>
     </>;
 }

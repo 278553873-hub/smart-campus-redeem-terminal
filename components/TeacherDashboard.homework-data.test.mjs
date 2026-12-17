@@ -4,7 +4,7 @@ const source = fs.readFileSync(new URL('./TeacherDashboard.tsx', import.meta.url
 const pcAdminCss = fs.readFileSync(new URL('../styles/pc-admin.css', import.meta.url), 'utf8');
 const guidelines = fs.readFileSync(new URL('../PC_UI_GUIDELINES.md', import.meta.url), 'utf8');
 const homeworkSectionStart = source.indexOf("{/* 作业数据 */}");
-const homeworkSectionEnd = source.indexOf("{/* 考试数据 */}", homeworkSectionStart);
+const homeworkSectionEnd = source.indexOf("{/* 成绩录入/查看 */}", homeworkSectionStart);
 const homeworkSection = homeworkSectionStart >= 0 && homeworkSectionEnd > homeworkSectionStart
   ? source.slice(homeworkSectionStart, homeworkSectionEnd)
   : '';
@@ -25,8 +25,8 @@ const forbidText = (needle, message) => {
   if (source.includes(needle)) throw new Error(message);
 };
 
-requireText("children: ['资料文件', '考试数据', '作业数据']", '数据中心应新增作业数据菜单。');
-requireText("activeMenu === '考试数据' || activeMenu === '作业数据' || activeMenu === '设备基础配置'", '作业数据应复用 PC 数据页内容区边距。');
+requireText("children: ['资料文件', '成绩录入/查看', '作业数据'", '数据中心应新增作业数据菜单。');
+requireText("activeMenu === '成绩录入/查看' || activeMenu === '作业数据' || activeMenu === '设备基础配置'", '作业数据应复用 PC 数据页内容区边距。');
 requireText("activeMenu === '作业数据'", '应渲染作业数据页面。');
 requireText('Button, Cascader, DatePicker, Input, Select as ArcoSelect, Table', '作业数据列表页应使用 Arco 组件。');
 requireText('<DatePicker', '作业日期筛选应使用 Arco DatePicker。');

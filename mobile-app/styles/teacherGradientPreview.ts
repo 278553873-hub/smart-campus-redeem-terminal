@@ -7,14 +7,6 @@ import {
 
 const legacyPreviewCoral = teacherMobileSunlitGoldPalette.negative.fill;
 
-// 小班化专属插画沿用的暖金晴空底层弥散色值（不作为独立下拉选项暴露）
-const exclusiveUnderlayTone = {
-  toneA: teacherReportChartPalette.sky.fill,
-  toneB: teacherBrandPalette.gold[400],
-  toneC: teacherBrandPalette.gold[300],
-  baseTop: teacherBrandPalette.gold[50],
-} as const;
-
 const teacherGradientSchemes = [
   { id: 'scheme-1', label: '方案一 · 翡翠成长', toneA: teacherBrandPalette.jade[500], toneB: teacherBrandPalette.green[500], toneC: legacyPreviewCoral, baseTop: teacherBrandPalette.jade[50] },
   { id: 'scheme-2', label: '方案二 · 蓝绿清晨', toneA: teacherReportChartPalette.sky.fill, toneB: teacherBrandPalette.green[500], toneC: legacyPreviewCoral, baseTop: teacherBrandPalette.green[50] },
@@ -35,7 +27,6 @@ const teacherGradientSchemes = [
       accentGlow: 'rgba(200, 228, 255, 0.18)',
     },
   },
-  { id: 'scheme-exclusive', label: '小班化专属', toneA: teacherBrandSemantic.surface, toneB: teacherBrandSemantic.surface, toneC: teacherBrandSemantic.surface, baseTop: teacherBrandSemantic.surface, imageUrl: '/assets/teacher-style-exclusive.png' },
 ] as const;
 
 export type TeacherGradientSchemeId = typeof teacherGradientSchemes[number]['id'];
@@ -60,7 +51,7 @@ export interface TeacherGradientPreviewConfig {
 }
 
 export const defaultTeacherGradientPreview: TeacherGradientPreviewConfig = {
-  schemeId: 'scheme-4',
+  schemeId: 'scheme-3',
   styleId: 'diffuse',
 };
 
@@ -101,27 +92,6 @@ export const getTeacherGradientPreviewVisual = ({
   const { toneA, toneB, toneC, baseTop } = scheme;
   const leadingTone = direction === 'reverse' ? toneB : toneA;
   const trailingTone = direction === 'reverse' ? toneA : toneB;
-
-  if ('imageUrl' in scheme && scheme.imageUrl) {
-    const underlayScheme = exclusiveUnderlayTone;
-    const underlayLeadingTone = direction === 'reverse' ? underlayScheme.toneB : underlayScheme.toneA;
-    const underlayTrailingTone = direction === 'reverse' ? underlayScheme.toneA : underlayScheme.toneB;
-    const underlayTailWash = `linear-gradient(180deg, transparent 52%, ${withAlpha(underlayTrailingTone, 0.05)} 100%)`;
-    return {
-      backgroundColor: underlayScheme.baseTop,
-      backgroundImage: [
-        `url(${scheme.imageUrl})`,
-        underlayTailWash,
-        `radial-gradient(ellipse 84% 50% at -8% 24%, ${withAlpha(underlayLeadingTone, 0.16)} 0%, transparent 72%)`,
-        `radial-gradient(ellipse 82% 52% at 108% 34%, ${withAlpha(underlayTrailingTone, 0.14)} 0%, transparent 74%)`,
-        `radial-gradient(ellipse 44% 24% at 20% -2%, ${withAlpha(underlayScheme.toneC, 0.04)} 0%, transparent 70%)`,
-        `linear-gradient(180deg, ${underlayScheme.baseTop} 0%, ${teacherBrandSemantic.pageMid} 52%, ${teacherBrandSemantic.surface} 82%)`,
-      ].join(', '),
-      backgroundSize: 'contain, auto, auto, auto, auto, auto',
-      backgroundPosition: 'center bottom, center, center, center, center, center',
-      backgroundRepeat: 'no-repeat',
-    };
-  }
 
   if ('glassBackdrop' in scheme && scheme.glassBackdrop) {
     const { topColor, midColor, bottomColor, warmGlow, coolGlow, accentGlow } = scheme.glassBackdrop;

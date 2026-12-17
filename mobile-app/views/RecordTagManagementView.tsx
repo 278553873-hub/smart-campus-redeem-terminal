@@ -1,20 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import {
-    ArrowDown,
-    ArrowUp,
     Check,
     Pencil,
-    Plus,
-    Sparkles,
     Tag,
-    X,
+    Trash2,
 } from 'lucide-react';
 import {
     RECORD_TAG_COLOR_OPTIONS,
     RECORD_TAG_NAME_MAX_LENGTH,
     getRecordTagColorStyle,
     isDuplicateTagName,
-    moveRecordTagOrder,
     normalizeTagName,
     sortSchoolRecordTags,
     type RecordTagColorKey,
@@ -22,6 +17,7 @@ import {
     type SchoolRecordTagConfig,
 } from '../../shared/recordTags';
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
+import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import MobileFormActionBar from '../components/ui/MobileFormActionBar';
 import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import { recordHomePageVariables } from '../styles/teacherMobileTokens';
@@ -35,6 +31,7 @@ const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 
 interface RecordTagManagementViewProps {
     config: SchoolRecordTagConfig;
+    usedTagIds?: ReadonlySet<string>;
     onChangeConfig: (next: SchoolRecordTagConfig) => void;
     onNotify?: (message: string) => void;
 }
@@ -47,29 +44,25 @@ interface TagEditorState {
 }
 
 /**
- * 学校级「记录标签」基础配置页（轻量化首版）：
- * - 维护标签名称、预设色、启用/停用状态与排序；
- * - 停用标签不再供新记录选择，历史记录保留显示与筛选；
- * - 支持为不同学校单独配置 AI 助理（班主任助理/校长助理）的标签相关推荐问题。
+ * 学校记录标签管理（极简版）：
+ * - 展示当前已有标签；
+ * - 支持开启/隐藏、新建/编辑；
+ * - 未被使用过的标签支持删除。
  */
 export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = ({
     config,
+    usedTagIds,
     onChangeConfig,
     onNotify,
 }) => {
     const [editor, setEditor] = useState<TagEditorState | null>(null);
     const [editorError, setEditorError] = useState('');
-    const [questionScope, setQuestionScope] = useState<'headteacher' | 'principal'>('headteacher');
-    const [newQuestionText, setNewQuestionText] = useState('');
+    const [pendingDeleteTag, setPendingDeleteTag] = useState<SchoolRecordTag | null>(null);
 
-    const sortedTags = useMemo(() => sortSchoolRecordTags(config.tags), [config.tags]);
-    const enabledCount = useMemo(
-        () => sortedTags.filter(tag => tag.status === 'enabled').length,
-        [sortedTags],
-    );
+    const tags = useMemo(() => sortSchoolRecordTags(config.tags), [config.tags]);
 
     const openCreateSheet = () => {
-        const nextColor = RECORD_TAG_COLOR_OPTIONS[sortedTags.length % RECORD_TAG_COLOR_OPTIONS.length]?.key ?? 'gold';
+        const nextColor = RECORD_TAG_COLOR_OPTIONS[tags.length % RECORD_TAG_COLOR_OPTIONS.length]?.key ?? 'gold';
         setEditor({ mode: 'create', name: '', color: nextColor });
         setEditorError('');
     };
@@ -83,11 +76,11 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
         if (!editor) return;
         const cleanedName = normalizeTagName(editor.name);
         if (!cleanedName) {
-            setEditorError('请输入标签名称（1–8 个字）');
+            setEditorError('请输入标签名称');
             return;
         }
         if (isDuplicateTagName(config.tags, cleanedName, editor.tagId)) {
-            setEditorError('已存在同名标签，请换一个名称');
+            setEditorError('标签名称已存在');
             return;
         }
 
@@ -97,74 +90,49 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                 name: cleanedName,
                 color: editor.color,
                 status: 'enabled',
-                sortOrder: sortedTags.length + 1,
+                sortOrder: tags.length + 1,
             };
             onChangeConfig({
                 ...config,
-                tags: [...sortedTags, nextTag],
+                tags: [...tags, nextTag],
             });
-            onNotify?.(`已新建标签「${cleanedName}」`);
+            onNotify?.(`已新建「${cleanedName}」`);
         } else {
             onChangeConfig({
                 ...config,
-                tags: sortedTags.map(tag => (
+                tags: tags.map(tag => (
                     tag.id === editor.tagId
                         ? { ...tag, name: cleanedName, color: editor.color }
                         : tag
                 )),
             });
-            onNotify?.(`已更新标签「${cleanedName}」`);
+            onNotify?.(`已更新「${cleanedName}」`);
         }
         setEditor(null);
         setEditorError('');
     };
 
     const handleToggleStatus = (tag: SchoolRecordTag, enabled: boolean) => {
-        const nextStatus = enabled ? 'enabled' : 'disabled';
         onChangeConfig({
             ...config,
-            tags: sortedTags.map(item => (
-                item.id === tag.id ? { ...item, status: nextStatus } : item
+            tags: tags.map(item => (
+                item.id === tag.id ? { ...item, status: enabled ? 'enabled' : 'disabled' } : item
             )),
         });
-        onNotify?.(enabled ? `已启用「${tag.name}」` : `已停用「${tag.name}」（历史记录仍保留展示）`);
+        onNotify?.(enabled ? `已开启「${tag.name}」` : `已隐藏「${tag.name}」`);
     };
 
-    const handleMove = (tagId: string, direction: 'up' | 'down') => {
+    const handleConfirmDelete = () => {
+        if (!pendingDeleteTag) return;
+        const deletedName = pendingDeleteTag.name;
         onChangeConfig({
             ...config,
-            tags: moveRecordTagOrder(sortedTags, tagId, direction),
+            tags: tags
+                .filter(tag => tag.id !== pendingDeleteTag.id)
+                .map((tag, idx) => ({ ...tag, sortOrder: idx + 1 })),
         });
-    };
-
-    const currentQuestions = config.assistantSuggestedQuestions[questionScope];
-
-    const handleAddQuestion = () => {
-        const trimmed = newQuestionText.trim();
-        if (!trimmed) return;
-        if (currentQuestions.includes(trimmed)) {
-            onNotify?.('该推荐问题已存在');
-            return;
-        }
-        onChangeConfig({
-            ...config,
-            assistantSuggestedQuestions: {
-                ...config.assistantSuggestedQuestions,
-                [questionScope]: [...currentQuestions, trimmed].slice(0, 6),
-            },
-        });
-        setNewQuestionText('');
-        onNotify?.('已添加到本校 AI 助理推荐问题');
-    };
-
-    const handleRemoveQuestion = (question: string) => {
-        onChangeConfig({
-            ...config,
-            assistantSuggestedQuestions: {
-                ...config.assistantSuggestedQuestions,
-                [questionScope]: currentQuestions.filter(item => item !== question),
-            },
-        });
+        setPendingDeleteTag(null);
+        onNotify?.(`已删除「${deletedName}」`);
     };
 
     return (
@@ -174,52 +142,36 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                 footer={(
                     <MobileFormActionBar
                         type="button"
-                        label="新建记录标签"
+                        label="新建标签"
                         onClick={openCreateSheet}
                     />
                 )}
             >
-                <FeaturePanel variant="form" className="p-4">
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                            <h2 className="text-[15px] font-bold text-[var(--tm-text-primary)]">
-                                学校记录标签
-                            </h2>
-                            <p className="mt-1 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
-                                老师录入后手动多选打标（AI 不自动打标）；停用后仅隐藏新增选项，历史记录完整保留。
-                            </p>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-[var(--tm-bg-surface-soft)] px-2.5 py-1 text-[12px] font-semibold tabular-nums text-[var(--tm-text-secondary)]">
-                            启用 {enabledCount}/{sortedTags.length}
-                        </span>
-                    </div>
-
-                    {sortedTags.length === 0 ? (
-                        <div className="mt-4 flex flex-col items-center rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-4 py-8 text-center">
+                <FeaturePanel variant="form" className="px-4 py-2">
+                    {tags.length === 0 ? (
+                        <div className="flex flex-col items-center py-10 text-center">
                             <Tag className="h-6 w-6 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
-                            <p className="mt-2 text-[14px] font-semibold text-[var(--tm-text-primary)]">暂未配置记录标签</p>
-                            <p className="mt-1 text-[12px] font-medium text-[var(--tm-text-secondary)]">
-                                未启用任何标签时，教师端将自动隐藏打标入口
-                            </p>
+                            <p className="mt-2 text-[14px] font-semibold text-[var(--tm-text-primary)]">暂无记录标签</p>
                         </div>
                     ) : (
-                        <ul className="mt-3 divide-y divide-[var(--tm-border-subtle)]" aria-label="学校记录标签列表">
-                            {sortedTags.map((tag, index) => {
+                        <ul className="divide-y divide-[var(--tm-border-subtle)]" aria-label="记录标签列表">
+                            {tags.map(tag => {
                                 const palette = getRecordTagColorStyle(tag.color);
                                 const isEnabled = tag.status === 'enabled';
+                                const canDelete = !(usedTagIds?.has(tag.id) ?? false);
                                 return (
                                     <li
                                         key={tag.id}
-                                        className="flex min-h-[60px] items-center justify-between gap-2 py-2.5"
+                                        className="flex min-h-[58px] items-center justify-between gap-2 py-2"
                                     >
-                                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                        <div className="flex min-w-0 flex-1 items-center gap-2">
                                             <span
                                                 style={{
                                                     backgroundColor: isEnabled ? palette.softBg : 'var(--tm-bg-surface-soft)',
                                                     color: isEnabled ? palette.text : 'var(--tm-text-secondary)',
                                                     borderColor: isEnabled ? palette.border : 'var(--tm-border-subtle)',
                                                 }}
-                                                className="inline-flex h-7 max-w-[140px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
+                                                className="inline-flex h-7 max-w-[160px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
                                             >
                                                 <span
                                                     className="h-2 w-2 shrink-0 rounded-full"
@@ -230,7 +182,7 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                                             </span>
                                             {!isEnabled && (
                                                 <span className="shrink-0 text-[11px] font-medium text-[var(--tm-text-tertiary)]">
-                                                    已停用
+                                                    已隐藏
                                                 </span>
                                             )}
                                         </div>
@@ -238,35 +190,27 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                                         <div className="flex shrink-0 items-center gap-1">
                                             <button
                                                 type="button"
-                                                onClick={() => handleMove(tag.id, 'up')}
-                                                disabled={index === 0}
-                                                aria-label={`上移「${tag.name}」`}
-                                                className="flex h-9 w-8 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                            >
-                                                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleMove(tag.id, 'down')}
-                                                disabled={index === sortedTags.length - 1}
-                                                aria-label={`下移「${tag.name}」`}
-                                                className="flex h-9 w-8 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                            >
-                                                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                            </button>
-                                            <button
-                                                type="button"
                                                 onClick={() => openEditSheet(tag)}
                                                 aria-label={`编辑「${tag.name}」`}
-                                                className="flex h-9 w-8 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                                className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[var(--tm-action-icon-neutral)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                             >
-                                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                                <Pencil className="h-4 w-4" aria-hidden="true" />
                                             </button>
+                                            {canDelete && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPendingDeleteTag(tag)}
+                                                    aria-label={`删除「${tag.name}」`}
+                                                    className="flex h-9 w-9 items-center justify-center rounded-[var(--tm-radius-control-compact)] text-[var(--tm-action-icon-danger)] active:bg-[var(--tm-record-negative-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                                >
+                                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                                </button>
+                                            )}
                                             <div className="pl-1">
                                                 <SwitchControl
                                                     checked={isEnabled}
                                                     onChange={checked => handleToggleStatus(tag, checked)}
-                                                    label={`启用或停用「${tag.name}」`}
+                                                    label={`开启或隐藏「${tag.name}」`}
                                                 />
                                             </div>
                                         </div>
@@ -276,115 +220,18 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                         </ul>
                     )}
                 </FeaturePanel>
-
-                {/* 分校 AI 助理推荐问题配置 */}
-                <FeaturePanel variant="form" className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                            <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[var(--tm-text-primary)]">
-                                <Sparkles className="h-4 w-4 text-[var(--tm-brand-primary-strong)]" aria-hidden="true" />
-                                <span>AI 助理推荐问题</span>
-                            </h2>
-                            <p className="mt-1 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
-                                可按学校定制输入框上方的推荐问题，方便老师一键查标签记录与学生覆盖情况。
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="inline-flex rounded-full bg-[var(--tm-bg-surface-soft)] p-0.5" role="tablist" aria-label="推荐问题归属助理">
-                        {(
-                            [
-                                { id: 'headteacher', label: '班主任助理' },
-                                { id: 'principal', label: '校长助理' },
-                            ] as const
-                        ).map(tab => {
-                            const active = questionScope === tab.id;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    onClick={() => setQuestionScope(tab.id)}
-                                    className={`h-7 rounded-full px-3 text-[12px] transition-colors ${
-                                        active
-                                            ? 'bg-[var(--tm-bg-surface)] font-semibold text-[var(--tm-brand-primary-strong)] shadow-xs'
-                                            : 'font-medium text-[var(--tm-text-secondary)]'
-                                    }`}
-                                >
-                                    {tab.label}
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    {currentQuestions.length > 0 ? (
-                        <ul className="space-y-2">
-                            {currentQuestions.map(question => (
-                                <li
-                                    key={question}
-                                    className="flex items-center justify-between gap-2 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-3 py-2"
-                                >
-                                    <span className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-[var(--tm-text-primary)]">
-                                        {question}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleRemoveQuestion(question)}
-                                        aria-label={`移除推荐问题：${question}`}
-                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-tertiary)] active:bg-[var(--tm-bg-surface-muted)]"
-                                    >
-                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-3 py-3 text-[12px] font-medium text-[var(--tm-text-secondary)]">
-                            未配置自定义问题，将展示系统默认推荐问题。
-                        </p>
-                    )}
-
-                    <div className="flex items-center gap-2 pt-1">
-                        <input
-                            type="text"
-                            value={newQuestionText}
-                            onChange={event => setNewQuestionText(event.target.value)}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    handleAddQuestion();
-                                }
-                            }}
-                            maxLength={40}
-                            placeholder={questionScope === 'headteacher'
-                                ? '例：本月还有哪些学生没有「典型事件」记录？'
-                                : '例：本月各班「典型事件」的学生覆盖情况？'}
-                            className="h-10 min-w-0 flex-1 rounded-[var(--tm-radius-control)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3 text-[13px] font-medium text-[var(--tm-text-primary)] placeholder:text-[var(--tm-text-tertiary)] focus:outline-none"
-                        />
-                        <button
-                            type="button"
-                            onClick={handleAddQuestion}
-                            disabled={!newQuestionText.trim()}
-                            className="inline-flex h-10 shrink-0 items-center gap-1 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-3 text-[13px] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)]"
-                        >
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>添加</span>
-                        </button>
-                    </div>
-                </FeaturePanel>
             </FeaturePageBody>
 
             <MobileBottomSheet
                 open={Boolean(editor)}
-                title={editor?.mode === 'edit' ? '编辑记录标签' : '新建记录标签'}
+                title={editor?.mode === 'edit' ? '编辑标签' : '新建标签'}
                 showHandle={false}
                 contentInset="none"
                 sheetClassName="tm-gold-sheet"
                 themeVariables={sunlitSheetTheme}
                 header={(
                     <MobileSunlitSheetHeader
-                        title={editor?.mode === 'edit' ? '编辑记录标签' : '新建记录标签'}
+                        title={editor?.mode === 'edit' ? '编辑标签' : '新建标签'}
                         onClose={() => setEditor(null)}
                     />
                 )}
@@ -421,7 +268,7 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                                     setEditor(current => (current ? { ...current, name: event.target.value } : current));
                                     setEditorError('');
                                 }}
-                                placeholder="例如：典型事件、家校共育"
+                                placeholder="例如：典型事件"
                                 className="mt-2 h-11 w-full rounded-[var(--tm-radius-control)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 text-[14px] font-medium text-[var(--tm-text-primary)] placeholder:text-[var(--tm-text-tertiary)] focus:outline-none"
                             />
                             {editorError && (
@@ -462,6 +309,26 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                     </div>
                 )}
             </MobileBottomSheet>
+
+            <MobileConfirmSheet
+                open={Boolean(pendingDeleteTag)}
+                shape="subtle"
+                showHandle={false}
+                sheetClassName="tm-gold-sheet"
+                title="删除标签"
+                header={(
+                    <MobileSunlitSheetHeader
+                        title="删除标签"
+                        onClose={() => setPendingDeleteTag(null)}
+                    />
+                )}
+                description={pendingDeleteTag ? `确认删除「${pendingDeleteTag.name}」？` : ''}
+                cancelLabel="取消"
+                confirmLabel="删除"
+                tone="danger-soft"
+                onConfirm={handleConfirmDelete}
+                onClose={() => setPendingDeleteTag(null)}
+            />
         </>
     );
 };

@@ -1,4 +1,4 @@
-import { getTeacherRecordScopes, type HeadteacherAssistantScope, type TeacherManagementToolId, type TeacherMoreToolId, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
+import { getTeacherRecordScopes, type HeadteacherAssistantScope, type TeacherManagementToolId, type TeacherMoreToolId, type TeacherServiceToolId, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
 
 export type TeacherAppEdition = 'full' | 'lite';
 
@@ -13,6 +13,7 @@ export interface TeacherAppFeatures {
     meTools?: {
         managementTools: readonly TeacherManagementToolId[];
         moreTools: readonly TeacherMoreToolId[];
+        serviceTools?: readonly TeacherServiceToolId[];
     };
 }
 

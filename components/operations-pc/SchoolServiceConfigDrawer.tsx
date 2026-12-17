@@ -9,7 +9,6 @@ import {
   SCHOOL_ACTION_LABELS,
   schoolFeatureCatalog,
   schoolFeatureSubgroupLabels,
-  studentEvaluationCycleOptions,
   summarizeServiceConfigChanges,
   validateSchoolServiceConfig,
   vendingLoginMethodOptions,
@@ -17,7 +16,6 @@ import {
   type SchoolFeatureItem,
   type SchoolFeatureSubgroup,
   type SchoolServiceConfig,
-  type StudentEvaluationCycle,
   type VendingLoginMethod,
 } from './operationsSchoolConfig';
 
@@ -87,23 +85,6 @@ export default function SchoolServiceConfigDrawer({ school, onSave, onClose }: S
   };
 
   const renderFeatureSubConfig = (item: SchoolFeatureItem) => {
-    if (item.id === 'student_evaluation' && selectedSet.has('student_evaluation')) {
-      return (
-        <div className="ops-feature-subconfig">
-          <div className="ops-subconfig-row">
-            <span className="ops-subconfig-label">记分周期</span>
-            <Radio.Group
-              type="button"
-              size="small"
-              value={draft.studentEvaluationCycle}
-              onChange={value => setDraft(current => ({ ...current, studentEvaluationCycle: value as StudentEvaluationCycle }))}
-              options={studentEvaluationCycleOptions}
-            />
-          </div>
-        </div>
-      );
-    }
-
     if (item.id === 'class_evaluation' && selectedSet.has('class_evaluation')) {
       return (
         <div className="ops-feature-subconfig">

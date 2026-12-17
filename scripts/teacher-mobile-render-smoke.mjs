@@ -3266,82 +3266,9 @@ if (new Set(renderedStudentReports.values()).size !== studentReportCases.length)
   throw new Error('每位学生的期末报告内容应各不相同');
 }
 
-// 教师发展评价：两种身份、四个入口及完整教师资料。
-for (const actorId of ['t1', 't2']) {
-  for (const initialTab of ['record', 'archive', 'report', 'me']) {
-    await renderPage('教师评价（' + actorId + ' / ' + initialTab + '）', () => import('../mobile-app/teacher-development/TeacherDevelopmentApp'), { initialActorId: actorId, initialTab }, html => {
-      const text = plainText(html);
-      for (const label of ['记录', '档案', '报表', '我的']) if (!text.includes(label)) throw new Error('缺少导航：' + label);
-      if (initialTab === 'me') {
-        for (const label of ['个人信息设置', '管理工具', '更多工具', 'AI 个人助理', '建议反馈']) if (!text.includes(label)) throw new Error('我的页缺少入口：' + label);
-        if (text.includes('问卷采集') || text.includes('待填写采集')) throw new Error('教师评价我的页应隐藏问卷采集及待办');
-        if (text.includes('使用帮助')) throw new Error('教师评价我的页应隐藏使用帮助入口');
-        if (text.includes('指标说明')) throw new Error('我的页不应再展示指标说明');
-        for (const label of ['指标设置', '考核周期设置']) if (text.includes(label) !== (actorId === 't2')) throw new Error(label + '应仅对管理者开放');
-        if (text.includes('AI 校长助理') !== (actorId === 't2')) throw new Error('校长助理应仅对管理者开放');
-      }
-      if (initialTab === 'archive' && actorId === 't1') {
-        for (const label of ['基本信息', '任职信息', '资格证书', '工作经历']) if (!text.includes(label)) throw new Error('教师档案缺少' + label);
-        if (text.includes('全校教师')) throw new Error('教师不应看到全校教师目录');
-        if (!text.includes('今天，我与刘甜家长沟通学生学习习惯。')) throw new Error('教师档案应展示本人原话，而非旧摘要');
-      }
-      if (initialTab === 'archive' && actorId === 't2' && !text.includes('全校教师')) throw new Error('管理者应访问全校目录');
-      if (initialTab === 'report' && actorId === 't2' && (!text.includes('教师人数') || !text.includes('统计报表'))) throw new Error('全校报表应提供概览与统计报表入口');
-    });
-  }
-}
-// 我的页子页面使用同一渲染检查，避免全屏容器在服务端不挂载而遗漏业务内容。
-const mePageData = await import('../mobile-app/teacher-development/data');
-for (const [component, props, expected] of [
-  ['PersonalSettingsPage', { teacher: mePageData.TEACHERS[0], onSave: () => true }, '联系手机'],
-  ['DevelopmentQuestionnairePage', { onSave: () => true }, '教师发展需求采集'],
-  ['DevelopmentQuestionnairePage', { answer: { focus: '课堂教学', support: '' }, onSave: () => true }, '查看我的回答'],
-  ['DevelopmentFeedbackPage', { onSave: () => true }, '建议或问题'],
-  ...[false, true].map(principal => ['DevelopmentAssistantPage', { principal, onBack: noop, teacher: mePageData.TEACHERS[principal ? 1 : 0], teachers: mePageData.TEACHERS, records: mePageData.INITIAL_RECORDS, indicators: mePageData.INDICATORS, periodId: '2026-autumn' }, principal ? '全校教师成长' : '个人成长记录']),
-]) {
-  await renderPage('教师评价我的子页面（' + component + '）', () => import('../mobile-app/teacher-development/MeFeaturePages').then(module => ({ default: module[component] })), props, html => {
-    if (!plainText(html).includes(expected)) throw new Error('页面缺少关键内容：' + expected);
-  });
-}
-for (const [component, props, expected] of [
-  ['IndicatorSettingsPage', { indicators: mePageData.INDICATORS, onSave: noop }, '履职尽责'],
-  ['PeriodSettingsPage', { periodMode: 'semester', onSave: noop }, '考核周期按'],
-]) {
-  await renderPage('教师评价管理设置（' + component + '）', () => import('../mobile-app/teacher-development/ManagementSettingsPages').then(module => ({ default: module[component] })), props, html => {
-    if (!plainText(html).includes(expected)) throw new Error('设置页缺少内容：' + expected);
-  });
-}
-// 报表的次级视图单独渲染，避免只覆盖默认看板。
-const developmentData = await import('../mobile-app/teacher-development/data');
-const developmentReporting = await import('../mobile-app/teacher-development/reporting');
-for (const [schoolScope, kind] of [[false, 'records'], [true, 'records'], [true, 'people'], [true, 'profiles']]) {
-  const report = developmentReporting.buildDevelopmentReport(schoolScope ? developmentData.TEACHERS : [developmentData.TEACHERS[0]], developmentData.INITIAL_RECORDS, developmentData.INDICATORS, '2026-autumn');
-  await renderPage('教师评价统计报表（' + (schoolScope ? '全校' : '本人') + ' / ' + kind + '）', () => import('../mobile-app/teacher-development/ReportStatistics'), { report, schoolScope, state: { page: 'statistics', kind, grouping: 'subject' }, onState: noop, onDrill: noop, onTeacher: noop }, html => {
-    const text = plainText(html);
-    if (schoolScope && kind === 'records' && !text.includes('赵宁')) throw new Error('记录统计必须包含零记录教师');
-    if (!schoolScope && (!text.includes('指标得分') || text.includes('赵宁'))) throw new Error('个人指标报表应只显示本人');
-  });
-}
-for (const initialActorId of ['t2', 't4']) {
-  await renderPage('教师评价审核（' + initialActorId + '）', () => import('../mobile-app/teacher-development/TeacherDevelopmentApp'), { initialActorId, initialTab: 'record', initialRecordMode: 'review' }, html => {
-    const text = plainText(html);
-    if (!text.includes(initialActorId === 't2' ? '审核 (1)' : '审核 (2)')) throw new Error('审核待办数必须排除本人记录');
-    if (text.includes('按住说话')) throw new Error('审核功能不应显示录入条');
-  });
-}
-await renderPage('教师评价指标导图', () => import('../mobile-app/teacher-development/IndicatorView'), { indicators: developmentData.INDICATORS, onBack: noop });
 for (const scope of ['student', 'class']) {
   await renderPage('教师手机端指标导图（' + scope + '）', () => import('../mobile-app/views/TeacherIndicatorCatalogView'), { scope, onBack: noop });
 }
-const profileModule = await import('../mobile-app/teacher-development/ArchiveView');
-for (const [part, expected] of [['basic', '学科教学（语文）'], ['positions', '高一1班、2班'], ['qualifications', '2014**********2186'], ['experience', '成都市实验中学']]) {
-  await renderPage('教师完整资料（' + part + '）', async () => ({ default: profileModule.ProfileDetails }), { teacher: developmentData.TEACHERS[0], part }, html => {
-    if (!plainText(html).includes(expected)) throw new Error('档案资料未完整渲染');
-  });
-}
-await renderPage('管理者查看教师档案', () => import('../mobile-app/teacher-development/TeacherDevelopmentApp'), { initialActorId: 't2', initialSelectedTeacherId: 't3' }, html => {
-  if (!plainText(html).includes('王悦的档案')) throw new Error('管理者查看对象应明确');
-});
 
 
 const reportAppearanceDomain = await import('../mobile-app/domain/termReportAppearance');
@@ -3462,7 +3389,7 @@ for (const initialPage of ['class', 'me']) {
     const text = plainText(html);
     const labels = initialPage === 'class'
       ? ['查看班级排行榜']
-      : ['管理工具', '班主任助理', '班级评价报表', '值周安排', '建议反馈'];
+      : ['班主任助理', '班级评价报表', '值周安排', '建议反馈'];
     for (const label of labels) if (!text.includes(label)) throw new Error('开启后应恢复符合学校权限的入口：' + label);
   });
 }
@@ -3661,12 +3588,16 @@ for (const role of ['administrator', 'leader', 'teacher', 'owner']) {
 const { createDefaultSchoolRecordTagConfig } = await import('../shared/recordTags');
 await renderPage('学校记录标签管理页', () => import('../mobile-app/views/RecordTagManagementView'), {
   config: createDefaultSchoolRecordTagConfig(),
+  usedTagIds: new Set(['tag_typical_event']),
   onChangeConfig: noop,
   onNotify: noop,
 }, html => {
   const text = plainText(html);
-  if (!text.includes('典型事件') || !text.includes('AI 助理推荐问题')) {
-    throw new Error('记录标签管理页缺少默认标签或 AI 推荐问题配置区');
+  if (!text.includes('典型事件') || !text.includes('新建标签')) {
+    throw new Error('记录标签管理页缺少默认标签或新建入口');
+  }
+  if (html.includes('aria-label="删除「典型事件」"') || !html.includes('aria-label="删除「家校共育」"')) {
+    throw new Error('记录标签管理页应仅对未使用的标签展示删除按钮');
   }
 });
 await renderPage('记录标签多选抽屉', async () => ({

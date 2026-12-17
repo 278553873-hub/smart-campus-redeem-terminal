@@ -24,10 +24,11 @@ requireText(sheetSource, '切换班级来源', '底部抽屉标题应为切换�
 requireText(sheetSource, 'title="切换班级来源"', '全局底部弹窗应通过标题提供切换班级来源的对话框语义。');
 requireText(meSource, 'ClassSourceIcon', '个人、协作和学校来源应使用统一来源图标。');
 requireText(meSource, 'const getClassSourceTypeLabel', '来源类型应保留在读屏语义中，而不是重复展示为文字标签。');
-requireText(meSource, 'getTeacherSchoolTypeLabel(space)', '学校来源应展示学校类型标签。');
-requireText(meSource, 'schoolTypeLabel &&', '学校类型标签应仅在配置了学校类型时展示。');
+forbidText(meSource, 'getTeacherSchoolTypeLabel(space)', '切换班级来源不应再展示学校类型标签。');
+forbidText(sheetSource, 'schoolTypeLabel', '班级来源抽屉不应渲染或拼接学校类型标签。');
 requireText(meSource, '<ClassSourceTrigger', '我的页应复用全局班级来源触发器。');
-requireText(meSource, 'density="compact"', '我的页应使用班级来源触发器的紧凑可见样式。');
+requireText(meSource, 'variant="inline"', '我的页应使用无胶囊文字行样式的班级来源触发器。');
+requireText(meSource, 'canSwitch={canSwitchSpace}', '我的页应根据可选空间数量控制切换倒三角显示。');
 requireText(meSource, "import MobileBottomSheet from '../components/ui/MobileBottomSheet';", '班级来源抽屉应复用全局底部弹窗组件。');
 requireText(sourceTriggerSource, 'personal: UserRound', '个人来源触发器应使用单人图标。');
 requireText(sourceTriggerSource, 'collaboration: UsersRound', '协作来源触发器应使用多人图标。');
@@ -100,9 +101,9 @@ const compiledSheet = transformSync(sheetSource.replace('export const ClassSourc
 }).code;
 const createSheet = new Function(
   'React', 'MobileBottomSheet', 'MobileTag', 'ClassSourceIcon', 'Check',
-  'getTeacherSchoolTypeLabel', 'getClassSourceTypeLabel',
+  'getClassSourceTypeLabel',
   `${compiledSheet}\nreturn ClassSourceSheet;`,
-)(React, 'section', 'span', 'svg', 'svg', () => undefined, () => '个人');
+)(React, 'section', 'span', 'svg', 'svg', () => '个人');
 const options = [
   { id: 'current', title: '当前来源', type: 'personal', role: 'owner' },
   { id: 'another', title: '另一个来源', type: 'collaboration', role: 'collaborator' },

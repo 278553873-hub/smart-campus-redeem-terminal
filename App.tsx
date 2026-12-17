@@ -28,7 +28,6 @@ import TeacherDashboard from './components/TeacherDashboard';
 import SmartBigScreen from './components/SmartBigScreen';
 import AdminApp from './components/AdminApp';
 import MobileApp from './mobile-app/App';
-import TeacherDevelopmentApp from './mobile-app/teacher-development/TeacherDevelopmentApp';
 import CompanionApp from './components/CompanionApp';
 import ParentApp from './components/ParentApp';
 import ParentGrowthCoinFeaturePreviewControls from './components/ParentGrowthCoinFeaturePreviewControls';
@@ -37,13 +36,13 @@ import ParentEvaluationFeaturePreviewControls from './components/ParentEvaluatio
 import ParentRecordDataPreviewControls from './components/ParentRecordDataPreviewControls';
 import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
 import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
+import TermReportMePreviewControls from './components/TermReportMePreviewControls';
 import TerminalLoginMethodPreviewControls, { type StudentLoginPreviewMode } from './components/TerminalLoginMethodPreviewControls';
 import TerminalShopLayoutPreviewControls from './components/TerminalShopLayoutPreviewControls';
 import TeacherCMobileLowFi from './components/TeacherCMobileLowFi';
 import VendingAdmin from './components/VendingAdmin';
 import SaaSPortal from './components/SaaSPortal';
 import SchoolPcAccountMenu from './components/SchoolPcAccountMenu';
-import SchoolPcTeachingDashboard from './components/SchoolPcTeachingDashboard';
 import { getDemoSchoolPcMemberships, type PcPortalApp } from './components/schoolPcMemberships';
 import RegionalPcAdmin from './components/RegionalPcAdmin';
 import OperationsPcAdmin from './components/operations-pc/OperationsPcAdmin';
@@ -1429,10 +1428,16 @@ const PcWorkspace: React.FC<{ showUnreleasedStudentCardDisplay: boolean }> = ({ 
           />
         );
       case 'teacher':
-        return workspace.canManageSchool
-          ? <TeacherDashboard embedded schoolId={workspace.id} schoolName={workspace.name}
-              onSchoolBasicInfoEditStateChange={updateSchoolBasicInfoEditState} onNavigateBigScreen={() => openTab('smart-big-screen')} />
-          : <SchoolPcTeachingDashboard classNames={workspace.classroomClassNames} />;
+        return (
+          <TeacherDashboard
+            embedded
+            schoolId={workspace.id}
+            schoolName={workspace.name}
+            menuMode={workspace.type}
+            onSchoolBasicInfoEditStateChange={workspace.type === 'school' ? updateSchoolBasicInfoEditState : undefined}
+            onNavigateBigScreen={() => openTab('smart-big-screen')}
+          />
+        );
       case 'all-in-one':
         return <TerminalApp mode="all-in-one" embedded />;
       case 'smart-big-screen':
@@ -1555,10 +1560,10 @@ const AppSwitcher: React.FC = () => {
   const questionnaireInviteCode = useMemo(() => (
     new URLSearchParams(window.location.search).get('questionnaireInvite')?.trim() ?? ''
   ), []);
-  const [currentApp, setCurrentApp] = useState<'teacher-mobile-lite' | 'teacher-pad' | 'terminal' | 'admin' | 'teacher-c-mobile' | 'companion' | 'all-in-one' | 'parent' | 'pc-workspace' | 'operations-pc' | 'region-pc' | 'region-pc-screen' | 'ui-renovation' | 'teacher-evaluation' | 'data-screen' | 'school-pc-screen' | 'student-growth-screen' | 'moral-education-screen' | 'student-honor-screen'>(() => {
+  const [currentApp, setCurrentApp] = useState<'teacher-mobile-lite' | 'teacher-pad' | 'terminal' | 'admin' | 'teacher-c-mobile' | 'companion' | 'all-in-one' | 'parent' | 'pc-workspace' | 'operations-pc' | 'region-pc' | 'region-pc-screen' | 'ui-renovation' | 'data-screen' | 'school-pc-screen' | 'student-growth-screen' | 'moral-education-screen' | 'student-honor-screen'>(() => {
     const params = new URLSearchParams(window.location.search);
     const app = params.get('app');
-    if (app === 'teacher-mobile-lite' || app === 'teacher-pad' || app === 'terminal' || app === 'admin' || app === 'teacher-c-mobile' || app === 'companion' || app === 'all-in-one' || app === 'parent' || app === 'pc-workspace' || app === 'operations-pc' || app === 'region-pc' || app === 'region-pc-screen' || app === 'ui-renovation' || app === 'teacher-evaluation' || app === 'data-screen' || app === 'school-pc-screen' || app === 'student-growth-screen' || app === 'moral-education-screen' || app === 'student-honor-screen') {
+    if (app === 'teacher-mobile-lite' || app === 'teacher-pad' || app === 'terminal' || app === 'admin' || app === 'teacher-c-mobile' || app === 'companion' || app === 'all-in-one' || app === 'parent' || app === 'pc-workspace' || app === 'operations-pc' || app === 'region-pc' || app === 'region-pc-screen' || app === 'ui-renovation' || app === 'data-screen' || app === 'school-pc-screen' || app === 'student-growth-screen' || app === 'moral-education-screen' || app === 'student-honor-screen') {
       return app;
     }
     return 'admin'; // Demo 默认展示教师手机端
@@ -2022,7 +2027,6 @@ const AppSwitcher: React.FC = () => {
             onViewChange={setTerminalView}
           />
         )}
-        {currentApp === 'teacher-evaluation' && <TeacherDevelopmentApp />}
         {currentApp === 'all-in-one' && <TerminalApp mode="all-in-one" />}
         {currentApp === 'pc-workspace' && <PcWorkspace showUnreleasedStudentCardDisplay={showUnreleasedStudentCardDisplay} />}
         {currentApp === 'operations-pc' && <OperationsPcAdmin />}
@@ -2233,6 +2237,8 @@ const AppSwitcher: React.FC = () => {
                 onMultipleAccountsChange={setTeacherRecentAccountsPreview}
               />
             )}
+
+            {currentApp === 'admin' && showTeacherMePreview && <TermReportMePreviewControls />}
 
             {currentApp === 'admin' && showTeacherMePreview && <section className="w-full rounded-2xl border border-slate-200/80 bg-white/90 p-3" aria-label="未上线功能预览配置">
               <h2 className="text-xs font-semibold text-slate-700">预览配置</h2>
@@ -2503,14 +2509,6 @@ const AppSwitcher: React.FC = () => {
                 >
                   <Smartphone size={22} className="mb-1" aria-hidden="true" />
                   <span className="text-[9px] font-bold leading-tight">教师-手机端<span className="block">(极速版)</span></span>
-                </button>
-                <button
-                  onClick={() => setCurrentApp('teacher-evaluation')}
-                  className={`w-14 h-14 flex flex-col items-center justify-center rounded-xl transition-all ${currentApp === 'teacher-evaluation' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 active:bg-slate-100'}`}
-                  title="教师评价 - 教师发展档案"
-                >
-                  <ShieldCheck size={22} className="mb-1" />
-                  <span className="text-[9px] font-bold leading-tight">教师评价</span>
                 </button>
                 <button
                   onClick={() => setCurrentApp('region-pc')}
