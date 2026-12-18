@@ -1,63 +1,109 @@
 import React, { useEffect, useState } from 'react';
+import { Eye, SlidersHorizontal } from 'lucide-react';
 import MobilePageHeader from '../components/ui/MobilePageHeader';
-import MobileBottomSheet from '../components/ui/MobileBottomSheet';
-import MobileToast from '../components/ui/MobileToast';
-import { SwitchControl } from './MeFeatureViews';
-import SchoolCoverSettings, { type SchoolCoverDraft } from '../components/term-report/SchoolCoverSettings';
-import { getTeacherSchoolGradeOptions, getTeacherSpaceMenuPolicy, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
-import CoverPreview from '../components/term-report/CoverPreview';
-import { simplifyReportAppearance, type ReportAppearance } from '../domain/termReportAppearance';
-import { readReportAppearance, saveReportAppearance } from '../services/termReportAppearanceStore';
-import '../components/term-report/reportManagement.css';
+import TermReportConfigEditor from '../components/term-report/TermReportConfigEditor';
+import TermReportStandardPreview from '../../components/TermReportStandardPreview';
+import { getTeacherSpaceMenuPolicy, type TeacherSpaceOption } from '../domain/teacherSpaceAccess';
+import {
+  readTermReportConfig,
+  saveTermReportConfig,
+  type TermReportConfigEdition,
+  type TermReportConfigState,
+} from '../../shared/termReportConfig';
 
-export default function ReportManagementView({ currentSpace, onBack }: { currentSpace: TeacherSpaceOption; onBack: () => void }) {
-  const [config, setConfig] = useState(() => simplifyReportAppearance(readReportAppearance(currentSpace.id, currentSpace.title)));
-  const [schoolDraft, setSchoolDraft] = useState<SchoolCoverDraft | null>(null);
-  const [schoolBusy, setSchoolBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [discard, setDiscard] = useState(false);
-  const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
-  const [undo, setUndo] = useState<ReportAppearance | null>(null);
-  const back = () => {
-    if (schoolBusy) return;
-    if (editing) {
-      if (schoolDraft) setDiscard(true); else setEditing(false);
-    } else onBack();
+export interface ReportManagementViewProps {
+  currentSpace: TeacherSpaceOption;
+  /** 本学期是否已提交期末报告申请：已提交时锁定数据输入源，板块与顺序仍可随时调整 */
+  dataSourcesLocked?: boolean;
+  onBack: () => void;
+}
+
+export default function ReportManagementView({
+  currentSpace,
+  dataSourcesLocked = false,
+  onBack,
+}: ReportManagementViewProps) {
+  const edition: TermReportConfigEdition = currentSpace.type === 'personal' ? 'personal' : 'school';
+  const schoolName = currentSpace.type === 'personal' ? '个人版空间' : currentSpace.title;
+  const allowed = getTeacherSpaceMenuPolicy(currentSpace).moreTools.includes('reportManagement');
+
+  const [config, setConfig] = useState<TermReportConfigState>(() => readTermReportConfig(currentSpace.id, edition));
+  const [showPreview, setShowPreview] = useState(false);
+
+  useEffect(() => {
+    setConfig(readTermReportConfig(currentSpace.id, edition));
+    setShowPreview(false);
+  }, [currentSpace.id, edition]);
+
+  const handleConfigChange = (next: TermReportConfigState) => {
+    const saved = saveTermReportConfig(currentSpace.id, next, edition);
+    setConfig(saved);
   };
-  const grade = getTeacherSchoolGradeOptions(currentSpace)?.[0] ?? '一年级';
-  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 2400); return () => window.clearTimeout(timer); }, [toast]);
-  const save = () => {
-    if (!schoolDraft || schoolBusy) return;
-    try {
-      const saved = saveReportAppearance(currentSpace.id, { ...config, ...schoolDraft, schoolName: currentSpace.title });
-      setUndo(config); setConfig(saved); setSchoolDraft(null); setError(''); setToast('已保存'); setEditing(false);
-    } catch (cause) { setError((cause as Error).message); }
-  };
-  const undoLastChange = () => {
-    if (!undo || schoolBusy) return;
-    try { setConfig(saveReportAppearance(currentSpace.id, undo)); setUndo(null); setToast('已撤销上次修改'); setError(''); }
-    catch (cause) { setError((cause as Error).message); }
-  };
-  const allowed = currentSpace.type === 'school' && getTeacherSpaceMenuPolicy(currentSpace).moreTools.includes('reportManagement');
-  if (!allowed) return <div className="report-management"><MobilePageHeader title="报告配置" onBack={onBack} /><p className="p-5 text-sm">请切换到有报告配置权限的学校空间。</p></div>;
-  return <div className="report-management">
-    <MobilePageHeader title={editing ? '编辑封面' : '报告配置'} onBack={back} />
-    <div className={`report-management__body ${config.enabled ? 'report-management__body--workspace' : ''}`}>
-      {!editing && <section className="report-management__surface !py-2">
-        <div className="flex min-h-12 items-center justify-between gap-3"><span className="font-semibold">个性化封面配置</span><SwitchControl checked={config.enabled} label="个性化封面配置" onChange={enabled => {
-          if (schoolBusy) return;
-          try { setConfig(saveReportAppearance(currentSpace.id, { ...config, enabled })); setError(''); } catch (cause) { setError((cause as Error).message); }
-        }} /></div>
-      </section>}
-      {config.enabled && (editing
-        ? <SchoolCoverSettings config={{ ...config, schoolName: currentSpace.title }} draft={schoolDraft} grade={grade} onSave={save} saveError={error} onChange={next => { setSchoolDraft(next); setError(''); }} onBusyChange={setSchoolBusy} onUndo={undo && !schoolDraft ? undoLastChange : undefined} />
-        : <section className="school-cover-workspace school-cover-overview" aria-label="封面预览">
-          <CoverPreview fit config={config} style={config.defaultCover} grade={grade} gender="male" overlay={<button className="school-cover-overview__edit" onClick={() => { setError(''); setEditing(true); }}>编辑封面</button>} />
-        </section>)}
-      {error && !editing && <p role="alert" className="report-management__error">{error}</p>}
+
+  if (!allowed) {
+    return (
+      <div className="flex min-h-full flex-col bg-[var(--tm-page-plain-content-bg)]">
+        <MobilePageHeader title="报告配置" onBack={onBack} />
+        <p className="p-5 text-[14px] text-[var(--tm-text-secondary)]">
+          当前角色暂无报告配置权限，请切换到有管理权限的空间。
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-full flex-col bg-[var(--tm-page-plain-content-bg)]">
+      <MobilePageHeader
+        title={showPreview ? '报告样式预览' : '报告配置'}
+        onBack={() => {
+          if (showPreview) {
+            setShowPreview(false);
+            return;
+          }
+          onBack();
+        }}
+        action={(
+          <button
+            type="button"
+            onClick={() => setShowPreview(prev => !prev)}
+            className="inline-flex h-8 items-center gap-1 rounded-[var(--tm-radius-pill)] bg-[var(--tm-bg-surface-soft)] px-3 text-[12px] font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-bg-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+          >
+            {showPreview ? (
+              <>
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>返回配置</span>
+              </>
+            ) : (
+              <>
+                <Eye size={13} aria-hidden="true" />
+                <span>预览效果</span>
+              </>
+            )}
+          </button>
+        )}
+      />
+
+      <div className="flex-1 overflow-y-auto pb-8">
+        {showPreview ? (
+          <div className="px-4 pt-3">
+            <TermReportStandardPreview
+              config={config}
+              schoolName={schoolName}
+              edition={edition}
+              embedded
+            />
+          </div>
+        ) : (
+          <div className="tm-sunlit-card-tabs-wrap">
+            <TermReportConfigEditor
+              config={config}
+              edition={edition}
+              dataSourcesLocked={dataSourcesLocked}
+              onConfigChange={handleConfigChange}
+            />
+          </div>
+        )}
+      </div>
     </div>
-    <MobileToast message={toast} />
-    {discard && <MobileBottomSheet open title="放弃未保存的修改？" onClose={() => setDiscard(false)} footer={<div className="flex gap-3"><button className="report-management__button flex-1" onClick={() => setDiscard(false)}>继续编辑</button><button className="report-management__button flex-1" onClick={() => { setSchoolDraft(null); setError(''); setDiscard(false); setEditing(false); }}>放弃修改</button></div>}>{null}</MobileBottomSheet>}
-  </div>;
+  );
 }

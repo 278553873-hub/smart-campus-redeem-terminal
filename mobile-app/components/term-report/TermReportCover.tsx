@@ -28,9 +28,8 @@ export default function TermReportCover({ student, classLabel, mode = 'mobile', 
   return (
     <section className={`report-page-container term-report-cover term-report-cover--${mode} ${mode === 'a4' ? 'page-break' : ''}`} data-gender={illustrationStudent.gender} data-stage={cover.stage} data-theme={style.theme} data-custom-art={customImage ? 'true' : undefined} data-art-layout={customImage ? imageSettings?.layout : 'cutout'} style={{ '--cover-image-scale': customImage && imageSettings ? imageSettings.scale / 100 : 1, '--cover-image-x': `${style.imageOffsetX ?? 0}%`, '--cover-image-y': `${style.imageOffsetY ?? 0}%`, '--cover-image-rotation': `${style.imageRotation ?? 0}deg` } as React.CSSProperties} aria-label={`${student.name}的学期成长手册封面`}>
       <div className="term-report-cover__wash" aria-hidden="true" />
-      {appearance?.schoolName && <div className="term-report-cover__school">
-        {logo && <img src={logo.src} alt="学校标识" />}
-        <span>{appearance.schoolName}</span>
+      {logo && <div className="term-report-cover__school">
+        <img src={logo.src} alt="学校标识" />
       </div>}
       <header className="term-report-cover__heading">
         <p className="term-report-cover__term">{TERM_REPORT_PERIOD.label}</p>

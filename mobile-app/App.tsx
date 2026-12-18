@@ -46,6 +46,7 @@ import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGr
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
 import { LIST_DEMO_LOAD_MS } from '../shared/classListLoadingPreview';
 import MeView, { ClassSourceSheet, type TeacherSpaceOption } from './views/MeView';
+import type { TeacherMeCoreLayoutMode, TeacherMeRolePreviewMode } from './components/me/TeacherMeTools';
 import PcPortalSheet from './components/me/PcPortalSheet';
 import WeeklyDutyScheduleView from './views/WeeklyDutyScheduleView';
 import MyFilesView from './views/MyFilesView';
@@ -503,6 +504,8 @@ interface MobileAppProps {
     /** 当前页面是否为班主任助理相关页面，预览浮层据此决定是否展示能力切换卡片 */
     onHeadteacherAssistantViewChange?: (active: boolean) => void;
     showUnreleasedTools?: boolean;
+    meCoreLayoutMode?: TeacherMeCoreLayoutMode;
+    meRolePreviewMode?: TeacherMeRolePreviewMode;
     showUnreleasedClassTools?: boolean;
     onClassActionsPreviewVisibilityChange?: (visible: boolean) => void;
     showUnreleasedStudentCardDisplay?: boolean;
@@ -539,6 +542,8 @@ const App: React.FC<MobileAppProps> = ({
     onHeadteacherAssistantScopePreviewChange,
     onHeadteacherAssistantViewChange,
     showUnreleasedTools = false,
+    meCoreLayoutMode = 'split',
+    meRolePreviewMode = 'account',
     showUnreleasedClassTools = false,
     onClassActionsPreviewVisibilityChange,
     showUnreleasedStudentCardDisplay = false,
@@ -2390,7 +2395,7 @@ const App: React.FC<MobileAppProps> = ({
 
     const handleOpenTermGenModal = () => {
         closeAllSelectDropdowns();
-        if (termReportApplyEnabled) {
+        if (termReportApplyEnabled || termReportApplied) {
             setShowTermReportApplySheet(true);
             return;
         }
@@ -2416,7 +2421,7 @@ const App: React.FC<MobileAppProps> = ({
     }, [classes, isPersonalTermReportSpace]);
     const termReportScopeSummary = isPersonalTermReportSpace
         ? `共 ${classes.length} 个班级 · ${termReportStudentCount} 名学生`
-        : `全校范围 · 共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
+        : `共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
     const termReportApplied = useMemo(
         () => hasSubmittedTermReportApplication(termReportSchoolName, DEFAULT_TERM),
         [termReportSchoolName, termReportAppliedVersion],
@@ -2626,7 +2631,6 @@ const App: React.FC<MobileAppProps> = ({
                 onKeyboardClick={() => setShowKeyboard(true)}
                 surfaceRef={currentView === 'class_detail' ? setClassDetailScrollFooter : undefined}
                 showScrollShadow={currentView === 'class_detail' && classDetailHasOverflowBelow}
-                footerNotice={currentView === 'home_log' ? '内容由AI生成' : undefined}
                 themeStyle={currentView === 'home_log'
                     ? (recordHomePageVariables as React.CSSProperties)
                     : undefined}
@@ -3493,6 +3497,8 @@ const App: React.FC<MobileAppProps> = ({
                                 <MeView
                                     availableTools={features.meTools}
                                     showUnreleasedTools={showUnreleasedTools}
+                                    coreLayoutMode={meCoreLayoutMode}
+                                    rolePreviewMode={meRolePreviewMode}
                                     teacherProfile={teacherProfile}
                                     currentSpace={activeTeacherSpace}
                                     canSwitchSpace={teacherSpaceOptions.length > 1}
@@ -3714,7 +3720,12 @@ const App: React.FC<MobileAppProps> = ({
                             )}
 
                             {currentView === 'report_management' && (
-                                <ReportManagementView key={activeTeacherSpace.id} currentSpace={activeTeacherSpace} onBack={goBack} />
+                                <ReportManagementView
+                                    key={activeTeacherSpace.id}
+                                    currentSpace={activeTeacherSpace}
+                                    dataSourcesLocked={termReportApplied}
+                                    onBack={goBack}
+                                />
                             )}
 
                             {currentView === 'archive_design' && (

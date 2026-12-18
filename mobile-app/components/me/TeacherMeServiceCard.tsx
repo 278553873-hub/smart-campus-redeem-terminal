@@ -8,7 +8,7 @@ export interface TeacherMeServiceItem {
     title: string;
     description?: string;
     ariaLabel?: string;
-    tone?: 'brand' | 'neutral';
+    tone?: 'neutral';
     icon: LucideIcon;
     onClick?: () => void;
 }
@@ -28,9 +28,6 @@ const TeacherMeServiceCard: React.FC<TeacherMeServiceCardProps> = ({ items }) =>
             <div className="tm-me-list-wrap">
                 {items.map((item, idx) => {
                     const Icon = item.icon;
-                    const iconClass = item.tone === 'brand'
-                        ? 'tm-me-list-icon tm-me-list-icon--brand'
-                        : 'tm-me-list-icon';
 
                     return (
                         <React.Fragment key={item.id}>
@@ -41,7 +38,7 @@ const TeacherMeServiceCard: React.FC<TeacherMeServiceCardProps> = ({ items }) =>
                                 onClick={item.onClick}
                                 className="tm-me-list-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                             >
-                                <span className={iconClass} aria-hidden="true">
+                                <span className="tm-me-list-icon" aria-hidden="true">
                                     <Icon size={17} strokeWidth={1.85} absoluteStrokeWidth />
                                 </span>
                                 <span className="min-w-0 flex-1 truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">

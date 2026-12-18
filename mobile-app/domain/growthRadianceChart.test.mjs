@@ -25,7 +25,7 @@ assert.equal(fourDimModel.rays.length, 4, '应自适应 4 维学校指标');
 assert.equal(fourDimModel.isBalanced, false);
 assert.deepEqual(fourDimModel.highlightLabels, ['乐学善思', '自主担当'], '两个 T1 档应同时识别为突出方向');
 assert.equal(fourDimModel.rays[2].visualTier, 'gathering', '相对最低分应落在 T4 细流蓄力档');
-assert.match(fourDimModel.rays[2].note, /轻盈|纤细|蓄力/, 'T4 细流蓄力档文案必须与纤细图形一致，不可夸大');
+assert.match(fourDimModel.rays[2].note, /打基础|起步/, 'T4 起步档文案必须与图形一致，不可夸大');
 
 for (const ray of fourDimModel.rays) {
   assert.ok(ray.endRatio >= 0.48 && ray.endRatio <= 1, `${ray.label} 兼容口径应在 [0.48, 1.0]`);
@@ -39,7 +39,7 @@ for (const ray of fourDimModel.rays) {
 }
 assert.doesNotMatch(fourDimModel.summaryText, /\d+/, '总评不应暴露具体分值');
 assert.match(fourDimModel.summaryText, /乐学善思.*自主担当/);
-assert.match(fourDimModel.startSummaryText, /学期初/);
+assert.match(fourDimModel.startSummaryText, /学期开始/);
 
 // 2. 5 维均衡发展（极差 <= 4）：不强行制造极细丝，全部保持匀称饱满
 const balancedModel = buildGrowthRadianceModel([
@@ -85,7 +85,7 @@ assert.equal(realSixSchoolModel.rays[2].visualTier, 'core', '尚美 26 分远超
 assert.equal(realSixSchoolModel.rays[4].visualTier, 'gathering', '从善 -114 极端负分应温和落入 T4 细流蓄力档，绝不断臂');
 assert.ok(realSixSchoolModel.rays[4].endWeight >= 0.04 && realSixSchoolModel.rays[4].endWeight <= 0.22);
 assert.equal(realSixSchoolModel.rays[4].trend, 'belowBase', '负分应准确标记为 belowBase，绝不造假变粗');
-assert.match(realSixSchoolModel.rays[4].note, /尚待稳步蓄力/, '负分文案应温和友好且与纤细星臂一致');
+assert.match(realSixSchoolModel.rays[4].note, /还在打基础/, '负分文案应温和友好且直白易懂');
 assert.doesNotMatch(realSixSchoolModel.rays[4].note, /负|扣|差|退步/, '负分文案严禁出现刺耳字眼');
 assert.ok(
   realSixSchoolModel.rays[4].startWeight !== null && realSixSchoolModel.rays[4].startWeight >= realSixSchoolModel.rays[4].endWeight,
@@ -116,7 +116,7 @@ const allZeroModel = buildGrowthRadianceModel([
   { label: '劳育', score: -1, baseScore: 0 },
 ]);
 assert.ok(allZeroModel.rays.every(r => r.visualTier === 'gathering'), '全零/全负场景全部应落入蓄力档');
-assert.match(allZeroModel.summaryText, /蓄光起步/, '全蓄力场景总评不得夸大');
+assert.match(allZeroModel.summaryText, /刚刚起步/, '全起步场景总评不得夸大');
 
 // 6. 3 项并列核心突出（多点开花）
 const multiCoreModel = buildGrowthRadianceModel([
@@ -127,7 +127,7 @@ const multiCoreModel = buildGrowthRadianceModel([
   { label: '劳育', score: 70 },
 ]);
 assert.equal(multiCoreModel.highlightLabels.length, 3, '3 项均达到 T1 档时应全部识别');
-assert.match(multiCoreModel.summaryText, /多点开花/);
+assert.match(multiCoreModel.summaryText, /成长亮点多/);
 
 // 7. 太阳光谱图 4 档固定梯形放射光束尺寸（6→30 / 10→52 / 16→84 / 22→122 px，光线直抵边缘）及太阳语境文案
 assert.deepEqual(GROWTH_SOLAR_BEAM_SPECS, {
@@ -154,7 +154,7 @@ const solarModel = buildGrowthRadianceModel(
   undefined,
   { visualStyle: 'solar' },
 );
-assert.match(solarModel.summaryText, /光束/, '太阳光谱图模式应切换为阳光语境');
-assert.doesNotMatch(solarModel.summaryText, /星臂|星云/, '太阳光谱图模式不应混入星云字眼');
+assert.match(solarModel.summaryText, /最突出|优势/, '太阳光谱图模式应使用清晰易懂的成长表达');
+assert.doesNotMatch(solarModel.summaryText, /星臂|星云|星流|星尘|蓄光/, '成长解读不应包含晦涩生造词');
 
 console.log('growthRadianceChart 成长星云与太阳光谱图全场景测试全部通过');

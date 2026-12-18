@@ -25,7 +25,7 @@ const {
   updateTermReportSectionName,
 } = model;
 
-// 1. 验证 7 个数据源名称、顺序与默认选中项（1、2、3、6）
+// 1. 验证 8 个数据源名称、顺序与默认选中项（1、2、3、6）
 const initial = createDefaultTermReportConfig();
 assert.deepEqual(
   initial.dataSources.map(item => item.name),
@@ -37,8 +37,9 @@ assert.deepEqual(
     '学生的问卷数据',
     '学生的学科成绩',
     '学科的明细指标',
+    '学生的历史报告',
   ],
-  '报告生成引用的数据源应包含指定的 7 项并保持顺序（在01和02之间新增家长的原始记录，取消学生所获的奖章）。',
+  '报告生成引用的数据源应包含指定的 8 项并保持顺序。',
 );
 assert.deepEqual(
   initial.dataSources.filter(item => item.enabled).map(item => item.order),

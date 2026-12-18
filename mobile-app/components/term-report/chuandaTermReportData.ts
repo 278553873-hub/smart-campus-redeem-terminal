@@ -27,21 +27,21 @@ export function buildChuandaNebulaDimensions(student: Student): SchoolReportRada
   const isFemale = student.gender === 'female';
   if (isFemale) {
     return [
-      { label: '求真', startScore: 60, score: 88, classAverageScore: 78 },
-      { label: '乐健', startScore: 60, score: 82, classAverageScore: 76 },
-      { label: '尚美', startScore: 60, score: 94, classAverageScore: 80 },
-      { label: '悦群', startScore: 60, score: 86, classAverageScore: 79 },
-      { label: '从善', startScore: 60, score: 90, classAverageScore: 81 },
-      { label: '学活', startScore: 60, score: 84, classAverageScore: 75 },
+      { label: '求真', description: '智育', startScore: 60, score: 88, classAverageScore: 78 },
+      { label: '乐健', description: '体育', startScore: 60, score: 82, classAverageScore: 76 },
+      { label: '尚美', description: '美育', startScore: 60, score: 94, classAverageScore: 80 },
+      { label: '悦群', description: '群育', startScore: 60, score: 86, classAverageScore: 79 },
+      { label: '从善', description: '德育', startScore: 60, score: 90, classAverageScore: 81 },
+      { label: '学活', description: '劳育', startScore: 60, score: 84, classAverageScore: 75 },
     ];
   }
   return [
-    { label: '求真', startScore: 60, score: 92, classAverageScore: 78 },
-    { label: '乐健', startScore: 60, score: 89, classAverageScore: 76 },
-    { label: '尚美', startScore: 60, score: 81, classAverageScore: 80 },
-    { label: '悦群', startScore: 60, score: 85, classAverageScore: 79 },
-    { label: '从善', startScore: 60, score: 87, classAverageScore: 81 },
-    { label: '学活', startScore: 60, score: 90, classAverageScore: 75 },
+    { label: '求真', description: '智育', startScore: 60, score: 92, classAverageScore: 78 },
+    { label: '乐健', description: '体育', startScore: 60, score: 89, classAverageScore: 76 },
+    { label: '尚美', description: '美育', startScore: 60, score: 81, classAverageScore: 80 },
+    { label: '悦群', description: '群育', startScore: 60, score: 85, classAverageScore: 79 },
+    { label: '从善', description: '德育', startScore: 60, score: 87, classAverageScore: 81 },
+    { label: '学活', description: '劳育', startScore: 60, score: 90, classAverageScore: 75 },
   ];
 }
 

@@ -1,5 +1,6 @@
 import type { Student } from '../../../types';
 import { ASSETS } from '../../../assets/images';
+import { parsePrimaryGrade, type PhysicalMetricId } from './physicalHealthStandards';
 
 export type CustomFootprintGradeLevel = '优' | '良' | '合格' | '待合格';
 export type CustomFootprintGradeTone = 'excellent' | 'good' | 'pass' | 'pending' | 'neutral';
@@ -25,6 +26,7 @@ export interface CustomFootprintParentBonusRule {
 }
 
 export interface CustomFootprintPhysicalMetric {
+  id: Exclude<PhysicalMetricId, 'bmi'>;
   label: string;
   value: string;
   unit?: string;
@@ -169,34 +171,37 @@ export function buildCustomFootprintReportData(
     ? displayClassName
     : '2026 级 1 班';
 
+  const gradeLevel = parsePrimaryGrade(student.grade || displayClassName);
+  const gradeOffset = gradeLevel - 1;
+
   const bodyStats = isFemale
     ? {
-        heightCm: '123.5',
-        weightKg: '23.6',
+        heightCm: (123.5 + gradeOffset * 5.2).toFixed(1),
+        weightKg: (23.6 + gradeOffset * 2.9).toFixed(1),
         leftVision: '5.0',
         rightVision: '5.0',
       }
     : {
-        heightCm: '126.2',
-        weightKg: '25.8',
+        heightCm: (125.8 + gradeOffset * 5.4).toFixed(1),
+        weightKg: (25.4 + gradeOffset * 3.2).toFixed(1),
         leftVision: '5.0',
         rightVision: '4.9',
       };
 
   const radarDimensions: CustomFootprintRadarPoint[] = isFemale
     ? [
-        { label: '德行合一', domainNote: '品德发展', startScore: 78, score: 92 },
-        { label: '勤学乐创', domainNote: '学业发展', startScore: 76, score: 90 },
-        { label: '健体润心', domainNote: '身心发展', startScore: 72, score: 84 },
-        { label: '诗情雅趣', domainNote: '审美素养', startScore: 80, score: 95 },
-        { label: '博观笃行', domainNote: '劳动与社会实践', startScore: 74, score: 88 },
+        { label: '德行合一', domainNote: '德育', startScore: 78, score: 92 },
+        { label: '勤学乐创', domainNote: '智育', startScore: 76, score: 90 },
+        { label: '健体润心', domainNote: '体育', startScore: 72, score: 84 },
+        { label: '诗情雅趣', domainNote: '美育', startScore: 80, score: 95 },
+        { label: '博观笃行', domainNote: '劳育', startScore: 74, score: 88 },
       ]
     : [
-        { label: '德行合一', domainNote: '品德发展', startScore: 74, score: 87 },
-        { label: '勤学乐创', domainNote: '学业发展', startScore: 78, score: 92 },
-        { label: '健体润心', domainNote: '身心发展', startScore: 80, score: 94 },
-        { label: '诗情雅趣', domainNote: '审美素养', startScore: 70, score: 82 },
-        { label: '博观笃行', domainNote: '劳动与社会实践', startScore: 75, score: 89 },
+        { label: '德行合一', domainNote: '德育', startScore: 74, score: 87 },
+        { label: '勤学乐创', domainNote: '智育', startScore: 78, score: 92 },
+        { label: '健体润心', domainNote: '体育', startScore: 80, score: 94 },
+        { label: '诗情雅趣', domainNote: '美育', startScore: 70, score: 82 },
+        { label: '博观笃行', domainNote: '劳育', startScore: 75, score: 89 },
       ];
 
   const subjects: CustomFootprintSubject[] = [
@@ -325,12 +330,30 @@ export function buildCustomFootprintReportData(
         sampleUploadLabel: '周末户外体锻：跳绳打卡与公园慢跑 20 分钟',
       },
       physicalMetrics: [
-        { label: '身高', value: bodyStats.heightCm, unit: 'cm' },
-        { label: '体重', value: bodyStats.weightKg, unit: 'kg' },
-        { label: '肺活量', value: isFemale ? '1280' : '1410', unit: 'ml' },
-        { label: '50米跑', value: isFemale ? '10.6' : '10.1', unit: '秒' },
-        { label: '1分钟跳绳', value: isFemale ? '118' : '124', unit: '个' },
-        { label: '坐位体前屈', value: isFemale ? '13.5' : '10.2', unit: 'cm' },
+        {
+          id: 'vitalCapacity',
+          label: '肺活量',
+          value: String(isFemale ? 1120 + gradeOffset * 200 : 1410 + gradeOffset * 230),
+          unit: 'ml',
+        },
+        {
+          id: 'run50m',
+          label: '50米跑',
+          value: (isFemale ? 11.4 - gradeOffset * 0.5 : 10.5 - gradeOffset * 0.4).toFixed(1),
+          unit: '秒',
+        },
+        {
+          id: 'ropeSkip',
+          label: '1分钟跳绳',
+          value: String(isFemale ? 112 + gradeOffset * 10 : 108 + gradeOffset * 10),
+          unit: '个',
+        },
+        {
+          id: 'sitAndReach',
+          label: '坐位体前屈',
+          value: (isFemale ? 16.4 + gradeOffset * 0.3 : 12.1 + gradeOffset * 0.2).toFixed(1),
+          unit: 'cm',
+        },
       ],
       evaluationText: `${shortName}在体育课和大课间活动中始终充满活力，出操队列整齐精神，做眼保健操时穴位找得准确、态度认真。本学期体能与动作协调性都有了扎实的进步，特别是在 1 分钟跳绳的连贯节奏控制和短跑起跑反应上提升尤为明显；分组接力和趣味体能游戏时懂得遵守比赛规则、为队友加油鼓劲，展现出阳光豁达的运动风貌。寒假期间建议每天坚持半小时以上的户外阳光运动，合理安排跳绳、慢跑和拉伸练习，同时注意用眼卫生，保持充沛体能迎接新学期。`,
     },

@@ -9,6 +9,8 @@ import type { TermReportSectionId } from '../views/TermReportView';
 
 export interface SchoolReportRadarDimension {
   label: string;
+  /** 后台配置的一级指标通俗描述（如 德育 / 智育 / 体育 / 美育 / 劳育） */
+  description?: string;
   /** 学期末得分 */
   score: number;
   /** 期初得分 */

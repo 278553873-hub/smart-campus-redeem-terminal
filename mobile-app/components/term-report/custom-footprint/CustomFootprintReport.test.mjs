@@ -9,6 +9,8 @@ const reportSource = fs.readFileSync(new URL('./CustomFootprintReport.tsx', impo
 const sheetSource = fs.readFileSync(new URL('./CustomFootprintSubjectSheet.tsx', import.meta.url), 'utf8');
 const cssSource = fs.readFileSync(new URL('./customFootprint.css', import.meta.url), 'utf8');
 const termReportSource = fs.readFileSync(new URL('../../../views/TermReportView.tsx', import.meta.url), 'utf8');
+const termReportCoverSource = fs.readFileSync(new URL('../TermReportCover.tsx', import.meta.url), 'utf8');
+const radarSource = fs.readFileSync(new URL('../../../components/FiveEducationRadarSimple.tsx', import.meta.url), 'utf8');
 
 // 1. 右侧预览区：报告版本切换（普通版 / 川大附小定制版 / 草堂小学定制版）、查看端切换（教师端/家长端）与川大附小专属星云分值预览
 const versionPos = appSource.indexOf('<TermReportVersionPreviewControls />');
@@ -35,6 +37,7 @@ assert.ok(!termReportSource.includes('ASSETS.HIGHLIGHT_DEFAULTS'), '普通版与
 
 // 2. 清透绘本水彩封面：先主书名后学年度，不展示草堂小学，弱化家长换图，扉页直落式落款；定制版绿系强调条纯净无绿到黄发脏
 assert.ok(!reportSource.includes('reportData.schoolName'), '定制封面不应展示草堂小学文字');
+assert.ok(!termReportCoverSource.includes('appearance?.schoolName') && !termReportCoverSource.includes('appearance.schoolName'), '普通版与川大附小定制版封面同样不应展示学校名称文字');
 assert.ok(cssSource.includes('--tm-gold-card-accent-bar: linear-gradient(180deg, #43B57E 0%, #1F7A52 100%)'), '定制版分类前渐变条应使用纯净绿色渐变');
 assert.ok(cssSource.includes('background: linear-gradient(90deg, #43C68A 0%, #229864 100%);'), '总评/开篇导语顶部细条应使用纯翠绿同色系渐变，避免绿到黄发脏');
 assert.ok(reportSource.includes('accentPalette="gold"'), '定制版发展雷达图应采用清爽阳光暖金+晴空蓝配色，避免全绿发脏');
@@ -56,6 +59,15 @@ assert.ok(!termReportSource.includes('classAverageDimensions={resolvedClassAvera
 for (const dim of ['德行合一', '勤学乐创', '健体润心', '诗情雅趣', '博观笃行']) {
   assert.ok(dataSource.includes(`label: '${dim}'`), `成长画像雷达图应包含附件指标：${dim}`);
 }
+for (const desc of ['德育', '智育', '体育', '美育', '劳育']) {
+  assert.ok(dataSource.includes(`domainNote: '${desc}'`), `草堂小学一级指标应配置通俗育人描述：${desc}`);
+}
+assert.ok(
+  radarSource.includes('resolvePrimaryIndicatorDescription')
+  && radarSource.includes('radius: 126')
+  && reportSource.includes('description: item.domainNote'),
+  '发展雷达图应采用放大版画布并在各顶点展示后台配置的一级指标通俗描述',
+);
 
 // 4. 学科学习：无单独「学科成绩分布」分类，九宫格按 语数英 / 音道美 / 科体劳 排列；优/良/合格/待合格以清爽色彩徽标区分
 assert.ok(!reportSource.includes('<ReportCategory title="学科成绩分布">'), '草堂小学不应展示「学科成绩分布」独立分类');
@@ -78,6 +90,7 @@ assert.ok(
 );
 assert.ok(!sheetSource.includes('>学科评价<'), '草堂学科详情正文卡不应再展示「学科评价」标题');
 assert.ok(sheetSource.includes('<span>体质健康记录</span>') && !sheetSource.includes('体质健康监测与体检数据'), '体育与健康体测卡片标题应改为「体质健康记录」');
+assert.ok(sheetSource.includes("label: 'BMI指数'") && sheetSource.includes('编辑体质健康记录') && sheetSource.includes('国家标准解读'), '体育与健康应支持教师端编辑体测数据、输入身高体重展示 BMI 指数并支持点击查看国家标准');
 const evalTextCss = cssSource.slice(cssSource.indexOf('.tm-cf-sheet-eval__text'), cssSource.indexOf('.tm-cf-lightbox'));
 assert.ok(evalTextCss.includes('text-indent: 2em;'), '学科详情评语正文第一行应空两格（text-indent: 2em）');
 assert.ok(!sheetSource.includes('已导入') && !sheetSource.includes('metric.status'), '体育与健康体测数据仅展示数值，不展示「已导入」和「正常/良好/优秀」结论');

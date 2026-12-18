@@ -37,6 +37,10 @@ import ParentRecordDataPreviewControls from './components/ParentRecordDataPrevie
 import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
 import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
 import TermReportMePreviewControls from './components/TermReportMePreviewControls';
+import TeacherMeLayoutPreviewControls, {
+  type TeacherMeCoreLayoutMode,
+  type TeacherMeRolePreviewMode,
+} from './components/TeacherMeLayoutPreviewControls';
 import TerminalLoginMethodPreviewControls, { type StudentLoginPreviewMode } from './components/TerminalLoginMethodPreviewControls';
 import TerminalShopLayoutPreviewControls from './components/TerminalShopLayoutPreviewControls';
 import TeacherCMobileLowFi from './components/TeacherCMobileLowFi';
@@ -1594,6 +1598,8 @@ const AppSwitcher: React.FC = () => {
   const [showStudentCardDisplayPreview, setShowStudentCardDisplayPreview] = useState(false);
   const [showUnreleasedStudentCardDisplay, setShowUnreleasedStudentCardDisplay] = useState(false);
   const [showTeacherMePreview, setShowTeacherMePreview] = useState(false);
+  const [teacherMeCoreLayoutMode, setTeacherMeCoreLayoutMode] = useState<TeacherMeCoreLayoutMode>('split');
+  const [teacherMeRolePreviewMode, setTeacherMeRolePreviewMode] = useState<TeacherMeRolePreviewMode>('account');
   const [teacherSupportDialogOpen, setTeacherSupportDialogOpen] = useState(false);
   const [teacherSupportRegistrationIsRegistered, setTeacherSupportRegistrationIsRegistered] = useState(true);
   const [teacherSupportCodeEntered, setTeacherSupportCodeEntered] = useState<boolean>();
@@ -2036,6 +2042,8 @@ const AppSwitcher: React.FC = () => {
           <MobileApp
             edition={currentApp === 'teacher-mobile-lite' ? 'lite' : 'full'}
             showUnreleasedTools={showTeacherUnreleasedTools}
+            meCoreLayoutMode={teacherMeCoreLayoutMode}
+            meRolePreviewMode={teacherMeRolePreviewMode}
             showPhoneShell={showTeacherDeviceFrame}
             previewDevice={isTeacherTabletPreview ? 'tablet' : 'phone'}
             onPreviewDeviceBoundsChange={isTeacherTabletPreview ? handleTeacherPreviewDeviceBoundsChange : undefined}
@@ -2235,6 +2243,15 @@ const AppSwitcher: React.FC = () => {
                 onChange={teacherSupportAccessPreview.onChange}
                 multipleAccounts={teacherRecentAccountsPreview ?? teacherSupportAccessPreview.hasMultipleAccounts}
                 onMultipleAccountsChange={setTeacherRecentAccountsPreview}
+              />
+            )}
+
+            {(currentApp === 'admin' || currentApp === 'teacher-mobile-lite') && showTeacherMePreview && (
+              <TeacherMeLayoutPreviewControls
+                layoutMode={teacherMeCoreLayoutMode}
+                onLayoutModeChange={setTeacherMeCoreLayoutMode}
+                rolePreviewMode={teacherMeRolePreviewMode}
+                onRolePreviewModeChange={setTeacherMeRolePreviewMode}
               />
             )}
 

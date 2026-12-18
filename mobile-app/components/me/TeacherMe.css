@@ -123,12 +123,140 @@
   color: var(--tm-brand-primary-strong);
 }
 
-/* 报表与报告：无冗余标题、无彩色背景，固定 3 列等宽承托光学玻璃图标（单报告也不拉伸） */
+/* 自适应方案 · 单助理专属全宽横幅卡（仅班主任助理等 1 项场景，极简不堆砌多余 AI 生成文案） */
+.tm-me-ai-banner {
+  position: relative;
+  display: flex;
+  min-height: 64px;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  border-radius: var(--tm-me-card-radius, 16px);
+  border: 1px solid var(--tm-me-card-border);
+  padding: 10px 14px;
+  text-align: left;
+  box-shadow: var(--tm-me-card-shadow);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  -webkit-tap-highlight-color: transparent;
+  transition: filter var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-ai-banner:active {
+  filter: brightness(0.97);
+  transform: scale(0.985);
+}
+
+.tm-me-ai-avatar--lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.90);
+  box-shadow: 0 4px 12px -6px rgba(15, 118, 110, 0.20), inset 0 1px 0 #FFFFFF;
+}
+
+.tm-me-ai-banner-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tm-me-ai-card--headteacher .tm-me-ai-banner-action {
+  color: var(--tm-accent-teal-strong);
+}
+
+.tm-me-ai-card--principal .tm-me-ai-banner-action {
+  color: var(--tm-brand-primary-strong);
+}
+
+/* 报表与报告：无冗余标题、无彩色背景，固定 4 列等宽与下方「更多工具」垂直严格对齐 */
 .tm-me-report-grid {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 4px;
+  row-gap: 10px;
+  padding: 10px 10px;
+}
+
+/* 自适应方案 · 3 项报表时等分 3 列饱满展示 */
+.tm-me-report-grid--3col {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  column-gap: 8px;
   padding: 10px 8px;
+}
+
+/* 自适应方案 · 2 项报表时 2 列横向图文双卡（与上方双助理形成 2x2 对称矩阵） */
+.tm-me-report-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tm-me-report-pair-card {
+  position: relative;
+  display: flex;
+  height: 60px;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-report-pair-card:active {
+  background: var(--tm-bg-surface);
+  transform: scale(0.985);
+}
+
+.tm-me-report-pair-card .tm-me-report-art {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.tm-me-report-pair-card .tm-tool-shimmer-badge {
+  top: -7px;
+  right: 8px;
+  z-index: 6;
+  font-size: 9.5px;
+}
+
+/* 自适应方案 · 1 项报表时全宽精炼横条（彻底消除多列留空） */
+.tm-me-report-banner {
+  position: relative;
+  display: flex;
+  min-height: 62px;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-report-banner:active {
+  background: var(--tm-bg-surface);
+  transform: scale(0.985);
+}
+
+.tm-me-report-banner .tm-me-report-art {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.tm-me-report-banner .tm-tool-shimmer-badge {
+  top: -7px;
+  right: 12px;
+  z-index: 6;
+  font-size: 9.5px;
 }
 
 .tm-me-report-tile {
@@ -140,7 +268,7 @@
   justify-content: center;
   gap: 6px;
   border-radius: var(--tm-me-subtile-radius, 12px);
-  padding: 6px 4px;
+  padding: 6px 2px;
   background: transparent;
   box-shadow: none;
   text-align: center;
@@ -170,13 +298,123 @@
 
 .tm-me-report-tile .tm-tool-shimmer-badge {
   top: -6px;
-  right: 2px;
+  right: 0;
   z-index: 6;
   font-size: 9.5px;
 }
 
 .tm-me-report-tile--apricot .tm-me-report-art {
   filter: drop-shadow(0 3px 6px rgb(235 114 22 / 14%));
+}
+
+/* 合并四列方案：助理 + 学评/班评报表占第一行（固定4列），期末报告独立占第二行 */
+.tm-me-unified-card {
+  padding: 12px 10px 10px;
+}
+
+.tm-me-unified-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 4px;
+  row-gap: 10px;
+}
+
+.tm-me-unified-divider {
+  height: 0.5px;
+  margin: 10px 10px 12px;
+  background: var(--tm-me-divider);
+}
+
+.tm-me-unified-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  border-radius: var(--tm-me-subtile-radius, 12px);
+  padding: 4px 2px;
+  background: transparent;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tm-duration-fast, 150ms) ease, transform 120ms ease;
+}
+
+.tm-me-unified-tile:active {
+  background: var(--tm-bg-surface-soft);
+  transform: scale(0.97);
+}
+
+.tm-me-unified-icon-wrap {
+  position: relative;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.tm-me-unified-ai-avatar {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px -6px rgba(34, 41, 48, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.tm-me-unified-ai-avatar--headteacher {
+  background: var(--tm-me-assistant-ht-surface);
+}
+
+.tm-me-unified-ai-avatar--principal {
+  background: var(--tm-me-assistant-pr-surface);
+}
+
+.tm-me-unified-ai-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tm-me-unified-ai-tag {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  z-index: 4;
+  display: inline-flex;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0 4.5px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 6px -2px rgba(34, 41, 48, 0.14);
+}
+
+.tm-me-unified-ai-tag--headteacher {
+  background: var(--tm-me-assistant-ht-badge-bg);
+  color: var(--tm-accent-teal-strong);
+}
+
+.tm-me-unified-ai-tag--principal {
+  background: var(--tm-me-assistant-pr-badge-bg);
+  color: var(--tm-brand-primary-strong);
+}
+
+.tm-me-unified-tile .tm-tool-shimmer-badge {
+  top: -7px;
+  right: 0;
+  z-index: 6;
+  font-size: 9.5px;
 }
 
 /* 更多工具：横向滑屏 2 屏 + 统一中性浅灰托盘（无颜色区分，适配后台自定义排序） */
@@ -264,21 +502,21 @@
   background: var(--tm-me-carousel-dot-active);
 }
 
-/* 极净分组列表（服务入口 & 工具 ≤ 3 项兼容） */
+/* 极净分组列表（服务入口：微光质感图标 + 52px 舒展行高） */
 .tm-me-list-wrap {
   display: flex;
   flex-direction: column;
-  padding: 5px 8px;
+  padding: 4px 8px;
 }
 
 .tm-me-list-row {
   display: flex;
-  min-height: 48px;
+  min-height: 52px;
   width: 100%;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   border-radius: var(--tm-radius-inner, 10px);
-  padding: 0 10px;
+  padding: 0 11px;
   text-align: left;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--tm-duration-fast, 150ms) ease;
@@ -291,30 +529,30 @@
 .tm-me-list-divider {
   height: 0.5px;
   background: var(--tm-me-divider);
-  margin: 0 10px 0 51px;
+  margin: 0 11px 0 55px;
 }
 
 .tm-me-list-icon {
   display: flex;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  background: var(--tm-bg-surface-soft);
-  color: var(--tm-me-tool-tray-icon);
-}
-
-.tm-me-list-icon--brand {
-  background: var(--tm-brand-primary-soft-strong);
-  color: var(--tm-brand-primary-strong);
+  border-radius: 10px;
+  background: var(--tm-me-svc-slate-bg);
+  color: var(--tm-me-svc-slate-icon);
+  box-shadow: var(--tm-me-svc-slate-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tm-me-todo-bar,
   .tm-me-ai-card,
+  .tm-me-ai-banner,
   .tm-me-report-tile,
+  .tm-me-report-pair-card,
+  .tm-me-report-banner,
+  .tm-me-unified-tile,
   .tm-me-more-btn,
   .tm-me-carousel-dot,
   .tm-me-list-row {

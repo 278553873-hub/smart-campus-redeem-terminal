@@ -45,8 +45,18 @@ requireText(meViewSource, '<AssistantEntryRow items={assistantTools} />', 'AI �
 requireText(cssSource, 'grid-template-columns: repeat(2, minmax(0, 1fr));', 'AI 助理应始终固定 2 列半宽规格，单助理不拉伸。');
 forbidText(meViewSource, 'AI_ART_BADGE', 'AI 助理不应再叠加蓝紫果冻 AI 贴纸。');
 
-// 4. 报表与报告：无冗余标题、3 列等宽、使用新生成双层光学玻璃图标、保留期末报告扫光提醒气泡
-requireText(meViewSource, '<ReportEntryCard items={reportTools} />', '学评报表、班评报表、期末报告应使用无标题 3 列同心卡。');
+// 4. 报表与报告：无冗余标题、4 列等宽（与更多工具对齐）、使用新生成光学玻璃图标、保留期末报告扫光提醒气泡
+requireText(meViewSource, '<ReportEntryCard items={reportTools} />', '学评报表、班评报表、期末报告应使用无标题 4 列对齐卡。');
+requireText(cssSource, '.tm-me-report-grid {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));', '独立助理方案下的报表卡片应固定 4 列，与下方更多工具垂直对齐。');
+requireText(meViewSource, '<UnifiedCoreEntryCard', '我的页应支持切换为合并四列核心入口方案。');
+requireText(meViewSource, '<AssistantEntryRow items={assistantTools} adaptive />', '我的页应支持自适应单助理横幅与双卡方案。');
+requireText(meViewSource, '<ReportEntryCard items={reportTools} adaptive />', '我的页应支持自适应 1/2/3 项报表方案。');
+requireText(cssSource, '.tm-me-ai-banner', '自适应方案应具备单助理专属全宽横幅样式。');
+requireText(cssSource, '.tm-me-report-pair-grid', '自适应方案应具备 2 项报表 2x2 对称双卡样式。');
+requireText(cssSource, '.tm-me-report-banner', '自适应方案应具备 1 项报表全宽横条样式。');
+requireText(meViewSource, 'primaryItems={[...assistantTools, ...regularReportTools]}', '合并四列方案第一行应汇总 AI 助理与高频评价报表。');
+requireText(meViewSource, 'secondaryItems={termReportTools}', '合并四列方案第二行应独立承接低频期末报告。');
+requireText(cssSource, '.tm-me-unified-grid', '合并四列方案应使用 4 列网格样式。');
 requireText(assetsSource, 'me-student-report-glass.png', '学评报表应接入新生成的光学玻璃图标。');
 requireText(assetsSource, 'me-class-report-glass.png', '班评报表应接入新生成的光学玻璃图标。');
 requireText(assetsSource, 'me-term-report-glass.png', '期末报告应接入新生成的光学玻璃图标。');
@@ -54,7 +64,7 @@ requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_STUDENT_REPORT_GLASS', '学评�
 requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_CLASS_REPORT_GLASS', '班评报表应使用新光学玻璃图标。');
 requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_TERM_REPORT_GLASS', '期末报告应使用新光学玻璃图标。');
 requireText(toolsSource, '<ToolShimmerBadge', '期末报告应保留生成期扫光提醒气泡。');
-requireText(meViewSource, "cornerBadgeText: termReportApplyEnabled ? (termReportApplied ? '已申请' : '可申请') : undefined", '期末报告提醒气泡应跟随开放与申请状态。');
+requireText(meViewSource, "cornerBadgeText: termReportApplied ? '已申请' : (termReportApplyEnabled ? '可申请' : undefined)", '期末报告提醒气泡应跟随开放与申请状态（已申请不受后续关开关影响）。');
 
 // 5. 更多工具：统一中性浅灰托盘（无颜色区分）、支持左右滑屏（仅底部圆点、无 1/2 文字提示）、修复撞图标
 requireText(meViewSource, '<MoreToolsCard title="更多工具" items={moreTools} />', '更多工具应使用支持滑屏分页的统一卡片组件。');

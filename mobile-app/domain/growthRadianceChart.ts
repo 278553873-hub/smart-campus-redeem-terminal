@@ -175,45 +175,45 @@ const buildFocusedNote = (
 ): string => {
   if (isBalanced) {
     if (trend === 'surge') {
-      return `「${label}」较期初明显充实，与其他维度发展均衡。`;
+      return `「${label}」比学期开始进步明显，各方面发展都很均衡。`;
     }
     if (trend === 'belowBase') {
-      return `「${label}」本学期尚待稳步蓄力，下学期还有很大成长空间。`;
+      return `「${label}」目前还在打基础，下学期还有很大成长空间。`;
     }
-    return `「${label}」与其他维度步调一致，发展匀称均衡。`;
+    return `「${label}」和其他方面步调一致，整体发展比较均衡。`;
   }
 
   if (tier === 'core') {
-    if (trend === 'surge') return `「${label}」较期初显著加宽加密，是本学期最突出的优势。`;
-    if (trend === 'rising') return `「${label}」稳步进阶、宽厚饱满，是当前最亮眼的方向。`;
-    return `「${label}」持续保持高水准，星臂宽厚璀璨。`;
+    if (trend === 'surge') return `「${label}」比学期开始进步很大，是本学期最突出的优势。`;
+    if (trend === 'rising') return `「${label}」一直在稳步提升，是本学期很亮眼的方向。`;
+    return `「${label}」一直保持着很好的表现，是孩子的优势所在。`;
   }
 
   if (tier === 'rich') {
-    if (trend === 'surge') return `「${label}」较期初进步明显，星尘已相当饱满扎实。`;
-    if (trend === 'rising') return `「${label}」本学期稳步充实，整体扎实向好。`;
-    return `「${label}」表现一贯稳健，星臂丰盈匀称。`;
+    if (trend === 'surge') return `「${label}」比学期开始进步明显，本学期表现很扎实。`;
+    if (trend === 'rising') return `「${label}」本学期稳步进步，整体表现良好。`;
+    return `「${label}」表现一直很稳，基础打得比较扎实。`;
   }
 
   if (tier === 'steady') {
-    if (trend === 'surge') return `「${label}」较期初有所推进，星流正逐步汇聚。`;
-    if (trend === 'rising') return `「${label}」保持温和积累，正稳步蓄光成长。`;
-    if (trend === 'belowBase') return `「${label}」目前星流偏轻，继续保持日常正向积累。`;
-    return `「${label}」星流清透匀称，持续积累将更舒展。`;
+    if (trend === 'surge') return `「${label}」比学期开始有明显进步，正在稳步追赶。`;
+    if (trend === 'rising') return `「${label}」一直在慢慢进步，保持住会越来越好。`;
+    if (trend === 'belowBase') return `「${label}」目前积累还不多，日常多鼓励就能慢慢跟上。`;
+    return `「${label}」整体表现平稳，继续坚持会有更大收获。`;
   }
 
-  // T4 细流蓄力档（含负分 / 低于基础分的教育友好表达）
-  if (trend === 'surge') return `「${label}」目前星流仍轻盈，但已较期初迈出明显一步。`;
-  if (trend === 'rising') return `「${label}」目前偏纤细，但已较期初点亮更多星尘。`;
-  if (trend === 'belowBase') return `「${label}」本学期尚待稳步蓄力，下学期还有很大成长空间。`;
-  return `「${label}」目前处于蓄力起步阶段，还有很大成长空间。`;
+  // T4 起步打基础档（含负分 / 低于基础分的教育友好表达）
+  if (trend === 'surge') return `「${label}」虽然还在打基础，但比学期开始已经进步了不少。`;
+  if (trend === 'rising') return `「${label}」正在慢慢起步，比学期开始已经有了新变化。`;
+  if (trend === 'belowBase') return `「${label}」目前还在打基础，下学期还有很大成长空间。`;
+  return `「${label}」目前刚刚起步，后续还有很大的成长空间。`;
 };
 
 const buildStartFocusedNote = (label: string, trend: GrowthNebulaTrend): string => {
-  if (trend === 'surge') return `学期初「${label}」还在蓄光，松手回期末可见明显加宽加密。`;
-  if (trend === 'rising') return `学期初「${label}」已打下基础，松手回期末可见稳步充实。`;
-  if (trend === 'belowBase') return `当前为学期初「${label}」基础状态，后续仍有充分舒展空间。`;
-  return `学期初「${label}」基础稳固，本学期整体保持平稳。`;
+  if (trend === 'surge') return `学期开始时「${label}」还在起步，松手可以看到这一学期的明显进步。`;
+  if (trend === 'rising') return `学期开始时「${label}」已打下基础，松手可以看到这一学期的稳步提升。`;
+  if (trend === 'belowBase') return `当前为学期开始时「${label}」的状态，后续还有很大成长空间。`;
+  return `学期开始时「${label}」基础较稳，本学期整体保持平稳。`;
 };
 
 /**
@@ -239,7 +239,7 @@ export const buildGrowthRadianceModel = (
 ): GrowthRadianceModel => {
   const visualStyle: GrowthRadianceVisualStyle = options?.visualStyle ?? 'nebula';
   const startSummaryText = adaptTextForStyle(
-    '当前为学期初星云，松手即绽放回本学期期末状态。',
+    '当前展示的是学期开始时的状态，松手即可回到学期结束对比变化。',
     visualStyle,
   );
 
@@ -248,7 +248,7 @@ export const buildGrowthRadianceModel = (
       rays: [],
       highlightLabels: [],
       isBalanced: true,
-      summaryText: adaptTextForStyle('成长数据汇聚中，期待星云逐步点亮。', visualStyle),
+      summaryText: adaptTextForStyle('成长记录整理中，很快就能看到孩子的成长变化。', visualStyle),
       startSummaryText,
     };
   }
@@ -445,22 +445,22 @@ export const buildGrowthRadianceModel = (
 
   let summaryText: string;
   if (rays.every(ray => ray.visualTier === 'gathering')) {
-    summaryText = '本学期星云正在蓄光起步，期待后续逐步绽放。';
+    summaryText = '本学期各方面刚刚起步，还有很大的成长空间。';
   } else if (isBalanced) {
     const avgWeight = rays.reduce((sum, r) => sum + r.endWeight, 0) / rays.length;
     summaryText = avgWeight >= 0.65
-      ? '本学期各维度发展均衡，星云整体饱满。'
-      : '本学期各维度分布匀称，正同步积蓄成长力量。';
+      ? '本学期各方面发展均衡，整体表现都很扎实。'
+      : '本学期各方面发展比较均衡，都在稳步提升。';
   } else if (coreRays.length >= 3) {
-    summaryText = `「${coreRays[0].label}」「${coreRays[1].label}」等多个维度同样宽厚饱满，呈现多点开花。`;
+    summaryText = `「${coreRays[0].label}」「${coreRays[1].label}」等多个方面表现都很突出，成长亮点多。`;
   } else if (coreRays.length === 2) {
-    summaryText = `「${coreRays[0].label}」与「${coreRays[1].label}」最为宽厚亮眼，整体星云层次分明。`;
+    summaryText = `本学期「${coreRays[0].label}」和「${coreRays[1].label}」表现最突出，是孩子的明显优势。`;
   } else if (coreRays.length === 1) {
-    summaryText = `「${coreRays[0].label}」星臂最为宽厚璀璨，是本学期最突出的优势。`;
+    summaryText = `本学期「${coreRays[0].label}」表现最突出，是孩子最亮眼的优势。`;
   } else if (richRays.length > 0) {
-    summaryText = `「${richRays[0].label}」发展扎实亮眼，其余维度也在稳步积累。`;
+    summaryText = `「${richRays[0].label}」表现比较扎实，其他方面也在稳步进步。`;
   } else {
-    summaryText = '本学期各维度星流清透匀称，正稳步积蓄成长力量。';
+    summaryText = '本学期各方面都在稳步积累，保持着不错的成长节奏。';
   }
 
   return {

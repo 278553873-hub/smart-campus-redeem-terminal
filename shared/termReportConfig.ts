@@ -17,9 +17,37 @@ export type TermReportDataSourceId =
   | 'studentArchives'
   | 'studentQuestionnaires'
   | 'studentSubjectScores'
-  | 'subjectDetailIndicators';
+  | 'subjectDetailIndicators'
+  | 'studentHistoryReports';
 
 export type TermReportConfigEdition = 'school' | 'personal';
+
+export type TermReportDataSourceGroupId = 'current_term' | 'student_cumulative' | 'school_unified';
+export type TermReportDataSourceScope = 'current_term' | 'all_history';
+
+export interface TermReportDataSourceGroupDefinition {
+  id: TermReportDataSourceGroupId;
+  title: string;
+  subtitle: string;
+}
+
+export const TERM_REPORT_DATA_SOURCE_GROUPS: readonly TermReportDataSourceGroupDefinition[] = [
+  {
+    id: 'current_term',
+    title: '本学期数据',
+    subtitle: '仅统计本学期产生的数据',
+  },
+  {
+    id: 'student_cumulative',
+    title: '学生成长累积',
+    subtitle: '可按需选择仅本学期或历史全部',
+  },
+  {
+    id: 'school_unified',
+    title: '学校统一信息',
+    subtitle: '全校统一维护的基础与指标信息',
+  },
+] as const;
 
 export const SCHOOL_ONLY_TERM_REPORT_DATA_SOURCE_IDS: readonly TermReportDataSourceId[] = [
   'schoolFeatures',
@@ -34,10 +62,14 @@ export const isSchoolOnlyTermReportDataSource = (sourceId: TermReportDataSourceI
 export interface TermReportDataSourceConfig {
   id: TermReportDataSourceId;
   order: number;
+  group: TermReportDataSourceGroupId;
   name: string;
   description: string;
   enabled: boolean;
   relationTag?: string;
+  /** 是否支持选择「本学期 / 历史全部」数据范围 */
+  supportsScopeSelection?: boolean;
+  scope?: TermReportDataSourceScope;
 }
 
 export type SubjectGradeDisplayMode = 'score_only' | 'detailed_report';
@@ -78,6 +110,7 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
   {
     id: 'teacherRawRecords',
     order: 1,
+    group: 'current_term',
     name: '老师的原始记录',
     description: '本学期教师日常评价与行为记录',
     enabled: true,
@@ -85,6 +118,7 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
   {
     id: 'parentRawRecords',
     order: 2,
+    group: 'current_term',
     name: '家长的原始记录',
     description: '本学期家长日常成长观察与家庭记录',
     enabled: true,
@@ -92,6 +126,7 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
   {
     id: 'schoolFeatures',
     order: 3,
+    group: 'school_unified',
     name: '学校的特色信息',
     description: '学校办学理念、育人目标与特色文化信息',
     enabled: true,
@@ -99,20 +134,27 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
   {
     id: 'studentArchives',
     order: 4,
+    group: 'student_cumulative',
     name: '学生的档案数据',
     description: '学生成长档案与阶段性发展记录',
     enabled: false,
+    supportsScopeSelection: true,
+    scope: 'current_term',
   },
   {
     id: 'studentQuestionnaires',
     order: 5,
+    group: 'student_cumulative',
     name: '学生的问卷数据',
     description: '学生自评、互评与家校问卷反馈数据',
     enabled: false,
+    supportsScopeSelection: true,
+    scope: 'current_term',
   },
   {
     id: 'studentSubjectScores',
     order: 6,
+    group: 'current_term',
     name: '学生的学科成绩',
     description: '各学科期末成绩或等级评价结果',
     enabled: true,
@@ -121,12 +163,53 @@ export const DEFAULT_TERM_REPORT_DATA_SOURCES: readonly TermReportDataSourceConf
   {
     id: 'subjectDetailIndicators',
     order: 7,
+    group: 'school_unified',
     name: '学科的明细指标',
     description: '各学科分项能力指标与细化评价维度',
     enabled: false,
     relationTag: '用于学科明细报告',
   },
+  {
+    id: 'studentHistoryReports',
+    order: 8,
+    group: 'student_cumulative',
+    name: '学生的历史报告',
+    description: '往期学期报告与阶段性成长总结记录',
+    enabled: false,
+    supportsScopeSelection: true,
+    scope: 'current_term',
+  },
 ] as const;
+
+export const groupTermReportDataSources = (
+  dataSources: readonly TermReportDataSourceConfig[],
+): Array<{
+  group: TermReportDataSourceGroupDefinition;
+  sources: TermReportDataSourceConfig[];
+}> =>
+  TERM_REPORT_DATA_SOURCE_GROUPS.map(group => ({
+    group,
+    sources: dataSources.filter(item => item.group === group.id),
+  })).filter(entry => entry.sources.length > 0);
+
+export const setTermReportDataSourceScope = (
+  config: TermReportConfigState,
+  sourceId: TermReportDataSourceId,
+  scope: TermReportDataSourceScope,
+  edition: TermReportConfigEdition = 'school',
+): TermReportConfigState => {
+  if (edition === 'personal' && isSchoolOnlyTermReportDataSource(sourceId)) {
+    return applyTermReportEditionConstraints(config, edition);
+  }
+  return {
+    ...config,
+    dataSources: config.dataSources.map(item =>
+      item.id === sourceId && item.supportsScopeSelection
+        ? { ...item, scope }
+        : item,
+    ),
+  };
+};
 
 export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = [
   {
@@ -365,6 +448,7 @@ export const toggleTermReportDataSource = (
 export const toggleTermReportSection = (
   config: TermReportConfigState,
   sectionId: string,
+  options?: { lockDataSources?: boolean },
 ): TermReportConfigActionResult => {
   const target = config.sections.find(item => item.id === sectionId);
   if (!target) return { next: config };
@@ -374,7 +458,7 @@ export const toggleTermReportSection = (
   let subjectDisplayMode = config.subjectDisplayMode;
   let notice: string | undefined;
 
-  if (sectionId === SUBJECT_SCORES_SECTION_ID) {
+  if (sectionId === SUBJECT_SCORES_SECTION_ID && !options?.lockDataSources) {
     if (nextEnabled && !isTermReportDataSourceEnabled(config, SUBJECT_SCORES_DATA_SOURCE_ID)) {
       dataSources = dataSources.map(item =>
         item.id === SUBJECT_SCORES_DATA_SOURCE_ID ? { ...item, enabled: true } : item,
@@ -492,6 +576,7 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
   if (!raw || typeof raw !== 'object') return fallback;
   const candidate = raw as Partial<{
     dataSourceEnabled: Record<string, boolean>;
+    dataSourceScopes: Record<string, TermReportDataSourceScope>;
     categoryOrder: TermReportCategoryId[];
     categoryTitles: Record<string, string>;
     sectionOrder: string[];
@@ -501,12 +586,19 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
     fiveEducationChartStyle: FiveEducationChartStyle;
   }>;
 
-  const dataSources = fallback.dataSources.map(item => ({
-    ...item,
-    enabled: typeof candidate.dataSourceEnabled?.[item.id] === 'boolean'
-      ? candidate.dataSourceEnabled[item.id]
-      : item.enabled,
-  }));
+  const dataSources = fallback.dataSources.map(item => {
+    const rawScope = candidate.dataSourceScopes?.[item.id];
+    const scope: TermReportDataSourceScope | undefined = item.supportsScopeSelection
+      ? (rawScope === 'all_history' ? 'all_history' : 'current_term')
+      : undefined;
+    return {
+      ...item,
+      enabled: typeof candidate.dataSourceEnabled?.[item.id] === 'boolean'
+        ? candidate.dataSourceEnabled[item.id]
+        : item.enabled,
+      ...(item.supportsScopeSelection ? { scope } : {}),
+    };
+  });
 
   const categoryTitles: TermReportCategoryTitles = { ...fallback.categoryTitles };
   (Object.keys(DEFAULT_TERM_REPORT_CATEGORY_TITLES) as TermReportCategoryId[]).forEach(categoryId => {
@@ -552,19 +644,13 @@ const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
       ? { ...section, enabled: false }
       : section,
   );
-  const subjectSectionEnabled = Boolean(
-    normalizedSections.find(section => section.id === SUBJECT_SCORES_SECTION_ID)?.enabled,
-  );
 
   const subjectDisplayMode: SubjectGradeDisplayMode =
-    candidate.subjectDisplayMode === 'detailed_report' && subjectSectionEnabled && scoresSourceEnabled && indicatorsSourceEnabled
+    candidate.subjectDisplayMode === 'detailed_report' && scoresSourceEnabled && indicatorsSourceEnabled
       ? 'detailed_report'
       : 'score_only';
 
   const normalizedDataSources = dataSources.map(item => {
-    if (item.id === SUBJECT_SCORES_DATA_SOURCE_ID && !subjectSectionEnabled) {
-      return { ...item, enabled: false };
-    }
     if (item.id === SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID && subjectDisplayMode !== 'detailed_report') {
       return { ...item, enabled: false };
     }
@@ -610,6 +696,11 @@ export const saveTermReportConfig = (
     try {
       const payload = {
         dataSourceEnabled: Object.fromEntries(normalized.dataSources.map(item => [item.id, item.enabled])),
+        dataSourceScopes: Object.fromEntries(
+          normalized.dataSources
+            .filter(item => item.supportsScopeSelection && item.scope)
+            .map(item => [item.id, item.scope]),
+        ),
         categoryOrder: normalizeTermReportCategoryOrder(normalized.categoryOrder),
         categoryTitles: normalized.categoryTitles,
         sectionOrder: normalized.sections.map(item => item.id),

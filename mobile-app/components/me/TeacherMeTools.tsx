@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
 import './TeacherMe.css';
 
 const SHIMMER_BADGE_PATH =
@@ -55,9 +55,19 @@ export const ToolShimmerBadge: React.FC<{ text: string; tone?: 'brand' | 'succes
     );
 };
 
+export type TeacherMeCoreLayoutMode = 'split' | 'unified' | 'adaptive';
+export type TeacherMeRolePreviewMode =
+    | 'account'
+    | 'leader-both'
+    | 'leader-student'
+    | 'leader-class'
+    | 'headteacher'
+    | 'subject-teacher';
+
 export interface MenuEntry<TId extends string = string> {
     id: TId;
     title: string;
+    subtitle?: string;
     shortLabel?: string;
     labelLines?: readonly string[];
     icon?: LucideIcon;
@@ -71,9 +81,45 @@ export interface MenuEntry<TId extends string = string> {
     plainImage?: boolean;
 }
 
-/** AI 助理独立半宽卡：始终保持 2 列固定宽，单助理永不拉伸。 */
-export const AssistantEntryRow: React.FC<{ items: readonly MenuEntry[] }> = ({ items }) => {
+/** AI 助理区：默认 2 列半宽规格（单助理不拉伸）；adaptive 模式下 1 项自动切为专属全宽横幅卡，2 项保持半宽双卡。 */
+export const AssistantEntryRow: React.FC<{ items: readonly MenuEntry[]; adaptive?: boolean }> = ({
+    items,
+    adaptive = false,
+}) => {
     if (items.length === 0) return null;
+
+    if (adaptive && items.length === 1) {
+        const item = items[0];
+        const roleClass = item.tone === 'principal'
+            ? 'tm-me-ai-card--principal'
+            : 'tm-me-ai-card--headteacher';
+        return (
+            <div aria-label="AI 助理">
+                <button
+                    type="button"
+                    aria-label={item.title}
+                    onClick={item.onClick}
+                    className={`tm-me-ai-banner ${roleClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                >
+                    {item.imageSrc && (
+                        <span className="tm-me-ai-avatar tm-me-ai-avatar--lg">
+                            <img src={item.imageSrc} alt={item.imageAlt ?? item.title} />
+                        </span>
+                    )}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <span className="truncate text-[14.5px] font-bold leading-tight text-[var(--tm-text-primary)]">
+                            {item.title}
+                        </span>
+                        <span className="tm-me-ai-pill" aria-hidden="true">AI</span>
+                    </span>
+                    <span className="tm-me-ai-banner-action" aria-hidden="true">
+                        <span>查看</span>
+                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    </span>
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="tm-me-ai-grid" aria-label="AI 助理">
@@ -107,19 +153,61 @@ export const AssistantEntryRow: React.FC<{ items: readonly MenuEntry[] }> = ({ i
     );
 };
 
-/** 报表与报告轻磨砂卡：无冗余标题，四周 8px 包裹固定 3 列同心子卡（单报告也不拉伸）。 */
-export const ReportEntryCard: React.FC<{ items: readonly MenuEntry[] }> = ({ items }) => {
+/** 报表与报告轻磨砂卡：默认固定 4 列与下方「更多工具」垂直对齐；adaptive 模式下按 1/2/3 项自适应形态，零空位。 */
+export const ReportEntryCard: React.FC<{ items: readonly MenuEntry[]; adaptive?: boolean }> = ({
+    items,
+    adaptive = false,
+}) => {
     if (items.length === 0) return null;
 
-    return (
-        <section className="tm-me-frosted-card" aria-label="报表与报告">
-            <div className="tm-me-report-grid">
+    const getToneClass = (tone: MenuEntry['tone']) => (
+        tone === 'sky'
+            ? 'tm-me-report-tile--sky'
+            : tone === 'apricot'
+                ? 'tm-me-report-tile--apricot'
+                : 'tm-me-report-tile--gold'
+    );
+
+    if (adaptive && items.length === 1) {
+        const item = items[0];
+        return (
+            <section aria-label="报表与报告">
+                <button
+                    type="button"
+                    aria-label={item.cornerBadgeText ? `${item.title}，${item.cornerBadgeText}` : item.title}
+                    onClick={item.onClick}
+                    className={`tm-me-frosted-card tm-me-report-banner ${getToneClass(item.tone)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                >
+                    {item.cornerBadgeText && (
+                        <ToolShimmerBadge text={item.cornerBadgeText} tone={item.cornerBadgeTone} />
+                    )}
+                    {item.imageSrc && (
+                        <img
+                            src={item.imageSrc}
+                            alt={item.imageAlt ?? item.title}
+                            className="tm-me-report-art"
+                        />
+                    )}
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-[14px] font-semibold leading-5 text-[var(--tm-text-primary)]">
+                            {item.title}
+                        </span>
+                        {item.subtitle && (
+                            <span className="truncate text-[11.5px] font-medium leading-4 text-[var(--tm-text-secondary)]">
+                                {item.subtitle}
+                            </span>
+                        )}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--tm-text-disabled)]" aria-hidden="true" />
+                </button>
+            </section>
+        );
+    }
+
+    if (adaptive && items.length === 2) {
+        return (
+            <section className="tm-me-report-pair-grid" aria-label="报表与报告">
                 {items.map(item => {
-                    const toneClass = item.tone === 'sky'
-                        ? 'tm-me-report-tile--sky'
-                        : item.tone === 'apricot'
-                            ? 'tm-me-report-tile--apricot'
-                            : 'tm-me-report-tile--gold';
                     const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
                     return (
                         <button
@@ -127,7 +215,41 @@ export const ReportEntryCard: React.FC<{ items: readonly MenuEntry[] }> = ({ ite
                             type="button"
                             aria-label={item.cornerBadgeText ? `${item.title}，${item.cornerBadgeText}` : item.title}
                             onClick={item.onClick}
-                            className={`tm-me-report-tile ${toneClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                            className={`tm-me-frosted-card tm-me-report-pair-card ${getToneClass(item.tone)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+                        >
+                            {item.cornerBadgeText && (
+                                <ToolShimmerBadge text={item.cornerBadgeText} tone={item.cornerBadgeTone} />
+                            )}
+                            {item.imageSrc && (
+                                <img
+                                    src={item.imageSrc}
+                                    alt={item.imageAlt ?? item.title}
+                                    className="tm-me-report-art"
+                                />
+                            )}
+                            <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-tight text-[var(--tm-text-primary)]">
+                                {displayLabel}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--tm-text-disabled)]" aria-hidden="true" />
+                        </button>
+                    );
+                })}
+            </section>
+        );
+    }
+
+    return (
+        <section className="tm-me-frosted-card" aria-label="报表与报告">
+            <div className={`tm-me-report-grid${adaptive && items.length === 3 ? ' tm-me-report-grid--3col' : ''}`}>
+                {items.map(item => {
+                    const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            aria-label={item.cornerBadgeText ? `${item.title}，${item.cornerBadgeText}` : item.title}
+                            onClick={item.onClick}
+                            className={`tm-me-report-tile ${getToneClass(item.tone)} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
                         >
                             {item.cornerBadgeText && (
                                 <ToolShimmerBadge
@@ -149,6 +271,93 @@ export const ReportEntryCard: React.FC<{ items: readonly MenuEntry[] }> = ({ ite
                     );
                 })}
             </div>
+        </section>
+    );
+};
+
+/** 合并四列核心入口卡：第一行（固定 4 列）放置 AI 助理与高频评价报表；第二行（固定 4 列）独立承接低频期末报告。 */
+export const UnifiedCoreEntryCard: React.FC<{
+    primaryItems: readonly MenuEntry[];
+    secondaryItems: readonly MenuEntry[];
+}> = ({ primaryItems, secondaryItems }) => {
+    if (primaryItems.length === 0 && secondaryItems.length === 0) return null;
+
+    const renderTile = (item: MenuEntry) => {
+        const isAssistant = item.tone === 'headteacher' || item.tone === 'principal';
+        const displayLabel = item.shortLabel ?? item.labelLines?.[0] ?? item.title;
+        const toneClass = item.tone === 'sky'
+            ? 'tm-me-report-tile--sky'
+            : item.tone === 'apricot'
+                ? 'tm-me-report-tile--apricot'
+                : 'tm-me-report-tile--gold';
+
+        return (
+            <button
+                key={item.id}
+                type="button"
+                aria-label={item.cornerBadgeText ? `${item.title}，${item.cornerBadgeText}` : item.title}
+                onClick={item.onClick}
+                className={`tm-me-unified-tile ${isAssistant ? '' : toneClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]`}
+            >
+                {item.cornerBadgeText && (
+                    <ToolShimmerBadge
+                        text={item.cornerBadgeText}
+                        tone={item.cornerBadgeTone}
+                    />
+                )}
+                <span className="tm-me-unified-icon-wrap">
+                    {isAssistant && item.imageSrc ? (
+                        <>
+                            <span
+                                className={`tm-me-unified-ai-avatar ${
+                                    item.tone === 'principal'
+                                        ? 'tm-me-unified-ai-avatar--principal'
+                                        : 'tm-me-unified-ai-avatar--headteacher'
+                                }`}
+                            >
+                                <img src={item.imageSrc} alt={item.imageAlt ?? item.title} />
+                            </span>
+                            <span
+                                className={`tm-me-unified-ai-tag ${
+                                    item.tone === 'principal'
+                                        ? 'tm-me-unified-ai-tag--principal'
+                                        : 'tm-me-unified-ai-tag--headteacher'
+                                }`}
+                                aria-hidden="true"
+                            >
+                                AI
+                            </span>
+                        </>
+                    ) : item.imageSrc ? (
+                        <img
+                            src={item.imageSrc}
+                            alt={item.imageAlt ?? item.title}
+                            className="tm-me-report-art"
+                        />
+                    ) : null}
+                </span>
+                <span className="max-w-full truncate text-[12px] font-semibold leading-[16px] text-[var(--tm-text-primary)]">
+                    {displayLabel}
+                </span>
+            </button>
+        );
+    };
+
+    return (
+        <section className="tm-me-frosted-card tm-me-unified-card" aria-label="核心助理与报表">
+            {primaryItems.length > 0 && (
+                <div className="tm-me-unified-grid" aria-label="助理与评价报表">
+                    {primaryItems.map(renderTile)}
+                </div>
+            )}
+            {primaryItems.length > 0 && secondaryItems.length > 0 && (
+                <div className="tm-me-unified-divider" aria-hidden="true" />
+            )}
+            {secondaryItems.length > 0 && (
+                <div className="tm-me-unified-grid" aria-label="期末报告">
+                    {secondaryItems.map(renderTile)}
+                </div>
+            )}
         </section>
     );
 };
@@ -191,21 +400,23 @@ export const MoreToolsCard: React.FC<{ title?: string; items: readonly MenuEntry
         track.scrollTo({ left: pageIndex * track.clientWidth, behavior: 'smooth' });
     };
 
-    const finishPointerDrag = () => {
+    const finishPointerDrag = (event?: React.PointerEvent<HTMLDivElement>) => {
         const drag = dragStateRef.current;
         const track = carouselRef.current;
         if (!drag.active || !track) return;
         drag.active = false;
+        if (!drag.dragged) return;
+        if (event && track.hasPointerCapture(event.pointerId)) {
+            track.releasePointerCapture(event.pointerId);
+        }
         const width = track.clientWidth || 1;
         const targetPage = Math.max(0, Math.min(pages.length - 1, Math.round(track.scrollLeft / width)));
         track.style.scrollBehavior = 'smooth';
         track.style.scrollSnapType = 'x mandatory';
         track.scrollTo({ left: targetPage * width, behavior: 'smooth' });
         setActivePage(targetPage);
-        if (drag.dragged) {
-            suppressClickRef.current = true;
-            window.setTimeout(() => { suppressClickRef.current = false; }, 80);
-        }
+        suppressClickRef.current = true;
+        window.setTimeout(() => { suppressClickRef.current = false; }, 80);
     };
 
     return (
@@ -229,16 +440,19 @@ export const MoreToolsCard: React.FC<{ title?: string; items: readonly MenuEntry
                         startScroll: track.scrollLeft,
                         dragged: false,
                     };
-                    track.style.scrollSnapType = 'none';
-                    track.style.scrollBehavior = 'auto';
-                    track.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={event => {
                     const drag = dragStateRef.current;
                     const track = carouselRef.current;
                     if (!drag.active || !track) return;
                     const dx = event.clientX - drag.startX;
-                    if (Math.abs(dx) > 6) drag.dragged = true;
+                    if (!drag.dragged) {
+                        if (Math.abs(dx) <= 6) return;
+                        drag.dragged = true;
+                        track.style.scrollSnapType = 'none';
+                        track.style.scrollBehavior = 'auto';
+                        track.setPointerCapture(event.pointerId);
+                    }
                     track.scrollLeft = drag.startScroll - dx;
                 }}
                 onPointerUp={finishPointerDrag}

@@ -427,7 +427,7 @@ const PageTeacherAttention = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?
 };
 
 // 4. Growth Overview (EDITABLE)
-const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radar', enableNebulaPreview = false }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, enableNebulaPreview?: boolean, key?: any }) => {
+const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radar', enableNebulaPreview = false, showDualPortrait = false, showRadarDescription = true }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, enableNebulaPreview?: boolean, showDualPortrait?: boolean, showRadarDescription?: boolean, key?: any }) => {
     // 五维度数据（崇德、求知、向阳、尚美、躬行）
     // 基础分60分，其余维度根据学期表现调整
     const fiveDimensions = [
@@ -471,7 +471,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     }));
 
     const schoolRadar = radarDimensions && radarDimensions.length > 0 ? {
-        dimensions: radarDimensions.map(item => ({ label: item.label, score: item.score })),
+        dimensions: radarDimensions.map(item => ({ label: item.label, score: item.score, description: item.description })),
         startDimensions: radarDimensions.map(item => ({ label: item.label, score: item.startScore })),
         classAverageDimensions: radarDimensions.map(item => ({ label: item.label, score: item.classAverageScore })),
     } : null;
@@ -561,6 +561,7 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             <FiveEducationRadarSimple
                 dimensions={resolvedDimensions}
                 startDimensions={resolvedStartDimensions}
+                showDescription={showRadarDescription}
             />
         </div>
     );
@@ -579,8 +580,8 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             />
         </div>
     ) : (
-        <ReportCard className="bg-gradient-to-b from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] pb-6">
-            <div className="text-[14px] font-bold text-[var(--tm-text-primary,#262D34)] mb-5 text-center tracking-tight">{portraitCardTitle}</div>
+        <ReportCard className="bg-gradient-to-b from-[var(--tm-brand-primary-soft,#FFFDF2)] to-[var(--tm-bg-surface,#FFFFFF)] pb-4">
+            <div className="text-[14px] font-bold text-[var(--tm-text-primary,#262D34)] mb-2 text-center tracking-tight">{portraitCardTitle}</div>
             {radarBody}
         </ReportCard>
     );
@@ -680,15 +681,22 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
             >
                 {showRadar && (
                     useRadianceChart ? (
-                        <GrowthRadianceChart
-                            dimensions={resolvedDimensions}
-                            startDimensions={resolvedStartDimensions}
-                            studentName={student.name}
-                            title={portraitCardTitle}
-                            interactive
-                            backdrop={nebulaBackdrop}
-                            armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
-                        />
+                        <>
+                            <GrowthRadianceChart
+                                dimensions={resolvedDimensions}
+                                startDimensions={resolvedStartDimensions}
+                                studentName={student.name}
+                                title={portraitCardTitle}
+                                interactive
+                                backdrop={nebulaBackdrop}
+                                armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
+                            />
+                            {showDualPortrait && (
+                                <ReportSectionCard title="发展雷达图">
+                                    {radarBody}
+                                </ReportSectionCard>
+                            )}
+                        </>
                     ) : (
                         <ReportSectionCard title={portraitCardTitle}>
                             {radarBody}
@@ -720,15 +728,22 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
                 <div className="tm-sr-a4-card-stack">
                     {showRadar && (
                         useRadianceChart ? (
-                            <GrowthRadianceChart
-                                dimensions={resolvedDimensions}
-                                startDimensions={resolvedStartDimensions}
-                                studentName={student.name}
-                                title={portraitCardTitle}
-                                interactive={false}
-                                backdrop={nebulaBackdrop}
-                                armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
-                            />
+                            <>
+                                <GrowthRadianceChart
+                                    dimensions={resolvedDimensions}
+                                    startDimensions={resolvedStartDimensions}
+                                    studentName={student.name}
+                                    title={portraitCardTitle}
+                                    interactive={false}
+                                    backdrop={nebulaBackdrop}
+                                    armShape={effectiveArmShape === 'radial' ? 'radial' : 'spiral'}
+                                />
+                                {showDualPortrait && (
+                                    <ReportSectionCard title="发展雷达图">
+                                        {radarBody}
+                                    </ReportSectionCard>
+                                )}
+                            </>
                         ) : (
                             <ReportSectionCard title={portraitCardTitle}>
                                 {radarBody}
@@ -2853,7 +2868,10 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const { tags: coverTags, save: saveCoverTags } = useTermReportTags(tagKey, defaultTags);
     const [editingTagKey, setEditingTagKey] = useState<string | null>(null);
     const [tagToast, setTagToast] = useState('');
-    const editCoverTags = isConfiguredPreview ? undefined : () => setEditingTagKey(tagKey);
+    const editCoverTags = (isConfiguredPreview || isParentViewer) ? undefined : () => setEditingTagKey(tagKey);
+    useEffect(() => {
+        if (isParentViewer) setEditingTagKey(null);
+    }, [isParentViewer]);
     useEffect(() => {
         if (!tagToast) return;
         const timer = window.setTimeout(() => setTagToast(''), 2400);
@@ -2872,6 +2890,8 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         radarDimensions: isChuandaVersion ? chuandaDimensions : radarDimensions,
         portraitChartStyle: isChuandaVersion ? 'radiance' as const : 'radar' as const,
         enableNebulaPreview: isChuandaVersion,
+        showDualPortrait: isChuandaVersion,
+        showRadarDescription: !isChuandaVersion,
     };
     const configuredSectionOrder = useMemo<TermReportSectionId[]>(() => {
         const defaultOrder: TermReportSectionId[] = [
@@ -3128,7 +3148,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 studentKey={student.id}
                 period={TERM_REPORT_PERIOD.id}
                 id="section-messages"
-                editable
+                editable={!isParentViewer}
             />,
         ] : []),
     ];

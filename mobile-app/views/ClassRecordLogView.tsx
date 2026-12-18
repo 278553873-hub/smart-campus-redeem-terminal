@@ -1137,9 +1137,9 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         <div
             role="group"
             aria-label="记录工具"
-            className={`relative flex items-center ${
+            className={`relative flex items-center gap-2 ${
                 inlineInScroll
-                    ? '-mt-1 mb-1.5 h-8 shrink-0'
+                    ? 'mb-1.5 h-5 shrink-0'
                     : 'h-[var(--mini-program-title-bar-height,44px)] [padding-right:var(--mini-program-capsule-right-inset,0px)]'
             }`}
         >
@@ -1152,8 +1152,11 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 <span>指标</span>
                 <ChevronRightIcon className="h-3 w-3" />
             </button>
+            <p className="ml-auto whitespace-nowrap text-right text-[10px] font-[450] leading-4 text-[var(--tm-text-disabled)] opacity-60">
+                内容由AI生成
+            </p>
             {headerRightAccessory && (
-                <div className="ml-auto shrink-0">
+                <div className="shrink-0">
                     {headerRightAccessory}
                 </div>
             )}
@@ -1166,8 +1169,8 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             style={recordHomePageVariables as React.CSSProperties}
             className="relative flex h-full flex-col overflow-hidden bg-transparent"
         >
-            {/* 顶部固定吸顶区：双对象时仅吸顶「记录学生 / 德育管理」，指标行随列表滚动收起 */}
-            <div className={`shrink-0 z-30 ${addDemoTopBreathingSpace ? 'pt-2' : ''} ${showRecordScopeSwitch ? 'pb-1.5' : ''}`}>
+            {/* 顶部固定吸顶区：双对象时仅吸顶「记录学生 / 德育管理」，指标与声明随列表滚动收起 */}
+            <div className={`shrink-0 z-30 ${addDemoTopBreathingSpace ? 'pt-2' : ''}`}>
                 <div className="px-5 pt-0">
                     {!isMainView && (
                         <div className="mb-2 w-10 shrink-0">
@@ -1221,7 +1224,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                     maskImage:
                         'linear-gradient(180deg, rgba(0, 0, 0, calc(1 - var(--tm-record-scroll-fade) * 0.65)) 0px, rgba(0, 0, 0, calc(1 - var(--tm-record-scroll-fade) * 0.22)) 4px, #000 10px)',
                 } as React.CSSProperties}
-                className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-5 pt-2 no-scrollbar ${showFirstRecordGuide && showFirstRecordGuideArrow ? 'flex flex-col pb-40' : 'pb-44'}`}
+                className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-5 ${showRecordScopeSwitch ? 'pt-0.5' : 'pt-2'} no-scrollbar ${showFirstRecordGuide && showFirstRecordGuideArrow ? 'flex flex-col pb-40' : 'pb-44'}`}
             >
                 {showRecordScopeSwitch && renderIndicatorToolRow(true)}
 

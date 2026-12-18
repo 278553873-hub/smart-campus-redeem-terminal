@@ -26,7 +26,10 @@ import {
     AssistantEntryRow,
     MoreToolsCard,
     ReportEntryCard,
+    UnifiedCoreEntryCard,
     type MenuEntry,
+    type TeacherMeCoreLayoutMode,
+    type TeacherMeRolePreviewMode,
 } from '../components/me/TeacherMeTools';
 import TeacherMeServiceCard, { type TeacherMeServiceItem } from '../components/me/TeacherMeServiceCard';
 import ClassSourceTrigger, { ClassSourceIcon } from '../components/ClassSourceTrigger';
@@ -50,6 +53,8 @@ const getClassSourceTypeLabel = (space: TeacherSpaceOption) => (
 
 interface MeViewProps {
     showUnreleasedTools?: boolean;
+    coreLayoutMode?: TeacherMeCoreLayoutMode;
+    rolePreviewMode?: TeacherMeRolePreviewMode;
     availableTools?: {
         managementTools: readonly TeacherManagementToolId[];
         moreTools: readonly TeacherMoreToolId[];
@@ -138,6 +143,8 @@ export const ClassSourceSheet: React.FC<{
 
 const MeView: React.FC<MeViewProps> = ({
     showUnreleasedTools = false,
+    coreLayoutMode = 'split',
+    rolePreviewMode = 'account',
     availableTools,
     teacherProfile,
     currentSpace,
@@ -182,6 +189,17 @@ const MeView: React.FC<MeViewProps> = ({
     // 设备是 App 本机能力，由版本开放，不依赖学校管理工具权限。
     if (availableTools?.moreTools.includes('bluetoothDevices') && onOpenBluetoothDevices) allowedMoreTools.add('bluetoothDevices');
 
+    const ROLE_PREVIEW_MANAGEMENT_TOOLS: Record<Exclude<TeacherMeRolePreviewMode, 'account'>, readonly TeacherManagementToolId[]> = {
+        'leader-both': ['headteacherAssistant', 'principalAssistant', 'schoolReport', 'moralEducationCockpit', 'termReport'],
+        'leader-student': ['headteacherAssistant', 'principalAssistant', 'schoolReport', 'termReport'],
+        'leader-class': ['headteacherAssistant', 'principalAssistant', 'moralEducationCockpit'],
+        headteacher: ['headteacherAssistant'],
+        'subject-teacher': [],
+    };
+    const effectiveManagementTools = rolePreviewMode === 'account'
+        ? allowedManagementTools
+        : new Set<TeacherManagementToolId>(ROLE_PREVIEW_MANAGEMENT_TOOLS[rolePreviewMode]);
+
     const allAssistantTools: MenuEntry<TeacherManagementToolId>[] = [
         {
             id: 'headteacherAssistant',
@@ -201,7 +219,7 @@ const MeView: React.FC<MeViewProps> = ({
         },
     ];
     const assistantTools = allAssistantTools.filter(item => (
-        allowedManagementTools.has(item.id)
+        effectiveManagementTools.has(item.id)
         && Boolean(item.onClick)
     ));
 
@@ -209,6 +227,7 @@ const MeView: React.FC<MeViewProps> = ({
         {
             id: 'schoolReport',
             title: '学生评价报表',
+            subtitle: '全校与各年级学生成长评价总览',
             shortLabel: '学评报表',
             imageSrc: ASSETS.MANAGEMENT.ME_STUDENT_REPORT_GLASS,
             imageAlt: '学生评价报表图标',
@@ -218,6 +237,7 @@ const MeView: React.FC<MeViewProps> = ({
         {
             id: 'moralEducationCockpit',
             title: '班级评价报表',
+            subtitle: '全校班级常规考核与年级对比',
             shortLabel: '班评报表',
             imageSrc: ASSETS.MANAGEMENT.ME_CLASS_REPORT_GLASS,
             imageAlt: '班级评价报表图标',
@@ -227,19 +247,22 @@ const MeView: React.FC<MeViewProps> = ({
         {
             id: 'termReport',
             title: '期末报告',
+            subtitle: '学期综合成长报告生成与申请',
             shortLabel: '期末报告',
             imageSrc: ASSETS.MANAGEMENT.ME_TERM_REPORT_GLASS,
             imageAlt: '期末报告图标',
             tone: 'apricot',
-            cornerBadgeText: termReportApplyEnabled ? (termReportApplied ? '已申请' : '可申请') : undefined,
+            cornerBadgeText: termReportApplied ? '已申请' : (termReportApplyEnabled ? '可申请' : undefined),
             cornerBadgeTone: termReportApplied ? 'success' : 'brand',
             onClick: onOpenTermGenerateModal,
         },
     ];
     const reportTools = allReportTools.filter(item => (
-        allowedManagementTools.has(item.id)
+        effectiveManagementTools.has(item.id)
         && Boolean(item.onClick)
     ));
+    const regularReportTools = reportTools.filter(item => item.id !== 'termReport');
+    const termReportTools = reportTools.filter(item => item.id === 'termReport');
 
     const allMoreTools: MenuEntry<TeacherMoreToolId>[] = [
         {
@@ -348,15 +371,17 @@ const MeView: React.FC<MeViewProps> = ({
             onClick: onOpenReportManagement,
         },
     ];
-    const moreTools = allMoreTools.filter(item => allowedMoreTools.has(item.id) && Boolean(item.onClick)
-        && (showUnreleasedTools || !['homeworkBatchImport', 'classPetSettings', 'reportManagement'].includes(item.id)));
+    const moreTools = rolePreviewMode === 'headteacher' || rolePreviewMode === 'subject-teacher'
+        ? []
+        : allMoreTools.filter(item => allowedMoreTools.has(item.id) && Boolean(item.onClick)
+            && (showUnreleasedTools || !['homeworkBatchImport', 'classPetSettings', 'reportManagement'].includes(item.id)));
 
     const allServiceTools: TeacherMeServiceItem[] = [
         {
             id: 'pcPortal',
             title: '电脑端',
             ariaLabel: '电脑端后台',
-            tone: 'brand',
+            tone: 'neutral',
             icon: Laptop,
             onClick: onOpenPcPortal,
         },
@@ -461,8 +486,22 @@ const MeView: React.FC<MeViewProps> = ({
                     </button>
                 )}
 
-                <AssistantEntryRow items={assistantTools} />
-                <ReportEntryCard items={reportTools} />
+                {coreLayoutMode === 'unified' ? (
+                    <UnifiedCoreEntryCard
+                        primaryItems={[...assistantTools, ...regularReportTools]}
+                        secondaryItems={termReportTools}
+                    />
+                ) : coreLayoutMode === 'adaptive' ? (
+                    <>
+                        <AssistantEntryRow items={assistantTools} adaptive />
+                        <ReportEntryCard items={reportTools} adaptive />
+                    </>
+                ) : (
+                    <>
+                        <AssistantEntryRow items={assistantTools} />
+                        <ReportEntryCard items={reportTools} />
+                    </>
+                )}
                 <MoreToolsCard title="更多工具" items={moreTools} />
                 <TeacherMeServiceCard items={serviceTools} />
             </div>

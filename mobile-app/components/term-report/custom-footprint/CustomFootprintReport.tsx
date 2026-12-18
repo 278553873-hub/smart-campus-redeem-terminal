@@ -65,12 +65,13 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   const [prefaceText, setPrefaceText] = useState(() => reportData.prefaceParagraphs.join('\n\n'));
   const [isEditingPreface, setIsEditingPreface] = useState(false);
 
-  // 3. 学科等级 / 子项星级 / 学科评价（教师端可编辑）
+  // 3. 学科等级 / 子项星级 / 学科评价 / 体育体测数据（教师端可编辑）
   const [isEditingSubjectsOuter, setIsEditingSubjectsOuter] = useState(false);
   const [parentBonusMap, setParentBonusMap] = useState<Record<string, boolean>>({});
   const [dimensionStarOverrides, setDimensionStarOverrides] = useState<Record<string, number>>({});
   const [gradeOverrides, setGradeOverrides] = useState<Record<string, CustomFootprintGradeLevel>>({});
   const [subjectEvalOverrides, setSubjectEvalOverrides] = useState<Record<string, string>>({});
+  const [physicalMetricOverrides, setPhysicalMetricOverrides] = useState<Record<string, string>>({});
 
   // 4. 高光时刻（系统默认生成 1–3 条，教师可新增额外条目；无图时不塞默认图）
   const [highlights, setHighlights] = useState<CustomFootprintHighlightItem[]>(() => [...reportData.highlights]);
@@ -100,6 +101,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     setDimensionStarOverrides({});
     setGradeOverrides({});
     setSubjectEvalOverrides({});
+    setPhysicalMetricOverrides({});
     setUploadedPhotoUrl(null);
     setActiveSubjectId(null);
     setPreviewHighlightImage(null);
@@ -180,6 +182,21 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     }));
   };
 
+  const handleChangeHealthBodyStats = (next: { heightCm: string; weightKg: string }) => {
+    setBodyStats(prev => ({
+      ...prev,
+      heightCm: next.heightCm,
+      weightKg: next.weightKg,
+    }));
+  };
+
+  const handleChangePhysicalMetric = (metricId: string, nextValue: string) => {
+    setPhysicalMetricOverrides(prev => ({
+      ...prev,
+      [metricId]: nextValue,
+    }));
+  };
+
   // --- 高光时刻编辑操作 ---
   const handleAddHighlight = () => {
     setIsEditingHighlights(true);
@@ -254,7 +271,11 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   );
 
   const radarCurrent = useMemo(
-    () => reportData.radarDimensions.map(item => ({ label: item.label, score: item.score })),
+    () => reportData.radarDimensions.map(item => ({
+      label: item.label,
+      score: item.score,
+      description: item.domainNote,
+    })),
     [reportData.radarDimensions],
   );
   const radarStart = useMemo(
@@ -872,19 +893,24 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
         </div>
       </div>
 
-      {/* 学科成绩分布详情抽屉（教师端可改等级/星级/评价，家长端只读） */}
+      {/* 学科学习详情抽屉（教师端可改等级/星级/体测/评语，家长端只读查看并可点查国家体测标准） */}
       <CustomFootprintSubjectSheet
         open={activeSubjectId !== null}
         canEdit={isTeacher}
+        studentGender={student.gender === 'female' ? 'female' : 'male'}
+        studentGrade={student.grade || reportData.classLabel}
         subjects={reportData.subjects}
         activeSubjectId={activeSubjectId ?? reportData.subjects[0]?.id ?? ''}
         bodyStats={{ heightCm: bodyStats.heightCm, weightKg: bodyStats.weightKg }}
+        physicalMetricOverrides={physicalMetricOverrides}
         parentBonusMap={parentBonusMap}
         dimensionStarOverrides={dimensionStarOverrides}
         gradeOverrides={gradeOverrides}
         evaluationOverrides={subjectEvalOverrides}
         onSelectSubject={setActiveSubjectId}
         onToggleParentBonus={handleToggleParentBonus}
+        onChangeBodyStats={handleChangeHealthBodyStats}
+        onChangePhysicalMetric={handleChangePhysicalMetric}
         onChangeDimensionStar={handleChangeDimensionStar}
         onChangeGrade={handleChangeSubjectGrade}
         onChangeEvaluation={handleChangeSubjectEvaluation}

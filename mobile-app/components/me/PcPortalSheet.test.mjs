@@ -31,18 +31,18 @@ const moreToolsSource = meSource.slice(meSource.indexOf('const allMoreTools'), m
 assert.equal(moreToolsSource.includes("id: 'pcPortal'"), false, '更多工具宫格不应包含电脑端入口。');
 assert.equal(moreToolsSource.includes("id: 'suggestionFeedback'"), false, '更多工具宫格不应包含建议反馈入口。');
 
-const serviceToolsSource = meSource.slice(meSource.indexOf('const allServiceTools'), meSource.indexOf('const serviceTools ='));
-requireText(serviceToolsSource, "id: 'pcPortal'", '底部双卡应包含电脑端入口。');
+const serviceToolsSource = meSource.slice(meSource.indexOf('const allServiceTools'), meSource.indexOf('const serviceTools:'));
+requireText(serviceToolsSource, "id: 'pcPortal'", '底部服务卡应包含电脑端入口。');
 requireText(serviceToolsSource, "title: '电脑端'", '电脑端入口应展示简洁标题。');
-requireText(serviceToolsSource, "description: '网页版入口'", '电脑端入口应使用极简四字副标。');
+requireText(serviceToolsSource, "tone: 'neutral'", '底部服务入口应统一使用克制的温润冷灰微光风格。');
 requireText(serviceToolsSource, 'onClick: onOpenPcPortal', '点击电脑端应打开电脑端引导弹窗。');
-requireText(serviceToolsSource, "id: 'suggestionFeedback'", '底部双卡应承接建议反馈入口。');
-requireText(meSource, '<TeacherMeServiceCard items={serviceTools} />', '我的页底部应渲染无冗余大标题的并排双卡。');
+requireText(serviceToolsSource, "id: 'suggestionFeedback'", '底部服务卡应承接建议反馈入口。');
+requireText(meSource, '<TeacherMeServiceCard items={serviceTools} />', '我的页底部应渲染极净服务列表卡。');
 assert.equal(meSource.includes('平台服务'), false, '我的页不应再展示生硬的「平台服务」大标题。');
 
-// 3. 底部并排双卡与精简弹窗均严格遵循晨光晴金 Token 与公共组件规范
-requireText(serviceCardSource, 'grid-cols-2', '底部快捷服务应采用左右并排双卡布局。');
-requireText(serviceCardSource, 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]', '电脑端图标底座应使用柔和浅金与高对比深金字。');
+// 3. 底部服务卡与精简弹窗均严格遵循设计令牌与公共组件规范
+requireText(serviceCardSource, 'tm-me-list-row', '底部快捷服务应采用极净列表行布局。');
+requireText(serviceCardSource, 'tm-me-list-icon', '底部服务图标应统一使用温润冷灰微光底座样式。');
 assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(serviceCardSource), false, 'TeacherMeServiceCard 不应写死十六进制色值。');
 
 requireText(sheetSource, "import MobileBottomSheet from '../ui/MobileBottomSheet';", '电脑端引导弹窗应复用公共 MobileBottomSheet。');
