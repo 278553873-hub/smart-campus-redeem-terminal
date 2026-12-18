@@ -173,6 +173,10 @@
   padding-top: 12px;
 }
 
+.tm-report-export-actions--delivery {
+  grid-template-columns: minmax(92px, 1fr) minmax(0, 2fr);
+}
+
 .tm-report-export-actions--single {
   grid-template-columns: minmax(0, 1fr);
 }

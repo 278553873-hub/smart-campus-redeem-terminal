@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, FileSpreadsheet, FileText } from "lucide-react";
-import { downloadReportFile } from "../../utils/reportFileDownload";
 import MobileBottomSheet from "../ui/MobileBottomSheet";
 import MobileSunlitSheetHeader from "../ui/MobileSunlitSheetHeader";
 import ReportExportPreview, {
@@ -74,7 +73,7 @@ function ReportExportSheet<K extends string = string>({
   const operationRef = useRef<AbortController | null>(null);
   const deliveryRef = useRef<HTMLDivElement>(null);
   const previewTitleRef = useRef<HTMLHeadingElement>(null);
-  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const previewButtonRef = useRef<HTMLButtonElement>(null);
 
   const isGrouped = Boolean(groups && groups.length > 0);
   const hasAnySelected = useMemo(
@@ -86,7 +85,7 @@ function ReportExportSheet<K extends string = string>({
   const title = previewOpen
     ? `${formatLabel} 预览`
     : task
-      ? `下载 ${formatLabel}`
+      ? `导出 ${formatLabel}`
       : "导出报表";
 
   useEffect(() => () => operationRef.current?.abort(), []);
@@ -102,7 +101,7 @@ function ReportExportSheet<K extends string = string>({
     if (!open) return;
     if (previewOpen) previewTitleRef.current?.focus({ preventScroll: true });
     else if (stage === "generating") deliveryRef.current?.focus({ preventScroll: true });
-    else if (stage === "ready") saveButtonRef.current?.focus({ preventScroll: true });
+    else if (stage === "ready") previewButtonRef.current?.focus({ preventScroll: true });
   }, [stage, open, previewOpen]);
 
   const close = () => {
@@ -161,15 +160,9 @@ function ReportExportSheet<K extends string = string>({
     }
   };
 
-  const saveFile = (file: File) => {
+  const openPreview = () => {
     setDeliveryError("");
-    try {
-      downloadReportFile(file);
-      setPreviewOpen(true);
-    } catch (error) {
-      console.error(`[${logTag}] 无法下载文件`, error);
-      setDeliveryError("未能下载，请重试。");
-    }
+    setPreviewOpen(true);
   };
 
   const shareFile = async (file: File, canShare: boolean) => {
@@ -177,7 +170,7 @@ function ReportExportSheet<K extends string = string>({
     if (!controller || sharing) return;
     if (!canShare) {
       setDeliveryError(
-        "演示环境暂不直接调起微信，正式环境将拉起微信转发面板；当前可点击「保存到设备」查看文件。",
+        "演示环境暂不直接调起微信，正式环境将拉起微信转发面板；当前可点击「预览」查看文件。",
       );
       return;
     }
@@ -187,7 +180,7 @@ function ReportExportSheet<K extends string = string>({
       await navigator.share({ files: [file] });
     } catch (error) {
       if (!controller.signal.aborted && (error as DOMException)?.name !== "AbortError") {
-        setDeliveryError("未能打开分享面板，请重试或保存后在微信中发送。");
+        setDeliveryError("未能打开转发面板，请重试或先点击「预览」查看文件。");
       }
     } finally {
       if (!controller.signal.aborted) setSharing(false);
@@ -342,21 +335,21 @@ function ReportExportSheet<K extends string = string>({
             )}
             {task.stage === "ready" && (
               <>
-                <p className="tm-report-export-note">请选择下载方式</p>
+                <p className="tm-report-export-note">请选择查看或转发方式</p>
                 {deliveryError && (
                   <p role="alert" className="tm-report-export-note">
                     {deliveryError}
                   </p>
                 )}
-                <div className="tm-report-export-actions tm-bottom-action-safe-area">
+                <div className="tm-report-export-actions tm-report-export-actions--delivery tm-bottom-action-safe-area">
                   <button
-                    ref={saveButtonRef}
+                    ref={previewButtonRef}
                     type="button"
                     disabled={sharing}
-                    onClick={() => saveFile(task.file)}
+                    onClick={openPreview}
                     className="tm-report-export-btn tm-report-export-btn--secondary"
                   >
-                    保存到设备
+                    预览
                   </button>
                   <button
                     type="button"
@@ -364,7 +357,7 @@ function ReportExportSheet<K extends string = string>({
                     onClick={() => shareFile(task.file, task.canShare)}
                     className="tm-report-export-btn tm-report-export-btn--primary"
                   >
-                    转发到微信
+                    转发微信
                   </button>
                 </div>
               </>
