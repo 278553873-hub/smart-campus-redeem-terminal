@@ -6,9 +6,21 @@ import {
     TERM_REPORT_ID,
 } from './domain/studentReportVisibility';
 import {
+    formatMonthlyReportTitle,
+    formatStudentReportDisplayTitle,
+} from './domain/studentReportNaming';
+import {
     loadStudentReportVisibility,
     subscribeStudentReportVisibility,
 } from './services/studentReportVisibilityStore';
+import { summarizeClassTermReportProgress } from './domain/termReportParentReads';
+import {
+    ensureDemoClassTermReportShowcase,
+    loadStudentTermReportReadRecords,
+    loadTermReportStickyDismissed,
+    saveTermReportStickyDismissed,
+    subscribeTermReportParentReads,
+} from './services/termReportParentReadStore';
 import { readParentBehaviorRecords } from '../shared/parentBehaviorRecords';
 import { parentRecordingSchoolId } from '../shared/parentRecordingSettings';
 import ParentRecordingSettingsView from './views/ParentRecordingSettingsView';
@@ -90,6 +102,7 @@ import PrincipalReportHistoryView from './views/PrincipalReportHistoryView';
 import PrincipalTermReportView from './views/PrincipalTermReportView';
 import TermReportApplySheet from './components/term-report/TermReportApplySheet';
 import TermReportNotReadySheet from './components/term-report/TermReportNotReadySheet';
+import TermReportTrackingView from './views/TermReportTrackingView';
 import { createOperationsTodos } from '../components/operations-pc/operationsTodos';
 import {
     appendTermReportApplicationToStore,
@@ -421,7 +434,7 @@ const describeGradeScope = (grade: string) => grade === DEFAULT_GRADE_SCOPE ? '�
 const describeSubjectScope = (subject: string) => subject === DEFAULT_SUBJECT_SCOPE ? '全部学科' : `${subject}学科`;
 
 // App View States (Removed 'record_result')
-type ViewState = 'home_log' | 'airec_devices' | 'airec_add_device' | 'indicator_catalog' | 'class_list' | 'class_info' | 'class_detail' | 'student_add' | 'class_report' | 'student_team_detail' | 'student_team_info' | 'student_team_report' | 'student_batch_edit' | 'student_detail' | 'student_archive' | 'student_collection_detail' | 'student_body_measurements' | 'student_basic_edit' | 'student_coin_detail' | 'student_medal_detail' | 'student_initial_imaging_report' | 'term_report' | 'record_input' | 'me' | 'my_files' | 'teacher_profile_edit' | 'mine_settings' | 'subject_management' | 'department_management' | 'coin_issuance' | 'vending_exchange' | 'suggestion_feedback' | 'questionnaire' | 'archive_design' | 'report_management' | 'weekly_duty_schedule' | 'parent_recording_settings' | 'parent_evaluation_visibility' | 'record_tag_management' | 'class_pet_settings' | 'medal_settings' | 'homework_batch_import' | 'ai_headteacher_assistant' | 'ai_headteacher_assistant_v2' | 'weekly_action_advice' | 'weekly_action_history' | 'teacher_evaluation_review' | 'teacher_evaluation_review_history' | 'ai_principal_assistant' | 'principal_weekly_report' | 'principal_weekly_history' | 'principal_monthly_report' | 'principal_monthly_history' | 'principal_term_report' | 'principal_term_history' | 'class_leaderboard' | 'class_evaluation_records' | 'leader_report' | 'moral_education_cockpit' | 'reward_verification' | 'class_exchange_records' | 'medal_issuance' | 'face_update' | 'bank_password' | 'homework_entry';
+type ViewState = 'home_log' | 'airec_devices' | 'airec_add_device' | 'indicator_catalog' | 'class_list' | 'class_info' | 'class_detail' | 'term_report_tracking' | 'student_add' | 'class_report' | 'student_team_detail' | 'student_team_info' | 'student_team_report' | 'student_batch_edit' | 'student_detail' | 'student_archive' | 'student_collection_detail' | 'student_body_measurements' | 'student_basic_edit' | 'student_coin_detail' | 'student_medal_detail' | 'student_initial_imaging_report' | 'term_report' | 'record_input' | 'me' | 'my_files' | 'teacher_profile_edit' | 'mine_settings' | 'subject_management' | 'department_management' | 'coin_issuance' | 'vending_exchange' | 'suggestion_feedback' | 'questionnaire' | 'archive_design' | 'report_management' | 'weekly_duty_schedule' | 'parent_recording_settings' | 'parent_evaluation_visibility' | 'record_tag_management' | 'class_pet_settings' | 'medal_settings' | 'homework_batch_import' | 'ai_headteacher_assistant' | 'ai_headteacher_assistant_v2' | 'weekly_action_advice' | 'weekly_action_history' | 'teacher_evaluation_review' | 'teacher_evaluation_review_history' | 'ai_principal_assistant' | 'principal_weekly_report' | 'principal_weekly_history' | 'principal_monthly_report' | 'principal_monthly_history' | 'principal_term_report' | 'principal_term_history' | 'class_leaderboard' | 'class_evaluation_records' | 'leader_report' | 'moral_education_cockpit' | 'reward_verification' | 'class_exchange_records' | 'medal_issuance' | 'face_update' | 'bank_password' | 'homework_entry';
 
 const PRINCIPAL_REPORT_VIEWS: ViewState[] = [
     'principal_weekly_report',
@@ -445,6 +458,7 @@ const PLAIN_BACKGROUND_VIEWS: ViewState[] = [
     'indicator_catalog',
     'class_info',
     'class_detail',
+    'term_report_tracking',
     'student_add',
     'class_report',
     'student_team_detail',
@@ -596,7 +610,7 @@ const App: React.FC<MobileAppProps> = ({
 
     const getActiveTabIndex = (view: ViewState): number => {
         if (view === 'home_log' || view === 'airec_devices' || view === 'airec_add_device' || view === 'indicator_catalog' || view === 'record_input') return 0;
-        if (view === 'class_list' || view === 'class_info' || view === 'class_detail' || view === 'student_add' || view === 'class_report' || view === 'student_team_detail' || view === 'student_team_info' || view === 'student_team_report' || view === 'student_batch_edit' || view === 'student_detail' || view === 'student_initial_imaging_report' || view === 'student_archive' || view === 'student_collection_detail' || view === 'student_body_measurements' || view === 'student_basic_edit' || view === 'student_coin_detail' || view === 'student_medal_detail' || view === 'class_leaderboard' || view === 'class_evaluation_records' || view === 'leader_report' || view === 'reward_verification' || view === 'class_exchange_records' || view === 'medal_issuance' || view === 'face_update' || view === 'bank_password' || view === 'homework_entry') return 1;
+        if (view === 'class_list' || view === 'class_info' || view === 'class_detail' || view === 'term_report_tracking' || view === 'student_add' || view === 'class_report' || view === 'student_team_detail' || view === 'student_team_info' || view === 'student_team_report' || view === 'student_batch_edit' || view === 'student_detail' || view === 'student_initial_imaging_report' || view === 'student_archive' || view === 'student_collection_detail' || view === 'student_body_measurements' || view === 'student_basic_edit' || view === 'student_coin_detail' || view === 'student_medal_detail' || view === 'class_leaderboard' || view === 'class_evaluation_records' || view === 'leader_report' || view === 'reward_verification' || view === 'class_exchange_records' || view === 'medal_issuance' || view === 'face_update' || view === 'bank_password' || view === 'homework_entry') return 1;
         if (view === 'me' || view === 'my_files' || view === 'teacher_profile_edit' || view === 'mine_settings' || view === 'subject_management' || view === 'department_management' || view === 'coin_issuance' || view === 'vending_exchange' || view === 'suggestion_feedback' || view === 'questionnaire' || view === 'archive_design' || view === 'report_management' || view === 'weekly_duty_schedule' || view === 'parent_recording_settings' || view === 'parent_evaluation_visibility' || view === 'record_tag_management' || view === 'class_pet_settings' || view === 'medal_settings' || view === 'homework_batch_import' || view === 'moral_education_cockpit' || view === 'ai_headteacher_assistant' || view === 'ai_headteacher_assistant_v2' || view === 'weekly_action_advice' || view === 'weekly_action_history' || view === 'teacher_evaluation_review' || view === 'teacher_evaluation_review_history' || view === 'ai_principal_assistant' || view === 'principal_weekly_report' || view === 'principal_weekly_history' || view === 'principal_monthly_report' || view === 'principal_monthly_history' || view === 'principal_term_report' || view === 'principal_term_history') return 2;
         return 0;
     };
@@ -610,9 +624,18 @@ const App: React.FC<MobileAppProps> = ({
     const [studentDetailInitialSection, setStudentDetailInitialSection] = useState<'evaluation' | 'report' | 'collection'>('evaluation');
     const [studentDetailTerm, setStudentDetailTerm] = useState<string>(CURRENT_STUDENT_TERM.value);
     const [, setTermReportVisibilityVersion] = useState(0);
-    useEffect(() => subscribeStudentReportVisibility(() => {
-        setTermReportVisibilityVersion(current => current + 1);
-    }), []);
+    useEffect(() => {
+        const unsubVisibility = subscribeStudentReportVisibility(() => {
+            setTermReportVisibilityVersion(current => current + 1);
+        });
+        const unsubReads = subscribeTermReportParentReads(() => {
+            setTermReportVisibilityVersion(current => current + 1);
+        });
+        return () => {
+            unsubVisibility();
+            unsubReads();
+        };
+    }, []);
     const [activeTermReportMeta, setActiveTermReportMeta] = useState<{
         reportId: string;
         reportTitle: string;
@@ -621,7 +644,7 @@ const App: React.FC<MobileAppProps> = ({
         reviewPendingOnly?: boolean;
     }>({
         reportId: TERM_REPORT_ID,
-        reportTitle: '期末综合素质报告',
+        reportTitle: formatStudentReportDisplayTitle('term'),
         kind: 'term',
         generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
     });
@@ -1527,6 +1550,19 @@ const App: React.FC<MobileAppProps> = ({
         return showRecordedFaces ? applyFaceAvatars(studentsWithAvatars) : studentsWithAvatars;
     }, [classes, homeworkRosterVersions, studentAdditionsByClassId, studentOverrides, studentFaceLibraryVersion]);
 
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        const targetClassIds = new Set<string>(['c_2026_1', 'c_2025_1']);
+        if (selectedClassId) targetClassIds.add(selectedClassId);
+        targetClassIds.forEach(classId => {
+            ensureDemoClassTermReportShowcase({
+                spaceId: activeTeacherSpace.id,
+                classId,
+                students: getMergedStudentsForClass(classId),
+            });
+        });
+    }, [activeTeacherSpace.id, getMergedStudentsForClass, isAuthenticated, selectedClassId]);
+
     const coinLedgerToday = useMemo(() => new Date(), []);
 
     const getActiveRoster = (classId: string) => getMergedStudentsForClass(classId)
@@ -1908,14 +1944,14 @@ const App: React.FC<MobileAppProps> = ({
         if (growthReport) {
             setActiveTermReportMeta({
                 reportId: `monthly-${growthReport.id}`,
-                reportTitle: growthReport.title.replace(/月\s*-\s*成长报告$/, '月成长报告'),
+                reportTitle: formatMonthlyReportTitle({ title: growthReport.title, date: growthReport.date }),
                 kind: 'monthly',
                 generatedAt: growthReport.generatedAt ?? growthReport.date,
             });
         } else {
             setActiveTermReportMeta({
                 reportId: TERM_REPORT_ID,
-                reportTitle: '期末综合素质报告',
+                reportTitle: formatStudentReportDisplayTitle('term'),
                 kind: 'term',
                 generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
             });
@@ -1923,16 +1959,20 @@ const App: React.FC<MobileAppProps> = ({
         navigateTo('term_report');
     };
 
-    const handleReviewPendingTermReports = (firstPendingStudent: Student) => {
+    const handleReviewPendingTermReports = (firstPendingStudent: Student, reviewPendingOnly = true) => {
         setSelectedStudent(firstPendingStudent);
         setActiveTermReportMeta({
             reportId: TERM_REPORT_ID,
-            reportTitle: '期末综合素质报告',
+            reportTitle: formatStudentReportDisplayTitle('term'),
             kind: 'term',
             generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
-            reviewPendingOnly: true,
+            reviewPendingOnly,
         });
         navigateTo('term_report');
+    };
+
+    const handleOpenTermReportTracking = () => {
+        navigateTo('term_report_tracking');
     };
 
     const handleViewRewardVerification = (classId: string) => {
@@ -2419,9 +2459,7 @@ const App: React.FC<MobileAppProps> = ({
         );
         return isPersonalTermReportSpace ? currentStudents : Math.max(currentStudents, 1620);
     }, [classes, isPersonalTermReportSpace]);
-    const termReportScopeSummary = isPersonalTermReportSpace
-        ? `共 ${classes.length} 个班级 · ${termReportStudentCount} 名学生`
-        : `共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
+    const termReportScopeSummary = `共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
     const termReportApplied = useMemo(
         () => hasSubmittedTermReportApplication(termReportSchoolName, DEFAULT_TERM),
         [termReportSchoolName, termReportAppliedVersion],
@@ -2552,6 +2590,7 @@ const App: React.FC<MobileAppProps> = ({
             case 'moral_education_cockpit': return '班级评价报表';
             case 'reward_verification': return '班级奖励兑换';
             case 'class_exchange_records': return '兑换记录';
+            case 'term_report_tracking': return '期末报告查看情况';
             case 'medal_issuance': return '发放奖章';
             case 'face_update': return '更新人脸';
             case 'bank_password': return '设置兑换密码';
@@ -2654,9 +2693,9 @@ const App: React.FC<MobileAppProps> = ({
     // 避免透明标题栏与滚动正文互相压盖；滚动记忆与恢复通过 [data-view-scroll-root] 识别该容器。
     const isClassEvaluationReport = currentView === 'moral_education_cockpit';
     const isLeaderReportView = currentView === 'leader_report';
-    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'term_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'record_tag_management', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
+    const viewHandlesScroll = isAirecView || isStudentMedalDetailView || isClassEvaluationReport || ['home_log', 'indicator_catalog', 'class_list', 'class_info', 'class_detail', 'term_report_tracking', 'student_add', 'class_report', 'student_team_detail', 'student_team_info', 'student_team_report', 'class_evaluation_records', 'leader_report', 'student_batch_edit', 'student_detail', 'student_archive', 'student_collection_detail', 'student_body_measurements', 'student_basic_edit', 'student_coin_detail', 'student_initial_imaging_report', 'term_report', 'report_detail', 'reward_verification', 'class_exchange_records', 'vending_exchange', 'medal_issuance', 'face_update', 'bank_password', 'homework_entry', 'homework_batch_import', 'questionnaire', 'archive_design', 'report_management', 'weekly_duty_schedule', 'parent_recording_settings', 'parent_evaluation_visibility', 'record_tag_management', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground;
     const hasPlainBackground = PLAIN_BACKGROUND_VIEWS.includes(currentView) || isStudentTeamFullPage;
-    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || isLeaderReportView || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report';
+    const hasPlainPageOwnHeader = isStudentMedalDetailView || isClassEvaluationReport || isLeaderReportView || (currentView === 'medal_issuance' && canViewMedalIssuance) || (currentView === 'medal_settings' && canAccessMedalSettings) || currentView === 'class_exchange_records' || currentView === 'vending_exchange' || currentView === 'report_management' || currentView === 'student_initial_imaging_report' || currentView === 'term_report_tracking';
     const hasStudentDetailBackground = currentView === 'student_detail';
     const hasScreenLevelBackground = isAirecView || ['home_log', 'class_list', 'class_info', 'class_detail', 'student_add', 'class_report', 'student_team_report', 'student_detail', 'student_archive', 'student_body_measurements', 'me', 'mine_settings', 'subject_management', 'department_management', 'coin_issuance', 'suggestion_feedback', 'questionnaire', 'archive_design', 'report_management', 'parent_recording_settings', 'parent_evaluation_visibility', 'record_tag_management', 'class_pet_settings', 'medal_settings'].includes(currentView) || isHeadteacherAssistantView || isPrincipalAssistantView || hasPrincipalReportBackground || hasHeadteacherReportBackground;
     const activeBottomTab: TeacherBottomTab = activeIndex === 1 ? 'class' : activeIndex === 2 ? 'me' : 'record';
@@ -2953,20 +2992,31 @@ const App: React.FC<MobileAppProps> = ({
 
                             {currentView === 'class_detail' && (() => {
                                 const classStudents = getMergedStudentsForClass(selectedClassId);
+                                const termReportProgress = summarizeClassTermReportProgress({
+                                    students: classStudents,
+                                    isStudentPendingConfirmation: studentId => isTermReportPendingConfirmation(
+                                        loadStudentReportVisibility({
+                                            spaceId: activeTeacherSpace.id,
+                                            studentId,
+                                            reportId: TERM_REPORT_ID,
+                                            kind: 'term',
+                                            generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
+                                        }),
+                                    ),
+                                    getStudentReadRecords: studentId => loadStudentTermReportReadRecords({
+                                        spaceId: activeTeacherSpace.id,
+                                        studentId,
+                                    }),
+                                });
                                 const pendingTermReportStudentIds = new Set(
-                                    classStudents
-                                        .filter(student => (student.status ?? 'active') === 'active')
-                                        .filter(student => isTermReportPendingConfirmation(
-                                            loadStudentReportVisibility({
-                                                spaceId: activeTeacherSpace.id,
-                                                studentId: student.id,
-                                                reportId: TERM_REPORT_ID,
-                                                kind: 'term',
-                                                generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
-                                            }),
-                                        ))
-                                        .map(student => student.id),
+                                    termReportProgress.students
+                                        .filter(item => item.isPendingConfirmation)
+                                        .map(item => item.student.id),
                                 );
+                                const termReportStickyDismissed = loadTermReportStickyDismissed({
+                                    spaceId: activeTeacherSpace.id,
+                                    classId: selectedClassId,
+                                });
                                 return (
                                 <ClassDetailView
                                     key={groupCardDisplayKey}
@@ -2978,7 +3028,14 @@ const App: React.FC<MobileAppProps> = ({
                                     currentTeacherName={teacherProfile.name}
                                     onSelectStudent={handleSelectStudent}
                                     pendingTermReportStudentIds={pendingTermReportStudentIds}
-                                    onReviewPendingTermReports={handleReviewPendingTermReports}
+                                    onReviewPendingTermReports={student => handleReviewPendingTermReports(student, true)}
+                                    termReportProgress={termReportProgress}
+                                    termReportStickyDismissed={termReportStickyDismissed}
+                                    onDismissTermReportStickyBar={() => saveTermReportStickyDismissed({
+                                        spaceId: activeTeacherSpace.id,
+                                        classId: selectedClassId,
+                                    }, true)}
+                                    onOpenTermReportTracking={handleOpenTermReportTracking}
                                     // Use lifted props
                                     onStartRecord={handleStartRecord}
                                     onViewRecords={() => setCurrentView('home_log')}
@@ -3069,6 +3126,44 @@ const App: React.FC<MobileAppProps> = ({
                                         );
                                     }}
                                 />
+                                );
+                            })()}
+
+                            {currentView === 'term_report_tracking' && selectedClassInfo && (() => {
+                                const classStudents = getMergedStudentsForClass(selectedClassId);
+                                const termReportProgress = summarizeClassTermReportProgress({
+                                    students: classStudents,
+                                    isStudentPendingConfirmation: studentId => isTermReportPendingConfirmation(
+                                        loadStudentReportVisibility({
+                                            spaceId: activeTeacherSpace.id,
+                                            studentId,
+                                            reportId: TERM_REPORT_ID,
+                                            kind: 'term',
+                                            generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
+                                        }),
+                                    ),
+                                    getStudentReadRecords: studentId => loadStudentTermReportReadRecords({
+                                        spaceId: activeTeacherSpace.id,
+                                        studentId,
+                                    }),
+                                });
+                                const stickyDismissed = loadTermReportStickyDismissed({
+                                    spaceId: activeTeacherSpace.id,
+                                    classId: selectedClassId,
+                                });
+                                return (
+                                    <TermReportTrackingView
+                                        classInfo={selectedClassInfo}
+                                        progress={termReportProgress}
+                                        stickyDismissed={stickyDismissed}
+                                        onRestoreStickyBar={() => saveTermReportStickyDismissed({
+                                            spaceId: activeTeacherSpace.id,
+                                            classId: selectedClassId,
+                                        }, false)}
+                                        onBack={goBack}
+                                        onStartBatchReview={student => handleReviewPendingTermReports(student, true)}
+                                        onOpenStudentReport={(student, reviewPendingOnly) => handleReviewPendingTermReports(student, reviewPendingOnly)}
+                                    />
                                 );
                             })()}
 
@@ -3441,6 +3536,12 @@ const App: React.FC<MobileAppProps> = ({
                                         }
                                         : undefined);
 
+                                const reportExportClassStudents = reportClassStudents.map(item => ({
+                                    studentId: item.id,
+                                    studentName: item.name,
+                                    hasReport: true,
+                                }));
+
                                 if (currentView === 'student_initial_imaging_report') {
                                     return (
                                         <StudentInitialImagingReportView
@@ -3450,6 +3551,7 @@ const App: React.FC<MobileAppProps> = ({
                                             student={activeStudent}
                                             classInfo={classes.find(classInfo => classInfo.id === activeStudentClassId)}
                                             currentSpace={activeTeacherSpace}
+                                            classStudents={reportExportClassStudents}
                                             studentSwitcher={reportStudentSwitcher}
                                             onBack={goBack}
                                         />
@@ -3467,6 +3569,7 @@ const App: React.FC<MobileAppProps> = ({
                                             radarDimensions={activeStudentReportContent?.dimensions ?? activeSchoolTermReportProfile?.radarDimensions}
                                             studentReportContent={activeStudentReportContent}
                                             reportVisibilityMeta={activeTermReportMeta}
+                                            classStudents={reportExportClassStudents}
                                             studentSwitcher={reportStudentSwitcher}
                                             onTermReportConfirmed={confirmedStudentId => {
                                                 const nextReview = pickNextTermReportReviewStudent({

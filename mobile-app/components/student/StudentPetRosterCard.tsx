@@ -16,15 +16,16 @@ interface Props {
   pet: StudentRosterPet;
   showSelection: boolean;
   selected: boolean;
+  hasPendingTermReport?: boolean;
   onClick: () => void;
 }
 
 /** 手机列表沿用大屏的身份、阶段缎带、伙伴和精简进度层级。 */
-export default function StudentPetRosterCard({ student, pet, showSelection, selected, onClick }: Props) {
+export default function StudentPetRosterCard({ student, pet, showSelection, selected, hasPendingTermReport = false, onClick }: Props) {
   const studentNo = student.studentNo || student.id;
   return (
     <button type="button" onClick={onClick} aria-pressed={showSelection ? selected : undefined}
-      aria-label={`${student.name}，学号${studentNo}，${pet === 'unclaimed' ? '尚未领取宠物' : `${PET_STAGE_LABELS[pet.stage]}，${pet.level}级，经验${pet.experience}`}`}
+      aria-label={`${student.name}，学号${studentNo}，${pet === 'unclaimed' ? '尚未领取宠物' : `${PET_STAGE_LABELS[pet.stage]}，${pet.level}级，经验${pet.experience}`}${hasPendingTermReport ? '，期末报告待确认' : ''}`}
       data-selectable={showSelection || undefined} className="tm-student-pet-card">
       {showSelection && (
         <span aria-hidden="true" className={`absolute -right-1 -top-1 z-20 flex h-[18px] w-[18px] items-center justify-center rounded-full ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground,var(--tm-text-inverse))]' : 'bg-[var(--tm-bg-surface)]'}`}>
@@ -34,6 +35,13 @@ export default function StudentPetRosterCard({ student, pet, showSelection, sele
       <span {...skeletonBlock(0, 'tag', 0.82, 12)} className="tm-student-pet-card__identity">
         <StudentRosterNumber studentNo={studentNo} variant="student-card" />
         <span title={student.name} className="min-w-0 truncate text-[length:var(--tm-student-card-name-font-size)] font-semibold">{student.name}</span>
+        {hasPendingTermReport && !showSelection && (
+          <span
+            aria-hidden="true"
+            data-term-report-pending-dot=""
+            className="tm-pending-breathing-dot tm-pending-breathing-dot--sm ml-auto shrink-0"
+          />
+        )}
       </span>
       {pet === 'unclaimed' ? <span {...skeletonBlock(1, 'tag', 0.68, 12)} className="tm-student-pet-card__empty">尚未领取</span> : <>
         <span aria-hidden="true" data-skeleton-decoration data-pet-stage={PET_STAGE_KEYS[pet.stage]} className="pet-stage-badge tm-student-pet-card__stage">{PET_STAGE_LABELS[pet.stage]}</span>

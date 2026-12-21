@@ -20,6 +20,36 @@ export interface GrowthNebulaPaletteItem {
 /** 图形与文案唯一共用的 4 个视觉档位，保证 100% 图文一致 */
 export type GrowthNebulaVisualTier = 'core' | 'rich' | 'steady' | 'gathering';
 
+/** 成长星云 4 个正式光芒等级名称（由低到高：星芒 → 光芒 → 锋芒 → 华芒） */
+export type GrowthNebulaTierLabel = '星芒' | '光芒' | '锋芒' | '华芒';
+
+export interface GrowthNebulaTierMeta {
+  tier: GrowthNebulaVisualTier;
+  label: GrowthNebulaTierLabel;
+  /** 拉开四档星臂长度、粗细、亮度与粒子密度的阶梯视觉权重 */
+  displayWeight: number;
+  phrase: string;
+  stageTag: string;
+}
+
+export const GROWTH_NEBULA_TIER_META: Readonly<Record<GrowthNebulaVisualTier, GrowthNebulaTierMeta>> = {
+  gathering: { tier: 'gathering', label: '星芒', displayWeight: 0.08, phrase: '点亮星芒', stageTag: '起步蓄力' },
+  steady: { tier: 'steady', label: '光芒', displayWeight: 0.34, phrase: '渐生光芒', stageTag: '稳步提升' },
+  rich: { tier: 'rich', label: '锋芒', displayWeight: 0.68, phrase: '跃现锋芒', stageTag: '表现亮眼' },
+  core: { tier: 'core', label: '华芒', displayWeight: 1.0, phrase: '盛放华芒', stageTag: '最为璀璨' },
+};
+
+/** 成长星云四阶光芒由低到高标准进阶顺序（供标尺与说明统一消费） */
+export const GROWTH_NEBULA_TIER_LADDER: readonly GrowthNebulaTierMeta[] = [
+  GROWTH_NEBULA_TIER_META.gathering,
+  GROWTH_NEBULA_TIER_META.steady,
+  GROWTH_NEBULA_TIER_META.rich,
+  GROWTH_NEBULA_TIER_META.core,
+];
+
+export const resolveGrowthNebulaTierDisplayWeight = (weight: number): number =>
+  GROWTH_NEBULA_TIER_META[classifyGrowthNebulaVisualTier(clamp(weight, 0, 1))].displayWeight;
+
 /** 较期初/基础分的成长趋势 */
 export type GrowthNebulaTrend = 'surge' | 'rising' | 'steady' | 'belowBase';
 
@@ -37,6 +67,12 @@ export interface GrowthRadianceRay {
   startWeight: number | null;
   /** 图形与文案唯一对齐的视觉档位 */
   visualTier: GrowthNebulaVisualTier;
+  /** 对应的光芒等级中文名（星芒 / 光芒 / 锋芒 / 华芒） */
+  tierLabel: GrowthNebulaTierLabel;
+  /** 拉开四档视觉差异后的阶梯渲染权重 */
+  displayWeight: number;
+  /** 期初阶梯渲染权重 */
+  startDisplayWeight: number | null;
   /** 较期初/基础分的变化趋势 */
   trend: GrowthNebulaTrend;
   /** 星云旋臂 RGB 三色（0-255，与学生评价报表一级指标顺序同源） */
@@ -173,40 +209,42 @@ const buildFocusedNote = (
   trend: GrowthNebulaTrend,
   isBalanced: boolean,
 ): string => {
+  const tierMeta = GROWTH_NEBULA_TIER_META[tier];
+
   if (isBalanced) {
     if (trend === 'surge') {
-      return `「${label}」比学期开始进步明显，各方面发展都很均衡。`;
+      return `「${label}」${tierMeta.phrase}，${tierMeta.stageTag}，较学期初进步明显，各方面光芒均衡。`;
     }
     if (trend === 'belowBase') {
-      return `「${label}」目前还在打基础，下学期还有很大成长空间。`;
+      return `「${label}」${tierMeta.phrase}，目前还在打基础，下学期还有很大发光空间。`;
     }
-    return `「${label}」和其他方面步调一致，整体发展比较均衡。`;
+    return `「${label}」${tierMeta.phrase}，${tierMeta.stageTag}，与其他维度步调一致，光芒均衡。`;
   }
 
   if (tier === 'core') {
-    if (trend === 'surge') return `「${label}」比学期开始进步很大，是本学期最突出的优势。`;
-    if (trend === 'rising') return `「${label}」一直在稳步提升，是本学期很亮眼的方向。`;
-    return `「${label}」一直保持着很好的表现，是孩子的优势所在。`;
+    if (trend === 'surge') return `「${label}」盛放华芒，最为璀璨，较学期初跃升明显。`;
+    if (trend === 'rising') return `「${label}」盛放华芒，最为璀璨，是本学期最耀眼的优势。`;
+    return `「${label}」盛放华芒，最为璀璨夺目，是孩子最突出的优势。`;
   }
 
   if (tier === 'rich') {
-    if (trend === 'surge') return `「${label}」比学期开始进步明显，本学期表现很扎实。`;
-    if (trend === 'rising') return `「${label}」本学期稳步进步，整体表现良好。`;
-    return `「${label}」表现一直很稳，基础打得比较扎实。`;
+    if (trend === 'surge') return `「${label}」跃现锋芒，较学期初进步明显，表现亮眼饱满。`;
+    if (trend === 'rising') return `「${label}」跃现锋芒，本学期稳步提亮，表现扎实亮眼。`;
+    return `「${label}」跃现锋芒，表现扎实亮眼，光彩饱满出众。`;
   }
 
   if (tier === 'steady') {
-    if (trend === 'surge') return `「${label}」比学期开始有明显进步，正在稳步追赶。`;
-    if (trend === 'rising') return `「${label}」一直在慢慢进步，保持住会越来越好。`;
-    if (trend === 'belowBase') return `「${label}」目前积累还不多，日常多鼓励就能慢慢跟上。`;
-    return `「${label}」整体表现平稳，继续坚持会有更大收获。`;
+    if (trend === 'surge') return `「${label}」渐生光芒，较学期初明显提亮，正在稳步提升。`;
+    if (trend === 'rising') return `「${label}」渐生光芒，正在稳步提升，光亮越来越清晰。`;
+    if (trend === 'belowBase') return `「${label}」渐生光芒，日常多鼓励就能点亮更强光彩。`;
+    return `「${label}」渐生光芒，稳步提升，持续积累会愈发明亮。`;
   }
 
-  // T4 起步打基础档（含负分 / 低于基础分的教育友好表达）
-  if (trend === 'surge') return `「${label}」虽然还在打基础，但比学期开始已经进步了不少。`;
-  if (trend === 'rising') return `「${label}」正在慢慢起步，比学期开始已经有了新变化。`;
-  if (trend === 'belowBase') return `「${label}」目前还在打基础，下学期还有很大成长空间。`;
-  return `「${label}」目前刚刚起步，后续还有很大的成长空间。`;
+  // 1 级（最小）星芒档（含负分 / 低于基础分的教育友好表达）
+  if (trend === 'surge') return `「${label}」点亮星芒，虽还在打基础，但较学期初已亮了不少。`;
+  if (trend === 'rising') return `「${label}」点亮星芒，刚刚起步蓄力，已开始生出新光亮。`;
+  if (trend === 'belowBase') return `「${label}」点亮星芒，目前还在打基础，还有很大发光空间。`;
+  return `「${label}」点亮星芒，刚刚起步蓄力，还有很大发光空间。`;
 };
 
 const buildStartFocusedNote = (label: string, trend: GrowthNebulaTrend): string => {
@@ -410,6 +448,9 @@ export const buildGrowthRadianceModel = (
     }
 
     const palette = resolveOrderedDimensionPalette(index);
+    const tierMeta = GROWTH_NEBULA_TIER_META[visualTier];
+    const displayWeight = tierMeta.displayWeight;
+    const startDisplayWeight = startWeight !== null ? resolveGrowthNebulaTierDisplayWeight(startWeight) : null;
     const isCoreHighlight = !isBalanced && visualTier === 'core';
     const note = adaptTextForStyle(
       buildFocusedNote(item.label, visualTier, trend, isBalanced),
@@ -428,6 +469,9 @@ export const buildGrowthRadianceModel = (
       startRatio,
       startWeight,
       visualTier,
+      tierLabel: tierMeta.label,
+      displayWeight,
+      startDisplayWeight,
       trend,
       colorRgb: palette.rgb,
       tint: palette.tint,
@@ -437,30 +481,33 @@ export const buildGrowthRadianceModel = (
     };
   });
 
-  // 第三步：严格基于图形视觉档位生成精简全览总评（绝不与画面矛盾）
+  // 第三步：基于 4 档光芒等级（华芒 / 锋芒 / 光芒 / 星芒）生成覆盖全部维度的全览解读
   const rankedRays = [...rays].sort((a, b) => b.endWeight - a.endWeight);
   const coreRays = rankedRays.filter(ray => ray.visualTier === 'core');
-  const richRays = rankedRays.filter(ray => ray.visualTier === 'rich');
   const highlightLabels = isBalanced ? [] : coreRays.map(ray => ray.label);
+
+  const formatLabels = (list: readonly GrowthRadianceRay[]) => list.map(item => `「${item.label}」`).join('');
+  const tierOrder: readonly GrowthNebulaVisualTier[] = ['core', 'rich', 'steady', 'gathering'];
+  const tierBuckets = tierOrder
+    .map(tier => ({
+      tier,
+      meta: GROWTH_NEBULA_TIER_META[tier],
+      items: rays.filter(ray => ray.visualTier === tier),
+    }))
+    .filter(bucket => bucket.items.length > 0);
 
   let summaryText: string;
   if (rays.every(ray => ray.visualTier === 'gathering')) {
-    summaryText = '本学期各方面刚刚起步，还有很大的成长空间。';
+    summaryText = `本学期${formatLabels(rays)}皆已点亮星芒，刚刚起步蓄力，未来还有很大发光空间。`;
+  } else if (isBalanced && tierBuckets.length === 1) {
+    const onlyMeta = tierBuckets[0].meta;
+    summaryText = `本学期${formatLabels(rays)}齐现${onlyMeta.label}，各方面光芒均衡（${onlyMeta.stageTag}）。`;
   } else if (isBalanced) {
-    const avgWeight = rays.reduce((sum, r) => sum + r.endWeight, 0) / rays.length;
-    summaryText = avgWeight >= 0.65
-      ? '本学期各方面发展均衡，整体表现都很扎实。'
-      : '本学期各方面发展比较均衡，都在稳步提升。';
-  } else if (coreRays.length >= 3) {
-    summaryText = `「${coreRays[0].label}」「${coreRays[1].label}」等多个方面表现都很突出，成长亮点多。`;
-  } else if (coreRays.length === 2) {
-    summaryText = `本学期「${coreRays[0].label}」和「${coreRays[1].label}」表现最突出，是孩子的明显优势。`;
-  } else if (coreRays.length === 1) {
-    summaryText = `本学期「${coreRays[0].label}」表现最突出，是孩子最亮眼的优势。`;
-  } else if (richRays.length > 0) {
-    summaryText = `「${richRays[0].label}」表现比较扎实，其他方面也在稳步进步。`;
+    const clauses = tierBuckets.map(bucket => `${formatLabels(bucket.items)}${bucket.meta.phrase}，${bucket.meta.stageTag}`);
+    summaryText = `本学期各方面光芒均衡：${clauses.join('；')}。`;
   } else {
-    summaryText = '本学期各方面都在稳步积累，保持着不错的成长节奏。';
+    const clauses = tierBuckets.map(bucket => `${formatLabels(bucket.items)}${bucket.meta.phrase}，${bucket.meta.stageTag}`);
+    summaryText = `${clauses.join('；')}。`;
   }
 
   return {

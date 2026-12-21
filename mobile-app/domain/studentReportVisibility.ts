@@ -35,11 +35,13 @@ export interface ReportVisibilityPresentation {
   switchChecked: boolean;
   /** 兼容展示摘要文案（与状态标签保持一致） */
   summaryText: string;
-  /** 是否正处于待定时自动推送窗口 */
+  /** 是否正处于待定时自动推送窗口（已停用定时缓冲倒计时，恒为 false） */
   isScheduledPending: boolean;
+  /** 是否允许在报告底部显示推送操作按钮（仅期末报告未推送时允许单向确认推送） */
+  supportsParentPushAction: boolean;
   /** 底部操作栏动作按钮文案 */
   actionLabel: string;
-  /** 底部操作栏动作按钮层级：primary 为推送主操作，secondary 为撤回/取消次操作 */
+  /** 底部操作栏动作按钮层级：primary 为推送主操作，secondary 为状态展示 */
   actionEmphasis: 'primary' | 'secondary';
   /** 点击动作按钮后的目标开启状态 */
   nextCheckedOnAction: boolean;
@@ -58,64 +60,29 @@ export function formatShortZhDate(dateStr?: string): string {
 }
 
 /**
- * 计算月度报告默认自动推送日期：
- * 演示数据中，最新一期（如 2026-11-01 生成）默认处于 1–5 号自动推送缓冲期（11月5日自动推送）；
- * 历史月份（如 2026-10-01 生成）默认已过 5 号、已推送给家长。
+ * 月度报告由系统按月自动发布给家长，不再存在 1–5 号定时缓冲与手动取消窗口。
  */
-export function resolveDefaultMonthlySchedule(generatedAt?: string): {
+export function resolveDefaultMonthlySchedule(_generatedAt?: string): {
   scheduledPushDate?: string;
   alreadyAutoPushed: boolean;
 } {
-  if (!generatedAt) {
-    return { alreadyAutoPushed: true };
-  }
-  const match = generatedAt.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) {
-    return { alreadyAutoPushed: true };
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  // 演示环境中 2026-11-01 生成的 10 月报告模拟 1–5 号审核缓冲期（将于 11 月 5 日自动推送）
-  if (year === 2026 && month >= 11) {
-    return {
-      scheduledPushDate: `${match[1]}-${match[2]}-05`,
-      alreadyAutoPushed: false,
-    };
-  }
   return { alreadyAutoPushed: true };
 }
 
 /**
  * 按报告类型生成默认家长可见性状态：
- * - 期末综合素质报告（term）：默认关闭（仅老师可见），需班主任审核后开启推送
- * - 学生初成像（imaging）：默认关闭（仅老师可见），愿意推送的班主任可针对单个学生开启
- * - 月度成长报告（monthly）：1–5 号缓冲期默认开启（待 5 号自动推送，关闭可拦截）；已过 5 号默认开启（家长可见，关闭可收回隐藏）
+ * - 期末综合素质报告（term）：默认关闭（仅老师可见），需班主任单向确认并推送给家长（推送后不可取消/撤回）
+ * - 学生初成像（imaging）：仅老师端查看，不提供推送给家长功能
+ * - 月度成长报告（monthly）：系统自动发布给家长，老师端不提供推送/取消按钮
  */
 export function getDefaultStudentReportVisibility(
   kind: StudentReportKind,
-  options?: { generatedAt?: string; scheduledPushDate?: string },
+  _options?: { generatedAt?: string; scheduledPushDate?: string },
 ): StudentReportParentVisibilityState {
   if (kind === 'imaging' || kind === 'term') {
     return {
       visibleToParent: false,
       hasEverBeenPushed: false,
-    };
-  }
-
-  if (options?.scheduledPushDate) {
-    return {
-      visibleToParent: true,
-      hasEverBeenPushed: false,
-      scheduledPushDate: options.scheduledPushDate,
-    };
-  }
-
-  const schedule = resolveDefaultMonthlySchedule(options?.generatedAt);
-  if (schedule.scheduledPushDate && !schedule.alreadyAutoPushed) {
-    return {
-      visibleToParent: true,
-      hasEverBeenPushed: false,
-      scheduledPushDate: schedule.scheduledPushDate,
     };
   }
 
@@ -135,22 +102,31 @@ export function resolveReportVisibilityPresentation(
   state: StudentReportParentVisibilityState,
   options?: { kind?: StudentReportKind },
 ): ReportVisibilityPresentation {
-  const scheduledDateText = formatShortZhDate(state.scheduledPushDate);
-  const isScheduledPending = Boolean(
-    state.visibleToParent && !state.hasEverBeenPushed && state.scheduledPushDate,
-  );
-
-  if (isScheduledPending) {
-    const label = `${scheduledDateText}推送`;
+  if (options?.kind === 'imaging') {
     return {
-      badgeLabel: label,
-      badgeTone: 'pending',
-      switchChecked: true,
-      summaryText: label,
-      isScheduledPending: true,
-      actionLabel: `${label} · 取消`,
+      badgeLabel: '仅教师可见',
+      badgeTone: 'neutral',
+      switchChecked: false,
+      summaryText: '仅教师可见',
+      isScheduledPending: false,
+      supportsParentPushAction: false,
+      actionLabel: '',
       actionEmphasis: 'secondary',
       nextCheckedOnAction: false,
+    };
+  }
+
+  if (options?.kind === 'monthly') {
+    return {
+      badgeLabel: '已推送',
+      badgeTone: 'positive',
+      switchChecked: true,
+      summaryText: '已推送',
+      isScheduledPending: false,
+      supportsParentPushAction: false,
+      actionLabel: '已推送',
+      actionEmphasis: 'secondary',
+      nextCheckedOnAction: true,
     };
   }
 
@@ -161,33 +137,21 @@ export function resolveReportVisibilityPresentation(
       switchChecked: true,
       summaryText: '已推送',
       isScheduledPending: false,
-      actionLabel: '已推送 · 撤回',
+      supportsParentPushAction: false,
+      actionLabel: '已推送',
       actionEmphasis: 'secondary',
-      nextCheckedOnAction: false,
-    };
-  }
-
-  if (options?.kind === 'term') {
-    return {
-      badgeLabel: '待确认',
-      badgeTone: 'pending',
-      switchChecked: false,
-      summaryText: '待确认',
-      isScheduledPending: false,
-      actionLabel: '确认并推送给家长',
-      actionEmphasis: 'primary',
       nextCheckedOnAction: true,
     };
   }
 
-  const canRestoreSchedule = Boolean(!state.hasEverBeenPushed && state.scheduledPushDate);
   return {
-    badgeLabel: '未推送',
-    badgeTone: 'neutral',
+    badgeLabel: '待确认',
+    badgeTone: 'pending',
     switchChecked: false,
-    summaryText: '未推送',
+    summaryText: '待确认',
     isScheduledPending: false,
-    actionLabel: canRestoreSchedule ? '恢复自动推送' : '推送给家长',
+    supportsParentPushAction: true,
+    actionLabel: '确认并推送给家长',
     actionEmphasis: 'primary',
     nextCheckedOnAction: true,
   };

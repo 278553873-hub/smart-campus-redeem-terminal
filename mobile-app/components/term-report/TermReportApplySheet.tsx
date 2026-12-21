@@ -39,7 +39,6 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
 }) => {
   const [step, setStep] = useState<'preview' | 'config'>('preview');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [scoresConfirmed, setScoresConfirmed] = useState(false);
   const [portalUrlCopied, setPortalUrlCopied] = useState(false);
   const [config, setConfig] = useState<TermReportConfigState>(() => readTermReportConfig(schoolId, edition));
 
@@ -48,7 +47,6 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
       setConfig(readTermReportConfig(schoolId, edition));
       setStep('preview');
       setConfirmOpen(false);
-      setScoresConfirmed(false);
       setPortalUrlCopied(false);
     }
   }, [open, schoolId, edition]);
@@ -63,19 +61,15 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   const handleClose = () => {
     setStep('preview');
     setConfirmOpen(false);
-    setScoresConfirmed(false);
     onClose();
   };
 
   const handleOpenConfirm = () => {
-    setScoresConfirmed(false);
     setConfirmOpen(true);
   };
 
   const handleConfirmSubmit = () => {
-    if (scoresEnabled && !scoresConfirmed) return;
     setConfirmOpen(false);
-    setScoresConfirmed(false);
     onSubmitApplication();
   };
 
@@ -243,18 +237,21 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
             </div>
           </dl>
 
-          {/* 第三层（开启成绩时）：单行电脑录入指引 + 紧贴按钮上方的确认勾选 */}
+          {/* 第三层（开启成绩时）：支持后置补录成绩的轻量提醒 + 复制网址 */}
           {scoresEnabled && (
-            <div className="mt-3 space-y-3">
-              <div className="flex items-center justify-between gap-2 px-0.5 text-[12px] leading-[18px]">
-                <span className="min-w-0 truncate whitespace-nowrap text-[var(--tm-text-secondary)]">
-                  未录成绩？电脑「数据中心→成绩录入」
+            <div className="mt-3 rounded-[var(--tm-radius-card)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-3.5 py-2.5">
+              <p className="m-0 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
+                已开启学科成绩，可先提交生成报告；成绩出分后在学校PC端「数据中心 → 成绩录入」补录即可自动同步。
+              </p>
+              <div className="mt-2 flex items-center justify-between gap-2 text-[12px]">
+                <span className="min-w-0 truncate text-[var(--tm-text-tertiary)]">
+                  {TEACHER_PC_PORTAL_URL}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyPortalUrl}
-                  aria-label={`复制电脑端后台网址 ${TEACHER_PC_PORTAL_URL}`}
-                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--tm-radius-pill)] px-2 py-1 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                  aria-label={`复制学校PC端网址 ${TEACHER_PC_PORTAL_URL}`}
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--tm-radius-pill)] px-2 py-0.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
                     portalUrlCopied
                       ? 'bg-[var(--tm-status-positive-soft)] text-[var(--tm-status-positive-strong)]'
                       : 'text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]'
@@ -273,37 +270,11 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
                   )}
                 </button>
               </div>
-
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={scoresConfirmed}
-                onClick={() => setScoresConfirmed(prev => !prev)}
-                className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-[var(--tm-radius-control)] border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                  scoresConfirmed
-                    ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary-soft)]'
-                    : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] active:bg-[var(--tm-bg-surface-soft)]'
-                }`}
-              >
-                <span
-                  className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
-                    scoresConfirmed
-                      ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
-                      : 'border-[var(--tm-border-control)] bg-white text-transparent'
-                  }`}
-                  aria-hidden="true"
-                >
-                  <Check size={12} strokeWidth={3} />
-                </span>
-                <span className="text-[14px] font-semibold leading-5 text-[var(--tm-text-primary)]">
-                  我已确认期末成绩已录入完毕
-                </span>
-              </button>
             </div>
           )}
 
           {/* 第四层：底部主次操作 */}
-          <div className={`${scoresEnabled ? 'mt-3.5' : 'mt-5'} flex items-center gap-2.5`}>
+          <div className="mt-5 flex items-center gap-2.5">
             <button
               type="button"
               onClick={closeConfirmSheet}
@@ -313,9 +284,8 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
             </button>
             <button
               type="button"
-              disabled={scoresEnabled && !scoresConfirmed}
               onClick={handleConfirmSubmit}
-              className="inline-flex h-[var(--tm-sheet-action-height)] flex-1 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-[var(--tm-sheet-action-height)] flex-1 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
             >
               确认提交
             </button>

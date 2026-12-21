@@ -1,5 +1,12 @@
 import ParentRecordCard from './parent-app/ParentRecordCard';
-import ParentTermReportMessages from './parent-app/ParentTermReportMessages';
+import ParentTermReportView from './parent-app/ParentTermReportView';
+import StudentGrowthReportSection from '../mobile-app/components/student-detail/StudentGrowthReportSection';
+import { DEFAULT_TERM_REPORT_GENERATED_AT } from '../mobile-app/domain/studentReportVisibility';
+import { TERM_REPORT_PERIOD } from '../mobile-app/domain/termReportTags';
+import { CURRENT_STUDENT_TERM, STUDENT_TERM_OPTIONS } from '../mobile-app/domain/studentTerms';
+import { teacherBrandCssVariables } from '../mobile-app/styles/teacherMobileTokens';
+import type { GrowthReportItem } from '../mobile-app/types';
+import { resolveTermReportSchoolId } from '../shared/termReportConfig';
 import MobileBottomSheet from '../mobile-app/components/ui/MobileBottomSheet';
 import StackedGlassCardBackground from '../mobile-app/components/ui/StackedGlassCardBackground';
 import { readSchoolMedalSettings, readSchoolStudentMedalTerms } from '../mobile-app/data/schoolMedalStore';
@@ -170,6 +177,8 @@ interface GrowthReport {
   type: ReportType;
   title: string;
   period: string;
+  date?: string;
+  generatedAt?: string;
   summary: string;
   highlights: string[];
   focus: string;
@@ -279,7 +288,7 @@ const createDemoChild = (name: string, schoolCode: string, studentNo: string, in
   const now = Date.now();
   const dayAgo = (days: number) => now - days * 86400000;
   return {
-    id: `child-${Date.now()}-${index}`,
+    id: `child-${safeSchoolCode}-${safeStudentNo}-${index}`,
     classId: `c_${2025 - index}_${index + 1}`,
     name: safeName,
     gender,
@@ -318,24 +327,39 @@ const createDemoChild = (name: string, schoolCode: string, studentNo: string, in
     ],
     reports: [
       {
-        id: `report-${index}-month`,
+        id: `report-${index}-term`,
+        type: 'term',
+        title: '期末报告',
+        period: TERM_REPORT_PERIOD.label,
+        generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
+        summary: '综合素质发展均衡，能在班级公共事务中承担稳定角色。',
+        highlights: ['五育发展较均衡', '课堂表达更主动', '建议持续建立运动习惯'],
+        focus: '课堂主动表达已有提升，但稳定性还可以继续加强。',
+        suggestion: '下学期优先鼓励孩子表达观点，同时保持规律运动。',
+      },
+      {
+        id: `report-${index}-month-2026-10`,
         type: 'month',
         title: '月度报告',
-        period: '2026 年 5 月',
+        period: '2026 年 10 月',
+        date: '2026-10',
+        generatedAt: '2026-11-01',
         summary: '本月整体表现稳定，劳动与德育维度持续领先，体育维度建议继续关注。',
         highlights: ['表扬行为更集中在公共责任', '科学记录质量提升明显', '课间安全提醒后改善较快'],
         focus: '体育维度仍需持续观察，课间活动和运动习惯可以继续巩固。',
         suggestion: '保持当前公共责任参与，周末安排一次稳定运动打卡。',
       },
       {
-        id: `report-${index}-term`,
-        type: 'term',
-        title: '期末报告',
-        period: '2025-2026 学年下学期',
-        summary: '综合素质发展均衡，能在班级公共事务中承担稳定角色。',
-        highlights: ['五育发展较均衡', '课堂表达更主动', '建议持续建立运动习惯'],
-        focus: '课堂主动表达已有提升，但稳定性还可以继续加强。',
-        suggestion: '下学期优先鼓励孩子表达观点，同时保持规律运动。',
+        id: `report-${index}-month-2026-09`,
+        type: 'month',
+        title: '月度报告',
+        period: '2026 年 9 月',
+        date: '2026-09',
+        generatedAt: '2026-10-01',
+        summary: '开学适应节奏良好，课堂倾听与同伴互助表现突出。',
+        highlights: ['按时完成课堂物品整理', '小组讨论积极倾听同伴发言', '坚持参与校园体育锻炼'],
+        focus: '新学期阅读与写作表达习惯可进一步结合日常观察巩固。',
+        suggestion: '保持每日规律阅读与作息节奏，鼓励用自己的话复述故事。',
       },
     ],
     pendingQuestionnaires: [
@@ -725,7 +749,6 @@ const ParentApp: React.FC<ParentAppProps> = ({
   onScreenChange,
 }) => {
   const [screen, setScreen] = useState<Screen>(() => initialScreen ?? (defaultHasBoundChild ? 'growth' : 'binding'));
-  const hasPlainPageBackground = screen === 'growthRecords' || screen === 'coinFlow' || screen === 'medals';
   useEffect(() => {
     onScreenChange?.(screen);
   }, [onScreenChange, screen]);
@@ -744,6 +767,7 @@ const ParentApp: React.FC<ParentAppProps> = ({
   const inviteBootstrappedRef = useRef(false);
   const [showChildSwitcher, setShowChildSwitcher] = useState(false);
   const [activeReportId, setActiveReportId] = useState('');
+  const [selectedReportTerm, setSelectedReportTerm] = useState<string>(CURRENT_STUDENT_TERM.value);
   const [activeArchiveId, setActiveArchiveId] = useState('');
   const [activeSourceId, setActiveSourceId] = useState('');
   const [bindForm, setBindForm] = useState({ schoolCode: '', studentName: '', studentNo: '' });
@@ -970,6 +994,16 @@ const ParentApp: React.FC<ParentAppProps> = ({
   const activeSharedQuestionnaire = sharedQuestionnaires.find(item => item.id === activeSharedQuestionnaireId) ?? null;
 
   const activeReport = activeChild?.reports.find(report => report.id === activeReportId) ?? activeChild?.reports[0] ?? null;
+  const selectedReportTermOption = useMemo(
+    () => STUDENT_TERM_OPTIONS.find(option => option.value === selectedReportTerm) ?? CURRENT_STUDENT_TERM,
+    [selectedReportTerm],
+  );
+  const hasPlainPageBackground =
+    screen === 'reports' ||
+    screen === 'growthRecords' ||
+    screen === 'coinFlow' ||
+    screen === 'medals' ||
+    (screen === 'reportDetail' && activeReport?.type === 'term');
   const activeArchive = activeChild?.archives.find(archive => archive.id === activeArchiveId) ?? activeChild?.archives[0] ?? null;
   const activePendingQuestionnaire = activeChild?.pendingQuestionnaires.find(item => item.id === activeQuestionnaireId)
     ?? activeChild?.pendingQuestionnaires[0]
@@ -1953,28 +1987,39 @@ const ParentApp: React.FC<ParentAppProps> = ({
 
   const Reports = () => {
     if (!activeChild) return <Binding />;
+    const termReportEntry = activeChild.reports.find(report => report.type === 'term');
+    const monthlyGrowthItems: GrowthReportItem[] = activeChild.reports
+      .filter(report => report.type === 'month')
+      .map(report => ({
+        id: report.id,
+        title: report.title,
+        date: report.date ?? '2026-10',
+        generatedAt: report.generatedAt,
+      }));
+
     return (
-      <ParentPageShell className="pb-28">
-        <section className="px-5 pt-4 space-y-3">
-          {activeChild.reports.map(report => (
-            <ParentCard key={report.id} as="article" className="overflow-hidden p-0">
-              <button type="button" onClick={() => { setActiveReportId(report.id); setScreen('reportDetail'); }} className={`w-full p-4 text-left ${PARENT_PRESSABLE_CLASS}`}>
-                <div className="flex items-start gap-3">
-                  <ParentGradientIcon tone={report.type === 'month' ? 'blue' : 'green'} size="lg">
-                    {report.type === 'month' ? <CalendarDays size={23} /> : <BookOpenCheck size={23} />}
-                  </ParentGradientIcon>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-[16px] font-bold text-balance text-[var(--pm-text-primary)]">{report.title}</h2>
-                      <ArrowRight size={16} className="shrink-0 text-[var(--pm-text-disabled)]" />
-                    </div>
-                    <p className="mt-1 text-[length:var(--pm-font-size-meta)] font-bold text-[var(--pm-status-positive-strong)]">{report.period}</p>
-                  </div>
-                </div>
-              </button>
-            </ParentCard>
-          ))}
-        </section>
+      <ParentPageShell className="bg-[var(--pm-page-plain-content-bg)] px-4 pb-28 pt-3">
+        <StudentGrowthReportSection
+          spaceId={resolveTermReportSchoolId(activeChild.schoolCode)}
+          studentId={activeChild.id}
+          studentName={activeChild.name}
+          selectedTerm={selectedReportTerm}
+          selectedTermOption={selectedReportTermOption}
+          termOptions={STUDENT_TERM_OPTIONS}
+          onSelectedTermChange={setSelectedReportTerm}
+          growthReports={monthlyGrowthItems}
+          termReportGeneratedAt={termReportEntry?.generatedAt ?? DEFAULT_TERM_REPORT_GENERATED_AT}
+          showVisibilityBadge={false}
+          pickerThemeVariables={teacherBrandCssVariables as React.CSSProperties}
+          onViewTermReport={termReportEntry ? () => {
+            setActiveReportId(termReportEntry.id);
+            setScreen('reportDetail');
+          } : undefined}
+          onViewGrowthReport={growthReport => {
+            setActiveReportId(growthReport.id);
+            setScreen('reportDetail');
+          }}
+        />
       </ParentPageShell>
     );
   };
@@ -2340,6 +2385,14 @@ const ParentApp: React.FC<ParentAppProps> = ({
 
   const ReportDetail = () => {
     if (!activeChild || !activeReport) return <Reports />;
+    if (activeReport.type === 'term') {
+      return (
+        <ParentTermReportView
+          child={activeChild}
+          onBack={() => setScreen('reports')}
+        />
+      );
+    }
     return (
       <ParentPageShell className="pb-28">
         <Header title="报告详情" subtitle={`${activeReport.title} · ${activeReport.period}`} showBack backLabel="返回报告列表" onBack={() => setScreen('reports')} />
@@ -2378,13 +2431,6 @@ const ParentApp: React.FC<ParentAppProps> = ({
             <h3 className="text-[16px] font-bold text-[var(--pm-text-primary)]">建议</h3>
             <p className="mt-2 text-[length:var(--pm-font-size-body)] font-bold leading-relaxed text-[var(--pm-text-secondary)]">{activeReport.suggestion}</p>
           </ParentCard>
-
-          {activeReport.type === 'term' && (
-            <ParentTermReportMessages
-              studentKey={activeChild.id}
-              period={activeReport.period}
-            />
-          )}
         </section>
       </ParentPageShell>
     );

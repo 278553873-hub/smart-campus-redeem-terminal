@@ -14,12 +14,24 @@ import {
     TERM_REPORT_ID,
     type ReportVisibilityBadgeTone,
 } from '../../domain/studentReportVisibility';
+import {
+    formatMonthlyReportTitle,
+    formatStudentReportDisplayTitle,
+} from '../../domain/studentReportNaming';
+import {
+    buildStudentTermReportReadSummary,
+    formatStudentTermReportReadSummaryText,
+} from '../../domain/termReportParentReads';
 import type { StudentTermOption } from '../../domain/studentTerms';
 import {
     loadStudentReportVisibility,
     subscribeStudentReportVisibility,
 } from '../../services/studentReportVisibilityStore';
-import type { GrowthReportItem } from '../../types';
+import {
+    loadStudentTermReportReadRecords,
+    subscribeTermReportParentReads,
+} from '../../services/termReportParentReadStore';
+import type { GuardianContact, GrowthReportItem, Student } from '../../types';
 import MobileEmptyState from '../ui/MobileEmptyState';
 import StudentTermSelector from './StudentTermSelector';
 import './StudentGrowthReportSection.css';
@@ -27,6 +39,9 @@ import './StudentGrowthReportSection.css';
 interface StudentGrowthReportSectionProps {
     spaceId?: string;
     studentId?: string;
+    studentName?: string;
+    studentGuardianContacts?: readonly GuardianContact[];
+    studentReservedPhones?: readonly string[];
     selectedTerm: string;
     selectedTermOption: StudentTermOption;
     termOptions: StudentTermOption[];
@@ -36,6 +51,10 @@ interface StudentGrowthReportSectionProps {
     onViewTermReport?: () => void;
     onViewInitialImagingReport?: () => void;
     onViewGrowthReport?: (report: GrowthReportItem) => void;
+    /** 是否展示教师端推送确认/家长已读等状态徽标（家长端自身查看列表时传 false） */
+    showVisibilityBadge?: boolean;
+    /** 透传给学期选择底部抽屉的主题令牌 */
+    pickerThemeVariables?: React.CSSProperties;
 }
 
 type ReportCardKind = 'term' | 'monthly' | 'imaging';
@@ -67,11 +86,12 @@ const formatGeneratedDateZh = (value: string): string => {
     return `${value} 生成`;
 };
 
-const formatMonthlyReportTitle = (title: string): string => title.replace(/月\s*-\s*成长报告$/, '月成长报告');
-
 const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
     spaceId = 'default',
     studentId = 'default',
+    studentName = '学生',
+    studentGuardianContacts,
+    studentReservedPhones,
     selectedTerm,
     selectedTermOption,
     termOptions,
@@ -81,34 +101,72 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
     onViewTermReport,
     onViewInitialImagingReport,
     onViewGrowthReport,
+    showVisibilityBadge = true,
+    pickerThemeVariables,
 }) => {
     const [visibilityVersion, setVisibilityVersion] = useState(0);
 
-    useEffect(() => subscribeStudentReportVisibility(() => {
-        setVisibilityVersion(current => current + 1);
-    }), []);
+    useEffect(() => {
+        const unsubVisibility = subscribeStudentReportVisibility(() => {
+            setVisibilityVersion(current => current + 1);
+        });
+        const unsubReads = subscribeTermReportParentReads(() => {
+            setVisibilityVersion(current => current + 1);
+        });
+        return () => {
+            unsubVisibility();
+            unsubReads();
+        };
+    }, []);
 
     const entries = useMemo<GrowthReportCardEntry[]>(() => {
         const list: GrowthReportCardEntry[] = [];
 
         if (selectedTermOption.isCurrent && onViewTermReport) {
-            const isPendingConfirm = isTermReportPendingConfirmation(
-                loadStudentReportVisibility({
-                    spaceId,
-                    studentId,
-                    reportId: TERM_REPORT_ID,
-                    kind: 'term',
-                    generatedAt: termReportGeneratedAt,
-                }),
-            );
+            let visibilityBadgeLabel: string | undefined;
+            let visibilityBadgeTone: ReportVisibilityBadgeTone | undefined;
+
+            if (showVisibilityBadge) {
+                const isPendingConfirm = isTermReportPendingConfirmation(
+                    loadStudentReportVisibility({
+                        spaceId,
+                        studentId,
+                        reportId: TERM_REPORT_ID,
+                        kind: 'term',
+                        generatedAt: termReportGeneratedAt,
+                    }),
+                );
+                visibilityBadgeLabel = isPendingConfirm ? '待确认' : undefined;
+                visibilityBadgeTone = isPendingConfirm ? 'pending' : undefined;
+
+                if (!isPendingConfirm && (studentGuardianContacts !== undefined || studentReservedPhones !== undefined)) {
+                    const pseudoStudent: Student = {
+                        id: studentId,
+                        name: studentName,
+                        gender: 'male',
+                        grade: '',
+                        class: '',
+                        guardianContacts: studentGuardianContacts ? [...studentGuardianContacts] : undefined,
+                        reservedPhones: studentReservedPhones ? [...studentReservedPhones] : undefined,
+                    };
+                    const readSummary = buildStudentTermReportReadSummary({
+                        student: pseudoStudent,
+                        isPendingConfirmation: false,
+                        recordsByGuardianKey: loadStudentTermReportReadRecords({ spaceId, studentId }),
+                    });
+                    visibilityBadgeLabel = formatStudentTermReportReadSummaryText(readSummary);
+                    visibilityBadgeTone = readSummary.status === 'pushed_read' ? 'positive' : 'neutral';
+                }
+            }
+
             list.push({
                 id: TERM_REPORT_ID,
-                title: '期末综合素质报告',
+                title: formatStudentReportDisplayTitle('term'),
                 generatedDateLabel: formatGeneratedDateZh(termReportGeneratedAt),
                 kind: 'term',
                 iconSrc: reportTermPorcelain,
-                visibilityBadgeLabel: isPendingConfirm ? '待确认' : undefined,
-                visibilityBadgeTone: isPendingConfirm ? 'pending' : undefined,
+                visibilityBadgeLabel,
+                visibilityBadgeTone,
                 onOpen: onViewTermReport,
             });
         }
@@ -125,7 +183,7 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
             const generatedAt = report.generatedAt ?? report.date;
             list.push({
                 id: reportId,
-                title: formatMonthlyReportTitle(report.title),
+                title: formatMonthlyReportTitle({ title: report.title, date: report.date }),
                 generatedDateLabel: formatGeneratedDateZh(generatedAt),
                 kind: 'monthly',
                 iconSrc: reportMonthlyPorcelain,
@@ -142,7 +200,7 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
         ) {
             list.push({
                 id: STUDENT_INITIAL_IMAGING_REPORT.id,
-                title: '学生初成像',
+                title: formatStudentReportDisplayTitle('imaging'),
                 generatedDateLabel: formatGeneratedDateZh(STUDENT_INITIAL_IMAGING_REPORT.date),
                 kind: 'imaging',
                 iconSrc: reportInitialImagingPorcelain,
@@ -159,8 +217,12 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
         selectedTermOption.endDate,
         selectedTermOption.isCurrent,
         selectedTermOption.startDate,
+        showVisibilityBadge,
         spaceId,
+        studentGuardianContacts,
         studentId,
+        studentName,
+        studentReservedPhones,
         termReportGeneratedAt,
         visibilityVersion,
     ]);
@@ -176,6 +238,7 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
                     options={termOptions}
                     onChange={onSelectedTermChange}
                     ariaLabel="选择成长报告学期"
+                    pickerThemeVariables={pickerThemeVariables}
                     trailingMeta={totalCount > 0 ? (
                         <span>
                             共 <span className="tm-numeral font-semibold text-[var(--tm-text-primary)]">{totalCount}</span> 份
@@ -220,7 +283,10 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
                                                 className="student-growth-report-card__badge"
                                                 data-visibility-tone={entry.visibilityBadgeTone}
                                             >
-                                                {entry.visibilityBadgeLabel}
+                                                {entry.visibilityBadgeTone === 'pending' && (
+                                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
+                                                )}
+                                                <span>{entry.visibilityBadgeLabel}</span>
                                             </span>
                                         )}
                                     </span>

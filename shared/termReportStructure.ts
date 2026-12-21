@@ -1,4 +1,4 @@
-export type TermReportCategoryId = 'overview' | 'imprints' | 'guidance' | 'messages';
+export type TermReportCategoryId = 'overview' | 'imprints' | 'guidance';
 
 export interface TermReportCategoryDefinition {
   id: TermReportCategoryId;
@@ -7,11 +7,10 @@ export interface TermReportCategoryDefinition {
 }
 
 /**
- * 期末报告全端统一的 4 个标准分类（手机端展示、A4 固定页数打印、PC 后台分组排序共用同一份定义）：
+ * 期末报告全端统一的 3 个标准分类（手机端展示、A4 固定页数打印、PC 后台分组排序共用同一份定义）：
  * - 01 成长概览：纯数据可视化（五育对比、学科学习，及后续体测/健康数据）
  * - 02 成长印记：闪光瞬间与成长足迹（高光时刻，及后续成长奖章、校本专题成果）
- * - 03 成长寄语：定性总结与下阶段行动闭环（老师眼中的你、成长建议、家校共育）
- * - 04 成长留言：报告生成后由家长与学生分别填写的互动反馈，留存成长回忆
+ * - 03 成长寄语：成长建议、家校共育与师/家/生三方寄语（老师眼中的你、家长对我说、我对自己说），支持分类内自由排序
  */
 export const TERM_REPORT_CATEGORIES: readonly TermReportCategoryDefinition[] = [
   {
@@ -29,18 +28,12 @@ export const TERM_REPORT_CATEGORIES: readonly TermReportCategoryDefinition[] = [
     orderLabel: '03',
     title: '成长寄语',
   },
-  {
-    id: 'messages',
-    orderLabel: '04',
-    title: '成长留言',
-  },
 ] as const;
 
 export const TERM_REPORT_CATEGORY_MAP: Record<TermReportCategoryId, TermReportCategoryDefinition> = {
   overview: TERM_REPORT_CATEGORIES[0],
   imprints: TERM_REPORT_CATEGORIES[1],
   guidance: TERM_REPORT_CATEGORIES[2],
-  messages: TERM_REPORT_CATEGORIES[3],
 };
 
 export interface CategorizedTermReportModule {
@@ -55,7 +48,6 @@ export const DEFAULT_TERM_REPORT_CATEGORY_ORDER: readonly TermReportCategoryId[]
   'overview',
   'imprints',
   'guidance',
-  'messages',
 ] as const;
 
 export const normalizeTermReportCategoryOrder = (

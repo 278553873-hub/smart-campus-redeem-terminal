@@ -1,156 +1,173 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { PencilLine } from 'lucide-react';
+import { ReportSectionCard } from '../../mobile-app/components/student-report';
+import TermReportVoiceMessageContent from '../../mobile-app/components/term-report/TermReportVoiceMessageContent';
 import {
   readTermReportMessages,
-  saveTermReportMessage,
   subscribeTermReportMessages,
   type TermReportMessageAuthor,
 } from '../../shared/termReportMessagesStore';
 
+export interface ParentTermReportMessageCardProps {
+  studentKey: string;
+  period: string;
+  author: TermReportMessageAuthor;
+  title?: string;
+  editable?: boolean;
+  /** 嵌入通用版期末报告卡片体系（复用 ReportSectionCard 细竖线卡片与晨光金视觉语义） */
+  embeddedInReport?: boolean;
+  id?: string;
+}
+
 interface ParentTermReportMessagesProps {
   studentKey: string;
   period: string;
+  editable?: boolean;
 }
 
-const MAX_MESSAGE_LENGTH = 500;
-
-const CARDS: ReadonlyArray<{
-  author: TermReportMessageAuthor;
-  title: string;
+const CARD_META: Readonly<Record<TermReportMessageAuthor, {
+  defaultTitle: string;
   emptyText: string;
+  readonlyEmptyText: string;
   placeholder: string;
-}> = [
-  {
-    author: 'parent',
-    title: '家长留言',
-    emptyText: '暂未留言，写下对孩子本学期的反馈与寄语，留作未来回顾。',
+  accentTone: 'gold' | 'sky';
+}>> = {
+  parent: {
+    defaultTitle: '家长对我说',
+    emptyText: '暂未留言，支持打字或语音录入对孩子本学期的寄语，留作未来回顾。',
+    readonlyEmptyText: '暂未填写家长寄语。',
     placeholder: '写下对孩子本学期的肯定、想法与期待...',
+    accentTone: 'gold',
   },
-  {
-    author: 'student',
-    title: '学生留言',
-    emptyText: '暂未留言，让孩子写下这学期的收获与当时的想法。',
+  student: {
+    defaultTitle: '我对自己说',
+    emptyText: '暂未留言，支持打字或语音录下这学期的收获与当时的想法。',
+    readonlyEmptyText: '暂未填写学生自我寄语。',
     placeholder: '写下这学期的收获、难忘的事或想对未来说的话...',
+    accentTone: 'sky',
   },
-];
+};
 
-const ParentTermReportMessages: React.FC<ParentTermReportMessagesProps> = ({ studentKey, period }) => {
+export const ParentTermReportMessageCard: React.FC<ParentTermReportMessageCardProps> = ({
+  studentKey,
+  period,
+  author,
+  title,
+  editable = true,
+  embeddedInReport = false,
+  id,
+}) => {
+  const meta = CARD_META[author];
+  const resolvedTitle = title?.trim() || meta.defaultTitle;
   const entry = useSyncExternalStore(
     subscribeTermReportMessages,
     () => readTermReportMessages(studentKey, period),
     () => readTermReportMessages(studentKey, period),
   );
-  const [editingAuthor, setEditingAuthor] = useState<TermReportMessageAuthor | null>(null);
-  const [draft, setDraft] = useState('');
+  const content = author === 'parent' ? entry.parentMessage : entry.studentMessage;
+  const updatedAt = author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
+  const voice = author === 'parent' ? entry.parentVoice : entry.studentVoice;
+  const hasContent = content.trim().length > 0 || Boolean(voice);
+
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
-    setEditingAuthor(null);
-    setDraft('');
-  }, [studentKey, period]);
+    setIsEditing(false);
+  }, [studentKey, period, author]);
 
-  const beginEdit = (author: TermReportMessageAuthor) => {
-    setEditingAuthor(author);
-    setDraft(author === 'parent' ? entry.parentMessage : entry.studentMessage);
-  };
+  const body = (
+    <TermReportVoiceMessageContent
+      studentKey={studentKey}
+      period={period}
+      author={author}
+      title={resolvedTitle}
+      content={content}
+      updatedAt={updatedAt}
+      voice={voice}
+      editable={editable}
+      emptyPrompt={editable ? meta.emptyText : meta.readonlyEmptyText}
+      placeholder={meta.placeholder}
+      isEditing={isEditing}
+      onStartEdit={() => setIsEditing(true)}
+      onFinishEdit={() => setIsEditing(false)}
+    />
+  );
 
-  const handleSave = (author: TermReportMessageAuthor) => {
-    saveTermReportMessage(studentKey, period, author, draft);
-    setEditingAuthor(null);
-    setDraft('');
-  };
+  if (embeddedInReport) {
+    return (
+      <ReportSectionCard
+        id={id}
+        title={resolvedTitle}
+        surface="accent"
+        accentTone={meta.accentTone}
+        onEdit={editable && hasContent && !isEditing ? () => setIsEditing(true) : undefined}
+        editLabel="编辑"
+        editAriaLabel={`编辑${resolvedTitle}`}
+        className="scroll-mt-[100px]"
+      >
+        {body}
+      </ReportSectionCard>
+    );
+  }
 
   return (
-    <div className="space-y-2 pt-1" aria-label="成长留言">
-      <div className="flex items-center gap-2 px-1 pt-2">
-        <span className="h-4 w-1 rounded-full bg-[var(--pm-brand-primary)]" aria-hidden="true" />
-        <h3 className="text-[16px] font-bold text-[var(--pm-text-primary)]">成长留言</h3>
-      </div>
-
-      {CARDS.map(card => {
-        const content = card.author === 'parent' ? entry.parentMessage : entry.studentMessage;
-        const updatedAt = card.author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
-        const hasContent = content.trim().length > 0;
-        const isEditing = editingAuthor === card.author;
-
-        return (
-          <section
-            key={card.author}
-            className="rounded-[var(--pm-radius-card)] bg-[var(--pm-bg-surface)] p-4 [box-shadow:var(--pm-shadow-card)]"
+    <section
+      id={id}
+      className="rounded-[var(--pm-radius-card)] border border-[var(--pm-border-subtle)] bg-[var(--pm-bg-surface)] p-4 shadow-[var(--pm-shadow-card)]"
+    >
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-3.5 w-1 rounded-full"
+            style={{
+              background: author === 'parent'
+                ? 'var(--pm-brand-primary)'
+                : 'var(--pm-status-positive)',
+            }}
+            aria-hidden="true"
+          />
+          <h4 className="text-[14px] font-bold text-[var(--pm-text-primary)]">{resolvedTitle}</h4>
+        </div>
+        {editable && hasContent && !isEditing && (
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold text-[var(--pm-brand-primary-strong)] hover:bg-[var(--pm-brand-primary-soft)]"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-[15px] font-bold text-[var(--pm-text-primary)]">{card.title}</h4>
-              {hasContent && !isEditing && (
-                <button
-                  type="button"
-                  onClick={() => beginEdit(card.author)}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--pm-brand-primary)]"
-                >
-                  <PencilLine size={13} aria-hidden="true" />
-                  <span>编辑</span>
-                </button>
-              )}
-            </div>
-
-            {isEditing ? (
-              <div className="mt-3 space-y-2.5">
-                <textarea
-                  value={draft}
-                  maxLength={MAX_MESSAGE_LENGTH}
-                  rows={4}
-                  placeholder={card.placeholder}
-                  aria-label={card.title}
-                  onChange={event => setDraft(event.target.value)}
-                  className="w-full rounded-[var(--pm-radius-inner)] border border-[var(--pm-border-subtle,#DCE3EC)] bg-[var(--pm-bg-canvas,#F6F8FB)] p-3 text-[14px] leading-relaxed text-[var(--pm-text-primary)] outline-none focus:border-[var(--pm-brand-primary)] focus:bg-[var(--pm-bg-surface)]"
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] tabular-nums text-[var(--pm-text-muted)]">
-                    {draft.length}/{MAX_MESSAGE_LENGTH}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => { setEditingAuthor(null); setDraft(''); }}
-                      className="rounded-full border border-[var(--pm-border-subtle,#DCE3EC)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--pm-text-secondary)]"
-                    >
-                      取消
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSave(card.author)}
-                      className="rounded-full bg-[var(--pm-brand-primary)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--pm-text-inverse)]"
-                    >
-                      保存留言
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : hasContent ? (
-              <div className="mt-2.5 space-y-2">
-                <p className="whitespace-pre-wrap break-words text-[14px] leading-relaxed text-[var(--pm-text-secondary)]">
-                  {content}
-                </p>
-                {updatedAt && (
-                  <p className="text-right text-[12px] tabular-nums text-[var(--pm-text-muted)]">{updatedAt} 留存</p>
-                )}
-              </div>
-            ) : (
-              <div className="mt-3 rounded-[var(--pm-radius-inner)] border border-dashed border-[var(--pm-border-subtle,#DCE3EC)] bg-[var(--pm-bg-canvas,#F6F8FB)] p-3.5">
-                <p className="text-[13px] leading-relaxed text-[var(--pm-text-secondary)]">{card.emptyText}</p>
-                <button
-                  type="button"
-                  onClick={() => beginEdit(card.author)}
-                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--pm-brand-primary)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--pm-text-inverse)]"
-                >
-                  <PencilLine size={13} aria-hidden="true" />
-                  <span>写下{card.title}</span>
-                </button>
-              </div>
-            )}
-          </section>
-        );
-      })}
-    </div>
+            <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>编辑</span>
+          </button>
+        )}
+      </div>
+      {body}
+    </section>
   );
 };
+
+const ParentTermReportMessages: React.FC<ParentTermReportMessagesProps> = ({
+  studentKey,
+  period,
+  editable = true,
+}) => (
+  <div className="space-y-2 pt-1" aria-label="成长留言">
+    <div className="flex items-center gap-2 px-1 pt-2">
+      <span className="h-4 w-1 rounded-full bg-[var(--pm-brand-primary)]" aria-hidden="true" />
+      <h3 className="text-[16px] font-bold text-[var(--pm-text-primary)]">成长留言</h3>
+    </div>
+
+    <ParentTermReportMessageCard
+      studentKey={studentKey}
+      period={period}
+      author="parent"
+      editable={editable}
+    />
+    <ParentTermReportMessageCard
+      studentKey={studentKey}
+      period={period}
+      author="student"
+      editable={editable}
+    />
+  </div>
+);
 
 export default ParentTermReportMessages;

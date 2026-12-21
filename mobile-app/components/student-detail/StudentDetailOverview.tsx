@@ -183,7 +183,10 @@ export default function StudentDetailOverview({
                         <span className="student-detail-shortcut-header">
                             <span className="student-detail-shortcut-title">成长报告</span>
                             {hasPendingTermReport ? (
-                                <span className="student-detail-shortcut-pending-badge">待确认</span>
+                                <span className="student-detail-shortcut-pending-badge">
+                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
+                                    <span>待确认</span>
+                                </span>
                             ) : (
                                 <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
                             )}

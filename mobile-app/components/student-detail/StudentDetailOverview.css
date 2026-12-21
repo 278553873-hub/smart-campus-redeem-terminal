@@ -457,6 +457,7 @@
     display: inline-flex;
     flex: none;
     align-items: center;
+    gap: 5px;
     margin-inline-start: 4px;
     padding: 1px 6px;
     border: 1px solid var(--tm-accent-apricot-soft-strong, #FFE6CC);

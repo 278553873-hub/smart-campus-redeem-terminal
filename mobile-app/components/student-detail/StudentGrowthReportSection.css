@@ -97,6 +97,7 @@
 .student-growth-report-card__badge {
     display: inline-flex;
     align-items: center;
+    gap: 5px;
     padding: 1px 6px;
     border-radius: 999px;
     font-size: 11px;

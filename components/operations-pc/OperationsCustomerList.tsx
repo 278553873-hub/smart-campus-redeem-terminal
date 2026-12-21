@@ -153,7 +153,7 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange, i
         {disabledActionLink('更换管理员')}
         {actionLink(SCHOOL_ACTION_LABELS.serviceActivation, () => setSchoolDrawer({ kind: 'service', schoolId: row.id }), true)}
         {actionLink(SCHOOL_ACTION_LABELS.brandCustomization, () => setSchoolDrawer({ kind: 'customization', schoolId: row.id }), true)}
-        {actionLink('提示词管理', () => setSchoolDrawer({ kind: 'prompt', schoolId: row.id }), true)}
+        {actionLink('期末报告提示词', () => setSchoolDrawer({ kind: 'prompt', schoolId: row.id }), true)}
         {disabledActionLink('删除')}
       </div>
     ) },

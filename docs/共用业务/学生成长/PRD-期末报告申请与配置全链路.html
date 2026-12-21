@@ -184,12 +184,12 @@
     li { margin: 4px 0; }
     strong { color: var(--text-main); }
 
-    /* 4步流程 */
+    /* 4步流程（仅节点标题） */
     .steps {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
-      margin-top: 14px;
+      margin-top: 10px;
     }
     .step {
       padding: 14px;
@@ -203,15 +203,10 @@
       color: var(--gold-700);
     }
     .step__name {
-      margin: 4px 0;
+      margin-top: 4px;
       font-size: 14px;
       font-weight: 700;
       color: var(--text-main);
-    }
-    .step__desc {
-      font-size: 12.5px;
-      color: var(--text-sub);
-      line-height: 1.6;
     }
 
     /* 表格 */
@@ -266,32 +261,6 @@
       color: var(--gold-900);
     }
 
-    /* 核对清单 */
-    .qa-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .qa-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--bg-soft);
-      border: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--text-sub);
-      cursor: pointer;
-    }
-    .qa-item input {
-      margin-top: 3px;
-      width: 15px;
-      height: 15px;
-      accent-color: var(--gold-500);
-      flex-shrink: 0;
-    }
-
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
       aside { display: none; }
@@ -324,101 +293,79 @@
     <aside>
       <nav class="toc" id="tocNav">
         <a href="#s1" class="is-active"><span class="toc__num">01</span>整体流程</a>
-        <a href="#s2"><span class="toc__num">02</span>运营后台：开关与处理</a>
-        <a href="#s3"><span class="toc__num">03</span>小程序：入口与申请</a>
-        <a href="#s4"><span class="toc__num">04</span>双端报告配置规则</a>
-        <a href="#s5"><span class="toc__num">05</span>测试核对清单</a>
+        <a href="#s2"><span class="toc__num">02</span>运营PC端</a>
+        <a href="#s3"><span class="toc__num">03</span>教师小程序</a>
+        <a href="#s4"><span class="toc__num">04</span>报告配置规则</a>
       </nav>
     </aside>
 
     <main>
       <div class="card hero">
         <h1>期末报告申请与配置全链路</h1>
-        <p>涉及 3 个端：<strong>运营 PC（电脑端）后台</strong>、<strong>教师小程序端</strong>、<strong>学校 PC 后台</strong>；同时覆盖<strong>学校版</strong>与<strong>个人版</strong>两种空间。</p>
+        <p>涉及终端：<strong>运营PC端</strong>、<strong>学校PC端</strong>、<strong>教师小程序</strong>、<strong>家长小程序</strong>；覆盖<strong>学校版</strong>与<strong>个人版</strong>。</p>
       </div>
 
       <!-- 01 整体流程 -->
       <section class="card" id="s1">
-        <h2 class="sec-title"><span class="sec-num">01</span>整体流程（4 步闭环）</h2>
+        <h2 class="sec-title"><span class="sec-num">01</span>整体流程</h2>
         <div class="steps">
           <div class="step">
-            <div class="step__who">第 1 步 · 运营后台</div>
+            <div class="step__who">第 1 步 · 运营PC端</div>
             <div class="step__name">打开申请开关</div>
-            <div class="step__desc">开启「允许发起期末报告申请」，教师小程序端才会开放申请入口。</div>
           </div>
           <div class="step">
-            <div class="step__who">第 2 步 · 小程序 / 学校PC</div>
+            <div class="step__who">第 2 步 · 教师小程序 / 学校PC端</div>
             <div class="step__name">配置期末报告</div>
-            <div class="step__desc">设置数据来源、板块开关、排布顺序、名称与图表样式，两端的配置实时同步。</div>
           </div>
           <div class="step">
             <div class="step__who">第 3 步 · 教师小程序</div>
             <div class="step__name">预览并提交申请</div>
-            <div class="step__desc">确认范围和预览效果；若开启了成绩展示，必须勾选「成绩已录入完毕」才能提交。</div>
           </div>
           <div class="step">
-            <div class="step__who">第 4 步 · 运营后台</div>
+            <div class="step__who">第 4 步 · 运营PC端</div>
             <div class="step__name">更新申请状态</div>
-            <div class="step__desc">申请单自动进入列表（默认「未处理」），运营处理后依次更新为「处理中」「已处理」。</div>
           </div>
         </div>
       </section>
 
-      <!-- 02 运营后台 -->
+      <!-- 02 运营PC端 -->
       <section class="card" id="s2">
-        <h2 class="sec-title"><span class="sec-num">02</span>运营后台：开关配置与申请处理</h2>
+        <h2 class="sec-title"><span class="sec-num">02</span>运营PC端：首页待办、开关与申请处理</h2>
 
-        <h3>1. 全局开关：「允许发起期末报告申请」</h3>
-        <p>位置：运营后台 → <strong>期末报告申请</strong> 列表页顶部。默认状态为<strong>已关闭</strong>。</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style="width:110px;">开关状态</th>
-                <th>运营后台提示文案</th>
-                <th>对教师小程序的影响</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="tag tag--gray">已关闭</span></td>
-                <td>已关闭：教师端点击期末报告将提示未到学期末，仅可预览样例</td>
-                <td>「我的」入口无角标；点击弹出“未到学期末”提示，只能看样例长图，不能配置和申请。</td>
-              </tr>
-              <tr>
-                <td><span class="tag tag--green">已开启</span></td>
-                <td>已开启：教师端将显示「可申请」角标并可配置后提交申请</td>
-                <td>「我的」入口出现「可申请」角标（已提交过则显示「已申请」）；点击进入申请与配置浮层。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="tip">注意：关闭开关不影响已经提交的历史申请单，运营后台仍可正常查看和更新状态。</div>
-
-        <h3>2. 首页待办与列表筛选</h3>
+        <h3>1. 新增运营PC端首页</h3>
         <ul>
-          <li><strong>首页待办统计</strong>：首页「待办事项 → 期末报告」统计的是 <strong>未处理 + 处理中</strong> 的总数，并分别显示两项数字。「已处理」不计入待办。点击「去处理」直接跳到列表页。</li>
-          <li><strong>列表默认筛选</strong>：进入列表页时，处理状态默认选中 <strong>未处理 + 处理中</strong>（所以刚改完「已处理」的记录会自动从当前列表消失，属于正常逻辑）。</li>
-          <li><strong>筛选条件</strong>：支持按「学校名称（模糊搜索）」「处理状态（多选）」「版本（学校版 / 个人版）」筛选；点「重置」恢复为默认状态（未处理 + 处理中）。</li>
-          <li><strong>无数据兜底</strong>：搜不到数据时显示空状态，点「查看全部记录」可清空全部筛选（含状态）查看历史所有记录。</li>
+          <li><strong>上层通栏 · 待办事项</strong>：汇总展示总待办数（未处理 + 处理中），内含两张待办卡片：
+            <ul>
+              <li><strong>建议反馈</strong>：拆分展示未处理、处理中数量及合计，点「去处理」跳转建议反馈列表（默认筛选未处理 + 处理中）。</li>
+              <li><strong>期末报告</strong>：拆分展示未处理、处理中数量及合计，点「去处理」跳转期末报告申请列表（默认筛选未处理 + 处理中）。</li>
+            </ul>
+          </li>
+          <li><strong>下层双列 · 客户概览</strong>：左侧「学校版」（展示学校总数及未开始、合作中、已到期分布），右侧「个人版」（展示个人空间总数及待建班、待加学生、待首次录入、已开始使用分布）。</li>
         </ul>
 
-        <h3>3. 列表展示与状态更新</h3>
+        <h3>2. 全局开关：「允许发起期末报告申请」</h3>
         <ul>
-          <li><strong>列表展示列</strong>：版本、学校名称（个人版显示「个人版空间」）、申请学期、申请人、手机号、学生数、状态、申请时间、操作列。按申请时间倒序排列（最新提交在最前）。</li>
-          <li><strong>操作列「生成报告」按钮</strong>：保持现有线上功能，本次不改。</li>
+          <li>位置：运营PC端 → <strong>期末报告申请</strong> 列表页顶部。默认状态为<strong>已关闭</strong>。</li>
+          <li>开启后开放教师小程序的期末报告申请入口；关闭后不影响已提交的历史申请单，运营PC端仍可正常查看与更新状态。</li>
+        </ul>
+
+        <h3>3. 列表筛选、展示与状态更新</h3>
+        <ul>
+          <li><strong>筛选条件</strong>：学校名称（模糊搜索）、处理状态（多选，<strong>默认选中「未处理 + 处理中」</strong>）、版本（学校版 / 个人版）；点「重置」恢复默认筛选；搜不到数据时点「查看全部记录」可清空全部筛选查看历史全量记录。</li>
+          <li><strong>列表展示列</strong>：版本、学校名称（个人版显示「个人版空间」）、申请学期、申请人、手机号、学生数、状态、申请时间、操作列，按申请时间倒序排列。</li>
+          <li><strong>操作列「生成报告」</strong>：保持现有线上功能。</li>
           <li><strong>操作列状态下拉框</strong>：支持在 <span class="tag tag--orange">未处理</span> <span class="tag tag--blue">处理中</span> <span class="tag tag--green">已处理</span> 之间切换。
             <ul>
               <li>切换后立即保存并提示：<code>「学校名称」期末报告申请已更新为「新状态」</code>。</li>
-              <li>从「未处理 / 处理中」改为「已处理」时，首页待办数实时减 1；若改回「处理中 / 未处理」，首页待办数实时加 1。</li>
+              <li>改为「已处理」后自动移出默认列表，首页待办数实时减 1；改回「未处理 / 处理中」后首页待办数实时加 1。</li>
             </ul>
           </li>
         </ul>
       </section>
 
-      <!-- 03 小程序端 -->
+      <!-- 03 教师小程序 -->
       <section class="card" id="s3">
-        <h2 class="sec-title"><span class="sec-num">03</span>小程序端：入口状态与发起申请</h2>
+        <h2 class="sec-title"><span class="sec-num">03</span>教师小程序：入口状态与发起申请</h2>
         <p>位置：教师小程序 → 底部 <strong>我的</strong> → <strong>期末报告</strong>。</p>
 
         <h3>1. 入口的 3 种状态</h3>
@@ -426,8 +373,8 @@
           <table>
             <thead>
               <tr>
-                <th style="width:150px;">当前条件</th>
-                <th style="width:110px;">入口角标</th>
+                <th style="width:160px;">当前条件</th>
+                <th style="width:100px;">入口角标</th>
                 <th>点击后页面表现</th>
               </tr>
             </thead>
@@ -435,90 +382,99 @@
               <tr>
                 <td>运营开关<strong>关闭</strong><br>且本学期<strong>未申请</strong></td>
                 <td><span class="tag tag--gray">无角标</span></td>
-                <td>弹出提示：“还未到学期末，暂时无法生成期末报告，仅可预览期末报告样例。”<br>提供「预览期末报告样例」（点击展示默认期末报告样例长图）和「知道了」两个按钮。</td>
+                <td>弹出提示：“还未到学期末，暂时无法生成期末报告，仅可预览期末报告样例。”<br>提供「预览期末报告样例」（展示默认样例长图）和「知道了」两个按钮。</td>
               </tr>
               <tr>
                 <td>运营开关<strong>开启</strong><br>且本学期<strong>未申请</strong></td>
                 <td><span class="tag tag--gold">可申请</span></td>
-                <td>弹出「申请生成期末报告」高浮层：<br>
-                  · 直接展示<strong>「确认报告样式」</strong>实时预览（不在此屏展示生成范围）<br>
+                <td>弹出「申请生成期末报告」浮层：<br>
+                  · 展示<strong>「确认报告样式」</strong>实时预览<br>
                   · 底部双按钮：<strong>「修改样式」</strong> + <strong>「提交生成申请」</strong>
                 </td>
               </tr>
               <tr>
                 <td>本学期<strong>已申请</strong><br>（不受后续关开关影响）</td>
                 <td><span class="tag tag--green">已申请</span></td>
-                <td>仍可打开查看「确认报告样式」预览，底部展示状态提示条：<br>
+                <td>可查看「确认报告样式」预览，底部展示进度条：<br>
                   <em>“申请已提交，处理当中，请稍候。会根据排队情况在 1–7 个工作日内完成数据生成。”</em><br>
-                  同时保留<strong>「修改样式」</strong>按钮（可随时调整板块显示、顺序、改名与五育样式，但「数据输入源」锁定只读），不可重复提交。即使运营后续关闭新申请开关，已申请学校仍可正常进入修改板块显示。
+                  同时保留<strong>「修改样式」</strong>按钮（可随时调板块显示、顺序、改名与五育样式，但「数据输入源」锁定只读），不可重复提交。
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h3>2. 二次确认弹窗：提醒、学期/范围与成绩校验（重点测防呆）</h3>
+        <h3>2. 二次确认弹窗</h3>
         <ol>
-          <li>点击「提交生成申请」，弹出「确认提交生成申请」弹窗，<strong>最顶部置顶不可逆强提醒</strong>：<em>“每学期仅支持生成一次期末报告，提交后数据输入源不可修改，板块显示与样式仍可随时调整。”</em></li>
-          <li>提醒下方展示本次申请的<strong>「所属学期」与「覆盖范围」</strong>：
+          <li>点击「提交生成申请」，弹出「确认提交生成申请」弹窗，顶部展示提醒：<em>“每学期仅支持生成一次期末报告，提交后数据输入源不可修改，板块显示与样式仍可随时调整。”</em></li>
+          <li>提醒下方展示本次申请的<strong>「所属学期」</strong>与<strong>「覆盖范围」</strong>（学校版与个人版均显示 <code>共 X 名学生</code>）。</li>
+          <li><strong>如果开启了「学生的学科成绩」数据源</strong>：
             <ul>
-              <li><strong>学校版</strong>：覆盖范围显示 <code>共 X 名学生</code>（不显示“全校范围”，避免部分年级试用产生歧义）。</li>
-              <li><strong>个人版</strong>：覆盖范围显示 <code>共 Y 个班级 · Z 名学生</code>。</li>
+              <li>支持先生成报告、成绩后置补录，不拦截提交。</li>
+              <li>弹窗内展示提示：<em>“已开启学科成绩，可先提交生成报告；成绩出分后在学校PC端「数据中心 → 成绩录入」补录即可自动同步。”</em>，附学校PC端网址与「复制网址」按钮（点击后变为「已复制」）。</li>
             </ul>
           </li>
-          <li><strong>如果当前配置开启了「学生的学科成绩」数据源</strong>：
-            <ul>
-              <li>范围下方附单行不换行的电脑端录入指引与「复制网址」按钮（点击复制电脑端后台地址并变为「已复制」）。</li>
-              <li><strong>「取消」「确认提交」按钮正上方</strong>展示必选勾选框：<code>我已确认期末成绩已录入完毕</code>；<strong>未勾选时「确认提交」按钮必须置灰不可点</strong>，勾选后才可点击。</li>
-            </ul>
-          </li>
-          <li><strong>如果关闭了「学生的学科成绩」数据源</strong>：不显示上述勾选框，可直接点击「确认提交」。</li>
-          <li>点击「确认提交」后：弹窗关闭，顶部轻提示<em>“已提交期末报告生成申请，平台核对后将为您生成”</em>；入口角标变为「已申请」；运营后台列表顶部立即新增一条「未处理」记录。</li>
+          <li>点击「确认提交」后：弹窗关闭，轻提示<em>“已提交期末报告生成申请，平台核对后将为您生成”</em>；入口角标变为「已申请」；运营PC端列表顶部新增一条「未处理」记录。</li>
         </ol>
       </section>
 
-      <!-- 04 双端配置 -->
+      <!-- 04 报告配置规则 -->
       <section class="card" id="s4">
-        <h2 class="sec-title"><span class="sec-num">04</span>双端报告配置规则（小程序 &amp; 学校 PC 后台）</h2>
-        <p><strong>入口（两端各留唯一入口，共用同一份配置）</strong>：</p>
-        <ul>
-          <li>小程序唯一入口：<strong>「我的 → 期末报告」</strong> → 点击<strong>「修改样式」</strong>（开放申请前仅预览默认样例长图；开放后及已申请后均可点击「修改样式」）。</li>
-          <li>学校 PC 后台唯一入口：左侧菜单<strong>「报告配置 → 期末报告配置」</strong>（未开放申请时也可在此提前配置，小程序开放申请时自动同步）。</li>
-        </ul>
-        <div class="tip"><strong>已申请后的锁定规则：</strong>本学期提交申请后，<strong>「数据输入源」自动锁定只读</strong>（开关与学科展示方式置灰，顶部提示已锁定）；<strong>「板块与顺序」全周期随时可调</strong>（可随时开关任意板块、拖拽排序、改名或切换五育样式；此时开关「学科学习」仅控制展示，不再反向改动已锁定的数据源快照）。</div>
+        <h2 class="sec-title"><span class="sec-num">04</span>报告配置规则（教师小程序 &amp; 学校PC端）</h2>
+        <p><strong>教师小程序</strong>（「我的 → 期末报告 → 修改样式」）与<strong>学校PC端</strong>（「报告配置 → 期末报告配置」）共用同一份配置，任一端修改保存后另一端实时同步。</p>
+        <div class="tip"><strong>已申请后的锁定规则：</strong>本学期提交申请后，「数据输入源」锁定只读；「板块与顺序」仍可随时开关、排序、改名或切换五育样式（此时开关「学科学习」仅控制显示，不改已锁定的数据源快照）。</div>
 
-        <h3>1. 数据输入源（8 项）与版本限制</h3>
+        <h3>1. 数据输入源</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th style="width:52px;">序号</th>
-                <th style="width:160px;">数据源名称</th>
-                <th style="width:86px;">默认状态</th>
-                <th>学校版 vs 个人版权限</th>
+                <th style="width:120px;">所属分组</th>
+                <th style="width:150px;">数据源名称</th>
+                <th style="width:84px;">默认状态</th>
+                <th>数据范围与版本权限</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>01</td><td>老师的原始记录</td><td><span class="tag tag--green">开启</span></td><td>学校版、个人版均可自由开关</td></tr>
-              <tr><td>02</td><td>家长的原始记录</td><td><span class="tag tag--green">开启</span></td><td>学校版、个人版均可自由开关</td></tr>
-              <tr><td>03</td><td>学校的特色信息</td><td><span class="tag tag--green">开启</span></td><td><strong>仅学校版可用</strong>（个人版强制关闭、开关置灰、标「学校版」）</td></tr>
-              <tr><td>04</td><td>学生的档案数据</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版强制关闭、开关置灰、标「学校版」）</td></tr>
-              <tr><td>05</td><td>学生的问卷数据</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版强制关闭、开关置灰、标「学校版」）</td></tr>
-              <tr><td>06</td><td>学生的学科成绩</td><td><span class="tag tag--green">开启</span></td><td>学校版、个人版均可自由开关（与「学科学习」板块联动）</td></tr>
-              <tr><td>07</td><td>学科的明细指标</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版强制关闭、开关置灰、标「学校版」）</td></tr>
-              <tr><td>08</td><td>学生的历史报告</td><td><span class="tag tag--gray">关闭</span></td><td>学校版、个人版均可自由开关（引用往期学期报告与阶段性成长总结）</td></tr>
+              <tr>
+                <td rowspan="3"><strong>本学期数据</strong></td>
+                <td>老师的原始记录</td><td><span class="tag tag--green">开启</span></td><td>固定本学期；学校版、个人版均可开关</td>
+              </tr>
+              <tr>
+                <td>家长的原始记录</td><td><span class="tag tag--green">开启</span></td><td>固定本学期；学校版、个人版均可开关</td>
+              </tr>
+              <tr>
+                <td>学生的学科成绩</td><td><span class="tag tag--green">开启</span></td><td>固定本学期；学校版、个人版均可开关（关联「学科学习」板块）</td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>学生成长累积</strong></td>
+                <td>学生的档案数据</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版置灰锁定）；开启后可选<strong>「仅本学期 / 历史全部」</strong>（默认仅本学期）</td>
+              </tr>
+              <tr>
+                <td>学生的问卷数据</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版置灰锁定）；开启后可选<strong>「仅本学期 / 历史全部」</strong>（默认仅本学期）</td>
+              </tr>
+              <tr>
+                <td>学生的历史报告</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版置灰锁定）；开启后可选<strong>「仅本学期 / 历史全部」</strong>（默认仅本学期）</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>学校统一信息</strong></td>
+                <td>学校的特色信息</td><td><span class="tag tag--green">开启</span></td><td><strong>仅学校版可用</strong>（个人版置灰锁定）</td>
+              </tr>
+              <tr>
+                <td>学科的明细指标</td><td><span class="tag tag--gray">关闭</span></td><td><strong>仅学校版可用</strong>（个人版置灰锁定）</td>
+              </tr>
             </tbody>
           </table>
         </div>
 
-        <h3>2. 报告板块与子卡片（4 大板块 · 8 张卡片）</h3>
+        <h3>2. 报告板块与子卡片</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th style="width:130px;">一级板块</th>
                 <th style="width:140px;">子卡片</th>
-                <th style="width:86px;">默认状态</th>
+                <th style="width:84px;">默认状态</th>
                 <th>扩展选项与版本限制</th>
               </tr>
             </thead>
@@ -527,93 +483,77 @@
                 <td rowspan="2"><strong>01 成长概览</strong></td>
                 <td>五育发展画像</td>
                 <td><span class="tag tag--green">开启</span></td>
-                <td>开启时可选样式：<strong>雷达图（默认）/ 星云图 / 光芒图</strong>。<br>个人版强制锁定「雷达图」，不显示样式切换项。</td>
+                <td>开启时可选样式：<strong>雷达图（默认）/ 星云图 / 光芒图</strong>；个人版展示全部选项，星云图与光芒图置灰不可点并带「学校版」角标。</td>
               </tr>
               <tr>
                 <td>学科学习</td>
                 <td><span class="tag tag--green">开启</span></td>
-                <td>开启时可选展示方式：<strong>仅展示分数（默认）/ 含学科明细报告</strong>。<br>个人版强制锁定「仅展示分数」，明细报告置灰并标「学校版」。</td>
+                <td>开启时下方可选展示方式：<strong>仅展示分数（默认）/ 含学科明细报告</strong>；个人版展示全部选项，含学科明细报告置灰不可点并带「学校版」角标。<br>选中「含学科明细报告」时，下方显示提醒：<em>“学科明细报告需要提供详细的学科指标和成绩明细才能生成”</em>。</td>
               </tr>
               <tr>
                 <td><strong>02 成长印记</strong></td>
                 <td>高光时刻</td>
                 <td><span class="tag tag--gray">关闭</span></td>
-                <td>无额外子选项</td>
+                <td>—</td>
               </tr>
               <tr>
-                <td rowspan="3"><strong>03 成长寄语</strong></td>
+                <td rowspan="5"><strong>03 成长寄语</strong></td>
                 <td>老师眼中的你</td>
                 <td><span class="tag tag--green">开启</span></td>
-                <td>无额外子选项</td>
+                <td>—</td>
               </tr>
               <tr>
                 <td>成长建议</td>
                 <td><span class="tag tag--green">开启</span></td>
-                <td>无额外子选项</td>
+                <td>—</td>
               </tr>
               <tr>
                 <td>家校共育</td>
                 <td><span class="tag tag--green">开启</span></td>
-                <td>无额外子选项</td>
+                <td>—</td>
               </tr>
               <tr>
-                <td rowspan="2"><strong>04 成长留言</strong></td>
-                <td>家长留言</td>
+                <td>家长对我说</td>
                 <td><span class="tag tag--gray">关闭</span></td>
-                <td>报告生成后由家长填写寄语</td>
+                <td>报告生成后由家长在家长小程序填写</td>
               </tr>
               <tr>
-                <td>学生留言</td>
+                <td>我对自己说</td>
                 <td><span class="tag tag--gray">关闭</span></td>
-                <td>报告生成后由学生填写留言</td>
+                <td>报告生成后由学生在家长小程序填写</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <h3>3. 开关联动规则（测试重点）</h3>
+        <h3>3. 开关联动规则（未申请状态）</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th style="width:240px;">当你操作…</th>
-                <th>系统必须自动同步…</th>
+                <th style="width:230px;">操作</th>
+                <th>自动联动结果</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>关闭「06 学生的学科成绩」</td><td>自动关闭「学科学习」板块 + 自动关闭「07 学科的明细指标」 + 展示方式重置为「仅展示分数」</td></tr>
-              <tr><td>开启「06 学生的学科成绩」</td><td>自动开启「学科学习」板块</td></tr>
-              <tr><td>开启「07 学科的明细指标」</td><td>自动开启「06 学生的学科成绩」 + 自动开启「学科学习」板块 + 自动切为「含学科明细报告」</td></tr>
-              <tr><td>关闭「07 学科的明细指标」</td><td>若当前是「含学科明细报告」，自动切回「仅展示分数」</td></tr>
-              <tr><td>开启「学科学习」板块</td><td>自动开启「06 学生的学科成绩」</td></tr>
-              <tr><td>关闭「学科学习」板块</td><td>自动关闭「06 学生的学科成绩」 + 自动关闭「07 学科的明细指标」 + 重置为「仅展示分数」</td></tr>
-              <tr><td>选择「含学科明细报告」</td><td>自动确保「06 学生的学科成绩」和「07 学科的明细指标」都是开启状态</td></tr>
-              <tr><td>切回「仅展示分数」</td><td>自动关闭「07 学科的明细指标」</td></tr>
+              <tr><td>关闭「学生的学科成绩」</td><td>关闭「学科学习」板块 + 关闭「学科的明细指标」 + 重置为「仅展示分数」</td></tr>
+              <tr><td>开启「学生的学科成绩」</td><td>开启「学科学习」板块</td></tr>
+              <tr><td>开启「学科的明细指标」</td><td>开启「学生的学科成绩」 + 开启「学科学习」板块 + 切为「含学科明细报告」</td></tr>
+              <tr><td>关闭「学科的明细指标」</td><td>若当前是「含学科明细报告」，切回「仅展示分数」</td></tr>
+              <tr><td>开启「学科学习」板块</td><td>开启「学生的学科成绩」</td></tr>
+              <tr><td>关闭「学科学习」板块</td><td>关闭「学生的学科成绩」 + 关闭「学科的明细指标」 + 重置为「仅展示分数」</td></tr>
+              <tr><td>选择「含学科明细报告」</td><td>确保「学生的学科成绩」和「学科的明细指标」均开启</td></tr>
+              <tr><td>切回「仅展示分数」</td><td>关闭「学科的明细指标」</td></tr>
             </tbody>
           </table>
         </div>
 
         <h3>4. 排序与改名规则</h3>
         <ul>
-          <li><strong>排序限制</strong>：4 个一级板块可以互换顺序；同板块内的子卡片可以互换顺序；<strong>不能把子卡片跨板块拖到别的板块</strong>；只有 1 张卡片的板块（如 02 成长印记）不能拖动。</li>
-          <li><strong>小程序端交互</strong>：分「板块与顺序」「数据输入源」两个页签；通过左侧抓手拖拽排序；点右上角「修改名称」进入改名模式，点「改名」弹出输入框（最多 20 字，空名称禁止点保存），点顶部「取消」可撤销本次改名。</li>
-          <li><strong>学校 PC 后台交互</strong>：左侧配置 + 右侧实时报告预览；支持拖拽或点「上移/下移」按钮排序；点击板块或卡片名称直接行内改名（最多 20 字，回车或失焦保存，清空自动恢复默认名，按 Esc 取消）。</li>
+          <li><strong>排序限制</strong>：3 个一级板块可互换顺序；同板块内子卡片可互换顺序；不能跨板块拖动子卡片；仅 1 张卡片的板块不能拖动。</li>
+          <li><strong>教师小程序</strong>：分「板块与顺序」「数据输入源」两个页签；左侧抓手拖拽排序；点「修改名称」进入改名模式，点「改名」弹出输入框（最多 20 字，空名称不可保存），点「取消」可撤销本次改名。</li>
+          <li><strong>学校PC端</strong>：左侧配置 + 右侧实时报告预览；支持拖拽或「上移/下移」按钮排序；点击名称原地行内改名（最多 20 字，回车或失焦保存，清空恢复默认名，按 Esc 取消）。</li>
         </ul>
-      </section>
-
-      <!-- 05 测试核对清单 -->
-      <section class="card" id="s5">
-        <h2 class="sec-title"><span class="sec-num">05</span>测试核对清单（直接照着勾）</h2>
-        <div class="qa-list">
-          <label class="qa-item"><input type="checkbox" /><span><strong>[开关关闭态]</strong> 运营后台关闭开关且未申请 → 小程序「我的」无角标，点击弹出未到学期末提示，点「预览期末报告样例」能正常展示默认样例长图。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[开关开启态]</strong> 运营后台打开开关 → 小程序「我的」出现「可申请」角标，点击直接看到「确认报告样式」实时预览（不含生成范围）。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[二次确认与成绩校验]</strong> 点「提交生成申请」弹出二次确认，顶部正确展示「所属学期」和「覆盖范围」；开启「学生的学科成绩」时未勾选成绩确认「确认提交」置灰，勾选后可提交，点「复制网址」成功；关闭该数据源时无勾选框直接可提交。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[防重复提交与已申请改样式]</strong> 提交成功后轻提示正确、角标变「已申请」；再次打开保留 1–7 个工作日提示与「修改样式」按钮，不可重复提交；点「修改样式」进入后「数据输入源」锁定只读，「板块与顺序」仍可随时开关（如关/开学科学习）且实时同步预览；即使运营关闭开关，已申请学校仍可进入改板块。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[开关联动]</strong> 逐条测试第 04 节的 8 条联动规则（数据源 06/07、学科学习板块、展示方式），确认无状态错乱。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[双端同步]</strong> 在学校 PC 后台改排序、改名、改五育样式（雷达/星云/光芒）后，打开小程序预览与配置页，显示完全一致；反向同理。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[个人版隔离]</strong> 切到个人版空间 → 数据源 03/04/05/07 全部关闭且禁用，学科锁定「仅展示分数」，五育锁定「雷达图」，覆盖范围按班级和学生数显示，提交到运营后台版本显示「个人版」。</span></label>
-          <label class="qa-item"><input type="checkbox" /><span><strong>[运营状态更新与待办]</strong> 新提交的申请出现在列表第一条（状态「未处理」），首页待办 +1；改「处理中」待办数不变；改「已处理」后首页待办 -1 且从默认列表移出；点「查看全部记录」能搜出已处理记录。</span></label>
-        </div>
       </section>
     </main>
   </div>

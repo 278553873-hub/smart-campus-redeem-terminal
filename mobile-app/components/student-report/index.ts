@@ -4,6 +4,11 @@ export {
   type ReportParentVisibilityBarProps,
 } from './ReportParentVisibilityBar';
 export {
+  default as StudentReportExportSheet,
+  type StudentReportExportScope,
+  type StudentReportExportSheetProps,
+} from './StudentReportExportSheet';
+export {
   ReportStudentSwitcherBar,
   type ReportStudentSwitcherProps,
 } from './ReportStudentSwitcherBar';

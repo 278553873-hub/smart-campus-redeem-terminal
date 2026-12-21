@@ -10,13 +10,16 @@ import {
   DEFAULT_TERM_REPORT_CATEGORY_TITLES,
   DEFAULT_TERM_REPORT_SECTIONS,
   FIVE_EDUCATION_SECTION_ID,
+  groupTermReportDataSources,
   isSchoolOnlyTermReportDataSource,
   isTermReportDataSourceEnabled,
   reorderTermReportConfigCategories,
   reorderTermReportConfigSections,
+  setTermReportDataSourceScope,
   setTermReportFiveEducationChartStyle,
   setTermReportSubjectDisplayMode,
   SUBJECT_SCORES_DATA_SOURCE_ID,
+  SUBJECT_SCORES_SECTION_ID,
   toggleTermReportDataSource,
   toggleTermReportSection,
   updateTermReportCategoryTitle,
@@ -26,6 +29,7 @@ import {
   type TermReportConfigEdition,
   type TermReportConfigState,
   type TermReportDataSourceId,
+  type TermReportDataSourceScope,
 } from '../../../shared/termReportConfig';
 
 export type TermReportConfigTabId = 'sections' | 'sources';
@@ -38,6 +42,11 @@ const CONFIG_TAB_ITEMS: ReadonlyArray<{ value: TermReportConfigTabId; label: str
 const SUBJECT_MODE_OPTIONS: ReadonlyArray<{ value: SubjectGradeDisplayMode; label: string }> = [
   { value: 'score_only', label: '仅展示分数' },
   { value: 'detailed_report', label: '含学科明细报告' },
+];
+
+const DATA_SOURCE_SCOPE_OPTIONS: ReadonlyArray<{ value: TermReportDataSourceScope; label: string }> = [
+  { value: 'current_term', label: '仅本学期' },
+  { value: 'all_history', label: '历史全部' },
 ];
 
 const FIVE_EDUCATION_STYLE_OPTIONS: ReadonlyArray<{ value: FiveEducationChartStyle; label: string }> = [
@@ -335,6 +344,12 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
     onConfigChange(result.next);
   };
 
+  const handleDataSourceScopeChange = (sourceId: TermReportDataSourceId, scope: TermReportDataSourceScope) => {
+    if (dataSourcesLocked) return;
+    if (isPersonalEdition && isSchoolOnlyTermReportDataSource(sourceId)) return;
+    onConfigChange(setTermReportDataSourceScope(config, sourceId, scope, edition));
+  };
+
   const handleFiveEducationStyleChange = (style: FiveEducationChartStyle) => {
     if (isPersonalEdition && style !== 'radar') return;
     if (config.fiveEducationChartStyle === style) return;
@@ -405,6 +420,7 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
 
   const scoresEnabled = isTermReportDataSourceEnabled(config, SUBJECT_SCORES_DATA_SOURCE_ID);
   const groupedSections = groupTermReportModulesByCategory(config.sections, config.categoryOrder);
+  const groupedDataSources = groupTermReportDataSources(config.dataSources);
 
   return (
     <>
@@ -514,8 +530,10 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                     <div className="divide-y divide-[var(--tm-border-subtle)] px-3">
                       {modules.map(section => {
                         const showFiveEducationStyles =
-                          !isPersonalEdition
-                          && section.id === FIVE_EDUCATION_SECTION_ID
+                          section.id === FIVE_EDUCATION_SECTION_ID
+                          && section.enabled;
+                        const showSubjectDisplayMode =
+                          section.id === SUBJECT_SCORES_SECTION_ID
                           && section.enabled;
                         const isSectionDragging = dragging?.kind === 'section' && dragging.id === section.id;
                         const defaultSectionName = DEFAULT_SECTION_NAME_MAP.get(section.id) ?? section.name;
@@ -568,31 +586,89 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                             </div>
 
                             {showFiveEducationStyles && (
-                              <div className="mt-2 ml-9 flex items-center gap-2 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] p-2">
-                                <span className="shrink-0 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                              <div className={`mt-2 ml-7 flex items-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-2.5 ${isPersonalEdition ? 'pt-3 pb-2' : 'py-2'}`}>
+                                <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-[var(--tm-text-secondary)]">
                                   样式：
                                 </span>
-                                <div className="flex flex-1 flex-wrap gap-1.5" role="radiogroup" aria-label="五育展示样式">
+                                <div className="flex flex-1 items-center gap-2" role="radiogroup" aria-label="五育展示样式">
                                   {FIVE_EDUCATION_STYLE_OPTIONS.map(option => {
-                                    const active = config.fiveEducationChartStyle === option.value;
+                                    const schoolLocked = isPersonalEdition && option.value !== 'radar';
+                                    const active = !schoolLocked && config.fiveEducationChartStyle === option.value;
                                     return (
                                       <button
                                         key={option.value}
                                         type="button"
                                         role="radio"
                                         aria-checked={active}
+                                        disabled={schoolLocked}
                                         onClick={() => handleFiveEducationStyleChange(option.value)}
-                                        className={`rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                                          active
-                                            ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
-                                            : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'
+                                        className={`relative inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                                          schoolLocked
+                                            ? 'cursor-not-allowed bg-[var(--tm-bg-surface)] text-[var(--tm-text-disabled)]'
+                                            : active
+                                              ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
+                                              : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'
                                         }`}
                                       >
-                                        {option.label}
+                                        <span>{option.label}</span>
+                                        {schoolLocked && (
+                                          <span className="tm-school-edition-badge pointer-events-none absolute -top-2 -right-2 !h-[14px] !px-1 !text-[9px] leading-none shadow-sm">
+                                            学校版
+                                          </span>
+                                        )}
                                       </button>
                                     );
                                   })}
                                 </div>
+                              </div>
+                            )}
+
+                            {showSubjectDisplayMode && (
+                              <div className="mt-2 ml-7 space-y-1.5">
+                                <div className={`flex items-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-2.5 ${isPersonalEdition ? 'pt-3 pb-2' : 'py-2'}`}>
+                                  <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                                    展示：
+                                  </span>
+                                  <div className="flex flex-1 items-center gap-2" role="radiogroup" aria-label="学科展示方式">
+                                    {SUBJECT_MODE_OPTIONS.map(option => {
+                                      const schoolLocked = isPersonalEdition && option.value === 'detailed_report';
+                                      const locked = dataSourcesLocked || schoolLocked;
+                                      const active = !schoolLocked && config.subjectDisplayMode === option.value;
+                                      return (
+                                        <button
+                                          key={option.value}
+                                          type="button"
+                                          role="radio"
+                                          aria-checked={active}
+                                          disabled={locked}
+                                          onClick={() => handleSubjectDisplayModeChange(option.value)}
+                                          className={`relative inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                                            locked
+                                              ? active
+                                                ? 'cursor-not-allowed bg-[var(--tm-brand-primary)]/50 text-[var(--tm-brand-primary-foreground)]'
+                                                : 'cursor-not-allowed bg-[var(--tm-bg-surface)] text-[var(--tm-text-disabled)]'
+                                              : active
+                                                ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
+                                                : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'
+                                          }`}
+                                        >
+                                          <span>{option.label}</span>
+                                          {schoolLocked && (
+                                            <span className="tm-school-edition-badge pointer-events-none absolute -top-2 -right-2 !h-[14px] !px-1 !text-[9px] leading-none shadow-sm">
+                                              学校版
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                {config.subjectDisplayMode === 'detailed_report' && !isPersonalEdition && (
+                                  <p className="m-0 flex items-start gap-1.5 px-1 text-[11px] font-medium leading-4 text-[var(--tm-brand-primary-strong)]">
+                                    <Info size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
+                                    <span>学科明细报告需要提供详细的学科指标和成绩明细才能生成</span>
+                                  </p>
+                                )}
                               </div>
                             )}
                           </div>
@@ -621,73 +697,86 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                 </div>
               )}
 
-              <div className="divide-y divide-[var(--tm-border-subtle)]">
-                {config.dataSources.map(source => {
-                  const schoolOnlyLocked = isPersonalEdition && isSchoolOnlyTermReportDataSource(source.id);
-                  const rowDisabled = dataSourcesLocked || schoolOnlyLocked;
-                  const isScoresRow = source.id === SUBJECT_SCORES_DATA_SOURCE_ID;
-                  return (
-                    <div key={source.id} className="py-3 first:pt-0.5 last:pb-0.5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`text-[14px] font-semibold leading-5 ${rowDisabled ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}>
-                              {source.name}
-                            </span>
-                            {schoolOnlyLocked && (
-                              <span className="tm-school-edition-badge">学校版</span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-[12px] font-normal leading-[17px] text-[#8E98A4]">
-                            {source.description}
-                          </p>
-                        </div>
-                        <MobileToggleSwitch
-                          checked={source.enabled}
-                          disabled={rowDisabled}
-                          ariaLabel={`开关数据源 ${source.name}`}
-                          onChange={() => handleToggleDataSource(source.id)}
-                        />
-                      </div>
+              <div className="space-y-3">
+                {groupedDataSources.map(({ group, sources }) => (
+                  <div
+                    key={group.id}
+                    className="overflow-hidden rounded-[var(--tm-radius-control)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)]"
+                  >
+                    <div className="flex items-center border-b border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)] px-3 py-2">
+                      <span className="text-[13px] font-semibold text-[var(--tm-text-primary)]">
+                        {group.title}
+                      </span>
+                    </div>
 
-                      {isScoresRow && scoresEnabled && (
-                        <div className="mt-2.5 flex items-center gap-2 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] p-2">
-                          <span className="shrink-0 text-[12px] font-medium text-[var(--tm-text-secondary)]">
-                            展示方式
-                          </span>
-                          <div className="flex flex-1 flex-wrap gap-1.5">
-                            {SUBJECT_MODE_OPTIONS.map(option => {
-                              const locked = dataSourcesLocked || (isPersonalEdition && option.value === 'detailed_report');
-                              const active = config.subjectDisplayMode === option.value && !(isPersonalEdition && option.value === 'detailed_report');
-                              return (
-                                <button
-                                  key={option.value}
-                                  type="button"
-                                  disabled={locked}
-                                  onClick={() => handleSubjectDisplayModeChange(option.value)}
-                                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-                                    locked
-                                      ? active
-                                        ? 'cursor-not-allowed bg-[var(--tm-brand-primary)]/50 text-[var(--tm-brand-primary-foreground)]'
-                                        : 'cursor-not-allowed bg-[var(--tm-bg-surface)] text-[var(--tm-text-disabled)]'
-                                      : active
-                                        ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
-                                        : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'
-                                  }`}
-                                >
-                                  <span>{option.label}</span>
-                                  {isPersonalEdition && option.value === 'detailed_report' && (
+                    <div className="divide-y divide-[var(--tm-border-subtle)] px-3">
+                      {sources.map(source => {
+                        const schoolOnlyLocked = isPersonalEdition && isSchoolOnlyTermReportDataSource(source.id);
+                        const rowDisabled = dataSourcesLocked || schoolOnlyLocked;
+                        const showScopeOptions = Boolean(source.supportsScopeSelection && source.enabled && !schoolOnlyLocked);
+                        return (
+                          <div key={source.id} className="py-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className={`text-[14px] font-semibold leading-5 ${rowDisabled ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-primary)]'}`}>
+                                    {source.name}
+                                  </span>
+                                  {schoolOnlyLocked && (
                                     <span className="tm-school-edition-badge">学校版</span>
                                   )}
-                                </button>
-                              );
-                            })}
+                                </div>
+                                <p className="mt-1 text-[12px] font-normal leading-[17px] text-[#8E98A4]">
+                                  {source.description}
+                                </p>
+                              </div>
+                              <MobileToggleSwitch
+                                checked={source.enabled}
+                                disabled={rowDisabled}
+                                ariaLabel={`开关数据源 ${source.name}`}
+                                onChange={() => handleToggleDataSource(source.id)}
+                              />
+                            </div>
+
+                            {showScopeOptions && (
+                              <div className="mt-2.5 flex items-center gap-2 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] p-2">
+                                <span className="shrink-0 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                                  数据范围
+                                </span>
+                                <div className="flex flex-1 flex-wrap gap-1.5" role="radiogroup" aria-label={`${source.name}数据范围`}>
+                                  {DATA_SOURCE_SCOPE_OPTIONS.map(option => {
+                                    const active = (source.scope ?? 'current_term') === option.value;
+                                    return (
+                                      <button
+                                        key={option.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        disabled={dataSourcesLocked}
+                                        onClick={() => handleDataSourceScopeChange(source.id, option.value)}
+                                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                                          dataSourcesLocked
+                                            ? active
+                                              ? 'cursor-not-allowed bg-[var(--tm-brand-primary)]/50 text-[var(--tm-brand-primary-foreground)]'
+                                              : 'cursor-not-allowed bg-[var(--tm-bg-surface)] text-[var(--tm-text-disabled)]'
+                                            : active
+                                              ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]'
+                                              : 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'
+                                        }`}
+                                      >
+                                        {option.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })}
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -14,7 +14,9 @@ const bundled = await build({
 const model = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
 const {
   createDefaultTermReportConfig,
+  groupTermReportDataSources,
   isTermReportDataSourceEnabled,
+  setTermReportDataSourceScope,
   setTermReportSubjectDisplayMode,
   SUBJECT_DETAIL_INDICATORS_DATA_SOURCE_ID,
   SUBJECT_SCORES_DATA_SOURCE_ID,
@@ -49,6 +51,27 @@ assert.deepEqual(
 const archiveSource = initial.dataSources.find(item => item.id === 'studentArchives');
 assert.ok(archiveSource && !archiveSource.description.includes('体质健康'), '学生的档案数据说明文案不应提及体质健康数据。');
 
+// 1.0 验证数据源三分组及「仅本学期 / 历史全部」范围切换
+const groupedSources = groupTermReportDataSources(initial.dataSources);
+assert.deepEqual(
+  groupedSources.map(entry => ({
+    id: entry.group.id,
+    items: entry.sources.map(item => item.id),
+  })),
+  [
+    { id: 'current_term', items: ['teacherRawRecords', 'parentRawRecords', 'studentSubjectScores'] },
+    { id: 'student_cumulative', items: ['studentArchives', 'studentQuestionnaires', 'studentHistoryReports'] },
+    { id: 'school_unified', items: ['schoolFeatures', 'subjectDetailIndicators'] },
+  ],
+  '数据源应按「本学期数据」「学生成长累积」「学校统一信息」三类归组。',
+);
+const afterScopeChange = setTermReportDataSourceScope(initial, 'studentHistoryReports', 'all_history', 'school');
+assert.equal(
+  afterScopeChange.dataSources.find(item => item.id === 'studentHistoryReports')?.scope,
+  'all_history',
+  '学生成长累积类数据源应支持切换为历史全部。',
+);
+
 // 1.1 验证个人版约束：学校特色信息、学生档案、学生问卷、学科明细指标强制关闭且不可开启；学科学习不可选明细报告
 const personalInitial = createDefaultTermReportConfig('personal');
 assert.deepEqual(
@@ -56,7 +79,7 @@ assert.deepEqual(
   ['teacherRawRecords', 'parentRawRecords', 'studentSubjectScores'],
   '个人版仅默认开启老师原始记录、家长原始记录、学生学科成绩。',
 );
-for (const lockedId of ['schoolFeatures', 'studentArchives', 'studentQuestionnaires', 'subjectDetailIndicators']) {
+for (const lockedId of ['schoolFeatures', 'studentArchives', 'studentQuestionnaires', 'subjectDetailIndicators', 'studentHistoryReports']) {
   const afterAttempt = toggleTermReportDataSource(personalInitial, lockedId, 'personal').next;
   assert.equal(isTermReportDataSourceEnabled(afterAttempt, lockedId), false, `个人版不允许开启「${lockedId}」。`);
 }
@@ -70,7 +93,7 @@ assert.equal(initialSubjectSection?.enabled, true, '学科学习板块应默认�
 assert.equal(
   initial.sections.find(item => item.id === 'overallEvaluation')?.name,
   '老师眼中的你',
-  '总体评价文案应改为「老师眼中的你」。',
+  '总体评价文案应为「老师眼中的你」。',
 );
 assert.equal(
   initial.sections.find(item => item.id === 'parentChildActivityGuide')?.name,

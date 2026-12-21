@@ -52,19 +52,19 @@ const PREVIEW_STUDENT: Student = {
 const PREVIEW_TAGS = ['乐于助人', '专注思考', '阳光运动'] as const;
 
 const PREVIEW_RADAR_END = [
-  { label: '德育', score: 92 },
-  { label: '智育', score: 88 },
-  { label: '体育', score: 82 },
-  { label: '美育', score: 86 },
-  { label: '劳育', score: 90 },
+  { label: '德育', score: 96 },
+  { label: '智育', score: 84 },
+  { label: '体育', score: 66 },
+  { label: '美育', score: 76 },
+  { label: '劳育', score: 93 },
 ];
 
 const PREVIEW_RADAR_START = [
   { label: '德育', score: 78 },
-  { label: '智育', score: 76 },
-  { label: '体育', score: 72 },
-  { label: '美育', score: 75 },
-  { label: '劳育', score: 80 },
+  { label: '智育', score: 72 },
+  { label: '体育', score: 62 },
+  { label: '美育', score: 68 },
+  { label: '劳育', score: 76 },
 ];
 
 const PREVIEW_RADAR_AVG = [

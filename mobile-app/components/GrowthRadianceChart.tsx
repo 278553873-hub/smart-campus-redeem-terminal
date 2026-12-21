@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { RotateCcw } from 'lucide-react';
 import {
   buildGrowthRadianceModel,
+  classifyGrowthNebulaVisualTier,
   GROWTH_NEBULA_RADIAL_REF_RADIUS,
+  GROWTH_NEBULA_TIER_LADDER,
   resolveGrowthSolarBeamSpec,
+  type GrowthNebulaVisualTier,
   type GrowthRadianceDimensionInput,
   type GrowthRadianceRay,
 } from '../domain/growthRadianceChart';
@@ -129,6 +132,44 @@ const sampleStaticArmPoint = (
   };
 };
 
+const renderTierGlyph = (tier: GrowthNebulaVisualTier) => {
+  if (tier === 'gathering') {
+    return (
+      <svg viewBox="0 0 12 12" className="tm-sr-nebula__tier-glyph tm-sr-nebula__tier-glyph--gathering" aria-hidden="true">
+        <circle cx="6" cy="6" r="2.2" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (tier === 'steady') {
+    return (
+      <svg viewBox="0 0 12 12" className="tm-sr-nebula__tier-glyph tm-sr-nebula__tier-glyph--steady" aria-hidden="true">
+        <circle cx="6" cy="6" r="4.2" fill="currentColor" fillOpacity="0.22" />
+        <circle cx="6" cy="6" r="2.6" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (tier === 'rich') {
+    return (
+      <svg viewBox="0 0 12 12" className="tm-sr-nebula__tier-glyph tm-sr-nebula__tier-glyph--rich" aria-hidden="true">
+        <path
+          d="M6 1.1L7.35 4.65L10.9 6L7.35 7.35L6 10.9L4.65 7.35L1.1 6L4.65 4.65Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 12 12" className="tm-sr-nebula__tier-glyph tm-sr-nebula__tier-glyph--core" aria-hidden="true">
+      <circle cx="6" cy="6" r="5.1" fill="currentColor" fillOpacity="0.18" />
+      <path
+        d="M6 0.8L7.25 4.35L10.5 2.7L8.4 5.75L11.2 7.2L7.7 7.65L8.3 11L6 8.35L3.7 11L4.3 7.65L0.8 7.2L3.6 5.75L1.5 2.7L4.75 4.35Z"
+        fill="currentColor"
+      />
+      <circle cx="6" cy="6" r="1.5" fill="#FFFDF2" />
+    </svg>
+  );
+};
+
 /**
  * 成长星云（整张深空沉浸卡片 · 原生 WebGL2 3D 螺旋星系版）：
  * - 直接作为独立深空艺术卡片融入报告流，最大化星云主体视觉占比；
@@ -153,6 +194,7 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
   const [period, setPeriod] = useState<NebulaPeriod>('end');
   const [viewDirty, setViewDirty] = useState(false);
   const [isFreeOrbit, setIsFreeOrbit] = useState(false);
+  const [showTierGuide, setShowTierGuide] = useState(false);
 
   const isSolar = armShape === 'radial';
   const resolvedTitle = title ?? (isSolar ? '太阳光谱图' : '成长星云');
@@ -167,15 +209,21 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
     ? model.rays.findIndex(ray => ray.label === selectedLabel)
     : -1;
   const activeRay: GrowthRadianceRay | null = activeIndex >= 0 ? model.rays[activeIndex] : null;
+  const activeTier: GrowthNebulaVisualTier | null = activeRay
+    ? (period === 'start' && hasStartData && activeRay.startWeight !== null
+        ? classifyGrowthNebulaVisualTier(activeRay.startWeight)
+        : activeRay.visualTier)
+    : null;
 
   const isLightBg = backdrop === 'light';
 
   const nebulaState = useMemo<GrowthNebulaState>(() => {
     const arms: GrowthNebulaArmSpec[] = model.rays.map(ray => {
-      const startW = ray.startWeight ?? Math.max(0.04, ray.endWeight - 0.35);
+      const targetWeight = ray.displayWeight;
+      const startW = ray.startDisplayWeight ?? Math.max(0.06, targetWeight - 0.32);
       return {
         angle: ray.angle,
-        level: period === 'start' && hasStartData ? startW : ray.endWeight,
+        level: period === 'start' && hasStartData ? startW : targetWeight,
         startLevel: startW,
         colorRgb: ray.colorRgb,
       };
@@ -293,8 +341,8 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
 
     model.rays.forEach((ray, armIdx) => {
       const w = period === 'start' && hasStartData
-        ? (ray.startWeight ?? Math.max(0.04, ray.endWeight - 0.35))
-        : ray.endWeight;
+        ? (ray.startDisplayWeight ?? Math.max(0.06, ray.displayWeight - 0.32))
+        : ray.displayWeight;
       const emphasis = activeIndex < 0 ? 1 : (activeIndex === armIdx ? 1.24 : 0.14);
       const rgbStr = isSolar
         ? (isLightBg ? '#E59000' : '#FFD449')
@@ -613,8 +661,65 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
         )}
       </div>
 
-      {/* 2. 下半区纯白托盘：维度图例 + 轻量成长解读（彻底请出黑区，聚焦画布主角） */}
+      {/* 2. 下半区纯白托盘：四阶光芒标尺 + 维度图例 + 轻量成长解读（彻底请出黑区，聚焦画布主角） */}
       <div className="tm-sr-nebula-card__footer">
+        <div
+          className={`tm-sr-nebula__tier-bar ${activeTier ? 'tm-sr-nebula__tier-bar--focused' : ''}`.trim()}
+          data-nebula-tier-ladder=""
+        >
+          <div
+            className="tm-sr-nebula__tier-row"
+            role="list"
+            aria-label="光芒等级由低到高依次为：星芒、光芒、锋芒、华芒"
+          >
+            <span className="tm-sr-nebula__tier-caption">光芒进阶</span>
+            <div className="tm-sr-nebula__tier-track">
+              {GROWTH_NEBULA_TIER_LADDER.map((tierItem, idx) => {
+                const isActiveTier = activeTier === tierItem.tier;
+                const isMutedTier = Boolean(activeTier && !isActiveTier);
+                const StepTag = interactive ? 'button' : 'span';
+                return (
+                  <React.Fragment key={tierItem.tier}>
+                    {idx > 0 && (
+                      <span className="tm-sr-nebula__tier-sep" aria-hidden="true">›</span>
+                    )}
+                    <StepTag
+                      {...(interactive
+                        ? {
+                            type: 'button' as const,
+                            onClick: () => setShowTierGuide(prev => !prev),
+                            'aria-expanded': showTierGuide,
+                            title: `${tierItem.label}：${tierItem.stageTag}`,
+                          }
+                        : {})}
+                      role="listitem"
+                      data-tier-step={tierItem.tier}
+                      data-tier-active={isActiveTier ? 'true' : undefined}
+                      className={`tm-sr-nebula__tier-step tm-sr-nebula__tier-step--${tierItem.tier} ${isActiveTier ? 'tm-sr-nebula__tier-step--active' : ''} ${isMutedTier ? 'tm-sr-nebula__tier-step--muted' : ''}`.trim()}
+                    >
+                      {renderTierGlyph(tierItem.tier)}
+                      <span className="tm-sr-nebula__tier-label">{tierItem.label}</span>
+                    </StepTag>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+          {interactive && showTierGuide && (
+            <div className="tm-sr-nebula__tier-guide" role="note">
+              {GROWTH_NEBULA_TIER_LADDER.map(tierItem => (
+                <span
+                  key={`guide-${tierItem.tier}`}
+                  className={`tm-sr-nebula__tier-guide-item ${activeTier === tierItem.tier ? 'tm-sr-nebula__tier-guide-item--active' : ''}`.trim()}
+                >
+                  <strong>{tierItem.label}</strong>
+                  <span>{tierItem.stageTag}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="tm-sr-nebula__legend" aria-label="育人维度">
           {model.rays.map(ray => {
             const isSelected = selectedLabel === ray.label;
@@ -661,7 +766,9 @@ const GrowthRadianceChart: React.FC<GrowthRadianceChartProps> = ({
             <span className="tm-sr-nebula-card__accent-bar" aria-hidden="true" />
           )}
           <p className="tm-sr-nebula-card__summary-text">
-            {activeRay ? activeRay.note : model.summaryText}
+            {activeRay
+              ? (period === 'start' && hasStartData ? activeRay.startNote : activeRay.note)
+              : (period === 'start' && hasStartData ? model.startSummaryText : model.summaryText)}
           </p>
         </div>
       </div>

@@ -14,6 +14,7 @@ import {
   ReportParentVisibilityBar,
   ReportQuoteGridCard,
   ReportStudentSwitcherBar,
+  StudentReportExportSheet,
   StudentReportShell,
   type ReportStudentSwitcherProps,
 } from '../components/student-report';
@@ -36,7 +37,10 @@ import {
   loadStudentInitialPortrait,
   saveStudentInitialPortrait,
 } from '../services/studentInitialPortraitStore';
-import { exportStudentInitialPortraitPdf } from '../utils/studentInitialPortraitPdf';
+import type {
+  StudentReportExportCandidate,
+  StudentReportLongImagePayload,
+} from '../utils/studentReportLongImageExport';
 import InitialPortraitEditorSheet, {
   type InitialPortraitEditTarget,
 } from '../components/initial-portrait/InitialPortraitEditorSheet';
@@ -47,6 +51,7 @@ interface StudentInitialImagingReportViewProps {
   student?: Student;
   classInfo?: ClassInfo;
   currentSpace?: TeacherSpaceOption;
+  classStudents?: ReadonlyArray<StudentReportExportCandidate>;
   studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
   onBack: () => void;
 }
@@ -59,6 +64,7 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
   student,
   classInfo,
   currentSpace,
+  classStudents,
   studentSwitcher,
   onBack,
 }) => {
@@ -83,7 +89,7 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
   const [doc, setDoc] = useState<InitialPortraitDocument>(() => loadStudentInitialPortrait(baseDocument));
   const [editTarget, setEditTarget] = useState<InitialPortraitEditTarget | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportSheetOpen, setExportSheetOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
@@ -121,17 +127,51 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
     }
   };
 
-  const handleExportPdf = async () => {
-    if (exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      await exportStudentInitialPortraitPdf(doc, coverIllustration.src);
-      setToastMessage('已导出 PDF');
-    } catch {
-      setToastMessage('PDF 导出失败，请稍后重试');
-    } finally {
-      setExportingPdf(false);
-    }
+  const buildExportLongImagePayload = (targetStudent: {
+    id: string;
+    name: string;
+  }): StudentReportLongImagePayload => {
+    const targetDoc =
+      targetStudent.id === studentId
+        ? doc
+        : loadStudentInitialPortrait(
+            buildStudentInitialPortraitDocument({
+              spaceId,
+              schoolName,
+              studentId: targetStudent.id,
+              student: { id: targetStudent.id, name: targetStudent.name } as Student,
+              className: displayClassName,
+            }),
+          );
+    const content = targetDoc.currentContent;
+    const summaryLines = [
+      content.message.summary || '记录孩子入学初期的发展底色与成长起点。',
+      content.message.companionStartPoint
+        ? `${COMPANION_FRAME_PREFIX}${content.message.companionStartPoint}${COMPANION_FRAME_SUFFIX}`
+        : '',
+    ].filter(Boolean);
+    const fiveEdLines = FIVE_EDUCATION_FIELDS.map((field) => {
+      const val = content.fiveEducations[field.key];
+      return `${field.label}：${val || '持续观察中'}`;
+    });
+    const capabilityLines = THREE_CAPABILITY_FIELDS.map((field) => {
+      const val = content.threeCapabilities[field.key];
+      return `${field.label}：${val || '稳步适应中'}`;
+    });
+    return {
+      kind: 'imaging',
+      reportTitle: targetDoc.meta.coverTitle || '初成像',
+      subtitle: targetDoc.meta.sourcesLabel || '入学初期综合观察画像',
+      schoolName: targetDoc.meta.schoolName || schoolName,
+      className: targetDoc.meta.className || displayClassName,
+      studentName: targetStudent.name,
+      generatedDate: targetDoc.meta.imagingDate,
+      sections: [
+        { title: '初成像寄语', lines: summaryLines },
+        { title: '五育发展初印象', lines: fiveEdLines },
+        { title: '三大核心能力起步', lines: capabilityLines },
+      ],
+    };
   };
 
   return (
@@ -153,11 +193,10 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
           studentId={studentId}
           studentName={meta.studentName}
           reportId={doc.reportId}
-          reportTitle="学生初成像"
+          reportTitle="初成像"
           kind="imaging"
           generatedAt={meta.imagingDate}
-          onExport={handleExportPdf}
-          exporting={exportingPdf}
+          onExport={() => setExportSheetOpen(true)}
           onToast={setToastMessage}
         />
       )}
@@ -355,6 +394,17 @@ const StudentInitialImagingReportView: React.FC<StudentInitialImagingReportViewP
         value={meta.imagingDate}
         onConfirm={handleConfirmDate}
         onClose={() => setDatePickerOpen(false)}
+      />
+
+      {/* 通用学生报告长图导出弹窗 */}
+      <StudentReportExportSheet
+        open={exportSheetOpen}
+        reportTitle={meta.coverTitle || '初成像'}
+        currentStudent={{ id: studentId, name: meta.studentName }}
+        classStudents={classStudents}
+        buildStudentPayload={buildExportLongImagePayload}
+        onClose={() => setExportSheetOpen(false)}
+        onToast={setToastMessage}
       />
     </StudentReportShell>
   );

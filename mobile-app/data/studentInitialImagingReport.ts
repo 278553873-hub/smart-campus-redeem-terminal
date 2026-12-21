@@ -8,7 +8,7 @@ import {
 /** 用户确认：演示阶段所有学生入口均沿用吴浩已获学校认可的示范内容，封面与人称自动适配当前学生，修改按学校与学生隔离。 */
 export const STUDENT_INITIAL_IMAGING_REPORT = {
   id: 'student-initial-imaging-2026-10-30',
-  title: '学生初成像（2026年10月30日）',
+  title: '初成像（2026年10月30日）',
   date: '2026-10-30',
   studentName: '吴浩',
   templateId: 'cd-fuxiao-west-g1-initial-portrait-tool4',
@@ -263,7 +263,7 @@ export function buildStudentInitialPortraitDocument(params: BuildInitialPortrait
       academicTerm: '2026-2027学年第一学期',
       imagingDate: STUDENT_INITIAL_IMAGING_REPORT.date,
       sourcesLabel: '家长问卷 × 学生访谈 × 教师观察',
-      coverTitle: '学生初成像',
+      coverTitle: '初成像',
       motto: '倾听那些正在发生且千姿百态的成长叙事……',
     },
     originalImagingDate: STUDENT_INITIAL_IMAGING_REPORT.date,

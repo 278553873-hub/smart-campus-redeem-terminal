@@ -54,6 +54,7 @@ export const SCHOOL_ONLY_TERM_REPORT_DATA_SOURCE_IDS: readonly TermReportDataSou
   'studentArchives',
   'studentQuestionnaires',
   'subjectDetailIndicators',
+  'studentHistoryReports',
 ] as const;
 
 export const isSchoolOnlyTermReportDataSource = (sourceId: TermReportDataSourceId): boolean =>
@@ -98,7 +99,6 @@ export const DEFAULT_TERM_REPORT_CATEGORY_TITLES: Readonly<TermReportCategoryTit
   overview: TERM_REPORT_CATEGORIES[0].title,
   imprints: TERM_REPORT_CATEGORIES[1].title,
   guidance: TERM_REPORT_CATEGORIES[2].title,
-  messages: TERM_REPORT_CATEGORIES[3].title,
 };
 
 export const SUBJECT_SCORES_DATA_SOURCE_ID: TermReportDataSourceId = 'studentSubjectScores';
@@ -256,15 +256,15 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
   },
   {
     id: 'parentMessage',
-    name: '家长留言',
-    category: 'messages',
+    name: '家长对我说',
+    category: 'guidance',
     enabled: false,
     description: '报告生成后由家长填写对孩子本学期的反馈与寄语，供日后回顾。',
   },
   {
     id: 'studentMessage',
-    name: '学生留言',
-    category: 'messages',
+    name: '我对自己说',
+    category: 'guidance',
     enabled: false,
     description: '报告生成后由学生写下本学期收获与想法，供日后回顾。',
   },
@@ -552,6 +552,25 @@ export const reorderTermReportConfigSections = (
 });
 
 const STORAGE_KEY_PREFIX = 'school_term_report_config_v2:';
+export const TERM_REPORT_CONFIG_UPDATED = 'term-report-config-updated';
+
+/**
+ * 家长端演示编号 BS2024 与教师/学校端星河实验学校 school-star 对应同一份校本配置。
+ */
+export const resolveTermReportSchoolId = (schoolId: string): string => {
+  const trimmed = (schoolId || '').trim();
+  return trimmed === 'BS2024' ? 'school-star' : trimmed;
+};
+
+export const hasStoredTermReportConfig = (schoolId: string): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const resolvedSchoolId = resolveTermReportSchoolId(schoolId);
+    return Boolean(window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${resolvedSchoolId}`));
+  } catch {
+    return false;
+  }
+};
 
 const sanitizeTermReportNames = (config: TermReportConfigState): TermReportConfigState => {
   const defaultSectionNameMap = new Map(DEFAULT_TERM_REPORT_SECTIONS.map(item => [item.id, item.name]));
@@ -678,7 +697,8 @@ export const readTermReportConfig = (
 ): TermReportConfigState => {
   if (typeof window === 'undefined') return createDefaultTermReportConfig(edition);
   try {
-    const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${schoolId}`);
+    const resolvedSchoolId = resolveTermReportSchoolId(schoolId);
+    const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${resolvedSchoolId}`);
     if (!raw) return createDefaultTermReportConfig(edition);
     return applyTermReportEditionConstraints(normalizeStoredConfig(JSON.parse(raw)), edition);
   } catch {
@@ -692,6 +712,7 @@ export const saveTermReportConfig = (
   edition: TermReportConfigEdition = 'school',
 ): TermReportConfigState => {
   const normalized = sanitizeTermReportNames(applyTermReportEditionConstraints(config, edition));
+  const resolvedSchoolId = resolveTermReportSchoolId(schoolId);
   if (typeof window !== 'undefined') {
     try {
       const payload = {
@@ -709,10 +730,41 @@ export const saveTermReportConfig = (
         subjectDisplayMode: normalized.subjectDisplayMode,
         fiveEducationChartStyle: normalized.fiveEducationChartStyle,
       };
-      window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${schoolId}`, JSON.stringify(payload));
+      window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${resolvedSchoolId}`, JSON.stringify(payload));
+      if (typeof CustomEvent !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(TERM_REPORT_CONFIG_UPDATED, {
+          detail: { schoolId: resolvedSchoolId },
+        }));
+      }
     } catch {
       // 忽略浏览器隐私模式下的存储异常
     }
   }
   return normalized;
+};
+
+export const subscribeTermReportConfig = (
+  schoolId: string,
+  onChange: () => void,
+): (() => void) => {
+  if (typeof window === 'undefined') return () => {};
+  const resolvedSchoolId = resolveTermReportSchoolId(schoolId);
+  const storageKey = `${STORAGE_KEY_PREFIX}${resolvedSchoolId}`;
+  const handleCustom = (event: Event) => {
+    const detailSchoolId = (event as CustomEvent<{ schoolId?: string }>).detail?.schoolId;
+    if (!detailSchoolId || detailSchoolId === resolvedSchoolId) {
+      onChange();
+    }
+  };
+  const handleStorage = (event: StorageEvent) => {
+    if (!event.key || event.key === storageKey) {
+      onChange();
+    }
+  };
+  window.addEventListener(TERM_REPORT_CONFIG_UPDATED, handleCustom);
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    window.removeEventListener(TERM_REPORT_CONFIG_UPDATED, handleCustom);
+    window.removeEventListener('storage', handleStorage);
+  };
 };

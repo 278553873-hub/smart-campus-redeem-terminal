@@ -12,6 +12,7 @@ interface StudentTermSelectorProps {
   ariaLabel?: string;
   variant?: 'default' | 'glass' | 'sunlit-bar';
   trailingMeta?: React.ReactNode;
+  pickerThemeVariables?: React.CSSProperties;
 }
 
 const StudentTermSelector: React.FC<StudentTermSelectorProps> = ({
@@ -21,6 +22,7 @@ const StudentTermSelector: React.FC<StudentTermSelectorProps> = ({
   ariaLabel = '选择学期',
   variant = 'default',
   trailingMeta,
+  pickerThemeVariables,
 }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -55,6 +57,7 @@ const StudentTermSelector: React.FC<StudentTermSelectorProps> = ({
           onSelect={onChange}
           onClose={() => setSheetOpen(false)}
           radioGroupAriaLabel={ariaLabel}
+          themeVariables={pickerThemeVariables}
         />
       </>
     );

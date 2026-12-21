@@ -14,6 +14,7 @@ interface StudentTermPickerSheetProps {
     title?: string;
     confirmLabel?: string;
     radioGroupAriaLabel?: string;
+    themeVariables?: React.CSSProperties;
 }
 
 export const formatCompactStudentTermLabel = (option: StudentTermOption): string => {
@@ -35,6 +36,7 @@ const StudentTermPickerSheet: React.FC<StudentTermPickerSheetProps> = ({
     onClose,
     title = '选择学期',
     confirmLabel = '确定',
+    themeVariables,
 }) => {
     const wheelOptions = useMemo(
         () => options.map(toStudentTermWheelOption),
@@ -101,6 +103,7 @@ const StudentTermPickerSheet: React.FC<StudentTermPickerSheetProps> = ({
             open={open}
             title={title}
             sheetClassName="tm-gold-sheet"
+            themeVariables={themeVariables}
             showHandle={false}
             contentInset="none"
             flushContentBottom

@@ -9,7 +9,7 @@ import {
 } from '../../shared/termReportConfig';
 import type { TermReportCategoryId } from '../../shared/termReportStructure';
 
-export type PromptBaseModuleId = 'roleAndCompliance' | 'toneAndStage';
+export type PromptBaseModuleId = 'generalFoundation';
 export type BuiltinPromptSectionModuleId =
   | 'subjectGradeDistribution'
   | 'highlightMoments'
@@ -18,28 +18,112 @@ export type BuiltinPromptSectionModuleId =
   | 'parentChildActivityGuide';
 export type PromptSectionModuleId = BuiltinPromptSectionModuleId | (string & {});
 
-/** 卡片外观三档轻量化表面（与教师手机端 ReportSectionCard 100% 同源） */
-export type ReportSectionCardSurface = 'standard' | 'highlight' | 'accent';
+/** 报告全局视觉主题（控制分类竖线、渐变数字、标签与强调用色） */
+export type ReportThemePreset = 'gold' | 'emerald' | 'sky' | 'violet';
+
+/** 封面背景主题色（插画默认按年级自动匹配且保留素养标签，不设多余开关） */
+export type ReportCoverThemePreset = 'gender' | 'blue' | 'violet' | 'sage' | 'sand';
+
+/** 卡片外观四档表面（与手机端 ReportSectionCard 同源并拓展柔和浅底卡） */
+export type ReportSectionCardSurface = 'standard' | 'highlight' | 'accent' | 'softTint';
 export type ReportSectionAccentTone = 'teal' | 'sky' | 'gold' | 'apricot' | 'neutral';
 
-/** 卡片内部标准版式（后端据此自动绑定结构化 JSON 输出契约，切版式无需改提示词） */
+/** 列表型板块序号风格 */
+export type ReportListMarkerStyle = 'gradient' | 'softTag' | 'timeline' | 'underline';
+
+/** 卡片内部通用标准版式（仅保留跨校可复用版式；一次性定制卡型不放开） */
 export type ReportSectionContentLayout =
   | 'prose'
   | 'numberedList'
   | 'dotList'
   | 'dimensionList'
-  | 'quoteGroups'
   | 'highlightMedia'
   | 'scoreChart';
 
 /** 板块开放范围（测试环境验证后上线，生产只保留 2 档） */
 export type ReportSectionAvailability = 'all' | 'specific';
 
+export interface ReportSectionVisualStyle {
+  cardSurface: ReportSectionCardSurface;
+  accentTone?: ReportSectionAccentTone;
+  contentLayout: ReportSectionContentLayout;
+  listMarkerStyle?: ReportListMarkerStyle;
+  headerBadge?: string;
+}
+
+export const REPORT_THEME_OPTIONS: ReadonlyArray<{
+  value: ReportThemePreset;
+  label: string;
+  desc: string;
+  primary: string;
+  gradientStart: string;
+  gradientEnd: string;
+  softBg: string;
+  softBorder: string;
+  strongText: string;
+}> = [
+  {
+    value: 'gold',
+    label: '晨光晴金',
+    desc: '平台标准主题，温暖明快',
+    primary: '#FFCE26',
+    gradientStart: '#FF9F0A',
+    gradientEnd: '#FFCE26',
+    softBg: '#FFFDF2',
+    softBorder: '#FFF5C8',
+    strongText: '#9E5D00',
+  },
+  {
+    value: 'emerald',
+    label: '青竹翠绿',
+    desc: '书香校本主题，沉稳雅致',
+    primary: '#24B474',
+    gradientStart: '#43B57E',
+    gradientEnd: '#1F7A52',
+    softBg: '#F1FBF6',
+    softBorder: '#D2F2E2',
+    strongText: '#146C45',
+  },
+  {
+    value: 'sky',
+    label: '晴空澄蓝',
+    desc: '清爽学院主题，理性格调',
+    primary: '#2486E8',
+    gradientStart: '#4DA6FF',
+    gradientEnd: '#176ED1',
+    softBg: '#F2F8FF',
+    softBorder: '#DCEBFF',
+    strongText: '#145AB0',
+  },
+  {
+    value: 'violet',
+    label: '浅藤暮紫',
+    desc: '人文美育主题，柔和诗意',
+    primary: '#8B7CF6',
+    gradientStart: '#A799FF',
+    gradientEnd: '#6A3EC8',
+    softBg: '#F6F3FF',
+    softBorder: '#E5DCFF',
+    strongText: '#5B35B2',
+  },
+];
+
+export const REPORT_COVER_THEME_OPTIONS: ReadonlyArray<{
+  value: ReportCoverThemePreset;
+  label: string;
+  swatch: string;
+}> = [
+  { value: 'gender', label: '随学生性别', swatch: 'linear-gradient(135deg, #43A8F5 0%, #F472B6 100%)' },
+  { value: 'blue', label: '晴空蓝', swatch: '#DCEEFF' },
+  { value: 'violet', label: '浅藤紫', swatch: '#EDE7FF' },
+  { value: 'sage', label: '青竹绿', swatch: '#DFF5EA' },
+  { value: 'sand', label: '暖沙金', swatch: '#FFF3D1' },
+];
+
 export const REPORT_CATEGORY_OPTIONS: ReadonlyArray<{ value: TermReportCategoryId; label: string }> = [
   { value: 'overview', label: '01 成长概览' },
   { value: 'imprints', label: '02 成长印记' },
-  { value: 'guidance', label: '03 综合评价与建议' },
-  { value: 'messages', label: '04 成长留言' },
+  { value: 'guidance', label: '03 成长寄语' },
 ];
 
 export const CARD_SURFACE_OPTIONS: ReadonlyArray<{
@@ -47,9 +131,10 @@ export const CARD_SURFACE_OPTIONS: ReadonlyArray<{
   label: string;
   desc: string;
 }> = [
-  { value: 'standard', label: '默认纯白卡（standard）', desc: '纯白底 + 轻阴影，承载常规数据与长列表（主力档）' },
-  { value: 'highlight', label: '总评金线卡（highlight）', desc: '纯白底 + 顶部 3px 晨光金线 + 右下淡引号（整份报告 ≤ 2 张）' },
-  { value: 'accent', label: '细竖线提示卡（accent）', desc: '纯白底 + 左侧 3.5px 语义细竖线（短结论 / 多方引语）' },
+  { value: 'standard', label: '默认纯白卡', desc: '纯白底 + 轻阴影，承载常规数据与长列表' },
+  { value: 'highlight', label: '主题顶线引号卡', desc: '纯白底 + 顶部 3px 主题色线 + 右下淡引号（用于总评/寄语）' },
+  { value: 'accent', label: '左侧语义竖线卡', desc: '纯白底 + 左侧 3.5px 语义细竖线（短结论 / 多方引语）' },
+  { value: 'softTint', label: '浅色柔和提示卡', desc: '极浅主题渐变底 + 柔边，突出行动导引或特色观察' },
 ];
 
 export const ACCENT_TONE_OPTIONS: ReadonlyArray<{
@@ -64,6 +149,17 @@ export const ACCENT_TONE_OPTIONS: ReadonlyArray<{
   { value: 'neutral', label: '晴空冷灰（中性说明）', color: '#C3CCD6' },
 ];
 
+export const LIST_MARKER_STYLE_OPTIONS: ReadonlyArray<{
+  value: ReportListMarkerStyle;
+  label: string;
+  desc: string;
+}> = [
+  { value: 'gradient', label: '主题渐变数字', desc: '与分类竖条同源渐变的大数字序号' },
+  { value: 'softTag', label: '浅底软标签', desc: '浅主题底色圆角方块 + 深色序号' },
+  { value: 'timeline', label: '时间轴圆点', desc: '主题圆点 + 竖向连接线，适合成长轨迹' },
+  { value: 'underline', label: '黑字 + 主题短横', desc: '正文黑数字底部点缀一道主题色短横' },
+];
+
 export const CONTENT_LAYOUT_OPTIONS: ReadonlyArray<{
   value: ReportSectionContentLayout;
   label: string;
@@ -74,7 +170,6 @@ export const CONTENT_LAYOUT_OPTIONS: ReadonlyArray<{
   { value: 'numberedList', label: '01/02 编号细线列表', schemaKindLabel: '结构 ② · 引导语 + 列表型 JSON', aiConfigurable: true },
   { value: 'dotList', label: '四色圆点细线列表', schemaKindLabel: '结构 ② · 引导语 + 列表型 JSON', aiConfigurable: true },
   { value: 'dimensionList', label: '固定维度点评列表', schemaKindLabel: '结构 ② · 引导语 + 列表型 JSON', aiConfigurable: true },
-  { value: 'quoteGroups', label: '多方声音引语卡组', schemaKindLabel: '结构 ③ · 分组引语型 JSON', aiConfigurable: true },
   { value: 'highlightMedia', label: '图文高光列表（系统内置）', schemaKindLabel: '图文数组 JSON', aiConfigurable: false },
   { value: 'scoreChart', label: '学科等级分布图（系统内置）', schemaKindLabel: '学科等级映射 JSON', aiConfigurable: false },
 ];
@@ -95,14 +190,11 @@ export interface PromptDataSourceModule {
   content: string;
 }
 
-export interface PromptSectionModule {
+export interface PromptSectionModule extends ReportSectionVisualStyle {
   sectionId: PromptSectionModuleId;
   name: string;
   summary: string;
   category: TermReportCategoryId;
-  cardSurface: ReportSectionCardSurface;
-  accentTone?: ReportSectionAccentTone;
-  contentLayout: ReportSectionContentLayout;
   availability: ReportSectionAvailability;
   allowedSchoolIds?: string[];
   isBuiltin?: boolean;
@@ -124,17 +216,22 @@ export interface PromptSubjectDetailModule {
 export interface TermReportPromptTemplate {
   version: string;
   updatedAt: string;
+  reportTheme: ReportThemePreset;
+  coverTheme: ReportCoverThemePreset;
   baseModules: PromptBaseModule[];
   dataSourceModules: PromptDataSourceModule[];
   sectionModules: PromptSectionModule[];
   subjectDetailModule: PromptSubjectDetailModule;
 }
 
-/** 增量覆盖：仅保存主动改写的模块正文，其余模块自动继承平台通用版本 */
+/** 增量覆盖：仅保存主动改写的提示词或视觉样式，其余自动继承平台通用版本 */
 export interface SchoolPromptOverrides {
   base?: Partial<Record<PromptBaseModuleId, string>>;
   dataSources?: Partial<Record<TermReportDataSourceId, string>>;
   sections?: Record<string, string | undefined>;
+  sectionStyles?: Record<string, Partial<ReportSectionVisualStyle> | undefined>;
+  reportTheme?: ReportThemePreset;
+  coverTheme?: ReportCoverThemePreset;
   subjectDetail?: string;
   updatedAt?: string;
 }
@@ -146,7 +243,7 @@ export interface ReportPromptProfile {
   description: string;
   isDefault?: boolean;
   updatedAt: string;
-  /** 仅记录本模版相对「通用模版」自定义的模块；未记录的模块自动继承通用模版 */
+  /** 仅记录本模版相对「通用模版」自定义的模块与样式；未记录的自动继承通用模版 */
   overrides: SchoolPromptOverrides;
 }
 
@@ -167,11 +264,16 @@ export interface CompiledModuleStatus {
   outputFields?: string[];
   variableKey?: string;
   isOverridden: boolean;
+  isStyleOverridden?: boolean;
+  resolvedVisual?: ReportSectionVisualStyle;
+  category?: TermReportCategoryId;
 }
 
 export interface CompiledTermReportPlan {
   templateVersion: string;
   profileName?: string;
+  resolvedReportTheme: ReportThemePreset;
+  resolvedCoverTheme: ReportCoverThemePreset;
   overallEnabled: boolean;
   overallPrompt: string | null;
   overallOutputSchema: Record<string, unknown>;
@@ -193,6 +295,8 @@ export interface CompiledTermReportPlan {
 }
 
 export const NON_AI_TERM_REPORT_SECTION_IDS = new Set(['fiveEducationRadar']);
+
+export const isListMarkerConfigurable = (layout: ReportSectionContentLayout): boolean => layout === 'numberedList';
 
 /** 按所选「内部版式」自动生成对应 JSON 输出契约片段，确保换样式无需改提示词结构 */
 export const buildSchemaFragmentForLayout = (
@@ -218,20 +322,10 @@ export const buildSchemaFragmentForLayout = (
       },
     };
   }
-  if (layout === 'quoteGroups') {
-    return {
-      [safeKey]: {
-        groups: [
-          { title: '家长说……', tone: 'sky', quotes: ['来自家长问卷的代表性原话'] },
-          { title: '老师看到了……', tone: 'teal', quotes: ['来自教师观察的代表性描述'] },
-        ],
-      },
-    };
-  }
   if (layout === 'highlightMedia') {
     return {
       [safeKey]: [
-        { type: 'award', description: '代表性成长亮点描述', imageUrl: '', defaultImageKey: '' },
+        { type: 'award', description: '代表性成长亮点描述', imageUrl: '' },
       ],
     };
   }
@@ -249,36 +343,47 @@ export const isSectionAvailableForSchool = (
   return Boolean(section.allowedSchoolIds?.includes(schoolId));
 };
 
+export const resolveEffectiveSectionVisualStyle = (
+  section: ReportSectionVisualStyle,
+  override?: Partial<ReportSectionVisualStyle>,
+): ReportSectionVisualStyle => {
+  const cardSurface = override?.cardSurface ?? section.cardSurface;
+  const contentLayout = override?.contentLayout ?? section.contentLayout;
+  const accentTone = cardSurface === 'accent'
+    ? (override?.accentTone ?? section.accentTone ?? 'teal')
+    : undefined;
+  const listMarkerStyle = isListMarkerConfigurable(contentLayout)
+    ? (override?.listMarkerStyle ?? section.listMarkerStyle ?? 'gradient')
+    : undefined;
+  const headerBadge = override?.headerBadge !== undefined
+    ? (override.headerBadge.trim() || undefined)
+    : (section.headerBadge?.trim() || undefined);
+
+  return {
+    cardSurface,
+    accentTone,
+    contentLayout,
+    listMarkerStyle,
+    headerBadge,
+  };
+};
+
 export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplate => ({
-  version: 'v5.1',
-  updatedAt: '2026-12-10 10:20',
+  version: 'v5.2',
+  updatedAt: '2026-12-18 17:10',
+  reportTheme: 'gold',
+  coverTheme: 'gender',
   baseModules: [
     {
-      id: 'roleAndCompliance',
-      name: '角色定位与合规红线',
-      summary: '所有期末报告必跑（全局基础制度，不随学校模版分裂）：角色设定、政治安全、严禁泄露具体分数与排名、不得编造事实。',
+      id: 'generalFoundation',
+      name: '通用底座',
+      summary: '所有期末报告必跑的通用底座：统一约定合规红线、真实一致性与面向学生/家长的自然得体表达。',
       content: [
-        '# Role',
-        '你是一位深谙中国教育评价改革精神（淡化分数、聚焦素养）的资深中小学德育与学业质量评价教师，擅长将过程性数据转化为真实克制、有温度且具发展指向性的定性评价语言。',
-        '',
-        '# Compliance Rules（强制合规红线）',
-        '1. 政治安全与正向价值：严格符合中国教育方针，立德树人，严禁涉及敏感议题或不当价值观。',
-        '2. 严禁泄露分数：不得输出明确数值分数、百分比、正确率、平均分或“做对多少题”。',
-        '3. 等级代替分值：仅使用非数字等级（如优/良/合格/待合格）或定性状态描述学习水平。',
-        '4. 禁止排名与群体对比：严禁出现班级/年级排名或“超过/高于平均”等横向比较。',
-        '5. 评价一致性：所有结论必须严格源于已提供的输入数据，严禁凭空编造未出现的数据或事件。',
-      ].join('\n'),
-    },
-    {
-      id: 'toneAndStage',
-      name: '称呼规范与学段自适应',
-      summary: '所有期末报告必跑（全局基础制度）：按阅读对象区分称呼、禁用性别刻板表达、按小初高自动匹配语态。',
-      content: [
-        '# 称呼与学段规范',
-        '- 面向学生本人的板块全程使用“你”；总体评价开头可使用一次自然准确的昵称，后文用“你”。',
-        '- 面向家长的板块使用“孩子”或学生昵称，不使用“你”指代学生。',
-        '- 严禁使用任何性别化称呼或刻板气质标签（如“男孩/女孩/他/她/温润如玉/文静乖巧”）。',
-        '- 按学生实际学段调整语气：小学亲切具体重习惯，初中平和重自主与方法，高中成熟克制重目标与规划。',
+        '# 通用底座（所有期末报告强制遵守）',
+        '1. 政治安全与正向立德：严格符合中国教育方针，聚焦核心素养与正向引导，严禁涉及敏感议题或不当价值观。',
+        '2. 严禁泄露分数与排名：不得输出明确数值分数、百分比、正确率或平均分；学习水平仅用非数字等级（优/良/合格/待合格）或定性描述；严禁出现班级/年级排名及“高于平均”等横向比较。',
+        '3. 事实严格一致：所有结论必须源于本次提供的输入数据，严禁凭空编造未记录的事件、书名或数据。',
+        '4. 表达自然得体：面向学生本人的板块用“你”，面向家长的板块用“孩子”或昵称；禁用性别刻板标签（如“男孩/女孩/他/她/温润如玉/文静乖巧”），并根据学生所处年级自然匹配亲切、平和或克制的语言风格。',
       ].join('\n'),
     },
   ],
@@ -343,8 +448,8 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
   sectionModules: [
     {
       sectionId: 'subjectGradeDistribution',
-      name: '学科成绩',
-      summary: '输出各学科综合等级映射（仅在学校开启「学科成绩」板块及数据源 6 时运行）。',
+      name: '学科学习',
+      summary: '输出各学科综合等级映射（仅在学校开启「学科学习」板块及数据源 6 时运行）。',
       category: 'overview',
       cardSurface: 'standard',
       contentLayout: 'scoreChart',
@@ -359,7 +464,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
         },
       },
       content: [
-        '### 板块：subjectScores（学科成绩）',
+        '### 板块：subjectScores（学科学习）',
         '- 仅输出输入数据中真实存在的学科，严禁补造不存在的学科。',
         '- 每科仅输出非数字等级（如优 / 良 / 合格 / 待合格），严禁输出阿拉伯数字分数。',
       ].join('\n'),
@@ -367,10 +472,11 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
     {
       sectionId: 'highlightMoments',
       name: '高光时刻',
-      summary: '提炼学生本学期代表性闪光事件（默认关闭；未开时不运行、不输出 highlightMoments）。',
+      summary: '提炼学生本学期代表性闪光事件（有真图才展示图，无真图纯文字展示）。',
       category: 'imprints',
       cardSurface: 'standard',
       contentLayout: 'highlightMedia',
+      listMarkerStyle: 'gradient',
       availability: 'all',
       isBuiltin: true,
       outputFieldKeys: ['highlightMoments'],
@@ -380,7 +486,6 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
             type: 'award',
             description: '代表性成长亮点描述',
             imageUrl: '',
-            defaultImageKey: '',
           },
         ],
       },
@@ -392,8 +497,8 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
     },
     {
       sectionId: 'overallEvaluation',
-      name: '总体评价',
-      summary: '汇总学生本学期综合素养表现与成长关键词标签（使用总评金线卡）。',
+      name: '老师眼中的你',
+      summary: '汇总学生本学期综合素养表现与成长关键词标签（使用主题顶线引号卡）。',
       category: 'guidance',
       cardSurface: 'highlight',
       contentLayout: 'prose',
@@ -405,7 +510,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
         overallAssessment: '本学期综合素养定性评价正文',
       },
       content: [
-        '### 板块：overallAssessment 与 studentTags（总体评价）',
+        '### 板块：overallAssessment 与 studentTags（老师眼中的你）',
         '- `studentTags`：提炼 3 个准确、有温度的成长关键词（每个 4～6 字）。',
         '- `overallAssessment`：180～260 字，开头用一次亲切昵称，后文用“你”，综合已开启的数据源勾勒本学期整体成长面貌。',
       ].join('\n'),
@@ -413,10 +518,11 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
     {
       sectionId: 'growthSuggestions',
       name: '成长建议',
-      summary: '面向学生本人给出下一阶段具体可执行的提升方向（卡内 01/02 编号细线列表）。',
+      summary: '面向学生本人给出下一阶段具体可执行的提升方向（01/02 列表）。',
       category: 'guidance',
       cardSurface: 'standard',
       contentLayout: 'numberedList',
+      listMarkerStyle: 'gradient',
       availability: 'all',
       isBuiltin: true,
       outputFieldKeys: ['growthAdvice'],
@@ -430,8 +536,8 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
     },
     {
       sectionId: 'parentChildActivityGuide',
-      name: '亲子活动指南',
-      summary: '面向家长提供契合学段与孩子特点的家庭共育活动建议（卡内四色圆点细线列表）。',
+      name: '家校共育',
+      summary: '面向家长提供契合孩子特点的家庭共育活动建议（四色圆点细线列表）。',
       category: 'guidance',
       cardSurface: 'standard',
       contentLayout: 'dotList',
@@ -442,8 +548,8 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
         parentActivityGuide: '面向家长的家庭共育与亲子活动建议',
       },
       content: [
-        '### 板块：parentActivityGuide（亲子活动指南）',
-        '- 120～180 字，面向家长，使用“孩子”或昵称，设计 1～2 个契合学段特点、家庭易执行的共育陪伴活动。',
+        '### 板块：parentActivityGuide（家校共育）',
+        '- 120～180 字，面向家长，使用“孩子”或昵称，设计 1～2 个家庭易执行的共育陪伴活动。',
       ].join('\n'),
     },
     {
@@ -454,6 +560,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       cardSurface: 'accent',
       accentTone: 'teal',
       contentLayout: 'prose',
+      headerBadge: '校本特色',
       availability: 'specific',
       allowedSchoolIds: ['1053'],
       isBuiltin: false,
@@ -468,8 +575,8 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
   ],
   subjectDetailModule: {
     id: 'subjectDetailedReport',
-    name: '学科明细报告（独立子提示词）',
-    summary: '仅当学校选择「含学科明细报告」时按学科独立触发；默认「仅展示分数」时完全跳过，不调用大模型。',
+    name: '学科明细报告',
+    summary: '归属于「板块」组末尾，仅当学校选择「含学科明细报告」时按学科独立触发；默认「仅展示分数」时跳过不调用。',
     outputFieldKeys: ['subjectAssessment', 'performanceHighlights', 'improvementAdvice'],
     schema: {
       subjectAssessment: '基于学科综合等级与整体表现的定性评价',
@@ -481,7 +588,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       '仅在学校开启「含学科明细报告」时按学科逐科触发。',
       '',
       '# 输入变量',
-      '- 学生姓名 `{{Student_Name}}`、学段与年级 `{{Grade_Stage}}`、学年学期 `{{Year_Semester}}`',
+      '- 学生姓名 `{{Student_Name}}`、年级 `{{Grade_Stage}}`、学年学期 `{{Year_Semester}}`',
       '- 学科名称 `{{Subject_Name}}`、综合等级 `{{Final_Level}}`',
       '- 学科明细指标数据 `{{Subject_Detail_Indicators}}`（严禁直接输出数字分数或得分率）',
       '',
@@ -502,6 +609,8 @@ export interface CreateCustomSectionInput {
   cardSurface: ReportSectionCardSurface;
   accentTone?: ReportSectionAccentTone;
   contentLayout: ReportSectionContentLayout;
+  listMarkerStyle?: ReportListMarkerStyle;
+  headerBadge?: string;
   availability: ReportSectionAvailability;
   allowedSchoolIds?: string[];
   requiresDataSourceId?: TermReportDataSourceId;
@@ -518,6 +627,10 @@ export const createCustomSectionModule = (input: CreateCustomSectionInput): Prom
     cardSurface: input.cardSurface,
     accentTone: input.cardSurface === 'accent' ? (input.accentTone ?? 'teal') : undefined,
     contentLayout: input.contentLayout,
+    listMarkerStyle: isListMarkerConfigurable(input.contentLayout)
+      ? (input.listMarkerStyle ?? 'gradient')
+      : undefined,
+    headerBadge: input.headerBadge?.trim() || undefined,
     availability: input.availability,
     allowedSchoolIds: input.availability === 'specific' ? [...(input.allowedSchoolIds ?? [])] : undefined,
     isBuiltin: false,
@@ -528,29 +641,38 @@ export const createCustomSectionModule = (input: CreateCustomSectionInput): Prom
   };
 };
 
-/** 创建默认的运营端提示词模版库（1 套通用模版 + 2 套真实演示专属/集团模版） */
+/** 创建默认的运营端提示词模版库（1 套通用模版 + 2 套真实演示专属/集团模版，均支持样式覆写） */
 export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore => ({
   profiles: [
     {
       id: GENERAL_PROMPT_PROFILE_ID,
       name: '通用模版（平台默认）',
-      description: '无特殊需求的学校默认引用此模版，所有板块与平台通用提示词保持同步。',
+      description: '无特殊需求的学校默认引用此模版，所有板块与平台通用提示词及样式保持同步。',
       isDefault: true,
-      updatedAt: '2026-12-10 10:20',
+      updatedAt: '2026-12-18 17:10',
       overrides: {},
     },
     {
       id: 'tpl-qinghe',
       name: '青禾实验小学专属模版',
-      description: '贴合青禾「书香校园 + 阳光体育」办学特色，自定义总体评价与学科明细报告语气，其余板块自动继承通用模版。',
-      updatedAt: '2026-12-09 16:30',
+      description: '采用青竹翠绿校本主题与青竹绿封面背景，自定义老师眼中的你、成长建议样式与学科明细报告。',
+      updatedAt: '2026-12-18 16:40',
       overrides: {
+        reportTheme: 'emerald',
+        coverTheme: 'sage',
         sections: {
           overallEvaluation: [
-            '### 板块：overallAssessment 与 studentTags（总体评价 · 青禾实验小学定制）',
+            '### 板块：overallAssessment 与 studentTags（老师眼中的你 · 青禾实验小学定制）',
             '- `studentTags`：提炼 3 个成长关键词，优先呼应“阅读力 / 自律力 / 阳光合作”。',
-            '- `overallAssessment`：180～240 字，开头用一次亲切昵称，后文用“你”；必须自然融入该生在阅读积累与体育锻炼中的真实表现，结尾寄语呼应学校“向阳生长”理念。',
+            '- `overallAssessment`：180～240 字，开头用一次亲切昵称，后文用“你”；自然融入阅读积累与体育锻炼表现，结尾寄语呼应学校“向阳生长”理念。',
           ].join('\n'),
+        },
+        sectionStyles: {
+          growthSuggestions: {
+            cardSurface: 'softTint',
+            listMarkerStyle: 'timeline',
+            headerBadge: '青禾行动',
+          },
         },
         subjectDetail: [
           '# 独立任务：单学科明细报告生成（青禾实验小学定制）',
@@ -563,15 +685,22 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
     {
       id: 'tpl-mingyuan-group',
       name: '明远教育集团模版',
-      description: '明远集团下属多所分校共用模版，统一自定义「成长建议」的“习惯巩固 + 方法迁移”双段结构，其余板块继承通用模版。',
-      updatedAt: '2026-12-08 14:15',
+      description: '明远集团多校共用模版，采用晴空澄蓝主题并自定义「成长建议」为黑字短横列表风格。',
+      updatedAt: '2026-12-18 15:20',
       overrides: {
+        reportTheme: 'sky',
+        coverTheme: 'blue',
         sections: {
           growthSuggestions: [
             '### 板块：growthAdvice（成长建议 · 明远教育集团定制）',
             '- 140～200 字，面向学生本人使用“你”，严格分两条给出建议：',
             '- 第 1 条聚焦「学习习惯巩固」，第 2 条聚焦「优势潜能延展」，避免泛泛而谈。',
           ].join('\n'),
+        },
+        sectionStyles: {
+          growthSuggestions: {
+            listMarkerStyle: 'underline',
+          },
         },
       },
     },
@@ -607,7 +736,6 @@ export const assignSchoolsToPromptProfile = (
   targetSchoolIds: readonly string[],
 ): OperationsPromptProfileStore => {
   const nextBindings = { ...store.schoolBindings };
-  // 先把原先指向本专属模版但已移除的学校释放回通用模版
   if (profileId !== GENERAL_PROMPT_PROFILE_ID) {
     Object.keys(nextBindings).forEach(schoolId => {
       if (nextBindings[schoolId] === profileId && !targetSchoolIds.includes(schoolId)) {
@@ -643,10 +771,9 @@ export const countProfileOverrides = (profile: ReportPromptProfile): number =>
   countSchoolPromptOverrides(profile.overrides);
 
 /**
- * 核心动态拼装引擎：
- * 根据学校已开启的数据源与板块配置（及可选的单校/模版增量覆盖），
- * 动态拼装最终发给大模型的提示词与精简 JSON 输出结构；
- * 未开启或未对本校开放的数据源与板块彻底跳过，不跑提示词、不要求输出。
+ * 核心动态拼装引擎（通用底座 + 输入 + 板块）：
+ * 根据学校已开启的数据源与板块配置（及专属模版增量覆写），
+ * 动态拼装发给大模型的提示词、精简 JSON 结构以及每块最终视觉样式。
  */
 export const compileTermReportPrompts = (
   template: TermReportPromptTemplate,
@@ -726,6 +853,11 @@ export const compileTermReportPrompts = (
     );
     const included = availableForSchool && configuredSection.enabled && !requiredSourceMissing;
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
+    const styleOverride = overrides.sectionStyles?.[promptSection.sectionId];
+    const resolvedVisual = resolveEffectiveSectionVisualStyle(promptSection, styleOverride);
+    const schemaFragment = promptSection.isBuiltin
+      ? promptSection.schemaFragment
+      : buildSchemaFragmentForLayout(promptSection.outputFieldKeys[0] ?? promptSection.sectionId, resolvedVisual.contentLayout);
 
     sectionStatuses.push({
       id: promptSection.sectionId,
@@ -741,16 +873,18 @@ export const compileTermReportPrompts = (
             : '学校未开启此板块，提示词跳过且不输出字段',
       outputFields: promptSection.outputFieldKeys,
       isOverridden: Boolean(included && customText),
+      isStyleOverridden: Boolean(included && styleOverride && Object.keys(styleOverride).length > 0),
+      resolvedVisual,
+      category: promptSection.category,
     });
 
     if (included) {
       includedSectionBlocks.push(customText || promptSection.content);
-      Object.assign(overallOutputSchema, promptSection.schemaFragment);
+      Object.assign(overallOutputSchema, schemaFragment);
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
   }
 
-  // 处理运营后台新增的扩展板块（若该板块对当前学校开放且未在固定 5 块列表中）
   for (const promptSection of template.sectionModules) {
     if (handledSectionIds.has(promptSection.sectionId)) continue;
     const availableForSchool = options?.schoolId
@@ -764,6 +898,11 @@ export const compileTermReportPrompts = (
     );
     const included = !requiredSourceMissing;
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
+    const styleOverride = overrides.sectionStyles?.[promptSection.sectionId];
+    const resolvedVisual = resolveEffectiveSectionVisualStyle(promptSection, styleOverride);
+    const schemaFragment = promptSection.isBuiltin
+      ? promptSection.schemaFragment
+      : buildSchemaFragmentForLayout(promptSection.outputFieldKeys[0] ?? promptSection.sectionId, resolvedVisual.contentLayout);
 
     sectionStatuses.push({
       id: promptSection.sectionId,
@@ -773,11 +912,14 @@ export const compileTermReportPrompts = (
       reason: included ? undefined : '关联数据源未开启，自动跳过不输出',
       outputFields: promptSection.outputFieldKeys,
       isOverridden: Boolean(included && customText),
+      isStyleOverridden: Boolean(included && styleOverride && Object.keys(styleOverride).length > 0),
+      resolvedVisual,
+      category: promptSection.category,
     });
 
     if (included) {
       includedSectionBlocks.push(customText || promptSection.content);
-      Object.assign(overallOutputSchema, promptSection.schemaFragment);
+      Object.assign(overallOutputSchema, schemaFragment);
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
   }
@@ -787,20 +929,20 @@ export const compileTermReportPrompts = (
     ? [
         ...baseTextBlocks,
         '',
-        '# Inputs（仅注入本校已开启的数据源）',
+        '# 输入数据（仅注入本校已开启的数据源）',
         '- 基础上下文：`{{Student_Name}}`、`{{Grade_Stage}}`、`{{Year_Semester}}`',
         ...(includedDataSourceBlocks.length > 0
           ? includedDataSourceBlocks
           : ['- （当前未开启扩展数据源，仅基于基础学生信息执行）']),
         '',
-        '# Output Requirement（严格按本校已开启板块裁剪输出）',
+        '# 输出规范（严格按本校已开启板块裁剪输出）',
         '- 最终只允许输出合法 JSON，禁止输出未在下方结构中声明的多余字段。',
         '',
         '```json',
         JSON.stringify(overallOutputSchema, null, 2),
         '```',
         '',
-        '# 已开启板块生成规则',
+        '# 板块生成要求',
         ...includedSectionBlocks,
       ].join('\n')
     : null;
@@ -820,7 +962,7 @@ export const compileTermReportPrompts = (
     if (!scoresSourceEnabled) {
       subjectDetailSkipReason = '学校未开启数据源「学生的学科成绩」，跳过不调用';
     } else if (!subjectSection?.enabled) {
-      subjectDetailSkipReason = '学校未开启「学科成绩」板块，跳过不调用';
+      subjectDetailSkipReason = '学校未开启「学科学习」板块，跳过不调用';
     } else if (reportConfig.subjectDisplayMode !== 'detailed_report') {
       subjectDetailSkipReason = '当前设置为「仅展示分数」（学科明细报告关闭），跳过不调用';
     } else if (!indicatorsSourceEnabled) {
@@ -847,6 +989,8 @@ export const compileTermReportPrompts = (
   return {
     templateVersion: template.version,
     profileName: options?.profileName,
+    resolvedReportTheme: overrides.reportTheme ?? template.reportTheme ?? 'gold',
+    resolvedCoverTheme: overrides.coverTheme ?? template.coverTheme ?? 'gender',
     overallEnabled,
     overallPrompt,
     overallOutputSchema,
@@ -880,7 +1024,7 @@ export const compileTermReportPromptsForProfile = (
     profileName: profile.name,
   });
 
-/** 运营端演示用各合作学校的默认期末报告配置快照，展示不同学校开启不同板块时的差异化拼装效果 */
+/** 运营端演示用各合作学校的默认期末报告配置快照 */
 export const createSeedSchoolTermReportConfigs = (): Record<string, TermReportConfigState> => {
   const fullWithDetails = createDefaultTermReportConfig();
   fullWithDetails.dataSources = fullWithDetails.dataSources.map(item => ({
@@ -907,10 +1051,10 @@ export const createSeedSchoolTermReportConfigs = (): Record<string, TermReportCo
   conciseNoScores.subjectDisplayMode = 'score_only';
 
   return {
-    '1053': fullWithDetails, // 青禾实验小学：全量含学科明细报告 + 高光时刻 + 校本专属板块
-    '1052': fullWithDetails, // 青禾第二小学：含学科明细报告 + 高光时刻
-    '1051': standardDefault, // 明远小学：标准默认（数据源1/2/6，仅展示分数，无高光时刻）
-    '1050': conciseNoScores, // 明远第二小学：精简无学科成绩、无亲子活动、无高光时刻
+    '1053': fullWithDetails,
+    '1052': fullWithDetails,
+    '1051': standardDefault,
+    '1050': conciseNoScores,
     '1049': standardDefault,
     '1048': standardDefault,
     '1047': standardDefault,
@@ -921,15 +1065,17 @@ export const getOperationsSchoolTermReportConfig = (schoolId: string): TermRepor
   const seeds = createSeedSchoolTermReportConfigs();
   const seed = seeds[schoolId] ?? createDefaultTermReportConfig();
   return {
+    ...seed,
     dataSources: seed.dataSources.map(item => ({ ...item })),
     sections: seed.sections.map(item => ({ ...item })),
-    subjectDisplayMode: seed.subjectDisplayMode,
+    categoryOrder: [...seed.categoryOrder],
+    categoryTitles: { ...seed.categoryTitles },
   };
 };
 
-const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v2';
-const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v1';
-const OVERRIDES_STORAGE_KEY = 'ops_school_prompt_overrides_v1';
+const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v3';
+const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v2';
+const OVERRIDES_STORAGE_KEY = 'ops_school_prompt_overrides_v2';
 
 export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
   const fallback = createDefaultTermReportPromptTemplate();
@@ -952,6 +1098,8 @@ export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
     return {
       version: typeof parsed.version === 'string' && parsed.version ? parsed.version : fallback.version,
       updatedAt: typeof parsed.updatedAt === 'string' && parsed.updatedAt ? parsed.updatedAt : fallback.updatedAt,
+      reportTheme: parsed.reportTheme ?? fallback.reportTheme,
+      coverTheme: parsed.coverTheme ?? fallback.coverTheme,
       baseModules: fallback.baseModules.map(base => {
         const stored = parsed.baseModules?.find(item => item.id === base.id);
         return stored?.content ? { ...base, content: stored.content } : base;
@@ -1014,7 +1162,7 @@ export const saveOperationsPromptProfileStore = (
 
 export const bumpPromptVersion = (version: string): string => {
   const match = version.match(/^v(\d+)\.(\d+)$/i);
-  if (!match) return 'v5.1';
+  if (!match) return 'v5.2';
   return `v${match[1]}.${Number(match[2]) + 1}`;
 };
 
@@ -1048,5 +1196,8 @@ export const countSchoolPromptOverrides = (overrides: SchoolPromptOverrides): nu
   Object.values(overrides.base ?? {}).filter(value => Boolean(value?.trim())).length
   + Object.values(overrides.dataSources ?? {}).filter(value => Boolean(value?.trim())).length
   + Object.values(overrides.sections ?? {}).filter(value => Boolean(value?.trim())).length
+  + Object.values(overrides.sectionStyles ?? {}).filter(style => Boolean(style && Object.keys(style).length > 0)).length
+  + (overrides.reportTheme ? 1 : 0)
+  + (overrides.coverTheme ? 1 : 0)
   + (overrides.subjectDetail?.trim() ? 1 : 0)
 );

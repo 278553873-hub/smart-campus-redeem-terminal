@@ -1,10 +1,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { PencilLine } from 'lucide-react';
 import { ReportCategory, ReportSectionCard } from '../student-report';
-import { TERM_REPORT_CATEGORY_MAP } from '../../../shared/termReportStructure';
+import TermReportVoiceMessageContent from './TermReportVoiceMessageContent';
 import {
   readTermReportMessages,
-  saveTermReportMessage,
   subscribeTermReportMessages,
   type TermReportMessageAuthor,
 } from '../../../shared/termReportMessagesStore';
@@ -17,9 +15,9 @@ interface TermReportMessagesSectionProps {
   editable?: boolean;
   /** A4 打印排布模式（不显示编辑按钮，留白展示书写线） */
   a4Mode?: boolean;
+  /** 仅输出卡片列表（嵌入「03 成长寄语」内部时使用，不单独包外层 ReportCategory） */
+  bareCards?: boolean;
 }
-
-const MAX_MESSAGE_LENGTH = 500;
 
 interface MessageCardMeta {
   author: TermReportMessageAuthor;
@@ -32,15 +30,15 @@ interface MessageCardMeta {
 const MESSAGE_CARD_METAS: readonly MessageCardMeta[] = [
   {
     author: 'parent',
-    title: '家长留言',
-    emptyPrompt: '暂未留言，写下对孩子本学期的反馈与寄语，留作未来回顾。',
+    title: '家长对我说',
+    emptyPrompt: '暂未留言，支持打字或语音录入对孩子本学期的反馈与寄语，留作未来回顾。',
     placeholder: '写下对孩子本学期的肯定、想法与期待...',
     signatureLabel: '家长签名',
   },
   {
     author: 'student',
-    title: '学生留言',
-    emptyPrompt: '暂未留言，记录这学期的收获与当时的想法，未来再看更有意义。',
+    title: '我对自己说',
+    emptyPrompt: '暂未留言，支持打字或语音录下这学期的收获与当时的想法，未来再看更有意义。',
     placeholder: '写下这学期的收获、难忘的事或想对未来说的话...',
     signatureLabel: '学生签名',
   },
@@ -52,6 +50,7 @@ export const TermReportMessagesSection: React.FC<TermReportMessagesSectionProps>
   id = 'section-messages',
   editable = true,
   a4Mode = false,
+  bareCards = false,
 }) => {
   const entry = useSyncExternalStore(
     subscribeTermReportMessages,
@@ -60,98 +59,45 @@ export const TermReportMessagesSection: React.FC<TermReportMessagesSectionProps>
   );
 
   const [editingAuthor, setEditingAuthor] = useState<TermReportMessageAuthor | null>(null);
-  const [draftText, setDraftText] = useState('');
 
   useEffect(() => {
     setEditingAuthor(null);
-    setDraftText('');
   }, [studentKey, period]);
-
-  const startEditing = (author: TermReportMessageAuthor) => {
-    const currentText = author === 'parent' ? entry.parentMessage : entry.studentMessage;
-    setEditingAuthor(author);
-    setDraftText(currentText);
-  };
-
-  const cancelEditing = () => {
-    setEditingAuthor(null);
-    setDraftText('');
-  };
-
-  const handleSave = (author: TermReportMessageAuthor) => {
-    saveTermReportMessage(studentKey, period, author, draftText);
-    setEditingAuthor(null);
-    setDraftText('');
-  };
 
   const cards = MESSAGE_CARD_METAS.map(meta => {
     const content = meta.author === 'parent' ? entry.parentMessage : entry.studentMessage;
     const updatedAt = meta.author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
+    const voice = meta.author === 'parent' ? entry.parentVoice : entry.studentVoice;
     const isEditing = editable && !a4Mode && editingAuthor === meta.author;
-    const hasContent = content.trim().length > 0;
+    const hasContent = content.trim().length > 0 || Boolean(voice);
 
     return (
       <ReportSectionCard
         key={meta.author}
         title={meta.title}
-        surface="standard"
-        onEdit={editable && !a4Mode && hasContent && !isEditing ? () => startEditing(meta.author) : undefined}
+        surface="accent"
+        accentTone={meta.author === 'parent' ? 'gold' : 'sky'}
+        onEdit={editable && !a4Mode && hasContent && !isEditing ? () => setEditingAuthor(meta.author) : undefined}
         editLabel="编辑"
         editAriaLabel={`编辑${meta.title}`}
       >
-        {isEditing ? (
-          <div className="tm-sr-msg-editor">
-            <textarea
-              value={draftText}
-              maxLength={MAX_MESSAGE_LENGTH}
-              rows={4}
-              placeholder={meta.placeholder}
-              aria-label={meta.title}
-              className="tm-sr-msg-textarea"
-              onChange={event => setDraftText(event.target.value)}
-            />
-            <div className="tm-sr-msg-editor-footer">
-              <span className="tm-sr-msg-counter">{draftText.length}/{MAX_MESSAGE_LENGTH}</span>
-              <div className="tm-sr-msg-actions">
-                <button type="button" className="tm-sr-msg-btn tm-sr-msg-btn--ghost" onClick={cancelEditing}>
-                  取消
-                </button>
-                <button type="button" className="tm-sr-msg-btn tm-sr-msg-btn--primary" onClick={() => handleSave(meta.author)}>
-                  保存留言
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : hasContent ? (
-          <div className="tm-sr-msg-filled">
-            <p className="tm-sr-msg-text">{content}</p>
-            {updatedAt && <span className="tm-sr-msg-time">{updatedAt} 留存</span>}
-          </div>
-        ) : a4Mode ? (
-          <div className="tm-sr-msg-a4-lines" aria-label={`${meta.title}手写区`}>
-            <span className="tm-sr-msg-a4-line" />
-            <span className="tm-sr-msg-a4-line" />
-            <span className="tm-sr-msg-a4-line" />
-            <span className="tm-sr-msg-a4-line" />
-            <div className="tm-sr-msg-a4-sign">
-              <span>{meta.signatureLabel}：______________</span>
-            </div>
-          </div>
-        ) : (
-          <div className="tm-sr-msg-empty">
-            <p className="tm-sr-msg-empty-text">{meta.emptyPrompt}</p>
-            {editable && (
-              <button
-                type="button"
-                className="tm-sr-msg-trigger"
-                onClick={() => startEditing(meta.author)}
-              >
-                <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>写下{meta.title}</span>
-              </button>
-            )}
-          </div>
-        )}
+        <TermReportVoiceMessageContent
+          studentKey={studentKey}
+          period={period}
+          author={meta.author}
+          title={meta.title}
+          content={content}
+          updatedAt={updatedAt}
+          voice={voice}
+          editable={editable}
+          a4Mode={a4Mode}
+          emptyPrompt={meta.emptyPrompt}
+          placeholder={meta.placeholder}
+          signatureLabel={meta.signatureLabel}
+          isEditing={isEditing}
+          onStartEdit={() => setEditingAuthor(meta.author)}
+          onFinishEdit={() => setEditingAuthor(null)}
+        />
       </ReportSectionCard>
     );
   });
@@ -160,8 +106,12 @@ export const TermReportMessagesSection: React.FC<TermReportMessagesSectionProps>
     return <div className="tm-sr-a4-card-stack">{cards}</div>;
   }
 
+  if (bareCards) {
+    return <>{cards}</>;
+  }
+
   return (
-    <ReportCategory id={id} title={TERM_REPORT_CATEGORY_MAP.messages.title}>
+    <ReportCategory id={id} title="成长留言" description="家校与孩子写给未来的记录，支持文字与语音留存">
       {cards}
     </ReportCategory>
   );

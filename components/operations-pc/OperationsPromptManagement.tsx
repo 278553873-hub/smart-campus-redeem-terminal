@@ -5,26 +5,14 @@ import {
 } from '@arco-design/web-react';
 import { Plus, Trash2 } from 'lucide-react';
 import { createOperationsCustomers } from './operationsCustomers';
-import GenericDomainPromptWorkbench from './GenericDomainPromptWorkbench';
-import {
-  createDefaultGenericPromptDomainStore,
-  PROMPT_DOMAINS,
-  readGenericPromptDomainStore,
-  saveGenericPromptDomainStore,
-  type GenericDomainPromptState,
-  type GenericPromptDomainId,
-  type GenericPromptDomainStore,
-  type PromptDomainId,
-} from './operationsPromptDomains';
 import ReportCardMiniPreview from './ReportCardMiniPreview';
+import SectionVisualStyleFields from './SectionVisualStyleFields';
+import TermReportThemePhonePreview from './TermReportThemePhonePreview';
 import {
-  ACCENT_TONE_OPTIONS,
   assignSchoolsToPromptProfile,
   buildSchemaFragmentForLayout,
   bumpPromptVersion,
-  CARD_SURFACE_OPTIONS,
   compileTermReportPromptsForProfile,
-  CONTENT_LAYOUT_OPTIONS,
   countProfileOverrides,
   createCustomSectionModule,
   createDefaultPromptProfileStore,
@@ -32,22 +20,29 @@ import {
   GENERAL_PROMPT_PROFILE_ID,
   getOperationsSchoolTermReportConfig,
   getSchoolAssignedProfile,
+  isListMarkerConfigurable,
   isSectionAvailableForSchool,
   listSchoolsUsingProfile,
   readOperationsPromptProfileStore,
   readOperationsPromptTemplate,
-  REPORT_CATEGORY_OPTIONS,
+  REPORT_COVER_THEME_OPTIONS,
+  REPORT_THEME_OPTIONS,
+  resolveEffectiveSectionVisualStyle,
   saveOperationsPromptProfileStore,
   saveOperationsPromptTemplate,
   type OperationsPromptProfileStore,
   type PromptBaseModuleId,
   type PromptSectionModule,
   type PromptSectionModuleId,
+  type ReportCoverThemePreset,
+  type ReportListMarkerStyle,
   type ReportPromptProfile,
   type ReportSectionAccentTone,
   type ReportSectionAvailability,
   type ReportSectionCardSurface,
   type ReportSectionContentLayout,
+  type ReportSectionVisualStyle,
+  type ReportThemePreset,
   type TermReportPromptTemplate,
 } from './operationsTermReportPrompts';
 import {
@@ -77,6 +72,8 @@ interface NewSectionDraft {
   cardSurface: ReportSectionCardSurface;
   accentTone: ReportSectionAccentTone;
   contentLayout: ReportSectionContentLayout;
+  listMarkerStyle: ReportListMarkerStyle;
+  headerBadge: string;
   availability: ReportSectionAvailability;
   allowedSchoolIds: string[];
   content: string;
@@ -90,6 +87,8 @@ const createEmptyNewSectionDraft = (): NewSectionDraft => ({
   cardSurface: 'standard',
   accentTone: 'teal',
   contentLayout: 'numberedList',
+  listMarkerStyle: 'gradient',
+  headerBadge: '',
   availability: 'all',
   allowedSchoolIds: [],
   content: '',
@@ -108,24 +107,7 @@ export default function OperationsPromptManagement() {
     [allSchools],
   );
 
-  // 顶层业务场景切换（覆盖期末报告、月度报告、AI班主任助理、AI校长助理、学生评价分析、班级评价分析、学生初始画像）
-  const [activeDomainId, setActiveDomainId] = useState<PromptDomainId>('term-report');
-  const [genericDomains, setGenericDomains] = useState<GenericPromptDomainStore>(readGenericPromptDomainStore);
-
-  const updateGenericDomainState = (domainId: GenericPromptDomainId, nextState: GenericDomainPromptState) => {
-    setGenericDomains(current => {
-      const nextStore: GenericPromptDomainStore = { ...current, [domainId]: nextState };
-      saveGenericPromptDomainStore(nextStore);
-      return nextStore;
-    });
-  };
-
-  const resetGenericDomainState = (domainId: GenericPromptDomainId) => {
-    const defaults = createDefaultGenericPromptDomainStore();
-    updateGenericDomainState(domainId, defaults[domainId]);
-  };
-
-  // 1. 板块库与基础制度状态
+  // 1. 通用底座、输入、板块库状态（聚焦期末报告）
   const [savedTemplate, setSavedTemplate] = useState<TermReportPromptTemplate>(readOperationsPromptTemplate);
   const [draft, setDraft] = useState<TermReportPromptTemplate>(() => JSON.parse(JSON.stringify(readOperationsPromptTemplate())));
   const [activeTab, setActiveTab] = useState<'modules' | 'profiles' | 'preview'>('modules');
@@ -135,7 +117,7 @@ export default function OperationsPromptManagement() {
   const [newSectionOpen, setNewSectionOpen] = useState(false);
   const [newSectionDraft, setNewSectionDraft] = useState<NewSectionDraft>(createEmptyNewSectionDraft);
 
-  // 2. 提示词模版库（通用 / 学校专属）状态
+  // 2. 提示词与样式模版库（通用 / 学校专属）
   const [profileStore, setProfileStore] = useState<OperationsPromptProfileStore>(readOperationsPromptProfileStore);
   const [editingProfile, setEditingProfile] = useState<ReportPromptProfile | null>(null);
   const [editingProfileModuleKey, setEditingProfileModuleKey] = useState<string | null>(null);
@@ -150,7 +132,7 @@ export default function OperationsPromptManagement() {
   const [simSchoolId, setSimSchoolId] = useState<string>('1053');
   const [simConfig, setSimConfig] = useState<TermReportConfigState>(() => getOperationsSchoolTermReportConfig('1053'));
   const [simProfileOverrideId, setSimProfileOverrideId] = useState<string | null>(null);
-  const [previewPromptTab, setPreviewPromptTab] = useState<'overall' | 'subjectDetail'>('overall');
+  const [previewPromptTab, setPreviewPromptTab] = useState<'visual' | 'overall' | 'subjectDetail'>('visual');
 
   const isDirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(savedTemplate), [draft, savedTemplate]);
 
@@ -212,12 +194,18 @@ export default function OperationsPromptManagement() {
         } else if (patch.cardSurface === 'accent' && !next.accentTone) {
           next.accentTone = 'teal';
         }
+        if (patch.contentLayout) {
+          if (isListMarkerConfigurable(patch.contentLayout) && !next.listMarkerStyle) {
+            next.listMarkerStyle = 'gradient';
+          } else if (!isListMarkerConfigurable(patch.contentLayout)) {
+            next.listMarkerStyle = undefined;
+          }
+          if (!item.isBuiltin) {
+            next.schemaFragment = buildSchemaFragmentForLayout(item.outputFieldKeys[0] ?? item.sectionId, patch.contentLayout);
+          }
+        }
         if (patch.availability === 'all') {
           next.allowedSchoolIds = undefined;
-        }
-        // 非内置板块切换版式时，同步刷新结构化 JSON 输出片段
-        if (patch.contentLayout && !item.isBuiltin) {
-          next.schemaFragment = buildSchemaFragmentForLayout(item.outputFieldKeys[0] ?? item.sectionId, patch.contentLayout);
         }
         return next;
       }),
@@ -233,13 +221,13 @@ export default function OperationsPromptManagement() {
     saveOperationsPromptTemplate(next);
     setSavedTemplate(next);
     setDraft(JSON.parse(JSON.stringify(next)));
-    Message.success(`已发布报告板块库与通用提示词 ${next.version}`);
+    Message.success(`已发布期末报告提示词与样式配置 ${next.version}`);
   };
 
   const handleResetDefault = () => {
     Modal.confirm({
       title: '恢复平台默认配置',
-      content: '恢复后，板块库、通用提示词与模版库都将重置为平台内置标准内容，确定继续吗？',
+      content: '恢复后，期末报告的通用底座、输入、板块库与模版库都将重置为平台默认设置，确定继续吗？',
       okText: '确认恢复',
       cancelText: '取消',
       onOk: () => {
@@ -251,7 +239,7 @@ export default function OperationsPromptManagement() {
         setDraft(JSON.parse(JSON.stringify(defaults)));
         setProfileStore(defaultProfiles);
         setSelected({ kind: 'section', id: 'overallEvaluation' });
-        Message.success('已恢复平台默认板块库与提示词模版');
+        Message.success('已恢复平台默认配置');
       },
     });
   };
@@ -325,7 +313,7 @@ export default function OperationsPromptManagement() {
     const created: ReportPromptProfile = {
       id: `tpl-${Date.now()}`,
       name,
-      description: newProfileDesc.trim() || '基于通用模版创建，未自定义的板块自动继承通用提示词。',
+      description: newProfileDesc.trim() || '基于通用模版创建，未自定义的板块提示词与样式自动继承通用版本。',
       updatedAt: formatNow(),
       overrides: {},
     };
@@ -351,6 +339,9 @@ export default function OperationsPromptManagement() {
     const cleanedSections = Object.fromEntries(
       Object.entries(editingProfile.overrides.sections ?? {}).filter(([, val]) => Boolean(val?.trim())),
     );
+    const cleanedSectionStyles = Object.fromEntries(
+      Object.entries(editingProfile.overrides.sectionStyles ?? {}).filter(([, style]) => Boolean(style && Object.keys(style).length > 0)),
+    );
     const updated: ReportPromptProfile = {
       ...editingProfile,
       name: editingProfile.name.trim() || '未命名专属模版',
@@ -358,6 +349,7 @@ export default function OperationsPromptManagement() {
       overrides: {
         ...editingProfile.overrides,
         sections: cleanedSections,
+        sectionStyles: cleanedSectionStyles,
         subjectDetail: editingProfile.overrides.subjectDetail?.trim() || undefined,
       },
     };
@@ -432,13 +424,39 @@ export default function OperationsPromptManagement() {
     setSimConfig(next);
   };
 
+  const updateEditingProfileSectionStyle = (
+    section: PromptSectionModule,
+    patch: Partial<ReportSectionVisualStyle> | null,
+  ) => {
+    setEditingProfile(prev => {
+      if (!prev) return prev;
+      const nextStyles = { ...(prev.overrides.sectionStyles ?? {}) };
+      if (!patch) {
+        delete nextStyles[section.sectionId];
+      } else {
+        const merged: Partial<ReportSectionVisualStyle> = {
+          ...(nextStyles[section.sectionId] ?? {}),
+          ...patch,
+        };
+        if (patch.cardSurface && patch.cardSurface !== 'accent') {
+          delete merged.accentTone;
+        }
+        if (patch.contentLayout && !isListMarkerConfigurable(patch.contentLayout)) {
+          delete merged.listMarkerStyle;
+        }
+        nextStyles[section.sectionId] = merged;
+      }
+      return { ...prev, overrides: { ...prev.overrides, sectionStyles: nextStyles } };
+    });
+  };
+
   const activeModuleMeta = (() => {
     if (selected.kind === 'base') {
-      const mod = draft.baseModules.find(item => item.id === selected.id)!;
+      const mod = draft.baseModules.find(item => item.id === selected.id) ?? draft.baseModules[0];
       return {
         title: mod.name,
         summary: mod.summary,
-        badge: '全局基础制度 · 所有模版强制生效',
+        badge: '通用底座 · 所有期末报告必跑',
         badgeColor: 'arcoblue' as const,
         content: mod.content,
         variableKey: undefined,
@@ -447,11 +465,11 @@ export default function OperationsPromptManagement() {
       };
     }
     if (selected.kind === 'dataSource') {
-      const mod = draft.dataSourceModules.find(item => item.sourceId === selected.id)!;
+      const mod = draft.dataSourceModules.find(item => item.sourceId === selected.id) ?? draft.dataSourceModules[0];
       return {
         title: `${String(mod.order).padStart(2, '0')} ${mod.name}`,
         summary: mod.summary,
-        badge: '按学校数据源开关注入',
+        badge: '输入数据源 · 按学校开关注入',
         badgeColor: 'cyan' as const,
         content: mod.content,
         variableKey: mod.variableKey,
@@ -476,7 +494,7 @@ export default function OperationsPromptManagement() {
     return {
       title: mod.name,
       summary: mod.summary,
-      badge: '独立子任务 · 仅开启学科明细报告时触发',
+      badge: '板块子任务 · 开启学科明细报告时触发',
       badgeColor: 'orangered' as const,
       content: mod.content,
       variableKey: '{{Subject_Detail_Indicators}}',
@@ -503,17 +521,25 @@ export default function OperationsPromptManagement() {
       ),
     },
     {
-      title: '相对通用模版差异',
+      title: '提示词与样式差异',
       dataIndex: 'overrides',
-      width: 190,
+      width: 210,
       render: (_, record) => {
         if (record.isDefault) {
           return <Tag size="small" color="green">平台公版基准（{savedTemplate.version}）</Tag>;
         }
         const count = countProfileOverrides(record);
-        return count > 0
-          ? <Tag size="small" color="arcoblue">自定义 {count} 个模块 · 其余继承</Tag>
-          : <Tag size="small" color="gray">暂未自定义（全继承通用）</Tag>;
+        const themeLabel = record.overrides.reportTheme
+          ? REPORT_THEME_OPTIONS.find(t => t.value === record.overrides.reportTheme)?.label
+          : undefined;
+        return (
+          <div className="ops-prompt-skipped-tags">
+            {count > 0
+              ? <Tag size="small" color="arcoblue">自定义 {count} 项 · 其余继承</Tag>
+              : <Tag size="small" color="gray">暂未自定义（全继承通用）</Tag>}
+            {themeLabel && <Tag size="small" color="green">{themeLabel}</Tag>}
+          </div>
+        );
       },
     },
     {
@@ -547,12 +573,12 @@ export default function OperationsPromptManagement() {
     {
       title: '操作',
       dataIndex: 'actions',
-      width: 220,
+      width: 240,
       render: (_, record) => (
         <div className="ops-actions">
           {record.isDefault ? (
             <Button type="text" size="small" onClick={() => setActiveTab('modules')}>
-              去板块库编辑
+              去配置底座与样式
             </Button>
           ) : (
             <>
@@ -564,7 +590,7 @@ export default function OperationsPromptManagement() {
                   setEditingProfileModuleKey(null);
                 }}
               >
-                配置提示词
+                配置提示词与样式
               </Button>
               <Button type="text" size="small" onClick={() => openAssignModal(record.id)}>
                 引用学校
@@ -580,64 +606,32 @@ export default function OperationsPromptManagement() {
   ];
 
   const skippedSections = compiledPlan.sectionStatuses.filter(item => item.kind === 'section' && !item.included);
+  const includedSections = compiledPlan.sectionStatuses.filter(item => item.kind === 'section' && item.included);
   const skippedDataSources = compiledPlan.dataSourceStatuses.filter(item => !item.included);
   const customProfileCount = profileStore.profiles.filter(item => !item.isDefault).length;
   const schoolsOnCustomProfiles = allSchools.filter(
     school => getSchoolAssignedProfile(profileStore, school.id).id !== GENERAL_PROMPT_PROFILE_ID,
   ).length;
-  const activeDomainMeta = PROMPT_DOMAINS.find(item => item.id === activeDomainId) ?? PROMPT_DOMAINS[0];
 
-  const getDomainCustomProfileCount = (domainId: PromptDomainId): number => {
-    if (domainId === 'term-report') return customProfileCount;
-    return genericDomains[domainId].profiles.filter(item => !item.isDefault).length;
-  };
+  const resolvedThemeMeta = REPORT_THEME_OPTIONS.find(item => item.value === compiledPlan.resolvedReportTheme) ?? REPORT_THEME_OPTIONS[0];
+  const resolvedCoverThemeMeta = REPORT_COVER_THEME_OPTIONS.find(item => item.value === compiledPlan.resolvedCoverTheme) ?? REPORT_COVER_THEME_OPTIONS[0];
 
   return (
     <>
-      <div className="ops-prompt-domain-bar" role="tablist" aria-label="AI 提示词业务场景">
-        {PROMPT_DOMAINS.map(domain => {
-          const customCount = getDomainCustomProfileCount(domain.id);
-          const isActive = activeDomainId === domain.id;
-          return (
-            <button
-              key={domain.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`ops-prompt-domain-pill${isActive ? ' is-active' : ''}`}
-              onClick={() => setActiveDomainId(domain.id)}
-            >
-              <span>{domain.name}</span>
-              {customCount > 0 && (
-                <span className="ops-prompt-domain-badge">{customCount} 专属</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {activeDomainId !== 'term-report' ? (
-        <GenericDomainPromptWorkbench
-          meta={activeDomainMeta}
-          domainState={genericDomains[activeDomainId]}
-          onChangeState={next => updateGenericDomainState(activeDomainId, next)}
-          onResetDomain={() => resetGenericDomainState(activeDomainId)}
-        />
-      ) : (
       <Tabs
         className="ops-customer-tabs"
         activeTab={activeTab}
         onChange={key => setActiveTab(key as 'modules' | 'profiles' | 'preview')}
       >
-        {/* Tab 1：板块库与基础制度 */}
-        <Tabs.TabPane key="modules" title="板块库与基础制度">
+        {/* Tab 1：期末报告提示词与样式配置（通用底座 / 输入 / 板块） */}
+        <Tabs.TabPane key="modules" title="期末报告提示词与样式">
           <div className="operations-pc-list-content">
             <div className="ops-prompt-toolbar">
               <div className="ops-prompt-toolbar-meta">
                 <Tag color="arcoblue">{savedTemplate.version}</Tag>
                 <span className="ops-secondary">最近更新：{savedTemplate.updatedAt}</span>
                 <span className="ops-secondary">
-                  基础制度 {draft.baseModules.length} 块 · 数据源 {draft.dataSourceModules.length} 块 · 板块库 {draft.sectionModules.length} 块
+                  通用底座 {draft.baseModules.length} 块 · 输入 {draft.dataSourceModules.length} 项 · 板块 {draft.sectionModules.length + 1} 项
                 </span>
                 {isDirty && <Tag color="orangered">有未发布修改</Tag>}
               </div>
@@ -647,10 +641,58 @@ export default function OperationsPromptManagement() {
               </div>
             </div>
 
+            {/* 全局报告主题与封面配色 + 手机端真实实时预览 */}
+            <div className="ops-theme-studio" aria-label="期末报告全局视觉主题配置">
+              <div className="ops-theme-studio-controls">
+                <div className="ops-theme-block">
+                  <span className="ops-field-label">报告主题色</span>
+                  <span className="ops-theme-block-desc">控制手机端分类竖条、总评顶线、列表渐变序号与高亮角标的整体色调。</span>
+                  <div className="ops-prompt-theme-group">
+                    {REPORT_THEME_OPTIONS.map(theme => (
+                      <button
+                        key={theme.value}
+                        type="button"
+                        className={`ops-prompt-theme-chip${draft.reportTheme === theme.value ? ' is-active' : ''}`}
+                        onClick={() => setDraft(prev => ({ ...prev, reportTheme: theme.value }))}
+                      >
+                        <span className="ops-prompt-theme-dot" style={{ background: theme.primary }} />
+                        <span>{theme.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="ops-theme-block">
+                  <span className="ops-field-label">封面背景配色</span>
+                  <span className="ops-theme-block-desc">决定封面底色与光晕；封面插画默认按学生年级与性别自动匹配并保留素养标签。</span>
+                  <div className="ops-prompt-theme-group">
+                    {REPORT_COVER_THEME_OPTIONS.map(cover => (
+                      <button
+                        key={cover.value}
+                        type="button"
+                        className={`ops-prompt-theme-chip${draft.coverTheme === cover.value ? ' is-active' : ''}`}
+                        onClick={() => setDraft(prev => ({ ...prev, coverTheme: cover.value }))}
+                      >
+                        <span className="ops-prompt-theme-dot" style={{ background: cover.swatch }} />
+                        <span>{cover.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <TermReportThemePhonePreview
+                reportTheme={draft.reportTheme}
+                coverTheme={draft.coverTheme}
+                compact
+              />
+            </div>
+
             <div className="ops-prompt-workbench">
-              <aside className="ops-prompt-sidebar" aria-label="提示词模块列表">
+              <aside className="ops-prompt-sidebar" aria-label="期末报告提示词三段式结构">
+                {/* 1. 通用底座 */}
                 <div className="ops-prompt-group">
-                  <div className="ops-prompt-group-title">全局基础制度（所有模版强制生效）</div>
+                  <div className="ops-prompt-group-title">通用底座</div>
                   {draft.baseModules.map(item => (
                     <button
                       key={item.id}
@@ -659,12 +701,14 @@ export default function OperationsPromptManagement() {
                       onClick={() => setSelected({ kind: 'base', id: item.id })}
                     >
                       <span>{item.name}</span>
+                      <Tag size="small" color="arcoblue">必跑</Tag>
                     </button>
                   ))}
                 </div>
 
+                {/* 2. 输入 */}
                 <div className="ops-prompt-group">
-                  <div className="ops-prompt-group-title">数据源片段（按校开关注入）</div>
+                  <div className="ops-prompt-group-title">输入</div>
                   {draft.dataSourceModules.map(item => (
                     <button
                       key={item.sourceId}
@@ -678,9 +722,10 @@ export default function OperationsPromptManagement() {
                   ))}
                 </div>
 
+                {/* 3. 板块（包含全部报告板块与按科触发的学科明细报告） */}
                 <div className="ops-prompt-group">
                   <div className="ops-prompt-group-head">
-                    <span className="ops-prompt-group-title">报告板块库（定义样式与开放范围）</span>
+                    <span className="ops-prompt-group-title">板块</span>
                     <Button
                       type="text"
                       size="mini"
@@ -703,25 +748,21 @@ export default function OperationsPromptManagement() {
                       </Tag>
                     </button>
                   ))}
-                  <div className="ops-prompt-readonly-note">
-                    五育发展画像由系统统计数据直出，无需大模型生成。
-                  </div>
-                </div>
-
-                <div className="ops-prompt-group">
-                  <div className="ops-prompt-group-title">独立子提示词（按需触发）</div>
                   <button
                     type="button"
                     className={`ops-prompt-item${selected.kind === 'subjectDetail' ? ' is-active' : ''}`}
                     onClick={() => setSelected({ kind: 'subjectDetail', id: 'subjectDetailedReport' })}
                   >
-                    <span>学科明细报告</span>
+                    <span>{draft.subjectDetailModule.name}</span>
                     <Tag size="small" color="orangered">按科触发</Tag>
                   </button>
+                  <div className="ops-prompt-readonly-note">
+                    五育发展画像由统计数据直出，无需模型生成。
+                  </div>
                 </div>
               </aside>
 
-              <section className="ops-prompt-editor" aria-label="提示词内容编辑">
+              <section className="ops-prompt-editor" aria-label="提示词与样式编辑">
                 <div className="ops-prompt-editor-head">
                   <div>
                     <div className="ops-prompt-editor-title">
@@ -743,59 +784,18 @@ export default function OperationsPromptManagement() {
                   )}
                 </div>
 
-                {/* 仅选中「报告板块」时展示：卡片外观三档表面 + 内部版式 + 2档开放范围 + 实时手机预览 */}
                 {selectedSectionModule && (
                   <div className="ops-section-visual-panel">
                     <div className="ops-section-visual-form">
-                      <div className="ops-section-visual-grid">
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">归属分类</span>
-                          <Select
-                            size="small"
-                            value={selectedSectionModule.category}
-                            onChange={val => updateSelectedSectionMeta({ category: val as TermReportCategoryId })}
-                            options={REPORT_CATEGORY_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                          />
-                        </div>
-
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">卡片表面档位（统一纯白轻量化）</span>
-                          <Select
-                            size="small"
-                            value={selectedSectionModule.cardSurface}
-                            onChange={val => updateSelectedSectionMeta({ cardSurface: val as ReportSectionCardSurface })}
-                            options={CARD_SURFACE_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                          />
-                        </div>
-
-                        {selectedSectionModule.cardSurface === 'accent' && (
-                          <div className="ops-field-item">
-                            <span className="ops-field-label">左侧细竖线语义色</span>
-                            <Select
-                              size="small"
-                              value={selectedSectionModule.accentTone ?? 'teal'}
-                              onChange={val => updateSelectedSectionMeta({ accentTone: val as ReportSectionAccentTone })}
-                              options={ACCENT_TONE_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                            />
-                          </div>
-                        )}
-
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">内部版式（自动绑定 JSON 输出结构）</span>
-                          <Select
-                            size="small"
-                            value={selectedSectionModule.contentLayout}
-                            disabled={selectedSectionModule.contentLayout === 'highlightMedia' || selectedSectionModule.contentLayout === 'scoreChart'}
-                            onChange={val => updateSelectedSectionMeta({ contentLayout: val as ReportSectionContentLayout })}
-                            options={CONTENT_LAYOUT_OPTIONS.filter(
-                              item => item.aiConfigurable || item.value === selectedSectionModule.contentLayout,
-                            ).map(item => ({ label: item.label, value: item.value }))}
-                          />
-                        </div>
-                      </div>
+                      <SectionVisualStyleFields
+                        visual={selectedSectionModule}
+                        category={selectedSectionModule.category}
+                        onChangeCategory={category => updateSelectedSectionMeta({ category })}
+                        onChangeVisual={patch => updateSelectedSectionMeta(patch)}
+                      />
 
                       <div className="ops-field-item">
-                        <span className="ops-field-label">学校开放范围（测试环境验证后发布，生产仅分 2 档）</span>
+                        <span className="ops-field-label">开放范围</span>
                         <div className="ops-availability-row">
                           <Radio.Group
                             type="button"
@@ -822,13 +822,16 @@ export default function OperationsPromptManagement() {
                     </div>
 
                     <div className="ops-section-visual-preview">
-                      <div className="ops-field-label">手机端效果预览（方案 A · 实时联动）</div>
+                      <div className="ops-field-label">手机端效果预览（实时联动主题与版式）</div>
                       <ReportCardMiniPreview
                         title={selectedSectionModule.name}
                         category={selectedSectionModule.category}
+                        reportTheme={draft.reportTheme}
                         cardSurface={selectedSectionModule.cardSurface}
                         accentTone={selectedSectionModule.accentTone}
                         contentLayout={selectedSectionModule.contentLayout}
+                        listMarkerStyle={selectedSectionModule.listMarkerStyle}
+                        headerBadge={selectedSectionModule.headerBadge}
                       />
                     </div>
                   </div>
@@ -864,7 +867,7 @@ export default function OperationsPromptManagement() {
                 {activeModuleMeta.schema && (
                   <div className="ops-prompt-schema-box">
                     <div className="ops-prompt-schema-title">
-                      对应输出结构片段（系统按所选内部版式自动注入 JSON 协议，运营写业务要求即可）
+                      对应输出结构片段（系统按所选内部版式自动注入 JSON 协议）
                     </div>
                     <pre className="ops-code-block">{JSON.stringify(activeModuleMeta.schema, null, 2)}</pre>
                   </div>
@@ -874,8 +877,8 @@ export default function OperationsPromptManagement() {
           </div>
         </Tabs.TabPane>
 
-        {/* Tab 2：提示词模版库（通用模版 + 学校/集团专属模版） */}
-        <Tabs.TabPane key="profiles" title={`提示词模版库（${profileStore.profiles.length}）`}>
+        {/* Tab 2：模版库（通用模版 + 学校/集团专属模版，支持提示词与样式覆写） */}
+        <Tabs.TabPane key="profiles" title={`模版库（${profileStore.profiles.length}）`}>
           <div className="operations-pc-list-content">
             <div className="ops-prompt-toolbar">
               <div className="ops-prompt-toolbar-meta">
@@ -893,7 +896,7 @@ export default function OperationsPromptManagement() {
 
             <Alert
               type="info"
-              content="「平台基础制度」独立在模版之外全校强制生效。新建专属模版后，未修改的板块自动继承「通用模版」并跟随公版升级，仅单独自定义的板块使用本模版提示词；支持多所分校（如教育集团）共同引用同一专属模版。"
+              content="「通用底座」全校强制生效。专属模版既可自定义单个板块的提示词，也可覆写报告主题色、封面配色与板块卡片样式；未覆写的板块自动继承通用版本。"
               style={{ marginBottom: 16 }}
             />
 
@@ -907,13 +910,13 @@ export default function OperationsPromptManagement() {
           </div>
         </Tabs.TabPane>
 
-        {/* Tab 3：动态拼装预览 */}
+        {/* Tab 3：动态拼装预览（同时预览拼装提示词与最终手机端样式） */}
         <Tabs.TabPane key="preview" title="动态拼装预览">
           <div className="operations-pc-list-content">
             <div className="ops-prompt-preview-grid">
               <aside className="ops-prompt-sim-panel" aria-label="模拟学校期末报告配置">
                 <div className="ops-prompt-sim-section">
-                  <div className="ops-prompt-sim-label">选择合作学校（自动带出引用模版与可见板块）</div>
+                  <div className="ops-prompt-sim-label">选择合作学校（带出模版与可见板块）</div>
                   <Select
                     value={simSchoolId}
                     onChange={value => handleSelectSimSchool(String(value))}
@@ -947,7 +950,7 @@ export default function OperationsPromptManagement() {
 
                 <div className="ops-prompt-sim-section">
                   <div className="ops-prompt-sim-label">
-                    <span>数据源开关</span>
+                    <span>输入数据源开关</span>
                     <span className="ops-secondary">{compiledPlan.includedDataSourceCount} / 7</span>
                   </div>
                   <div className="ops-prompt-sim-list">
@@ -1017,21 +1020,18 @@ export default function OperationsPromptManagement() {
               <section className="ops-prompt-compiled-panel" aria-label="实时拼装结果">
                 <div className="ops-prompt-summary-strip">
                   <div className="ops-prompt-summary-card">
-                    <div className="ops-secondary">当前生效模版</div>
+                    <div className="ops-secondary">生效模版与视觉主题</div>
                     <div className="ops-prompt-summary-value">
                       {activeSimProfile.name}
-                      {!activeSimProfile.isDefault && (
-                        <Tag size="small" color="arcoblue" style={{ marginLeft: 8 }}>
-                          含 {countProfileOverrides(activeSimProfile)} 项专属提示词
-                        </Tag>
-                      )}
+                      <Tag size="small" color="green" style={{ marginLeft: 8 }}>{resolvedThemeMeta.label}</Tag>
+                      <Tag size="small" color="arcoblue" style={{ marginLeft: 4 }}>封面：{resolvedCoverThemeMeta.label}</Tag>
                     </div>
                   </div>
                   <div className="ops-prompt-summary-card">
-                    <div className="ops-secondary">整体报告主任务 / 学科明细</div>
+                    <div className="ops-secondary">拼装状态（通用底座 + 输入 + 板块）</div>
                     <div className="ops-prompt-summary-value">
                       {compiledPlan.overallEnabled
-                        ? `数据源 ${compiledPlan.includedDataSourceCount} 项 · 板块 ${compiledPlan.includedAiSectionCount} 块`
+                        ? `输入 ${compiledPlan.includedDataSourceCount} 项 · 板块 ${compiledPlan.includedAiSectionCount} 块`
                         : '主任务已跳过'}
                       {' · '}
                       {compiledPlan.subjectDetailExecution.enabled
@@ -1051,42 +1051,70 @@ export default function OperationsPromptManagement() {
                         </Tag>
                       ))}
                       {!compiledPlan.subjectDetailExecution.enabled && (
-                        <Tag color="gray">独立子任务：学科明细报告（不调用模型）</Tag>
+                        <Tag color="gray">板块子任务：学科明细报告（不调用模型）</Tag>
                       )}
                       {skippedDataSources.map(item => (
-                        <Tag key={item.id} color="gray">数据源：{item.name}</Tag>
+                        <Tag key={item.id} color="gray">输入：{item.name}</Tag>
                       ))}
                     </div>
                   </div>
                 )}
-
-                <div className="ops-prompt-schema-box">
-                  <div className="ops-prompt-schema-title">
-                    整体报告最终输出结构（JSON 格式 · 仅含 {compiledPlan.overallOutputFieldKeys.length} 个已开字段）
-                  </div>
-                  {compiledPlan.overallEnabled ? (
-                    <pre className="ops-code-block">{JSON.stringify(compiledPlan.overallOutputSchema, null, 2)}</pre>
-                  ) : (
-                    <Alert type="info" content="当前所有需大模型生成的整体报告板块均已关闭，不会触发整体报告模型调用。" />
-                  )}
-                </div>
 
                 <div className="ops-prompt-compiled-tabs">
                   <Radio.Group
                     type="button"
                     size="small"
                     value={previewPromptTab}
-                    onChange={value => setPreviewPromptTab(String(value) as 'overall' | 'subjectDetail')}
+                    onChange={value => setPreviewPromptTab(String(value) as 'visual' | 'overall' | 'subjectDetail')}
                   >
-                    <Radio value="overall">整体报告完整提示词</Radio>
+                    <Radio value="visual">已启用板块样式预览（{includedSections.length}）</Radio>
+                    <Radio value="overall">拼接提示词（通用底座 + 输入 + 板块）</Radio>
                     <Radio value="subjectDetail">
                       学科明细子提示词（{compiledPlan.subjectDetailExecution.enabled ? '已启用' : '已跳过'}）
                     </Radio>
                   </Radio.Group>
 
-                  {previewPromptTab === 'overall' ? (
+                  {previewPromptTab === 'visual' ? (
+                    <div className="ops-preview-stage-split">
+                      <TermReportThemePhonePreview
+                        reportTheme={compiledPlan.resolvedReportTheme}
+                        coverTheme={compiledPlan.resolvedCoverTheme}
+                      />
+                      {includedSections.length > 0 ? (
+                        <div className="ops-prompt-visual-gallery">
+                          {includedSections.map(status => {
+                            const visual = status.resolvedVisual;
+                            if (!visual) return null;
+                            return (
+                              <ReportCardMiniPreview
+                                key={status.id}
+                                title={status.name}
+                                category={status.category ?? 'guidance'}
+                                reportTheme={compiledPlan.resolvedReportTheme}
+                                cardSurface={visual.cardSurface}
+                                accentTone={visual.accentTone}
+                                contentLayout={visual.contentLayout}
+                                listMarkerStyle={visual.listMarkerStyle}
+                                headerBadge={visual.headerBadge}
+                              />
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <Alert type="info" content="当前所有板块均已关闭，无可展示卡片。" />
+                      )}
+                    </div>
+                  ) : previewPromptTab === 'overall' ? (
                     compiledPlan.overallPrompt ? (
-                      <pre className="ops-code-block ops-code-block-tall">{compiledPlan.overallPrompt}</pre>
+                      <>
+                        <div className="ops-prompt-schema-box">
+                          <div className="ops-prompt-schema-title">
+                            裁剪后 JSON 输出结构（仅含 {compiledPlan.overallOutputFieldKeys.length} 个已开字段）
+                          </div>
+                          <pre className="ops-code-block">{JSON.stringify(compiledPlan.overallOutputSchema, null, 2)}</pre>
+                        </div>
+                        <pre className="ops-code-block ops-code-block-tall">{compiledPlan.overallPrompt}</pre>
+                      </>
                     ) : (
                       <Alert type="info" content="整体报告主任务已跳过，无提示词输出。" />
                     )
@@ -1104,14 +1132,13 @@ export default function OperationsPromptManagement() {
           </div>
         </Tabs.TabPane>
       </Tabs>
-      )}
 
       {/* 新增板块弹窗 */}
       <Modal
         visible={newSectionOpen}
-        title="新增报告板块（外观与结构化版式一次配置）"
+        title="新增报告板块（提示词与卡片样式一次配置）"
         className="operations-pc-overlay"
-        style={{ width: 780, maxWidth: '94vw' }}
+        style={{ width: 820, maxWidth: '94vw' }}
         okText="添加到板块库"
         cancelText="取消"
         onOk={handleCreateSection}
@@ -1138,48 +1165,19 @@ export default function OperationsPromptManagement() {
                   onChange={val => setNewSectionDraft(prev => ({ ...prev, fieldKey: val }))}
                 />
               </div>
-              <div className="ops-field-item">
-                <span className="ops-field-label">归属分类</span>
-                <Select
-                  size="small"
-                  value={newSectionDraft.category}
-                  onChange={val => setNewSectionDraft(prev => ({ ...prev, category: val as TermReportCategoryId }))}
-                  options={REPORT_CATEGORY_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                />
-              </div>
-              <div className="ops-field-item">
-                <span className="ops-field-label">卡片表面档位</span>
-                <Select
-                  size="small"
-                  value={newSectionDraft.cardSurface}
-                  onChange={val => setNewSectionDraft(prev => ({ ...prev, cardSurface: val as ReportSectionCardSurface }))}
-                  options={CARD_SURFACE_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                />
-              </div>
-              {newSectionDraft.cardSurface === 'accent' && (
-                <div className="ops-field-item">
-                  <span className="ops-field-label">左侧细竖线语义色</span>
-                  <Select
-                    size="small"
-                    value={newSectionDraft.accentTone}
-                    onChange={val => setNewSectionDraft(prev => ({ ...prev, accentTone: val as ReportSectionAccentTone }))}
-                    options={ACCENT_TONE_OPTIONS.map(item => ({ label: item.label, value: item.value }))}
-                  />
-                </div>
-              )}
-              <div className="ops-field-item">
-                <span className="ops-field-label">内部版式（自动绑定 JSON 结构）</span>
-                <Select
-                  size="small"
-                  value={newSectionDraft.contentLayout}
-                  onChange={val => setNewSectionDraft(prev => ({ ...prev, contentLayout: val as ReportSectionContentLayout }))}
-                  options={CONTENT_LAYOUT_OPTIONS.filter(item => item.aiConfigurable).map(item => ({
-                    label: item.label,
-                    value: item.value,
-                  }))}
-                />
-              </div>
             </div>
+            <SectionVisualStyleFields
+              visual={newSectionDraft}
+              category={newSectionDraft.category}
+              onChangeCategory={category => setNewSectionDraft(prev => ({ ...prev, category }))}
+              onChangeVisual={patch => setNewSectionDraft(prev => ({
+                ...prev,
+                ...patch,
+                accentTone: patch.accentTone ?? prev.accentTone,
+                listMarkerStyle: patch.listMarkerStyle ?? prev.listMarkerStyle,
+                headerBadge: patch.headerBadge ?? prev.headerBadge,
+              }))}
+            />
 
             <div className="ops-field-item">
               <span className="ops-field-label">开放范围</span>
@@ -1206,9 +1204,9 @@ export default function OperationsPromptManagement() {
             </div>
 
             <div className="ops-field-item">
-              <span className="ops-field-label">板块业务提示词（大白话写内容要求，结构化 JSON 由系统自动注入）</span>
+              <span className="ops-field-label">板块业务提示词（结构化 JSON 由系统自动注入）</span>
               <Input.TextArea
-                placeholder="例如：结合本学期学习记录，为孩子推荐 2～3 本适龄书籍及亲子共读切入点，语气温和具体。"
+                placeholder="例如：结合本学期学习记录，为孩子推荐 2～3 本适龄书籍及亲子共读切入点。"
                 autoSize={{ minRows: 3, maxRows: 6 }}
                 value={newSectionDraft.content}
                 onChange={val => setNewSectionDraft(prev => ({ ...prev, content: val }))}
@@ -1221,9 +1219,12 @@ export default function OperationsPromptManagement() {
             <ReportCardMiniPreview
               title={newSectionDraft.name || '新板块预览'}
               category={newSectionDraft.category}
+              reportTheme={draft.reportTheme}
               cardSurface={newSectionDraft.cardSurface}
               accentTone={newSectionDraft.accentTone}
               contentLayout={newSectionDraft.contentLayout}
+              listMarkerStyle={newSectionDraft.listMarkerStyle}
+              headerBadge={newSectionDraft.headerBadge}
             />
           </div>
         </div>
@@ -1234,7 +1235,7 @@ export default function OperationsPromptManagement() {
         visible={createProfileOpen}
         title="新建学校 / 集团专属模版"
         className="operations-pc-overlay"
-        okText="创建并配置提示词"
+        okText="创建并配置提示词与样式"
         cancelText="取消"
         onOk={handleCreateProfile}
         onCancel={() => setCreateProfileOpen(false)}
@@ -1270,18 +1271,18 @@ export default function OperationsPromptManagement() {
         </div>
       </Modal>
 
-      {/* 专属模版提示词编辑抽屉（支持按板块继承通用 / 单独自定义） */}
+      {/* 专属模版编辑抽屉（支持主题样式覆写 + 按板块自定义提示词与卡片样式） */}
       {editingProfile && (
         <Drawer
           visible
-          width="min(800px, 94vw)"
+          width="min(840px, 94vw)"
           className="operations-pc-overlay"
           title={`配置专属模版 · ${editingProfile.name}`}
           onCancel={() => setEditingProfile(null)}
           footer={(
             <div className="ops-drawer-footer">
               <span className="ops-drawer-footer-status">
-                已自定义 {countProfileOverrides(editingProfile)} 个模块，其余板块自动继承通用模版 {savedTemplate.version}
+                已自定义 {countProfileOverrides(editingProfile)} 项内容或样式，其余自动继承通用版本 {savedTemplate.version}
               </span>
               <div className="ops-actions">
                 <Button onClick={() => setEditingProfile(null)}>取消</Button>
@@ -1291,49 +1292,93 @@ export default function OperationsPromptManagement() {
           )}
         >
           <div className="ops-prompt-drawer">
-            <div className="ops-section-visual-grid">
-              <div className="ops-field-item">
-                <span className="ops-field-label">模版名称</span>
-                <Input
-                  size="small"
-                  value={editingProfile.name}
-                  onChange={val => setEditingProfile(prev => (prev ? { ...prev, name: val } : prev))}
-                />
+            <div className="ops-theme-studio">
+              <div className="ops-theme-studio-controls">
+                <div className="ops-section-visual-grid">
+                  <div className="ops-field-item">
+                    <span className="ops-field-label">模版名称</span>
+                    <Input
+                      size="small"
+                      value={editingProfile.name}
+                      onChange={val => setEditingProfile(prev => (prev ? { ...prev, name: val } : prev))}
+                    />
+                  </div>
+                  <div className="ops-field-item">
+                    <span className="ops-field-label">模版说明</span>
+                    <Input
+                      size="small"
+                      value={editingProfile.description}
+                      onChange={val => setEditingProfile(prev => (prev ? { ...prev, description: val } : prev))}
+                    />
+                  </div>
+                  <div className="ops-field-item">
+                    <span className="ops-field-label">专属报告主题色（留空则继承通用）</span>
+                    <Select
+                      size="small"
+                      allowClear
+                      placeholder={`继承通用（${REPORT_THEME_OPTIONS.find(t => t.value === draft.reportTheme)?.label ?? '晨光晴金'}）`}
+                      value={editingProfile.overrides.reportTheme}
+                      onChange={val => setEditingProfile(prev => (prev ? {
+                        ...prev,
+                        overrides: { ...prev.overrides, reportTheme: val as ReportThemePreset | undefined },
+                      } : prev))}
+                      options={REPORT_THEME_OPTIONS.map(t => ({ label: t.label, value: t.value }))}
+                    />
+                  </div>
+                  <div className="ops-field-item">
+                    <span className="ops-field-label">专属封面背景配色（留空则继承通用）</span>
+                    <Select
+                      size="small"
+                      allowClear
+                      placeholder={`继承通用（${REPORT_COVER_THEME_OPTIONS.find(c => c.value === draft.coverTheme)?.label ?? '随学生性别'}）`}
+                      value={editingProfile.overrides.coverTheme}
+                      onChange={val => setEditingProfile(prev => (prev ? {
+                        ...prev,
+                        overrides: { ...prev.overrides, coverTheme: val as ReportCoverThemePreset | undefined },
+                      } : prev))}
+                      options={REPORT_COVER_THEME_OPTIONS.map(c => ({ label: c.label, value: c.value }))}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="ops-field-item">
-                <span className="ops-field-label">模版说明</span>
-                <Input
-                  size="small"
-                  value={editingProfile.description}
-                  onChange={val => setEditingProfile(prev => (prev ? { ...prev, description: val } : prev))}
-                />
-              </div>
+              <TermReportThemePhonePreview
+                reportTheme={editingProfile.overrides.reportTheme ?? draft.reportTheme}
+                coverTheme={editingProfile.overrides.coverTheme ?? draft.coverTheme}
+                compact
+              />
             </div>
 
             <Alert
               type="info"
-              content="平台基础制度（安全合规与称呼学段规范）全校统一强制生效，不随模版分裂；下方仅对需要差异化的报告板块进行覆写，未改动的板块继续自动跟随通用模版升级。"
+              content="「通用底座」全校统一强制生效；下方可针对任意板块分别覆写提示词与卡片样式，未自定义项自动跟随通用版本。"
             />
 
             <section className="ops-tier-section">
-              <h3 className="ops-tier-heading">报告板块提示词（默认继承通用模版）</h3>
+              <h3 className="ops-tier-heading">板块提示词与卡片样式（默认继承通用版本）</h3>
               <div className="ops-feature-list">
                 {draft.sectionModules.map(mod => {
                   const key = `section:${mod.sectionId}`;
                   const customVal = editingProfile.overrides.sections?.[mod.sectionId];
-                  const hasCustom = customVal !== undefined;
+                  const styleOverride = editingProfile.overrides.sectionStyles?.[mod.sectionId];
+                  const hasCustomText = customVal !== undefined;
+                  const hasCustomStyle = Boolean(styleOverride && Object.keys(styleOverride).length > 0);
                   const isEditing = editingProfileModuleKey === key;
+                  const effectiveVisual = resolveEffectiveSectionVisualStyle(mod, styleOverride);
+                  const effectiveTheme = editingProfile.overrides.reportTheme ?? draft.reportTheme;
+
                   return (
-                    <div key={mod.sectionId} className={`ops-feature-row${hasCustom ? ' is-enabled' : ''}`}>
+                    <div key={mod.sectionId} className={`ops-feature-row${hasCustomText || hasCustomStyle ? ' is-enabled' : ''}`}>
                       <div className="ops-feature-row-head">
                         <div className="ops-feature-row-title-group">
                           <span className="ops-feature-row-title">{mod.name}</span>
-                          <Tag size="small" color={hasCustom ? 'arcoblue' : 'gray'}>
-                            {hasCustom ? '本模版自定义' : `继承通用 ${savedTemplate.version}`}
-                          </Tag>
+                          {hasCustomText && <Tag size="small" color="arcoblue">定制提示词</Tag>}
+                          {hasCustomStyle && <Tag size="small" color="gold">定制样式</Tag>}
+                          {!hasCustomText && !hasCustomStyle && (
+                            <Tag size="small" color="gray">继承通用 {savedTemplate.version}</Tag>
+                          )}
                         </div>
                         <div className="ops-actions">
-                          {hasCustom && (
+                          {(hasCustomText || hasCustomStyle) && (
                             <Button
                               type="text"
                               size="small"
@@ -1341,59 +1386,74 @@ export default function OperationsPromptManagement() {
                                 setEditingProfile(prev => {
                                   if (!prev) return prev;
                                   const nextSections = { ...(prev.overrides.sections ?? {}) };
+                                  const nextStyles = { ...(prev.overrides.sectionStyles ?? {}) };
                                   delete nextSections[mod.sectionId];
-                                  return { ...prev, overrides: { ...prev.overrides, sections: nextSections } };
+                                  delete nextStyles[mod.sectionId];
+                                  return {
+                                    ...prev,
+                                    overrides: { ...prev.overrides, sections: nextSections, sectionStyles: nextStyles },
+                                  };
                                 });
                                 if (isEditing) setEditingProfileModuleKey(null);
                               }}
                             >
-                              恢复继承
+                              全部恢复继承
                             </Button>
                           )}
                           <Button
                             type="text"
                             size="small"
-                            onClick={() => {
-                              if (!hasCustom) {
-                                setEditingProfile(prev => (prev ? {
-                                  ...prev,
-                                  overrides: {
-                                    ...prev.overrides,
-                                    sections: { ...(prev.overrides.sections ?? {}), [mod.sectionId]: mod.content },
-                                  },
-                                } : prev));
-                              }
-                              setEditingProfileModuleKey(isEditing ? null : key);
-                            }}
+                            onClick={() => setEditingProfileModuleKey(isEditing ? null : key)}
                           >
-                            {isEditing ? '收起' : hasCustom ? '编辑自定义' : '自定义此板块'}
+                            {isEditing ? '收起' : '配置提示词与样式'}
                           </Button>
                         </div>
                       </div>
                       {isEditing && (
-                        <div className="ops-feature-subconfig">
-                          <Input.TextArea
-                            value={customVal ?? mod.content}
-                            onChange={val => setEditingProfile(prev => (prev ? {
-                              ...prev,
-                              overrides: {
-                                ...prev.overrides,
-                                sections: { ...(prev.overrides.sections ?? {}), [mod.sectionId]: val },
-                              },
-                            } : prev))}
-                            autoSize={{ minRows: 5, maxRows: 12 }}
-                          />
+                        <div className="ops-feature-subconfig" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                          <div className="ops-section-visual-panel">
+                            <div className="ops-section-visual-form">
+                              <SectionVisualStyleFields
+                                visual={effectiveVisual}
+                                lockLayout={Boolean(mod.isBuiltin)}
+                                onChangeVisual={patch => updateEditingProfileSectionStyle(mod, patch)}
+                              />
+                            </div>
+                            <div className="ops-section-visual-preview">
+                              <ReportCardMiniPreview
+                                title={mod.name}
+                                category={mod.category}
+                                reportTheme={effectiveTheme}
+                                cardSurface={effectiveVisual.cardSurface}
+                                accentTone={effectiveVisual.accentTone}
+                                contentLayout={effectiveVisual.contentLayout}
+                                listMarkerStyle={effectiveVisual.listMarkerStyle}
+                                headerBadge={effectiveVisual.headerBadge}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">专属提示词正文（留空或点恢复继承则沿用通用正文）</span>
+                            <Input.TextArea
+                              value={customVal ?? mod.content}
+                              onChange={val => setEditingProfile(prev => (prev ? {
+                                ...prev,
+                                overrides: {
+                                  ...prev.overrides,
+                                  sections: { ...(prev.overrides.sections ?? {}), [mod.sectionId]: val },
+                                },
+                              } : prev))}
+                              autoSize={{ minRows: 4, maxRows: 10 }}
+                            />
+                          </div>
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </div>
-            </section>
 
-            <section className="ops-tier-section">
-              <h3 className="ops-tier-heading">独立子提示词（学科明细报告）</h3>
-              <div className="ops-feature-list">
+                {/* 学科明细报告（归属板块组末项） */}
                 {(() => {
                   const customVal = editingProfile.overrides.subjectDetail;
                   const hasCustom = customVal !== undefined;
@@ -1403,8 +1463,9 @@ export default function OperationsPromptManagement() {
                       <div className="ops-feature-row-head">
                         <div className="ops-feature-row-title-group">
                           <span className="ops-feature-row-title">{draft.subjectDetailModule.name}</span>
+                          <Tag size="small" color="orangered">按科触发</Tag>
                           <Tag size="small" color={hasCustom ? 'arcoblue' : 'gray'}>
-                            {hasCustom ? '本模版自定义' : `继承通用 ${savedTemplate.version}`}
+                            {hasCustom ? '定制提示词' : `继承通用 ${savedTemplate.version}`}
                           </Tag>
                         </div>
                         <div className="ops-actions">
@@ -1436,7 +1497,7 @@ export default function OperationsPromptManagement() {
                               setEditingProfileModuleKey(isEditing ? null : 'subjectDetail');
                             }}
                           >
-                            {isEditing ? '收起' : hasCustom ? '编辑自定义' : '自定义此模块'}
+                            {isEditing ? '收起' : hasCustom ? '编辑自定义' : '自定义提示词'}
                           </Button>
                         </div>
                       </div>

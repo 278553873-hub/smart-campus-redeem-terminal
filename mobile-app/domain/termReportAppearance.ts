@@ -17,6 +17,7 @@ export interface CoverStyle {
 }
 export interface CoverAsset { src: string; width: number; height: number; name: string }
 export const REPORT_STAGES = [
+  { id: 'kindergarten', label: '幼儿园', grades: ['托班', '小班', '中班', '大班', '学前班'] },
   { id: 'primary-lower', label: '小学低段', grades: ['一年级', '二年级'] },
   { id: 'primary-middle', label: '小学中段', grades: ['三年级', '四年级'] },
   { id: 'primary-upper', label: '小学高段', grades: ['五年级', '六年级'] },

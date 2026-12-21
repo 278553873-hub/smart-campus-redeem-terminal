@@ -9,6 +9,7 @@ import {
   DEFAULT_TERM_REPORT_CATEGORY_TITLES,
   DEFAULT_TERM_REPORT_SECTIONS,
   FIVE_EDUCATION_SECTION_ID,
+  groupTermReportDataSources,
   isSchoolOnlyTermReportDataSource,
   isTermReportDataSourceEnabled,
   moveTermReportConfigCategory,
@@ -17,6 +18,7 @@ import {
   reorderTermReportConfigCategories,
   reorderTermReportConfigSections,
   saveTermReportConfig,
+  setTermReportDataSourceScope,
   setTermReportFiveEducationChartStyle,
   setTermReportSubjectDisplayMode,
   SUBJECT_SCORES_DATA_SOURCE_ID,
@@ -30,6 +32,7 @@ import {
   type TermReportConfigEdition,
   type TermReportConfigState,
   type TermReportDataSourceId,
+  type TermReportDataSourceScope,
 } from '../shared/termReportConfig';
 import TermReportStandardPreview from './TermReportStandardPreview';
 
@@ -56,6 +59,14 @@ const FIVE_EDUCATION_STYLE_OPTIONS: ReadonlyArray<{
   { value: 'radar', label: '雷达图' },
   { value: 'nebula', label: '星云图' },
   { value: 'rays', label: '光芒图' },
+];
+
+const DATA_SOURCE_SCOPE_OPTIONS: ReadonlyArray<{
+  value: TermReportDataSourceScope;
+  label: string;
+}> = [
+  { value: 'current_term', label: '仅本学期' },
+  { value: 'all_history', label: '历史全部' },
 ];
 
 type EditingTarget =
@@ -89,6 +100,11 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({
     if (isPersonalEdition && isSchoolOnlyTermReportDataSource(sourceId)) return;
     const result = toggleTermReportDataSource(config, sourceId, edition);
     persistConfig(result.next);
+  };
+
+  const handleChangeDataSourceScope = (sourceId: TermReportDataSourceId, scope: TermReportDataSourceScope) => {
+    if (isPersonalEdition && isSchoolOnlyTermReportDataSource(sourceId)) return;
+    persistConfig(setTermReportDataSourceScope(config, sourceId, scope, edition));
   };
 
   const handleToggleSection = (sectionId: string) => {
@@ -176,54 +192,88 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({
         </div>
 
         <div className="mt-6 w-full max-w-[1320px]">
-          {/* 一、报告生成引用的数据源 */}
+          {/* 一、报告生成引用的数据源（按三类归组） */}
           <div className="mb-3 flex items-center justify-between">
             <h3 className="m-0 text-sm font-semibold text-[#1D2129]">报告生成引用的数据源</h3>
           </div>
-          <div className="overflow-hidden rounded border border-[#E5E6EB]">
-            {config.dataSources.map((source, index) => {
-              const lockedBySchoolEdition = isPersonalEdition && isSchoolOnlyTermReportDataSource(source.id);
-              return (
-                <div
-                  key={source.id}
-                  className={`grid min-h-[56px] grid-cols-[36px_216px_minmax(200px,1fr)_144px_48px] items-center gap-4 px-4 ${index > 0 ? 'border-t border-[#E5E6EB]' : ''}`}
-                >
-                  <span className="text-xs font-medium tabular-nums text-[#86909C]">
-                    {String(source.order).padStart(2, '0')}
-                  </span>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className={`truncate font-medium ${lockedBySchoolEdition ? 'text-[#86909C]' : 'text-[#1D2129]'}`}>
-                      {source.name}
-                    </span>
-                    {lockedBySchoolEdition && (
-                      <Tag size="small" color="arcoblue" className="shrink-0">
-                        学校版
-                      </Tag>
-                    )}
-                  </div>
-                  <span className={`text-[13px] ${lockedBySchoolEdition ? 'text-[#86909C]' : 'text-[#4E5969]'}`}>
-                    {source.description}
-                  </span>
-                  <div className="flex justify-end">
-                    {source.relationTag ? (
-                      <Tag size="small" color={source.enabled ? 'arcoblue' : 'gray'}>
-                        {source.relationTag}
-                      </Tag>
-                    ) : null}
-                  </div>
-                  <div className="flex justify-end">
-                    <Switch
-                      size="small"
-                      checked={lockedBySchoolEdition ? false : source.enabled}
-                      disabled={lockedBySchoolEdition}
-                      onChange={() => handleToggleDataSource(source.id)}
-                      aria-label={`${source.enabled ? '停用' : '启用'}数据源${source.name}`}
-                      title={lockedBySchoolEdition ? '该数据源仅学校版支持开启' : undefined}
-                    />
-                  </div>
+          <div className="flex flex-col gap-3">
+            {groupTermReportDataSources(config.dataSources).map(({ group, sources }) => (
+              <div key={group.id} className="overflow-hidden rounded border border-[#E5E6EB]">
+                <div className="flex items-center border-b border-[#E5E6EB] bg-[#F7F8FA] px-4 py-2">
+                  <span className="text-[13px] font-semibold text-[#1D2129]">{group.title}</span>
                 </div>
-              );
-            })}
+                {sources.map((source, index) => {
+                  const lockedBySchoolEdition = isPersonalEdition && isSchoolOnlyTermReportDataSource(source.id);
+                  const showScopeToggle = Boolean(source.supportsScopeSelection && source.enabled && !lockedBySchoolEdition);
+                  return (
+                    <div
+                      key={source.id}
+                      className={`grid min-h-[56px] grid-cols-[36px_216px_minmax(180px,1fr)_168px_48px] items-center gap-4 px-4 ${index > 0 ? 'border-t border-[#E5E6EB]' : ''}`}
+                    >
+                      <span className="text-xs font-medium tabular-nums text-[#86909C]">
+                        {String(source.order).padStart(2, '0')}
+                      </span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={`truncate font-medium ${lockedBySchoolEdition ? 'text-[#86909C]' : 'text-[#1D2129]'}`}>
+                          {source.name}
+                        </span>
+                        {lockedBySchoolEdition && (
+                          <Tag size="small" color="arcoblue" className="shrink-0">
+                            学校版
+                          </Tag>
+                        )}
+                      </div>
+                      <span className={`text-[13px] ${lockedBySchoolEdition ? 'text-[#86909C]' : 'text-[#4E5969]'}`}>
+                        {source.description}
+                      </span>
+                      <div className="flex justify-end">
+                        {showScopeToggle ? (
+                          <div
+                            role="radiogroup"
+                            aria-label={`${source.name}数据范围`}
+                            className="inline-flex items-center rounded bg-[#F2F3F5] p-0.5"
+                          >
+                            {DATA_SOURCE_SCOPE_OPTIONS.map(option => {
+                              const active = (source.scope ?? 'current_term') === option.value;
+                              return (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  onClick={() => handleChangeDataSourceScope(source.id, option.value)}
+                                  className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
+                                    active
+                                      ? 'bg-white text-[#165DFF] shadow-sm'
+                                      : 'text-[#4E5969] hover:text-[#1D2129]'
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : source.relationTag ? (
+                          <Tag size="small" color={source.enabled ? 'arcoblue' : 'gray'}>
+                            {source.relationTag}
+                          </Tag>
+                        ) : null}
+                      </div>
+                      <div className="flex justify-end">
+                        <Switch
+                          size="small"
+                          checked={lockedBySchoolEdition ? false : source.enabled}
+                          disabled={lockedBySchoolEdition}
+                          onChange={() => handleToggleDataSource(source.id)}
+                          aria-label={`${source.enabled ? '停用' : '启用'}数据源${source.name}`}
+                          title={lockedBySchoolEdition ? '该数据源仅学校版支持开启' : undefined}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           {/* 二、报告需要的板块 + 右侧实时预览 */}
@@ -448,7 +498,7 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({
                                   ? isPersonalEdition
                                     ? '展示各学科分数/等级，学科明细报告仅学校版支持。'
                                     : config.subjectDisplayMode === 'detailed_report' && section.enabled
-                                      ? '当前展示各学科分数及明细学科报告（已联动引用「学科的明细指标」）。'
+                                      ? '学科明细报告需要提供详细的学科指标和成绩明细才能生成（已联动引用「学科的明细指标」）。'
                                       : section.description
                                   : section.description}
                               </div>

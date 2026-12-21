@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import {
   buildGrowthRadianceModel,
+  GROWTH_NEBULA_TIER_LADDER,
   GROWTH_SOLAR_BEAM_SPECS,
   resolveGrowthSolarBeamSpec,
 } from './growthRadianceChart.ts';
+
+assert.deepEqual(
+  GROWTH_NEBULA_TIER_LADDER.map(item => item.label),
+  ['星芒', '光芒', '锋芒', '华芒'],
+  '四阶光芒标尺顺序必须严格由低到高：星芒 → 光芒 → 锋芒 → 华芒',
+);
 
 // 1. 4 维学校指标（常见 60 基础分）：图文档位一致 + 无分数文案 + 精简字数
 const fourDimModel = buildGrowthRadianceModel(
@@ -24,8 +31,11 @@ const fourDimModel = buildGrowthRadianceModel(
 assert.equal(fourDimModel.rays.length, 4, '应自适应 4 维学校指标');
 assert.equal(fourDimModel.isBalanced, false);
 assert.deepEqual(fourDimModel.highlightLabels, ['乐学善思', '自主担当'], '两个 T1 档应同时识别为突出方向');
-assert.equal(fourDimModel.rays[2].visualTier, 'gathering', '相对最低分应落在 T4 细流蓄力档');
-assert.match(fourDimModel.rays[2].note, /打基础|起步/, 'T4 起步档文案必须与图形一致，不可夸大');
+assert.equal(fourDimModel.rays[2].visualTier, 'gathering', '相对最低分应落在 T4 星芒档');
+assert.equal(fourDimModel.rays[2].tierLabel, '星芒', 'T4 等级名称应为「星芒」');
+assert.equal(fourDimModel.rays[1].tierLabel, '华芒', 'T1 等级名称应为「华芒」');
+assert.match(fourDimModel.rays[2].note, /星芒/, 'T4 星芒档文案必须围绕星芒表达');
+assert.ok(fourDimModel.rays[1].displayWeight - fourDimModel.rays[2].displayWeight >= 0.9, '四档图形权重差异应明显拉开');
 
 for (const ray of fourDimModel.rays) {
   assert.ok(ray.endRatio >= 0.48 && ray.endRatio <= 1, `${ray.label} 兼容口径应在 [0.48, 1.0]`);
@@ -39,6 +49,9 @@ for (const ray of fourDimModel.rays) {
 }
 assert.doesNotMatch(fourDimModel.summaryText, /\d+/, '总评不应暴露具体分值');
 assert.match(fourDimModel.summaryText, /乐学善思.*自主担当/);
+for (const ray of fourDimModel.rays) {
+  assert.ok(fourDimModel.summaryText.includes(ray.label), `全览总评应覆盖所有维度，缺少：${ray.label}`);
+}
 assert.match(fourDimModel.startSummaryText, /学期开始/);
 
 // 2. 5 维均衡发展（极差 <= 4）：不强行制造极细丝，全部保持匀称饱满
@@ -127,7 +140,8 @@ const multiCoreModel = buildGrowthRadianceModel([
   { label: '劳育', score: 70 },
 ]);
 assert.equal(multiCoreModel.highlightLabels.length, 3, '3 项均达到 T1 档时应全部识别');
-assert.match(multiCoreModel.summaryText, /成长亮点多/);
+assert.match(multiCoreModel.summaryText, /「德育」「智育」「体育」盛放华芒，最为璀璨/);
+assert.match(multiCoreModel.summaryText, /「美育」「劳育」点亮星芒，起步蓄力/);
 
 // 7. 太阳光谱图 4 档固定梯形放射光束尺寸（6→30 / 10→52 / 16→84 / 22→122 px，光线直抵边缘）及太阳语境文案
 assert.deepEqual(GROWTH_SOLAR_BEAM_SPECS, {
@@ -154,7 +168,7 @@ const solarModel = buildGrowthRadianceModel(
   undefined,
   { visualStyle: 'solar' },
 );
-assert.match(solarModel.summaryText, /最突出|优势/, '太阳光谱图模式应使用清晰易懂的成长表达');
+assert.match(solarModel.summaryText, /华芒|光芒/, '太阳光谱图模式应使用清晰易懂的光芒成长表达');
 assert.doesNotMatch(solarModel.summaryText, /星臂|星云|星流|星尘|蓄光/, '成长解读不应包含晦涩生造词');
 
 console.log('growthRadianceChart 成长星云与太阳光谱图全场景测试全部通过');

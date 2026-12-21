@@ -42,98 +42,77 @@ globalThis.window = {
 // 1. 默认状态校验
 const defaultImaging = getDefaultStudentReportVisibility('imaging');
 assert.equal(defaultImaging.visibleToParent, false);
-assert.equal(resolveReportVisibilityPresentation(defaultImaging).badgeLabel, '未推送');
-assert.equal(resolveReportVisibilityPresentation(defaultImaging).actionLabel, '推送给家长');
-assert.equal(resolveReportVisibilityPresentation(defaultImaging).actionEmphasis, 'primary');
+const imagingPresentation = resolveReportVisibilityPresentation(defaultImaging, { kind: 'imaging' });
+assert.equal(imagingPresentation.supportsParentPushAction, false, '初成像不展示推送给家长按钮');
+assert.equal(imagingPresentation.isScheduledPending, false);
 
 const defaultTerm = getDefaultStudentReportVisibility('term');
 assert.equal(defaultTerm.visibleToParent, false);
 assert.equal(isTermReportPendingConfirmation(defaultTerm), true);
-assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).badgeLabel, '待确认');
-assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).badgeTone, 'pending');
-assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).actionLabel, '确认并推送给家长');
-assert.equal(resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' }).actionEmphasis, 'primary');
+const termPendingPresentation = resolveReportVisibilityPresentation(defaultTerm, { kind: 'term' });
+assert.equal(termPendingPresentation.badgeLabel, '待确认');
+assert.equal(termPendingPresentation.badgeTone, 'pending');
+assert.equal(termPendingPresentation.actionLabel, '确认并推送给家长');
+assert.equal(termPendingPresentation.actionEmphasis, 'primary');
+assert.equal(termPendingPresentation.supportsParentPushAction, true);
 
-const defaultPendingMonthly = getDefaultStudentReportVisibility('monthly', { generatedAt: '2026-11-01' });
-assert.equal(defaultPendingMonthly.visibleToParent, true);
-assert.equal(resolveReportVisibilityPresentation(defaultPendingMonthly).badgeLabel, '11月5日推送');
-assert.equal(resolveReportVisibilityPresentation(defaultPendingMonthly).badgeTone, 'pending');
-assert.equal(resolveReportVisibilityPresentation(defaultPendingMonthly).actionLabel, '11月5日推送 · 取消');
-assert.equal(resolveReportVisibilityPresentation(defaultPendingMonthly).actionEmphasis, 'secondary');
+const defaultRecentMonthly = getDefaultStudentReportVisibility('monthly', { generatedAt: '2026-11-01' });
+assert.equal(defaultRecentMonthly.visibleToParent, true);
+assert.equal(defaultRecentMonthly.scheduledPushDate, undefined, '月度报告不再展示定时缓冲日期');
+const monthlyPresentation = resolveReportVisibilityPresentation(defaultRecentMonthly, { kind: 'monthly' });
+assert.equal(monthlyPresentation.badgeLabel, '已推送');
+assert.equal(monthlyPresentation.isScheduledPending, false);
+assert.equal(monthlyPresentation.supportsParentPushAction, false, '月度报告不展示推送/取消按钮');
 
-const defaultPushedMonthly = getDefaultStudentReportVisibility('monthly', { generatedAt: '2026-10-01' });
-assert.equal(defaultPushedMonthly.visibleToParent, true);
-assert.equal(defaultPushedMonthly.hasEverBeenPushed, true);
-assert.equal(resolveReportVisibilityPresentation(defaultPushedMonthly).badgeLabel, '已推送');
-assert.equal(resolveReportVisibilityPresentation(defaultPushedMonthly).actionLabel, '已推送 · 撤回');
-assert.equal(resolveReportVisibilityPresentation(defaultPushedMonthly).actionEmphasis, 'secondary');
+const defaultHistoryMonthly = getDefaultStudentReportVisibility('monthly', { generatedAt: '2026-10-01' });
+assert.equal(defaultHistoryMonthly.visibleToParent, true);
+assert.equal(defaultHistoryMonthly.hasEverBeenPushed, true);
+const historyMonthlyPresentation = resolveReportVisibilityPresentation(defaultHistoryMonthly, { kind: 'monthly' });
+assert.equal(historyMonthlyPresentation.badgeLabel, '已推送');
+assert.equal(historyMonthlyPresentation.supportsParentPushAction, false);
 
-// 2. 张三开启初成像推送，李四不受影响；随后张三关闭收回，再重开不重复打扰
-const zhangsanTarget = {
+// 2. 期末报告单向确认推送：张三确认推送后不再展示取消/撤回，且李四不受影响
+const zhangsanTermTarget = {
   spaceId: 'school-1',
   studentId: 'stu-zhangsan',
-  reportId: 'student-initial-imaging-2026-fall',
-  kind: 'imaging',
-  generatedAt: '2026-09-20',
+  reportId: 'term-report',
+  kind: 'term',
+  generatedAt: '2026-11-30',
 };
-const lisiTarget = {
+const lisiTermTarget = {
   spaceId: 'school-1',
   studentId: 'stu-lisi',
-  reportId: 'student-initial-imaging-2026-fall',
-  kind: 'imaging',
-  generatedAt: '2026-09-20',
+  reportId: 'term-report',
+  kind: 'term',
+  generatedAt: '2026-11-30',
 };
 
 assert.notEqual(
-  buildStudentReportVisibilityKey(zhangsanTarget.spaceId, zhangsanTarget.studentId, zhangsanTarget.reportId),
-  buildStudentReportVisibilityKey(lisiTarget.spaceId, lisiTarget.studentId, lisiTarget.reportId),
+  buildStudentReportVisibilityKey(zhangsanTermTarget.spaceId, zhangsanTermTarget.studentId, zhangsanTermTarget.reportId),
+  buildStudentReportVisibilityKey(lisiTermTarget.spaceId, lisiTermTarget.studentId, lisiTermTarget.reportId),
 );
 
 let notifyCount = 0;
 const unsubscribe = subscribeStudentReportVisibility(() => { notifyCount += 1; });
 
-const zhangsanInit = loadStudentReportVisibility(zhangsanTarget);
+const zhangsanInit = loadStudentReportVisibility(zhangsanTermTarget);
 assert.equal(zhangsanInit.visibleToParent, false);
 
-// 张三开启推送
 const pushOutcome = applyStudentReportVisibilityToggle(zhangsanInit, true, '2026-12-07T10:00:00.000Z');
 assert.equal(pushOutcome.toastMessage, '已推送');
-saveStudentReportVisibility(zhangsanTarget, pushOutcome.nextState);
+saveStudentReportVisibility(zhangsanTermTarget, pushOutcome.nextState);
 assert.equal(notifyCount, 1);
 
-const zhangsanAfterPush = loadStudentReportVisibility(zhangsanTarget);
-const lisiAfterZhangsanPush = loadStudentReportVisibility(lisiTarget);
+const zhangsanAfterPush = loadStudentReportVisibility(zhangsanTermTarget);
+const lisiAfterZhangsanPush = loadStudentReportVisibility(lisiTermTarget);
 assert.equal(zhangsanAfterPush.visibleToParent, true);
-assert.equal(resolveReportVisibilityPresentation(zhangsanAfterPush).badgeLabel, '已推送');
+const zhangsanPushedPresentation = resolveReportVisibilityPresentation(zhangsanAfterPush, { kind: 'term' });
+assert.equal(zhangsanPushedPresentation.badgeLabel, '已推送');
+assert.equal(zhangsanPushedPresentation.supportsParentPushAction, false, '期末报告已推送后不再提供撤回/取消按钮');
 assert.equal(lisiAfterZhangsanPush.visibleToParent, false);
-assert.equal(resolveReportVisibilityPresentation(lisiAfterZhangsanPush).badgeLabel, '未推送');
+assert.equal(resolveReportVisibilityPresentation(lisiAfterZhangsanPush, { kind: 'term' }).badgeLabel, '待确认');
 
-// 张三一键撤回
-const hideOutcome = applyStudentReportVisibilityToggle(zhangsanAfterPush, false, '2026-12-07T10:05:00.000Z');
-assert.equal(hideOutcome.toastMessage, '已撤回');
-saveStudentReportVisibility(zhangsanTarget, hideOutcome.nextState);
-
-const zhangsanAfterHide = loadStudentReportVisibility(zhangsanTarget);
-assert.equal(zhangsanAfterHide.visibleToParent, false);
-assert.equal(zhangsanAfterHide.hasEverBeenPushed, true);
-assert.equal(resolveReportVisibilityPresentation(zhangsanAfterHide).badgeLabel, '未推送');
-
-// 张三撤回后再次一键开启：重新推送
-const reopenOutcome = applyStudentReportVisibilityToggle(zhangsanAfterHide, true);
-assert.equal(reopenOutcome.toastMessage, '已推送');
-
-// 3. 月报 1–5 号缓冲期：关闭取消自动推送 → 重开恢复自动推送
-const cancelAutoOutcome = applyStudentReportVisibilityToggle(defaultPendingMonthly, false);
-assert.equal(cancelAutoOutcome.nextState.visibleToParent, false);
-assert.equal(cancelAutoOutcome.nextState.hasEverBeenPushed, false);
-assert.equal(resolveReportVisibilityPresentation(cancelAutoOutcome.nextState).badgeLabel, '未推送');
-assert.equal(resolveReportVisibilityPresentation(cancelAutoOutcome.nextState).summaryText, '未推送');
-
-const restoreAutoOutcome = applyStudentReportVisibilityToggle(cancelAutoOutcome.nextState, true);
-assert.equal(restoreAutoOutcome.nextState.visibleToParent, true);
-assert.equal(resolveReportVisibilityPresentation(restoreAutoOutcome.nextState).badgeLabel, '11月5日推送');
-
-// 4. 期末报告连续审核：优先切到下一位未推送学生，环绕查找；全部已推送时按顺序切下一位
+// 3. 期末报告连续审核：优先切到下一位未推送学生，环绕查找；全部已推送时按顺序切下一位
 const roster = [
   { id: 's1', name: '张三' },
   { id: 's2', name: '李四' },
@@ -176,4 +155,46 @@ assert.equal(
 );
 
 unsubscribe();
+
+// 4. 报告命名与导出文件名规则校验
+const {
+  buildStudentReportExportFileName,
+  formatMonthlyReportTitle,
+  formatStudentReportDisplayTitle,
+} = await loadModule('./studentReportNaming.ts');
+
+assert.equal(formatStudentReportDisplayTitle('imaging'), '初成像');
+assert.equal(formatStudentReportDisplayTitle('term'), '期末报告');
+assert.equal(
+  formatMonthlyReportTitle({ title: '2026年12月-成长报告', date: '2026-12' }),
+  '月度报告（2026年12月）',
+);
+assert.equal(
+  buildStudentReportExportFileName({
+    studentName: '张三',
+    reportTitle: '月度报告（2026年12月）',
+    kind: 'monthly',
+    generatedDate: '2027-01-01',
+  }),
+  '张三_月度报告（2026年12月）',
+);
+assert.equal(
+  buildStudentReportExportFileName({
+    studentName: '张三',
+    reportTitle: '期末报告',
+    kind: 'term',
+    generatedDate: '2026-12-30',
+  }),
+  '张三_期末报告_2026-12-30',
+);
+assert.equal(
+  buildStudentReportExportFileName({
+    studentName: '张三',
+    reportTitle: '初成像',
+    kind: 'imaging',
+    generatedDate: '2026-10-30',
+  }),
+  '张三_初成像_2026-10-30',
+);
+
 console.log('studentReportVisibility assertions passed');

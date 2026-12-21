@@ -563,6 +563,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                             <StudentGrowthReportSection
                                 spaceId={currentSpace.id}
                                 studentId={student.id}
+                                studentName={student.name}
+                                studentGuardianContacts={student.guardianContacts}
+                                studentReservedPhones={student.reservedPhones}
                                 selectedTerm={selectedTerm}
                                 selectedTermOption={selectedTermOption}
                                 termOptions={STUDENT_TERM_OPTIONS}

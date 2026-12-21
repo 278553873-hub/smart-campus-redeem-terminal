@@ -44,7 +44,7 @@ export const operationsNavigation: OperationsNavItem[] = [
   },
   { key: 'templates', title: '模板管理', icon: Layers },
   { key: 'agents', title: 'Agent管理', icon: Bot },
-  { key: 'prompts', title: '提示词版本管理', icon: FileText },
+  { key: 'prompts', title: '期末报告提示词', icon: FileText },
   { key: 'models', title: '大模型配置', icon: Cpu },
 ];
 

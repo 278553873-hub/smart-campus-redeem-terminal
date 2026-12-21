@@ -975,6 +975,18 @@ for (const [balance, bankDeposit] of [[320.5, 1200.25], [1234567.89, 98765432.12
     }
   });
 }
+await renderPage('学生资料卡（待确认呼吸点引导）', () => loadCoinScoped(() => import('../mobile-app/components/student-detail/StudentDetailOverview')), {
+  student: demoStudents[0], className: '三年级1班',
+  medalCount: 3, archiveCount: 2, questionnaireCount: 4, reportCount: 2,
+  hasPendingTermReport: true,
+  campusCoinDetail: { ...legacyCoinDetail, balance: 320, bankDeposit: 1200 },
+  onBack: noop, onEdit: noop, onOpenMedals: noop, onOpenArchive: noop, onOpenQuestionnaires: noop,
+  onOpenCoins: noop, onOpenReports: noop, onOpenStudentActions: noop,
+}, html => {
+  if (!html.includes('tm-pending-breathing-dot') || !html.includes('待确认')) {
+    throw new Error('学生详情成长报告快捷卡待确认态应包含呼吸点与待确认徽标');
+  }
+});
 define('localStorage', coinStorageBefore);
 
 const { DEFAULT_SCHOOL_PARENT_EVALUATION_CONFIG } = await import('../mobile-app/domain/parentEvaluationVisibility');
@@ -1274,6 +1286,69 @@ for (const claimed of [false, true]) {
     });
   }
 }
+const { summarizeClassTermReportProgress } = await import('../mobile-app/domain/termReportParentReads');
+const trackingProgress = summarizeClassTermReportProgress({
+  students: rosterStudents,
+  isStudentPendingConfirmation: id => id === rosterStudents[0]?.id,
+  getStudentReadRecords: id => (id === rosterStudents[1]?.id
+    ? { 'phone:13800002688': { guardianKey: 'phone:13800002688', readCount: 2, lastReadAt: '2026-12-18T09:42:00+08:00' } }
+    : {}),
+});
+await renderPage('学生列表（期末报告吸顶引导与呼吸点）', () => import('../mobile-app/views/ClassDetailView'), {
+  schoolId: 'term-track-audit', classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name,
+  isSelectionMode: false, selectedIds: new Set(), canAddStudent: true,
+  pendingTermReportStudentIds: new Set(rosterStudents[0] ? [rosterStudents[0].id] : []),
+  termReportProgress: trackingProgress,
+  onReviewPendingTermReports: noop,
+  onOpenTermReportTracking: noop,
+  onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
+  onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
+}, html => {
+  if (!html.includes('data-term-report-sticky-bar') || !html.includes('data-term-report-pending-dot')) {
+    throw new Error('班级学生列表应渲染期末报告吸顶提醒条与呼吸点');
+  }
+});
+await renderPage('期末报告查看情况页', () => import('../mobile-app/views/TermReportTrackingView'), {
+  classInfo: rosterClass,
+  progress: trackingProgress,
+  onBack: noop,
+  onStartBatchReview: noop,
+  onOpenStudentReport: noop,
+}, html => {
+  if (!html.includes('期末报告查看情况') || !html.includes('家长已看')) {
+    throw new Error('期末报告查看情况页应完整渲染统计和明细');
+  }
+});
+await renderPage('成长报告目录（待确认呼吸点）', () => import('../mobile-app/components/student-detail/StudentGrowthReportSection'), {
+  spaceId: 'term-track-audit',
+  studentId: rosterStudents[0]?.id ?? 's1',
+  studentName: rosterStudents[0]?.name ?? '张梓童',
+  studentGuardianContacts: [{ phone: '13800002688', relation: '家长' }],
+  selectedTerm: '2026-fall',
+  selectedTermOption: { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  termOptions: [{ value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true }],
+  onSelectedTermChange: noop,
+  growthReports: [],
+  onViewTermReport: noop,
+}, html => {
+  if (!html.includes('tm-pending-breathing-dot') || !html.includes('待确认')) {
+    throw new Error('成长报告列表中的待确认期末报告应展示呼吸点');
+  }
+});
+await renderPage('期末报告悬浮操作栏（已推送可点查阅读）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {
+  spaceId: 'term-track-audit',
+  studentId: 'pushed-student-smoke',
+  studentName: '张艺瀚',
+  guardianContacts: [{ phone: '13800002688', relation: '家长' }, { phone: '13900002002', relation: '妈妈' }],
+  reportId: 'term-report',
+  reportTitle: '期末报告',
+  kind: 'term',
+  onExport: noop,
+}, html => {
+  if (!html.includes('确认并推送给家长')) {
+    throw new Error('未推送期末报告底栏应展示确认并推送按钮');
+  }
+});
 localStorage.getItem = originalPetRosterGet;
 const { getClassroomDemoStudents: getScreenStudents, CLASSROOM_DEMO_CLASSES: screenClasses, getClassroomDemoClassId: getScreenClassId } = await import('../components/classroom/classroomDemoRoster');
 const screenClassId = getScreenClassId(screenClasses[0]);
@@ -2318,7 +2393,7 @@ await renderPage('学生详情（成长报告目录）', () => import('../mobile
   if (!/<h1\b[^>]*>成长报告<\/h1>/.test(reportHtml) || !reportHtml.includes('aria-label="返回"')) {
     throw new Error('成长报告子页面应保留标题与返回按钮');
   }
-  for (const label of ['学生初成像', '2026年10月30日 生成', '期末综合素质报告', '2026年11月30日 生成', '11月成长报告', '2026年12月1日 生成']) {
+  for (const label of ['初成像', '2026年10月30日 生成', '期末报告', '2026年11月30日 生成', '月度报告（2026年11月）', '2026年12月1日 生成']) {
     if (!reportHtml.includes(label)) throw new Error('成长报告目录缺少：' + label);
   }
   if ((reportHtml.match(/class="student-growth-report-card__art"/g)?.length ?? 0) !== 3) {
@@ -2330,7 +2405,7 @@ await renderPage('学生详情（成长报告目录）', () => import('../mobile
   if (!/>共 <span[^>]*class="[^"]*tm-numeral[^"]*"[^>]*>3<\/span> 份</.test(reportHtml)) {
     throw new Error('成长报告目录应使用等宽数字展示本学期报告份数');
   }
-  for (const forbidden of ['阶段与专项报告', '月度成长报告', '学期报告', '月度报告', '本月在德育方面表现优异', '吴浩 · 示例报告']) {
+  for (const forbidden of ['阶段与专项报告', '月度成长报告', '学期报告', '本月在德育方面表现优异', '吴浩 · 示例报告']) {
     if (reportHtml.includes(forbidden)) {
       throw new Error('成长报告目录不应展示冗余分组、重复徽标或硬编码假摘要：' + forbidden);
     }
@@ -2363,7 +2438,7 @@ await renderPage('学生初成像（通用报告卡片体系·女生自动适配
   if (!html.includes(expectedPrimaryLowerGirlCover)) throw new Error('女生初成像封面应自动匹配一年级女生插画');
   const text = plainText(html);
   for (const label of [
-    '学生初成像',
+    '初成像',
     '倾听那些正在发生且千姿百态的成长叙事……',
     '家长问卷 × 学生访谈 × 教师观察',
     '于思涵',
@@ -2394,7 +2469,7 @@ await renderPage('学生初成像（通用报告卡片体系·女生自动适配
     throw new Error('初成像应复用统一 ReportSectionCard 轻量化三档表面（highlight / accent）');
   }
   if (!text.includes('新增待观察卡片')) throw new Error('待观察区应支持新增卡片入口');
-  if (!html.includes('tm-sr-bottom-bar') || !text.includes('导出') || !text.includes('推送给家长')) throw new Error('学生初成像应通过底部固定操作栏提供导出与推送给家长操作');
+  if (!html.includes('tm-sr-bottom-bar') || !text.includes('导出') || text.includes('推送给家长')) throw new Error('学生初成像底部操作栏应仅提供导出操作，不展示推送给家长');
 });
 
 await renderPage('设置兑换密码页', () => import('../mobile-app/views/bank-password/BankPasswordView'), {
@@ -3121,11 +3196,11 @@ try {
       if (!text.includes(force)) throw new Error('川大附小定制版综合评价与建议应包含五力分析：' + force);
     }
     const chuandaCategories = (html.match(/class="tm-sr-category"/g) ?? []).length;
-    if (chuandaCategories !== 4) {
-      throw new Error('川大附小定制版应包含 4 个分类（成长概览 / 成长印记 / 综合评价与建议 / 成长留言），实际为：' + chuandaCategories);
+    if (chuandaCategories !== 3) {
+      throw new Error('川大附小定制版应包含 3 个分类（成长概览 / 成长印记 / 成长寄语），实际为：' + chuandaCategories);
     }
-    for (const requiredMessage of ['成长留言', '家长留言', '学生留言']) {
-      if (!text.includes(requiredMessage)) throw new Error('川大附小定制版应展示成长留言板块：' + requiredMessage);
+    for (const requiredMessage of ['成长寄语', '老师对我说', '家长对我说', '我对自己说']) {
+      if (!text.includes(requiredMessage)) throw new Error('川大附小定制版应展示三方寄语卡片：' + requiredMessage);
     }
   });
 
@@ -3408,8 +3483,7 @@ await renderPage('报告配置（学校版已申请锁定数据源）', () => im
 });
 const termReportConfigModule = await import('../shared/termReportConfig');
 await renderPage('期末报告配置编辑器（个人版）', () => import('../mobile-app/components/term-report/TermReportConfigEditor'), { config: termReportConfigModule.createDefaultTermReportConfig('personal'), edition: 'personal', dataSourcesLocked: false, onConfigChange: noop }, html => {
-  for (const label of ['板块与顺序', '数据输入源', '五育发展画像']) if (!html.includes(label)) throw new Error('个人版缺少：' + label);
-  if (html.includes('星云图') || html.includes('光芒图')) throw new Error('个人版不应展示学校版专属五育样式');
+  for (const label of ['板块与顺序', '数据输入源', '五育发展画像', '星云图', '光芒图', '含学科明细报告', '学校版']) if (!html.includes(label)) throw new Error('个人版缺少：' + label);
 });
 const imageAsset = { src: 'data:image/png;base64,c2FtcGxl', width: 1600, height: 1600, name: 'cover.png' };
 const customAppearance = { ...reportAppearanceDomain.createReportAppearance('星河实验学校'), enabled: true, assets: { ip: imageAsset }, defaultCover: { ...reportAppearanceDomain.DEFAULT_COVER_STYLE, artwork: 'custom', theme: 'blue', imageId: 'ip', imageScale: 85, imageOffsetX: 5, imageOffsetY: -3, imageRotation: 25 } };

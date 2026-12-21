@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Student } from '../types';
 import type { ClassInfo } from '../types';
@@ -22,9 +22,15 @@ import {
     type ChuandaFiveForceItem,
 } from '../components/term-report/chuandaTermReportData';
 import TermReportMessagesSection from '../components/term-report/TermReportMessagesSection';
+import TermReportVoiceMessageContent from '../components/term-report/TermReportVoiceMessageContent';
 import { useReportAppearance } from '../hooks/useReportAppearance';
 import TermReportTagEditor from '../components/term-report/TermReportTagEditor';
 import ReportParentVisibilityBar from '../components/student-report/ReportParentVisibilityBar';
+import StudentReportExportSheet from '../components/student-report/StudentReportExportSheet';
+import type {
+    StudentReportExportCandidate,
+    StudentReportLongImagePayload,
+} from '../utils/studentReportLongImageExport';
 import ReportStudentSwitcherBar, { type ReportStudentSwitcherProps } from '../components/student-report/ReportStudentSwitcherBar';
 import {
     ReportCategory,
@@ -32,6 +38,23 @@ import {
 } from '../components/student-report';
 import { parseStructuredReportHtml } from '../domain/termReportStructuredContent';
 import { TERM_REPORT_CATEGORY_MAP } from '../../shared/termReportStructure';
+import { groupTermReportModulesByCategory } from '../../shared/termReportStructure';
+import {
+    DEFAULT_TERM_REPORT_CATEGORY_TITLES,
+    FIVE_EDUCATION_SECTION_ID,
+    hasStoredTermReportConfig,
+    readTermReportConfig,
+    SUBJECT_SCORES_SECTION_ID,
+    subscribeTermReportConfig,
+    type TermReportConfigState,
+} from '../../shared/termReportConfig';
+import {
+    hasTermReportMessageContent,
+    readTermReportMessagesWithFallback,
+    resolveTermReportMessageStudentKey,
+    subscribeTermReportMessages,
+    type TermReportMessageAuthor,
+} from '../../shared/termReportMessagesStore';
 import {
     readTermReportPortraitChartStyle,
     subscribeTermReportPortraitChartStyle,
@@ -142,6 +165,8 @@ interface TermReportViewProps {
         kind: StudentReportKind;
         generatedAt?: string;
     };
+    /** 班级学生列表（用于「导出全班学生长图」范围统计与批量生成） */
+    classStudents?: ReadonlyArray<StudentReportExportCandidate>;
     /** 通用班级学生切换控制（期末 / 月度报告通用） */
     studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
     /** 期末报告确认并推送后的回调（可返回自定义 toast 文案，用于连续审阅自动切到下一位待确认学生） */
@@ -426,6 +451,35 @@ const PageTeacherAttention = ({ mode = 'a4', id }: { mode?: 'a4' | 'mobile', id?
     );
 };
 
+function buildStandardRadarSeries(
+    student: Pick<Student, 'gender'>,
+    radarDimensions?: readonly SchoolReportRadarDimension[],
+    dimensionLabels: readonly string[] = DEFAULT_TERM_REPORT_DIMENSION_LABELS,
+) {
+    const withLabels = (dimensions: Array<{ label: string; score: number }>) => dimensions.map((dimension, index) => ({
+        ...dimension,
+        label: dimensionLabels[index] ?? dimension.label,
+    }));
+    if (radarDimensions && radarDimensions.length > 0) {
+        return {
+            dimensions: radarDimensions.map(item => ({ label: item.label, score: item.score, description: item.description })),
+            startDimensions: radarDimensions.map(item => ({ label: item.label, score: item.startScore })),
+            classAverageDimensions: radarDimensions.map(item => ({ label: item.label, score: item.classAverageScore })),
+        };
+    }
+    return {
+        dimensions: withLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.dimensionScores : MOCK_TERM_REPORT_AI_DATA.dimensionScores),
+        startDimensions: withLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.startDimensionScores : MOCK_TERM_REPORT_AI_DATA.startDimensionScores),
+        classAverageDimensions: withLabels([
+            { label: '崇德', score: 82 },
+            { label: '求知', score: 78 },
+            { label: '向阳', score: 85 },
+            { label: '尚美', score: 75 },
+            { label: '躬行', score: 80 },
+        ]),
+    };
+}
+
 // 4. Growth Overview (EDITABLE)
 const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFullContent = true, sectionFilteringEnabled = false, showRadar = true, showSubjectResults = true, showHighlights = true, showFiveEducationHighlights = true, showOverall = true, sectionOrder, neutralEditAction = false, dimensionLabels = DEFAULT_TERM_REPORT_DIMENSION_LABELS, configuredOverviewHeader = false, showConfiguredOverviewIntro = true, showSubjectClickHint = true, medalsContent, fiveEducationDetailContent = null, radarDimensions, portraitChartStyle = 'radar', enableNebulaPreview = false, showDualPortrait = false, showRadarDescription = true }: { mode?: 'a4' | 'mobile', student: Student, id?: string, onSubjectClick?: (subject: string) => void, showFullContent?: boolean, sectionFilteringEnabled?: boolean, showRadar?: boolean, showSubjectResults?: boolean, showHighlights?: boolean, showFiveEducationHighlights?: boolean, showOverall?: boolean, sectionOrder?: TermReportSectionId[], neutralEditAction?: boolean, dimensionLabels?: readonly string[], configuredOverviewHeader?: boolean, showConfiguredOverviewIntro?: boolean, showSubjectClickHint?: boolean, medalsContent?: React.ReactNode, fiveEducationDetailContent?: React.ReactNode, radarDimensions?: readonly SchoolReportRadarDimension[], portraitChartStyle?: TermReportPortraitChartStyle, enableNebulaPreview?: boolean, showDualPortrait?: boolean, showRadarDescription?: boolean, key?: any }) => {
     // 五维度数据（崇德、求知、向阳、尚美、躬行）
@@ -465,32 +519,11 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
 
     const oneSentence = "你用行动诠释着做好当下的力量，用真诚编织着与同伴的温暖连接，未来值得期待。";
 
-    const withDimensionLabels = (dimensions: Array<{ label: string; score: number }>) => dimensions.map((dimension, index) => ({
-        ...dimension,
-        label: dimensionLabels[index] ?? dimension.label,
-    }));
-
-    const schoolRadar = radarDimensions && radarDimensions.length > 0 ? {
-        dimensions: radarDimensions.map(item => ({ label: item.label, score: item.score, description: item.description })),
-        startDimensions: radarDimensions.map(item => ({ label: item.label, score: item.startScore })),
-        classAverageDimensions: radarDimensions.map(item => ({ label: item.label, score: item.classAverageScore })),
-    } : null;
-
-    const baseResolvedDimensions = schoolRadar
-        ? schoolRadar.dimensions
-        : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.dimensionScores : MOCK_TERM_REPORT_AI_DATA.dimensionScores);
-    const baseResolvedStartDimensions = schoolRadar
-        ? schoolRadar.startDimensions
-        : withDimensionLabels(student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.startDimensionScores : MOCK_TERM_REPORT_AI_DATA.startDimensionScores);
-    const resolvedClassAverageDimensions = schoolRadar
-        ? schoolRadar.classAverageDimensions
-        : withDimensionLabels([
-            { label: '崇德', score: 82 },
-            { label: '求知', score: 78 },
-            { label: '向阳', score: 85 },
-            { label: '尚美', score: 75 },
-            { label: '躬行', score: 80 }
-        ]);
+    const {
+        dimensions: baseResolvedDimensions,
+        startDimensions: baseResolvedStartDimensions,
+        classAverageDimensions: resolvedClassAverageDimensions,
+    } = buildStandardRadarSeries(student, radarDimensions, dimensionLabels);
     const canPreviewPortrait = mode === 'mobile' && !configuredOverviewHeader && enableNebulaPreview;
 
     const [nebulaPreviewSnapshot, setNebulaPreviewSnapshot] = useState(
@@ -839,17 +872,27 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
 };
 
 // 综合评价单卡（供手机端与 A4 固定页数版式的「综合评价与建议」分类复用）
-const TermOverallEvaluationCard = ({ student, id = 'section-overall', showEdit = true }: { student: Student; id?: string; showEdit?: boolean }) => {
+const TermOverallEvaluationCard = ({
+    student,
+    id = 'section-overall',
+    showEdit = true,
+    title = '老师眼中的你',
+}: {
+    student: Student;
+    id?: string;
+    showEdit?: boolean;
+    title?: string;
+}) => {
     const overallHtml = (student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment : MOCK_TERM_REPORT_AI_DATA.overallAssessment)
         .replace(/{name}/g, student.name.length > 2 ? student.name.substring(student.name.length - 2) : student.name);
     return (
         <ReportSectionCard
             id={id}
-            title="老师眼中的你"
+            title={title}
             surface="highlight"
             dataTermCard="overall"
             onEdit={showEdit ? () => {} : undefined}
-            editAriaLabel="编辑老师眼中的你"
+            editAriaLabel={`编辑${title}`}
             className="scroll-mt-[100px]"
         >
             <RichTextDisplay html={overallHtml} className="tm-sr-rich-prose" />
@@ -952,32 +995,35 @@ const PageA4GuidanceSummary = ({
             title={TERM_REPORT_CATEGORY_MAP.guidance.title}
         />
         <div className="tm-sr-a4-card-stack">
-            <TermOverallEvaluationCard student={student} showEdit={false} />
+            {!showFiveForces && <TermOverallEvaluationCard student={student} showEdit={false} />}
             {showFiveForces && <ChuandaFiveForcesCard student={student} hideEdit />}
             <div className="tm-sr-a4-guidance-grid">
                 <PageComprehensiveGrowthAdvice student={student} mode="mobile" growthAdvice={growthAdvice} hideEdit />
                 <PageSimpleParentChildActivities student={student} mode="mobile" parentActivityGuide={parentActivityGuide} hideEdit />
             </div>
+            {showFiveForces && <TermOverallEvaluationCard student={student} showEdit={false} title="老师对我说" />}
         </div>
     </ReportPageContainer>
 );
 
-// A4 固定页数版式末页：04 成长留言（家长留言 + 学生留言，已录入显示内容，未录入保留书写线）
+// A4 固定页数版式末页：成长留言（家长对我说 + 我对自己说，已录入显示内容，未录入保留书写线）
 const PageA4Messages = ({
     student,
-    orderLabel = TERM_REPORT_CATEGORY_MAP.messages.orderLabel,
+    studentKey,
+    orderLabel = '04',
 }: {
     student: Student;
+    studentKey?: string;
     orderLabel?: string;
     key?: any;
 }) => (
     <ReportPageContainer mode="a4">
         <A4CategoryHeader
             orderLabel={orderLabel}
-            title={TERM_REPORT_CATEGORY_MAP.messages.title}
+            title="成长留言"
         />
         <TermReportMessagesSection
-            studentKey={student.id}
+            studentKey={studentKey ?? student.id}
             period={TERM_REPORT_PERIOD.id}
             editable={false}
             a4Mode
@@ -986,7 +1032,7 @@ const PageA4Messages = ({
 );
 
 // 新增：合并的成长建议板块（包含优势拔高、差项补足）
-const PageComprehensiveGrowthAdvice = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, growthAdvice, hideEdit = false }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, growthAdvice?: string, hideEdit?: boolean, key?: any }) => {
+const PageComprehensiveGrowthAdvice = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, growthAdvice, hideEdit = false, title = '成长建议' }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, growthAdvice?: string, hideEdit?: boolean, title?: string, key?: any }) => {
     // 成长建议内容（约800字，包含优势拔高和差项补足）
     const advice = `亲爱的家长，根据${student.name}同学本学期的综合表现，我们为您提供以下成长建议：
 
@@ -1026,7 +1072,7 @@ ${student.name}在数学逻辑思维方面表现突出，建议寒假期间可�
         return (
             <ReportSectionCard
                 id={id}
-                title="成长建议"
+                title={title}
                 onEdit={hideEdit ? undefined : () => {}}
                 className="scroll-mt-[100px]"
             >
@@ -1083,7 +1129,7 @@ ${student.name}在数学逻辑思维方面表现突出，建议寒假期间可�
 };
 
 // 新增：简化的亲子活动板块（纯文本）
-const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, parentActivityGuide, hideEdit = false }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, parentActivityGuide?: string, hideEdit?: boolean, key?: any }) => {
+const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStrong = false, neutralEditAction = false, parentActivityGuide, hideEdit = false, title = '家校共育' }: { mode?: 'a4' | 'mobile', id?: string, student: Student, neutralStrong?: boolean, neutralEditAction?: boolean, parentActivityGuide?: string, hideEdit?: boolean, title?: string, key?: any }) => {
     const activities = `为促进孩子全面发展，建议家长在寒假期间安排以下高质量的亲子活动：
 
 一、学习成长类活动
@@ -1131,7 +1177,7 @@ const PageSimpleParentChildActivities = ({ mode = 'a4', id, student, neutralStro
         return (
             <ReportSectionCard
                 id={id}
-                title="家校共育"
+                title={title}
                 onEdit={hideEdit ? undefined : () => {}}
                 className="scroll-mt-[100px]"
             >
@@ -1290,7 +1336,7 @@ const HighlightImagePreview = ({ image, onClose }: { image: string; onClose: () 
     );
 };
 
-const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false, hideEdit = false }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, hideEdit?: boolean, key?: any }) => {
+const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false, hideEdit = false, title = '高光时刻' }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, hideEdit?: boolean, title?: string, key?: any }) => {
     const data = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
     const [highlights, setHighlights] = useState<HighlightMoment[]>(() => normalizeHighlightMoments(data));
     const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -1609,7 +1655,7 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
         return (
             <ReportSectionCard
                 id={id}
-                title="高光时刻"
+                title={title}
                 onEdit={a4Compact || hideEdit ? undefined : () => setIsEditing(!isEditing)}
                 editLabel={isEditing ? '完成' : '编辑'}
                 editActive={isEditing}
@@ -2780,6 +2826,90 @@ const MobileAnchorBar = ({ activeSection, onNavigate, items }: { activeSection: 
 };
 
 
+const STANDARD_MESSAGE_CARD_META: Readonly<Record<TermReportMessageAuthor, {
+    defaultTitle: string;
+    readonlyEmptyText: string;
+    editableEmptyText: string;
+    placeholder: string;
+    accentTone: 'gold' | 'sky';
+}>> = {
+    parent: {
+        defaultTitle: '家长对我说',
+        readonlyEmptyText: '家长暂未留言，待家长端填写后同步展示。',
+        editableEmptyText: '暂未留言，写下对孩子本学期的反馈与寄语，留作未来回顾。',
+        placeholder: '写下对孩子本学期的肯定、想法与期待...',
+        accentTone: 'gold',
+    },
+    student: {
+        defaultTitle: '我对自己说',
+        readonlyEmptyText: '学生暂未留言，待学生通过家长端填写后同步展示。',
+        editableEmptyText: '暂未留言，让孩子写下这学期的收获与当时的想法。',
+        placeholder: '写下这学期的收获、难忘的事或想对未来说的话...',
+        accentTone: 'sky',
+    },
+};
+
+const StandardTermMessageCard: React.FC<{
+    id?: string;
+    studentKey: string;
+    fallbackKeys?: readonly string[];
+    period: string;
+    author: TermReportMessageAuthor;
+    title?: string;
+    editable?: boolean;
+}> = ({ id, studentKey, fallbackKeys = [], period, author, title, editable = false }) => {
+    const meta = STANDARD_MESSAGE_CARD_META[author];
+    const resolvedTitle = title?.trim() || meta.defaultTitle;
+    const lookupKeys = useMemo(
+        () => Array.from(new Set([studentKey, ...fallbackKeys].filter(Boolean))),
+        [studentKey, fallbackKeys],
+    );
+    const entry = useSyncExternalStore(
+        subscribeTermReportMessages,
+        () => readTermReportMessagesWithFallback(lookupKeys, period),
+        () => readTermReportMessagesWithFallback(lookupKeys, period),
+    );
+    const content = author === 'parent' ? entry.parentMessage : entry.studentMessage;
+    const updatedAt = author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
+    const voice = author === 'parent' ? entry.parentVoice : entry.studentVoice;
+    const hasContent = content.trim().length > 0 || Boolean(voice);
+
+    const [isEditing, setIsEditing] = useState(false);
+
+    useEffect(() => {
+        setIsEditing(false);
+    }, [studentKey, period, author]);
+
+    return (
+        <ReportSectionCard
+            id={id}
+            title={resolvedTitle}
+            surface="accent"
+            accentTone={meta.accentTone}
+            onEdit={editable && hasContent && !isEditing ? () => setIsEditing(true) : undefined}
+            editLabel="编辑"
+            editAriaLabel={`编辑${resolvedTitle}`}
+            className="scroll-mt-[100px]"
+        >
+            <TermReportVoiceMessageContent
+                studentKey={studentKey}
+                period={period}
+                author={author}
+                title={resolvedTitle}
+                content={content}
+                updatedAt={updatedAt}
+                voice={voice}
+                editable={editable}
+                emptyPrompt={editable ? meta.editableEmptyText : meta.readonlyEmptyText}
+                placeholder={meta.placeholder}
+                isEditing={isEditing}
+                onStartEdit={() => setIsEditing(true)}
+                onFinishEdit={() => setIsEditing(false)}
+            />
+        </ReportSectionCard>
+    );
+};
+
 // --- MAIN WRAPPER ---
 
 const TermReportView: React.FC<TermReportViewProps> = ({
@@ -2805,6 +2935,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     radarDimensions,
     studentReportContent,
     reportVisibilityMeta,
+    classStudents,
     studentSwitcher,
     onTermReportConfirmed,
     portraitChartStyle,
@@ -2856,6 +2987,37 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const isChuandaVersion = !isConfiguredPreview && reportVersion === 'chuanda';
     const showMessagesSection = isChuandaVersion;
     const isParentViewer = !isConfiguredPreview && viewerRole === 'parent';
+
+    const reportConfigEdition = currentSpace.type === 'personal' ? 'personal' : 'school';
+    const [hasCustomTermConfig, setHasCustomTermConfig] = useState(
+        () => hasStoredTermReportConfig(currentSpace.id),
+    );
+    const [storedTermReportConfig, setStoredTermReportConfig] = useState<TermReportConfigState>(
+        () => readTermReportConfig(currentSpace.id, reportConfigEdition),
+    );
+    useEffect(() => {
+        const refresh = () => {
+            setHasCustomTermConfig(hasStoredTermReportConfig(currentSpace.id));
+            setStoredTermReportConfig(readTermReportConfig(currentSpace.id, reportConfigEdition));
+        };
+        refresh();
+        return subscribeTermReportConfig(currentSpace.id, refresh);
+    }, [currentSpace.id, reportConfigEdition]);
+
+    const messageStudentKey = resolveTermReportMessageStudentKey({
+        schoolId: currentSpace.id,
+        studentNo: student.studentNo,
+        studentId: student.id,
+    });
+    const messageLookupKeys = useMemo(
+        () => Array.from(new Set([messageStudentKey, student.id].filter(Boolean))),
+        [messageStudentKey, student.id],
+    );
+    const standardMessageEntry = useSyncExternalStore(
+        subscribeTermReportMessages,
+        () => readTermReportMessagesWithFallback(messageLookupKeys, TERM_REPORT_PERIOD.id),
+        () => readTermReportMessagesWithFallback(messageLookupKeys, TERM_REPORT_PERIOD.id),
+    );
     useEffect(() => {
         if (!isCaotangVersion) return;
         setShowSubjectSubPage(false);
@@ -2868,6 +3030,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const { tags: coverTags, save: saveCoverTags } = useTermReportTags(tagKey, defaultTags);
     const [editingTagKey, setEditingTagKey] = useState<string | null>(null);
     const [tagToast, setTagToast] = useState('');
+    const [exportSheetOpen, setExportSheetOpen] = useState(false);
     const editCoverTags = (isConfiguredPreview || isParentViewer) ? undefined : () => setEditingTagKey(tagKey);
     useEffect(() => {
         if (isParentViewer) setEditingTagKey(null);
@@ -2964,6 +3127,22 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         setShowSubjectSubPage(true);
     };
 
+    const useConfiguredStandardReport =
+        !isConfiguredPreview && !useMaleExtendedLayout && !isChuandaVersion && !isCaotangVersion && hasCustomTermConfig;
+    const configuredParentMsgEnabled = Boolean(
+        storedTermReportConfig.sections.find(item => item.id === 'parentMessage')?.enabled,
+    );
+    const configuredStudentMsgEnabled = Boolean(
+        storedTermReportConfig.sections.find(item => item.id === 'studentMessage')?.enabled,
+    );
+    const hasSavedParentMessage = hasTermReportMessageContent(standardMessageEntry, 'parent');
+    const hasSavedStudentMessage = hasTermReportMessageContent(standardMessageEntry, 'student');
+    const showStandardA4Messages = !isChuandaVersion && (
+        useConfiguredStandardReport
+            ? (configuredParentMsgEnabled || configuredStudentMsgEnabled)
+            : (hasSavedParentMessage || hasSavedStudentMessage)
+    );
+
     const a4PagesLegacy = useMaleExtendedLayout ? [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="a4" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageTeacherAttention key="teacher" mode="a4" />,
@@ -2994,6 +3173,13 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             <PageA4Messages
                 key="messages"
                 student={student}
+                orderLabel={schoolGrowthProps.showHighlights ? '04' : '03'}
+            />,
+        ] : showStandardA4Messages ? [
+            <PageA4Messages
+                key="standard-messages"
+                student={student}
+                studentKey={messageStudentKey}
                 orderLabel={schoolGrowthProps.showHighlights ? '04' : '03'}
             />,
         ] : []),
@@ -3104,6 +3290,166 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const handleNextPage = () => setCurrentPage(page => Math.min(totalPages - 1, page + 1));
     const handlePrint = () => window.print();
 
+    const renderConfiguredStandardMobilePages = (): React.ReactNode[] => {
+        const standardRadarSeries = buildStandardRadarSeries(student, radarDimensions);
+        const showDetailedSubjectReport = storedTermReportConfig.subjectDisplayMode === 'detailed_report';
+        const effectiveChartStyle = portraitChartStyle ?? (
+            storedTermReportConfig.fiveEducationChartStyle === 'radar' ? 'radar' : 'radiance'
+        );
+        const armShape = storedTermReportConfig.fiveEducationChartStyle === 'rays' ? 'radial' : 'spiral';
+
+        const isModuleEnabled = (id: string, enabled: boolean) => {
+            if (!enabled) return false;
+            if (id === SUBJECT_SCORES_SECTION_ID && hiddenSectionSet.has('subject-results')) return false;
+            if (id === 'highlightMoments' && hiddenSectionSet.has('highlights')) return false;
+            return true;
+        };
+
+        const grouped = groupTermReportModulesByCategory(
+            storedTermReportConfig.sections,
+            storedTermReportConfig.categoryOrder,
+        )
+            .map(group => ({
+                ...group,
+                displayTitle:
+                    storedTermReportConfig.categoryTitles[group.category.id]?.trim() ||
+                    DEFAULT_TERM_REPORT_CATEGORY_TITLES[group.category.id],
+                enabledModules: group.modules.filter(item => isModuleEnabled(item.id, item.enabled)),
+            }))
+            .filter(group => group.enabledModules.length > 0);
+
+        const renderConfiguredModule = (moduleId: string, rawTitle: string) => {
+            const title = rawTitle.trim() || '未命名卡片';
+            switch (moduleId) {
+                case FIVE_EDUCATION_SECTION_ID:
+                    if (effectiveChartStyle === 'radiance') {
+                        return (
+                            <React.Fragment key={moduleId}>
+                                <GrowthRadianceChart
+                                    dimensions={standardRadarSeries.dimensions}
+                                    startDimensions={standardRadarSeries.startDimensions}
+                                    studentName={student.name}
+                                    title={title}
+                                    interactive
+                                    armShape={armShape}
+                                />
+                                <ReportSectionCard title="发展雷达图">
+                                    <FiveEducationRadarSimple
+                                        dimensions={standardRadarSeries.dimensions}
+                                        startDimensions={standardRadarSeries.startDimensions}
+                                        showDescription
+                                    />
+                                </ReportSectionCard>
+                            </React.Fragment>
+                        );
+                    }
+                    return (
+                        <ReportSectionCard key={moduleId} title={title}>
+                            <FiveEducationRadarSimple
+                                dimensions={standardRadarSeries.dimensions}
+                                startDimensions={standardRadarSeries.startDimensions}
+                                showDescription
+                            />
+                        </ReportSectionCard>
+                    );
+                case SUBJECT_SCORES_SECTION_ID:
+                    return (
+                        <ReportSectionCard key={moduleId} title={title}>
+                            <SubjectGradesChart
+                                subjects={MOCK_SUBJECTS}
+                                onSubjectClick={showDetailedSubjectReport ? handleSubjectClick : undefined}
+                                showClickHint={showDetailedSubjectReport}
+                                hideTitle
+                            />
+                        </ReportSectionCard>
+                    );
+                case 'highlightMoments':
+                    return (
+                        <HighbrightMomentsContent
+                            key={moduleId}
+                            student={student}
+                            id="section-highlights"
+                            flatMobile
+                            hideEdit={isParentViewer}
+                            title={title}
+                        />
+                    );
+                case 'overallEvaluation':
+                    return (
+                        <TermOverallEvaluationCard
+                            key={moduleId}
+                            student={student}
+                            id="section-overall"
+                            showEdit={!isParentViewer}
+                            title={title}
+                        />
+                    );
+                case 'growthSuggestions':
+                    return (
+                        <PageComprehensiveGrowthAdvice
+                            key={moduleId}
+                            student={student}
+                            mode="mobile"
+                            id="section-advice"
+                            growthAdvice={studentReportContent?.growthAdvice}
+                            hideEdit={isParentViewer}
+                            title={title}
+                        />
+                    );
+                case 'parentChildActivityGuide':
+                    return (
+                        <PageSimpleParentChildActivities
+                            key={moduleId}
+                            student={student}
+                            mode="mobile"
+                            id="section-activities"
+                            parentActivityGuide={studentReportContent?.parentActivityGuide}
+                            hideEdit={isParentViewer}
+                            title={title}
+                        />
+                    );
+                case 'parentMessage':
+                    return (
+                        <StandardTermMessageCard
+                            key={moduleId}
+                            id="section-parent-message"
+                            studentKey={messageStudentKey}
+                            fallbackKeys={[student.id]}
+                            period={TERM_REPORT_PERIOD.id}
+                            author="parent"
+                            title={title}
+                            editable={isParentViewer}
+                        />
+                    );
+                case 'studentMessage':
+                    return (
+                        <StandardTermMessageCard
+                            key={moduleId}
+                            id="section-student-message"
+                            studentKey={messageStudentKey}
+                            fallbackKeys={[student.id]}
+                            period={TERM_REPORT_PERIOD.id}
+                            author="student"
+                            title={title}
+                            editable={isParentViewer}
+                        />
+                    );
+                default:
+                    return null;
+            }
+        };
+
+        return [
+            <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="mobile" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
+            ...grouped.map(group => (
+                <ReportCategory key={group.category.id} id={`section-${group.category.id}`} title={group.displayTitle}>
+                    {group.enabledModules.map(section => renderConfiguredModule(section.id, section.name))}
+                </ReportCategory>
+            )),
+            ...additionalMobilePages,
+        ];
+    };
+
     const mobilePagesLegacy = useMaleExtendedLayout ? [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="mobile" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageTeacherAttention key="teacher" mode="mobile" id="section-teacher" />,
@@ -3117,7 +3463,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         <PageHolidayNotice key="holiday" mode="mobile" id="section-holiday" />,
         <PageParentFeedback key="parent" mode="mobile" id="section-parent" />,
         <PageStudentFeedback key="student" mode="mobile" id="section-student" />
-    ] : [
+    ] : useConfiguredStandardReport ? renderConfiguredStandardMobilePages() : [
         <PageCover key="cover" student={student} classLabel={displayStudentClassName} mode="mobile" tags={coverTags} onEditTags={editCoverTags} appearance={coverAppearance} />,
         <PageGrowthOverview key="growth" student={student} mode="mobile" id="section-growth" onSubjectClick={handleSubjectClick} showFullContent={false} {...schoolGrowthProps} />,
         ...(schoolGrowthProps.showHighlights ? [
@@ -3135,22 +3481,50 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             id="section-guidance"
             title={TERM_REPORT_CATEGORY_MAP.guidance.title}
         >
-            <TermOverallEvaluationCard key="overall" student={student} id="section-overall" showEdit={!isParentViewer} />
+            {!isChuandaVersion && (
+                <TermOverallEvaluationCard key="overall" student={student} id="section-overall" showEdit={!isParentViewer} />
+            )}
             {isChuandaVersion && (
                 <ChuandaFiveForcesCard key="five-forces" student={student} id="section-five-forces" hideEdit={isParentViewer} />
             )}
             <PageComprehensiveGrowthAdvice key="advice" student={student} mode="mobile" id="section-advice" growthAdvice={studentReportContent?.growthAdvice} hideEdit={isParentViewer} />
             <PageSimpleParentChildActivities key="activities" student={student} mode="mobile" id="section-activities" parentActivityGuide={studentReportContent?.parentActivityGuide} hideEdit={isParentViewer} />
+            {isChuandaVersion && (
+                <TermOverallEvaluationCard key="overall" student={student} id="section-overall" showEdit={!isParentViewer} title="老师对我说" />
+            )}
+            {!isChuandaVersion && hasSavedParentMessage && (
+                <StandardTermMessageCard
+                    key="standard-parent-message"
+                    id="section-parent-message"
+                    studentKey={messageStudentKey}
+                    fallbackKeys={[student.id]}
+                    period={TERM_REPORT_PERIOD.id}
+                    author="parent"
+                    editable={isParentViewer}
+                />
+            )}
+            {!isChuandaVersion && hasSavedStudentMessage && (
+                <StandardTermMessageCard
+                    key="standard-student-message"
+                    id="section-student-message"
+                    studentKey={messageStudentKey}
+                    fallbackKeys={[student.id]}
+                    period={TERM_REPORT_PERIOD.id}
+                    author="student"
+                    editable={isParentViewer}
+                />
+            )}
+            {showMessagesSection && (
+                <TermReportMessagesSection
+                    key="messages"
+                    studentKey={student.id}
+                    period={TERM_REPORT_PERIOD.id}
+                    id="section-messages"
+                    editable={!isParentViewer}
+                    bareCards
+                />
+            )}
         </ReportCategory>,
-        ...(showMessagesSection ? [
-            <TermReportMessagesSection
-                key="messages"
-                studentKey={student.id}
-                period={TERM_REPORT_PERIOD.id}
-                id="section-messages"
-                editable={!isParentViewer}
-            />,
-        ] : []),
     ];
 
     const resolvedMobilePages = isConfiguredPreview ? renderConfiguredPages('mobile') : mobilePagesLegacy;
@@ -3239,6 +3613,8 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                     studentName={student.name}
                     currentIndex={studentSwitcher.currentIndex}
                     totalCount={studentSwitcher.totalCount}
+                    progressLabel={studentSwitcher.progressLabel}
+                    alwaysShow={studentSwitcher.alwaysShow}
                     onPrev={studentSwitcher.onPrev}
                     onNext={studentSwitcher.onNext}
                 />
@@ -3284,23 +3660,82 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             </div>
 
             {!showSubjectSubPage && !isConfiguredPreview && !isParentViewer && (
-                <ReportParentVisibilityBar
-                    spaceId={currentSpace.id}
-                    studentId={student.id}
-                    studentName={student.name}
-                    reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
-                    reportTitle={reportVisibilityMeta?.reportTitle ?? '期末综合素质报告'}
-                    kind={reportVisibilityMeta?.kind ?? 'term'}
-                    generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
-                    onExport={handlePrint}
-                    onToast={setTagToast}
-                    onStateChange={nextState => {
-                        if ((reportVisibilityMeta?.kind ?? 'term') === 'term' && nextState.visibleToParent) {
-                            return onTermReportConfirmed?.(student.id);
-                        }
-                        return undefined;
-                    }}
-                />
+                <>
+                    <ReportParentVisibilityBar
+                        spaceId={currentSpace.id}
+                        studentId={student.id}
+                        studentName={student.name}
+                        guardianContacts={student.guardianContacts}
+                        reservedPhones={student.reservedPhones}
+                        reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
+                        reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
+                        kind={reportVisibilityMeta?.kind ?? 'term'}
+                        generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
+                        onExport={() => setExportSheetOpen(true)}
+                        onToast={setTagToast}
+                        onStateChange={nextState => {
+                            if ((reportVisibilityMeta?.kind ?? 'term') === 'term' && nextState.visibleToParent) {
+                                return onTermReportConfirmed?.(student.id);
+                            }
+                            return undefined;
+                        }}
+                    />
+                    <StudentReportExportSheet
+                        open={exportSheetOpen}
+                        reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
+                        currentStudent={{ id: student.id, name: student.name }}
+                        classStudents={classStudents}
+                        buildStudentPayload={(targetStudent): StudentReportLongImagePayload => {
+                            const kind = reportVisibilityMeta?.kind ?? 'term';
+                            const reportTitle = reportVisibilityMeta?.reportTitle ?? '期末报告';
+                            const isMonthly = kind === 'monthly';
+                            const className = classInfo?.name || student.class || '当前班级';
+                            const schoolName =
+                                currentSpace?.type === 'school'
+                                    ? currentSpace.title
+                                    : '四川大学附属实验小学分校';
+                            const dimensionLines = (radarDimensions ?? []).length > 0
+                                ? (radarDimensions ?? []).map(dim => `${dim.label}：表现均衡稳步成长`)
+                                : [
+                                    '品德修养：积极参与班级共建，乐于帮助同伴',
+                                    '学业发展：课堂专注度稳步提升，善于思考提问',
+                                    '身心健康：坚持体育锻炼，作息与情绪状态良好',
+                                    '审美实践：乐于参与艺术与劳动实践活动',
+                                ];
+                            return {
+                                kind,
+                                reportTitle,
+                                subtitle: isMonthly ? '月度成长观察与反馈' : '2026-2027学年上学期 · 综合素质成长档案',
+                                schoolName,
+                                className,
+                                studentName: targetStudent.name,
+                                generatedDate: isMonthly ? undefined : (reportVisibilityMeta?.generatedAt || '2026-11-30'),
+                                sections: [
+                                    {
+                                        title: isMonthly ? '本月成长亮点' : '本学期综合画像',
+                                        lines: [
+                                            `${targetStudent.name}在本阶段的日常评价中表现积极，在学习习惯与同伴协作方面展现出稳定进步。`,
+                                            '课堂互动与校园实践参与度高，能够主动完成阶段性成长任务。',
+                                        ],
+                                    },
+                                    {
+                                        title: '五育发展概况',
+                                        lines: dimensionLines,
+                                    },
+                                    {
+                                        title: '后续家校共育建议',
+                                        lines: [
+                                            '继续鼓励孩子保持阅读与运动习惯，多围绕日常具体进步给予正向肯定。',
+                                            '结合阶段性成长目标，引导孩子做好自我回顾与计划安排。',
+                                        ],
+                                    },
+                                ],
+                            };
+                        }}
+                        onClose={() => setExportSheetOpen(false)}
+                        onToast={setTagToast}
+                    />
+                </>
             )}
         </div>
     );

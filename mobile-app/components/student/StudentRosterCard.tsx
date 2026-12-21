@@ -29,6 +29,7 @@ interface StudentRosterCardProps {
   selected: boolean;
   selectionStatus?: string;
   contextLabel?: string;
+  hasPendingTermReport?: boolean;
   shape?: 'default' | 'subtle';
   onClick: () => void;
 }
@@ -74,6 +75,7 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
   selected,
   selectionStatus,
   contextLabel,
+  hasPendingTermReport = false,
   onClick,
 }) => {
   const [bgClass, textClass, borderClass] = getAvatarStyle(index);
@@ -110,10 +112,11 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
     showCriticism
       ? `累计待改进${performance.criticismScore}分`
       : '',
+    hasPendingTermReport ? '期末报告待确认' : '',
     selectionStatus ?? '',
   ].filter(Boolean).join('，');
 
-  if (pet) return <StudentPetRosterCard student={student} pet={pet} showSelection={showSelection} selected={selected} onClick={onClick} />;
+  if (pet) return <StudentPetRosterCard student={student} pet={pet} showSelection={showSelection} selected={selected} hasPendingTermReport={hasPendingTermReport} onClick={onClick} />;
 
   return (
     <button
@@ -169,6 +172,13 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             decorative
             positionClassName={showLevelIcons ? 'bottom-1.5 right-1.5' : undefined}
           />
+          {hasPendingTermReport && !showSelection && (
+            <span
+              aria-hidden="true"
+              data-term-report-pending-dot=""
+              className={`tm-pending-breathing-dot tm-pending-breathing-dot--avatar pointer-events-none absolute z-10 ${showLevelIcons ? 'right-1 top-1' : 'right-0 top-0'}`}
+            />
+          )}
         </span>
         {showPerformanceValues && (
           <span {...skeletonBlock(1, 'tag', 0.72, 12)} className="flex w-full items-center justify-center">
