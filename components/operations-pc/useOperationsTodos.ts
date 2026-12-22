@@ -5,6 +5,7 @@ import {
 } from '../../shared/termReportApplicationStore';
 import {
   createOperationsTodos,
+  deriveTermReportStatus,
   operationsTodoStatuses,
   type OperationsTodosState,
 } from './operationsTodos';
@@ -19,7 +20,7 @@ const load = (): OperationsTodosState => {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
     if (
-      parsed?.version === 1
+      parsed?.version === 2
       && Array.isArray(parsed.data?.feedbacks)
       && Array.isArray(parsed.data?.termReportApplications)
     ) {
@@ -35,10 +36,17 @@ const load = (): OperationsTodosState => {
         && typeof item.applicantName === 'string' && typeof item.phone === 'string'
         && typeof item.studentCount === 'number' && typeof item.appliedAt === 'string'
         && isValidStatus(item.status)
-      )).map((item: any) => ({
-        ...item,
-        edition: ['学校版', '个人版'].includes(item.edition) ? item.edition : '学校版',
-      }));
+      )).map((item: any) => {
+        const generatedReportCount = typeof item.generatedReportCount === 'number'
+          ? Math.max(0, Math.min(item.studentCount, Math.floor(item.generatedReportCount)))
+          : (item.status === '已处理' ? item.studentCount : (item.status === '处理中' ? Math.max(1, Math.floor(item.studentCount / 2)) : 0));
+        return {
+          ...item,
+          edition: ['学校版', '个人版'].includes(item.edition) ? item.edition : '学校版',
+          generatedReportCount,
+          status: deriveTermReportStatus(generatedReportCount, item.studentCount),
+        };
+      });
       return { feedbacks, termReportApplications };
     }
   } catch { /* 存储不可用时回退至默认演示数据 */ }
@@ -63,7 +71,7 @@ export default function useOperationsTodos() {
 
   const saveTodos = (next: OperationsTodosState) => {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({ version: 1, data: next }));
+      window.localStorage.setItem(storageKey, JSON.stringify({ version: 2, data: next }));
       window.dispatchEvent(new CustomEvent(OPERATIONS_TODOS_EVENT));
     } catch { /* 忽略本地存储空间不足，保持内存态可用 */ }
     setTodos(next);

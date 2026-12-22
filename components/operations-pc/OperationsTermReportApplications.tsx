@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Button, Empty, Form, Input, Message, Modal, Select, Space, Switch, Table, Tag,
+  Button, Empty, Form, Input, Message, Select, Space, Switch, Table, Tag, Tooltip,
   type TableColumnProps,
 } from '@arco-design/web-react';
-import { Play, RotateCcw, Search } from 'lucide-react';
+import { HelpCircle, Play, RotateCcw, Search } from 'lucide-react';
 import {
   readTermReportApplyEnabled,
   saveTermReportApplyEnabled,
   subscribeTermReportApplyEnabled,
 } from '../../shared/termReportApplicationStore';
 import {
+  deriveTermReportStatus,
   operationsTodoStatuses,
-  updateTermReportApplicationStatus,
+  updateTermReportGeneratedCount,
   type FeedbackEdition,
   type OperationsTodoStatus,
   type TermReportApplication,
 } from './operationsTodos';
+import TermReportGenerateModal from './TermReportGenerateModal';
 import useOperationsTodos from './useOperationsTodos';
 
 export const defaultTermReportStatuses: OperationsTodoStatus[] = ['未处理', '处理中'];
@@ -48,6 +50,7 @@ export default function OperationsTermReportApplications({ initialTarget }: {
   const [statusQuery, setStatusQuery] = useState<OperationsTodoStatus[]>(initialStatuses);
   const [editionQuery, setEditionQuery] = useState<FeedbackEdition | undefined>(undefined);
   const [applyEnabled, setApplyEnabled] = useState<boolean>(readTermReportApplyEnabled);
+  const [activeGenerateRecord, setActiveGenerateRecord] = useState<TermReportApplication | null>(null);
 
   useEffect(() => subscribeTermReportApplyEnabled(setApplyEnabled), []);
 
@@ -70,18 +73,20 @@ export default function OperationsTermReportApplications({ initialTarget }: {
     return matchesKeyword && matchesStatus && matchesEdition;
   });
 
-  const handleStatusChange = (record: TermReportApplication, nextStatus: OperationsTodoStatus) => {
-    if (record.status === nextStatus) return;
-    saveTodos(updateTermReportApplicationStatus(todos, record.id, nextStatus));
-    Message.success(`「${record.schoolName}」期末报告申请已更新为「${nextStatus}」`);
+  const handleUpdateGeneratedCount = (record: TermReportApplication, nextGeneratedCount: number) => {
+    const nextState = updateTermReportGeneratedCount(todos, record.id, nextGeneratedCount);
+    saveTodos(nextState);
+    const nextStatus = deriveTermReportStatus(nextGeneratedCount, record.studentCount);
+    const targetLabel = record.edition === '个人版'
+      ? `${record.schoolName}（${record.applicantName}）`
+      : record.schoolName;
+    Message.success(
+      `「${targetLabel}」已生成 ${nextGeneratedCount.toLocaleString('zh-CN')} / ${record.studentCount.toLocaleString('zh-CN')} 份报告，状态已自动更新为「${nextStatus}」`,
+    );
   };
 
   const handleOpenGenerateModal = (record: TermReportApplication) => {
-    Modal.info({
-      title: `生成报告 - ${record.schoolName}`,
-      content: '保持现有线上功能，暂不调整。',
-      okText: '知道了',
-    });
+    setActiveGenerateRecord(record);
   };
 
   const resetFilters = () => {
@@ -108,10 +113,30 @@ export default function OperationsTermReportApplications({ initialTarget }: {
     { title: '申请人', dataIndex: 'applicantName', width: 100, ellipsis: true },
     { title: '手机号', dataIndex: 'phone', width: 132 },
     {
-      title: '学生数',
-      dataIndex: 'studentCount',
-      width: 96,
-      render: (value: number) => <span className="ops-statistic-value">{value.toLocaleString('zh-CN')}</span>,
+      title: (
+        <span className="ops-term-report-col-help">
+          <span>报告数 / 学生人数</span>
+          <Tooltip content="已生成报告数 / 在读学生人数（不含已毕业学生）；报告数达到在读学生人数后状态自动变为「已处理」">
+            <HelpCircle size={13} aria-label="报告数与在读学生人数说明" />
+          </Tooltip>
+        </span>
+      ),
+      dataIndex: 'generatedReportCount',
+      width: 156,
+      render: (_, row) => {
+        const completed = row.studentCount > 0 && row.generatedReportCount >= row.studentCount;
+        const inProgress = row.generatedReportCount > 0 && !completed;
+        return (
+          <span
+            className={`ops-term-report-ratio ${completed ? 'is-done' : inProgress ? 'is-progress' : ''}`}
+            aria-label={`已生成 ${row.generatedReportCount} 份报告，共 ${row.studentCount} 名在读学生`}
+          >
+            <strong>{row.generatedReportCount.toLocaleString('zh-CN')}</strong>
+            <span className="ops-term-report-ratio-sep">/</span>
+            <span>{row.studentCount.toLocaleString('zh-CN')}</span>
+          </span>
+        );
+      },
     },
     {
       title: '状态',
@@ -125,7 +150,7 @@ export default function OperationsTermReportApplications({ initialTarget }: {
     {
       title: '操作',
       fixed: 'right',
-      width: 220,
+      width: 120,
       render: (_, row) => (
         <div className="ops-feedback-actions">
           <Button
@@ -136,14 +161,6 @@ export default function OperationsTermReportApplications({ initialTarget }: {
           >
             生成报告
           </Button>
-          <Select
-            size="small"
-            value={row.status}
-            aria-label={`修改 ${row.schoolName} 期末报告处理状态`}
-            style={{ width: 96 }}
-            options={operationsTodoStatuses}
-            onChange={value => handleStatusChange(row, value as OperationsTodoStatus)}
-          />
         </div>
       ),
     },
@@ -200,7 +217,7 @@ export default function OperationsTermReportApplications({ initialTarget }: {
       <div className="ops-term-report-switch-bar">
         <div className="ops-term-report-switch-info">
           <strong>允许发起期末报告申请</strong>
-          <span>{applyEnabled ? '已开启：教师端将显示「可申请」角标并可配置后提交申请' : '已关闭：教师端点击期末报告将提示未到学期末，仅可预览样例'}</span>
+          <span>{applyEnabled ? '已开启，教师端可提交申请' : '已关闭，教师端仅可预览样例'}</span>
         </div>
         <Switch
           checked={applyEnabled}
@@ -237,6 +254,12 @@ export default function OperationsTermReportApplications({ initialTarget }: {
             )}
           </div>
         )}
+      />
+
+      <TermReportGenerateModal
+        record={activeGenerateRecord}
+        onClose={() => setActiveGenerateRecord(null)}
+        onUpdateGeneratedCount={handleUpdateGeneratedCount}
       />
     </div>
   );

@@ -12,7 +12,6 @@ import OperationsCustomerDetails, { type CustomerDetailSelection } from './Opera
 import PersonalServiceConfigDrawer from './PersonalServiceConfigDrawer';
 import SchoolServiceConfigDrawer from './SchoolServiceConfigDrawer';
 import SchoolCustomizationDrawer from './SchoolCustomizationDrawer';
-import SchoolPromptConfigDrawer from './SchoolPromptConfigDrawer';
 import OrganizationSetup from './OrganizationSetup';
 import OperationsStatus from './OperationsStatus';
 import { personalStatisticsFields } from './OperationsPersonalStatistics';
@@ -61,7 +60,7 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange, i
   const [pages, setPages] = useState({ personal: 1, school: 1, organization: 1 });
   const [detail, setDetail] = useState<CustomerDetailSelection | null>(null);
   const [setup, setSetup] = useState<{ existing?: OrganizationCustomer } | null>(null);
-  const [schoolDrawer, setSchoolDrawer] = useState<{ kind: 'service' | 'customization' | 'prompt'; schoolId: string } | null>(null);
+  const [schoolDrawer, setSchoolDrawer] = useState<{ kind: 'service' | 'customization'; schoolId: string } | null>(null);
   const [personalConfigOpen, setPersonalConfigOpen] = useState(false);
 
   useEffect(() => {
@@ -153,7 +152,6 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange, i
         {disabledActionLink('更换管理员')}
         {actionLink(SCHOOL_ACTION_LABELS.serviceActivation, () => setSchoolDrawer({ kind: 'service', schoolId: row.id }), true)}
         {actionLink(SCHOOL_ACTION_LABELS.brandCustomization, () => setSchoolDrawer({ kind: 'customization', schoolId: row.id }), true)}
-        {actionLink('期末报告提示词', () => setSchoolDrawer({ kind: 'prompt', schoolId: row.id }), true)}
         {disabledActionLink('删除')}
       </div>
     ) },
@@ -250,13 +248,6 @@ export default function OperationsCustomerList({ onDirtyChange, onTitleChange, i
         key={`customization-${activeSchool.id}`}
         school={activeSchool}
         onSave={saveSchoolCustomization}
-        onClose={() => setSchoolDrawer(null)}
-      />
-    )}
-    {activeSchool && schoolDrawer?.kind === 'prompt' && (
-      <SchoolPromptConfigDrawer
-        key={`prompt-${activeSchool.id}`}
-        school={activeSchool}
         onClose={() => setSchoolDrawer(null)}
       />
     )}

@@ -20,7 +20,10 @@ assert.ok(!parentSource.includes('child-${Date.now()}'), '演示孩子 ID 必须
 assert.ok(parentSource.includes('TERM_REPORT_PERIOD.label'), 'ParentApp 期末报告周期文案应与封面 TERM_REPORT_PERIOD 对齐');
 assert.ok(parentSource.includes('activeReport.summary') && parentSource.includes('总览'), 'ParentApp 月度报告原有展示能力应完整保留');
 assert.ok(!parentTermViewSource.includes('HIGHLIGHT_DEFAULTS'), '家长端高光时刻无真实图片时不得使用默认占位图');
-assert.ok(parentMsgSource.includes('export const ParentTermReportMessageCard'), '应提供可复用的单卡留言组件供通用版成长寄语分类使用');
+const parentVoiceSource = fs.readFileSync(path.join(projectRoot, 'mobile-app/components/term-report/TermReportVoiceMessageContent.tsx'), 'utf8');
+assert.ok(parentVoiceSource.includes('重录') && parentVoiceSource.includes('删除语音'), '有录音编辑时应支持重新录制与删除语音');
+assert.ok(!parentVoiceSource.includes('语音转文字（可编辑）') && !parentVoiceSource.includes('>原始语音<') && !parentVoiceSource.includes('语音转写文字') && !parentVoiceSource.includes('留存'), '不应出现冗余标签文字或留存时间展示');
+assert.ok(!parentVoiceSource.includes('aspect-square') && !parentVoiceSource.includes('grid-cols-3'), '家长与学生留言图片应完整大图展示，不使用缩略图宫格裁剪');
 
 // 2. 打包并在浏览器桩环境中执行 SSR 闭环验证
 const harnessSource = `
@@ -158,7 +161,7 @@ const boyHtml = renderToString(React.createElement(ParentTermReportView, { child
 const boyText = normalizeHtml(boyHtml);
 assert.ok(boyHtml.includes('data-stage="primary-lower"') && boyHtml.includes('data-gender="male"'), '男生 2025级1班应命中二年级男生封面');
 assert.ok(boyText.includes(TERM_REPORT_PERIOD.label), '封面应展示当前学年学期文案');
-for (const text of ['成长概览', '五育发展画像', '发展雷达图', '德育', '智育', '体育', '美育', '劳育', '学科学习', '成长印记', '高光时刻', '成长寄语', '老师眼中的你', '成长建议', '家校共育', '家长对我说', '我对自己说', '打字留言', '语音留言']) {
+for (const text of ['成长概览', '五育发展画像', '发展雷达图', '德育', '智育', '体育', '美育', '劳育', '学科学习', '成长印记', '高光时刻', '成长寄语', '老师眼中的你', '成长建议', '家校共育', '家长对我说', '我对自己说', '打字留言', '语音留言', '上传图片']) {
   assert.ok(boyText.includes(text), '家长端通用版期末报告缺少关键内容：' + text);
 }
 assert.equal((boyHtml.match(/tm-sr-highlight-item__media/g) ?? []).length, 2, '男生 3 条高光仅 2 条有真图，无图项不得显示默认占位图');
@@ -178,6 +181,7 @@ assert.equal(syncedEntry.studentMessage, '下学期我想学会蛙泳和骑车�
 const parentSavedHtml = normalizeHtml(renderToString(React.createElement(ParentTermReportView, { child: boyChild, onBack: noop })));
 assert.ok(parentSavedHtml.includes('孩子这学期主动分担家务，继续加油！'), '家长端保存后应展示家长留言正文');
 assert.ok(parentSavedHtml.includes('下学期我想学会蛙泳和骑车。'), '家长端保存后应展示学生留言正文');
+assert.ok(!parentSavedHtml.includes('留存'), '家长/学生留言保存后不应显示留存时间');
 assert.ok(parentSavedHtml.includes('编辑家长对我说') && parentSavedHtml.includes('编辑我对自己说'), '家长端已填写后应保留编辑入口');
 
 const teacherSpace = {
@@ -216,14 +220,17 @@ assert.ok(teacherSyncedHtml.includes('家长对我说') && teacherSyncedHtml.inc
 assert.ok(teacherSyncedHtml.includes('我对自己说') && teacherSyncedHtml.includes('下学期我想学会蛙泳和骑车。'), '教师端普通版期末报告应同步收到学生留言');
 assert.ok(!teacherSyncedHtml.includes('编辑家长对我说') && !teacherSyncedHtml.includes('编辑我对自己说'), '教师端对家长/学生留言保持只读展示，不误提供编辑按钮');
 
-// 4b) 家长留言与学生留言支持语音录入、保留原始语音并可编辑语音转写文字
+// 4b) 家长留言与学生留言支持语音录入、保留原始语音、修改语音转写文字及上传完整图片
 saveTermReportMessage(
   parentMsgKey,
   TERM_REPORT_PERIOD.id,
   'parent',
   '原始识别文字：孩子这学期主动分担家务',
   new Date('2026-12-18T10:00:00Z'),
-  { voice: { audioDataUrl: 'data:audio/webm;base64,QUFB', durationSeconds: 12, recordedAt: '2026-12-18 18:00' } },
+  {
+    voice: { audioDataUrl: 'data:audio/webm;base64,QUFB', durationSeconds: 12, recordedAt: '2026-12-18 18:00' },
+    images: ['data:image/jpeg;base64,/9j/PARENT_FULL_IMAGE'],
+  },
 );
 saveTermReportMessage(
   parentMsgKey,
@@ -231,23 +238,29 @@ saveTermReportMessage(
   'student',
   '我想学会游泳并每天跳绳十下',
   new Date('2026-12-18T10:01:00Z'),
-  { voice: { audioDataUrl: 'data:audio/webm;base64,QkJC', durationSeconds: 9, recordedAt: '2026-12-18 18:01' } },
+  {
+    voice: { audioDataUrl: 'data:audio/webm;base64,QkJC', durationSeconds: 9, recordedAt: '2026-12-18 18:01' },
+    images: ['data:image/jpeg;base64,/9j/STUDENT_FULL_IMAGE'],
+  },
 );
-// 模拟用户在前端修改语音转文字后的保存（不丢失原始语音）
+// 模拟用户在前端修改语音转文字后的保存（不丢失原始语音和已上传图片）
 saveTermReportMessage(
   parentMsgKey,
   TERM_REPORT_PERIOD.id,
   'parent',
   '孩子这学期主动分担家务，还学会自己整理书桌，很棒！',
   new Date('2026-12-18T10:02:00Z'),
-  { voice: { audioDataUrl: 'data:audio/webm;base64,QUFB', durationSeconds: 12, recordedAt: '2026-12-18 18:00' } },
 );
 
 const parentVoiceHtml = normalizeHtml(renderToString(React.createElement(ParentTermReportView, { child: boyChild, onBack: noop })));
-for (const expected of ['原始语音', '12"', '9"', '语音转写文字', '孩子这学期主动分担家务，还学会自己整理书桌，很棒！', '我想学会游泳并每天跳绳十下']) {
-  assert.ok(parentVoiceHtml.includes(expected), '家长端语音留言应展示原始语音与编辑后的转写文字：' + expected);
+for (const expected of ['12"', '9"', '孩子这学期主动分担家务，还学会自己整理书桌，很棒！', '我想学会游泳并每天跳绳十下', 'data:image/jpeg;base64,/9j/PARENT_FULL_IMAGE', 'data:image/jpeg;base64,/9j/STUDENT_FULL_IMAGE']) {
+  assert.ok(parentVoiceHtml.includes(expected), '家长端留言应展示语音播放条、编辑后文案与完整图片：' + expected);
 }
-assert.ok(parentVoiceHtml.includes('tm-rec-voice-btn'), '家长端语音留言应复用标准可播放语音胶囊组件');
+assert.ok(parentVoiceHtml.includes('tm-rec-voice-btn'), '家长端语音留言应复用教师端同款语音播放条组件');
+assert.ok(parentVoiceHtml.includes('object-contain') && !parentVoiceHtml.includes('aspect-square'), '家长端留言图片应完整展示而不是方形缩略图');
+for (const noise of ['原始语音', '语音转写文字', '语音转文字（可编辑）', '留存']) {
+  assert.ok(!parentVoiceHtml.includes(noise), '家长端语音留言不得展示冗余提示或留存时间：' + noise);
+}
 
 const teacherVoiceHtml = normalizeHtml(renderToString(React.createElement(TermReportView, {
   student: teacherStudent,
@@ -255,10 +268,13 @@ const teacherVoiceHtml = normalizeHtml(renderToString(React.createElement(TermRe
   currentSpace: teacherSpace,
   onBack: noop,
 })));
-for (const expected of ['原始语音', '12"', '9"', '语音转写文字', '孩子这学期主动分担家务，还学会自己整理书桌，很棒！', '我想学会游泳并每天跳绳十下']) {
-  assert.ok(teacherVoiceHtml.includes(expected), '教师端应同步展示家长/学生原始语音与编辑后文字：' + expected);
+for (const expected of ['12"', '9"', '孩子这学期主动分担家务，还学会自己整理书桌，很棒！', '我想学会游泳并每天跳绳十下', 'data:image/jpeg;base64,/9j/PARENT_FULL_IMAGE', 'data:image/jpeg;base64,/9j/STUDENT_FULL_IMAGE']) {
+  assert.ok(teacherVoiceHtml.includes(expected), '教师端应同步展示家长/学生语音播放条、编辑后文案与完整图片：' + expected);
 }
-assert.ok(!teacherVoiceHtml.includes('编辑家长对我说') && !teacherVoiceHtml.includes('编辑我对自己说'), '教师端查看语音留言仍保持只读');
+for (const noise of ['原始语音', '语音转写文字', '留存']) {
+  assert.ok(!teacherVoiceHtml.includes(noise), '教师端查看留言不得展示冗余说明或留存时间：' + noise);
+}
+assert.ok(!teacherVoiceHtml.includes('编辑家长对我说') && !teacherVoiceHtml.includes('编辑我对自己说'), '教师端查看语音与图片留言仍保持只读');
 
 // 5) 学校/教师修改期末报告配置（开启/关闭板块、改名、星云图、学科明细报告）并触发事件同步
 let eventCount = 0;

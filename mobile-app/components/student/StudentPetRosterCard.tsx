@@ -39,7 +39,7 @@ export default function StudentPetRosterCard({ student, pet, showSelection, sele
           <span
             aria-hidden="true"
             data-term-report-pending-dot=""
-            className="tm-pending-breathing-dot tm-pending-breathing-dot--sm ml-auto shrink-0"
+            className="tm-pending-static-dot tm-pending-static-dot--sm ml-auto shrink-0"
           />
         )}
       </span>

@@ -31,14 +31,14 @@ const MESSAGE_CARD_METAS: readonly MessageCardMeta[] = [
   {
     author: 'parent',
     title: '家长对我说',
-    emptyPrompt: '暂未留言，支持打字或语音录入对孩子本学期的反馈与寄语，留作未来回顾。',
+    emptyPrompt: '暂未留言，支持打字、语音或上传图片记录对孩子本学期的反馈与寄语。',
     placeholder: '写下对孩子本学期的肯定、想法与期待...',
     signatureLabel: '家长签名',
   },
   {
     author: 'student',
     title: '我对自己说',
-    emptyPrompt: '暂未留言，支持打字或语音录下这学期的收获与当时的想法，未来再看更有意义。',
+    emptyPrompt: '暂未留言，支持打字、语音或上传图片记录这学期的收获与想法。',
     placeholder: '写下这学期的收获、难忘的事或想对未来说的话...',
     signatureLabel: '学生签名',
   },
@@ -66,10 +66,10 @@ export const TermReportMessagesSection: React.FC<TermReportMessagesSectionProps>
 
   const cards = MESSAGE_CARD_METAS.map(meta => {
     const content = meta.author === 'parent' ? entry.parentMessage : entry.studentMessage;
-    const updatedAt = meta.author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
     const voice = meta.author === 'parent' ? entry.parentVoice : entry.studentVoice;
+    const images = meta.author === 'parent' ? entry.parentImages : entry.studentImages;
     const isEditing = editable && !a4Mode && editingAuthor === meta.author;
-    const hasContent = content.trim().length > 0 || Boolean(voice);
+    const hasContent = content.trim().length > 0 || Boolean(voice) || Boolean(images?.length);
 
     return (
       <ReportSectionCard
@@ -87,8 +87,8 @@ export const TermReportMessagesSection: React.FC<TermReportMessagesSectionProps>
           author={meta.author}
           title={meta.title}
           content={content}
-          updatedAt={updatedAt}
           voice={voice}
+          images={images}
           editable={editable}
           a4Mode={a4Mode}
           emptyPrompt={meta.emptyPrompt}

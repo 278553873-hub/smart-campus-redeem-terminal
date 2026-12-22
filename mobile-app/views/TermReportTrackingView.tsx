@@ -99,7 +99,7 @@ const TermReportTrackingView: React.FC<TermReportTrackingViewProps> = ({
   const renderStatusPill = (summary: StudentTermReportReadSummary, isExpanded: boolean) => {
     if (summary.status === 'pending') {
       return (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--tm-accent-apricot-soft-strong,#FFE6CC)] bg-[var(--tm-accent-apricot-soft,#FFF7F0)] px-2.5 py-1 text-[length:var(--tm-font-size-badge,11px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5 py-1 text-[length:var(--tm-font-size-badge,11px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
           <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
           <span>待确认</span>
           <ChevronRight size={12} strokeWidth={2.2} aria-hidden="true" />
@@ -200,7 +200,7 @@ const TermReportTrackingView: React.FC<TermReportTrackingViewProps> = ({
               <div
                 className={`tm-numeral text-[20px] font-bold leading-tight ${
                   progress.pendingCount > 0
-                    ? 'text-[var(--tm-accent-apricot-strong,#B84F04)]'
+                    ? 'text-[var(--tm-notification-badge-text,#D13232)]'
                     : 'text-[var(--tm-text-tertiary)]'
                 }`}
               >

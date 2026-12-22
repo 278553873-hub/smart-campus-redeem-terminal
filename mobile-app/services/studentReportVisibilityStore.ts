@@ -80,9 +80,14 @@ export function loadStudentReportVisibility(
   }
 }
 
+export function notifyStudentReportVisibilityListeners(): void {
+  notifyListeners();
+}
+
 export function saveStudentReportVisibility(
   target: StudentReportVisibilityTarget,
   state: StudentReportParentVisibilityState,
+  options?: { silent?: boolean },
 ): StudentReportParentVisibilityState {
   const normalized: StudentReportParentVisibilityState = {
     visibleToParent: Boolean(state.visibleToParent),
@@ -105,7 +110,9 @@ export function saveStudentReportVisibility(
     }
   }
 
-  notifyListeners();
+  if (!options?.silent) {
+    notifyListeners();
+  }
   return normalized;
 }
 

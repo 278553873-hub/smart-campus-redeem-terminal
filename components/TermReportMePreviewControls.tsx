@@ -4,6 +4,7 @@ import {
   readTermReportApplyEnabled,
   TERM_REPORT_ME_PREVIEW_COMMAND_EVENT,
   TERM_REPORT_ME_PREVIEW_STATE_EVENT,
+  type PersonalRecordThresholdMode,
   type TermReportMePreviewStatus,
 } from '../shared/termReportApplicationStore';
 
@@ -13,17 +14,43 @@ const PREVIEW_OPTIONS: ReadonlyArray<{ value: TermReportMePreviewStatus; label: 
   { value: 'applied', label: '已申请' },
 ];
 
-/** 教师手机端「我的」页右侧预览控件：一键在未开放 / 可申请 / 已申请三态间切换，方便重复评审配置与提示弹窗。 */
+const THRESHOLD_OPTIONS: ReadonlyArray<{ value: PersonalRecordThresholdMode; label: string }> = [
+  { value: 'auto', label: '真实值' },
+  { value: 'insufficient', label: '人均≤2' },
+  { value: 'sufficient', label: '人均>2' },
+];
+
+/** 教师手机端「我的」页右侧预览控件：一键在未开放 / 可申请 / 已申请三态间切换，个人版下支持切换人均记录门槛态。 */
 const TermReportMePreviewControls: React.FC = () => {
   const [status, setStatus] = useState<TermReportMePreviewStatus>(() => (
     readTermReportApplyEnabled() ? 'open' : 'closed'
   ));
+  const [isPersonal, setIsPersonal] = useState(false);
+  const [thresholdMode, setThresholdMode] = useState<PersonalRecordThresholdMode>('auto');
 
   useEffect(() => {
     const handleStateSync = (event: Event) => {
-      const next = (event as CustomEvent<TermReportMePreviewStatus>).detail;
-      if (next === 'closed' || next === 'open' || next === 'applied') {
-        setStatus(next);
+      const detail = (event as CustomEvent<
+        TermReportMePreviewStatus | {
+          status?: TermReportMePreviewStatus;
+          isPersonal?: boolean;
+          thresholdMode?: PersonalRecordThresholdMode;
+        }
+      >).detail;
+      if (detail === 'closed' || detail === 'open' || detail === 'applied') {
+        setStatus(detail);
+        return;
+      }
+      if (detail && typeof detail === 'object') {
+        if (detail.status === 'closed' || detail.status === 'open' || detail.status === 'applied') {
+          setStatus(detail.status);
+        }
+        if (typeof detail.isPersonal === 'boolean') {
+          setIsPersonal(detail.isPersonal);
+        }
+        if (detail.thresholdMode) {
+          setThresholdMode(detail.thresholdMode);
+        }
       }
     };
     window.addEventListener(TERM_REPORT_ME_PREVIEW_STATE_EVENT, handleStateSync);
@@ -35,6 +62,13 @@ const TermReportMePreviewControls: React.FC = () => {
   const handleSelect = (next: TermReportMePreviewStatus) => {
     setStatus(next);
     window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_COMMAND_EVENT, { detail: next }));
+  };
+
+  const handleSelectThreshold = (mode: PersonalRecordThresholdMode) => {
+    setThresholdMode(mode);
+    window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_COMMAND_EVENT, {
+      detail: { type: 'threshold', mode },
+    }));
   };
 
   return (
@@ -69,6 +103,38 @@ const TermReportMePreviewControls: React.FC = () => {
           );
         })}
       </PreviewSegmentTrack>
+
+      {isPersonal && (
+        <div className="mt-2.5 border-t border-slate-200/70 pt-2">
+          <span className="mb-1.5 block pl-1 text-[11px] font-bold text-slate-500">个人版人均记录</span>
+          <PreviewSegmentTrack
+            index={THRESHOLD_OPTIONS.findIndex(option => option.value === thresholdMode)}
+            count={THRESHOLD_OPTIONS.length}
+            gap={0}
+            className="grid grid-cols-3 rounded-lg bg-slate-100 p-1"
+            role="radiogroup"
+            aria-label="切换个人版班级人均成长记录预览态"
+          >
+            {THRESHOLD_OPTIONS.map(option => {
+              const selected = option.value === thresholdMode;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => handleSelectThreshold(option.value)}
+                  className={`min-h-8 min-w-0 whitespace-nowrap rounded-md px-1 text-[11px] font-semibold leading-tight transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 ${
+                    selected ? 'text-rose-700' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </PreviewSegmentTrack>
+        </div>
+      )}
     </section>
   );
 };

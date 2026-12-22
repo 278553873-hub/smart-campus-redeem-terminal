@@ -99,10 +99,13 @@ assert.equal(matching.organizations[0].status, '已开通', '无冲突时可直�
 const defaultServiceConfig = createDefaultSchoolServiceConfig();
 assert.ok(defaultServiceConfig.enabledFeatures.includes('ai_headteacher_assistant'), '默认配置应开启 AI 班主任助理');
 assert.ok(defaultServiceConfig.enabledFeatures.includes('ai_principal_assistant'), '默认配置应开启 AI 校长助理');
+assert.ok(defaultServiceConfig.enabledFeatures.includes('term_report'), '默认配置应开启期末报告');
+assert.equal(defaultServiceConfig.termReportTemplateId, 'general', '期末报告默认绑定平台通用模版');
 assert.equal(defaultServiceConfig.studentEvaluationCycle, 'term', '学生评价默认按学期记分');
 for (const school of seed.schools) {
   assert.ok(school.serviceConfig.enabledFeatures.includes('ai_headteacher_assistant'), `演示学校「${school.name}」默认开启 AI 班主任助理`);
   assert.ok(school.serviceConfig.enabledFeatures.includes('ai_principal_assistant'), `演示学校「${school.name}」默认开启 AI 校长助理`);
+  assert.ok(school.serviceConfig.enabledFeatures.includes('term_report'), `演示学校「${school.name}」默认开启期末报告`);
 }
 
 const serviceDraft = createDefaultSchoolServiceConfig({

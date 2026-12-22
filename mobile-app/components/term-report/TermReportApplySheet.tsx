@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Check, Clock, Copy, Info } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Clock, Copy, Info, PenLine } from 'lucide-react';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { TEACHER_PC_PORTAL_URL } from '../me/PcPortalSheet';
@@ -14,6 +14,24 @@ import {
   type TermReportConfigState,
 } from '../../../shared/termReportConfig';
 
+export interface PersonalClassRecordStat {
+  classId: string;
+  className: string;
+  studentCount: number;
+  recordCount: number;
+  avgRecordsPerStudent: number;
+  eligible: boolean;
+}
+
+export interface PersonalTermReportEligibility {
+  minAvgExclusive: number;
+  eligible: boolean;
+  totalStudents: number;
+  totalRecords: number;
+  overallAvg: number;
+  classStats: PersonalClassRecordStat[];
+}
+
 interface TermReportApplySheetProps {
   open: boolean;
   schoolId: string;
@@ -22,6 +40,8 @@ interface TermReportApplySheetProps {
   termName: string;
   scopeSummary: string;
   alreadyApplied?: boolean;
+  personalEligibility?: PersonalTermReportEligibility;
+  onGoRecord?: () => void;
   onSubmitApplication: () => void;
   onClose: () => void;
 }
@@ -34,11 +54,14 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   termName,
   scopeSummary,
   alreadyApplied = false,
+  personalEligibility,
+  onGoRecord,
   onSubmitApplication,
   onClose,
 }) => {
   const [step, setStep] = useState<'preview' | 'config'>('preview');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [insufficientOpen, setInsufficientOpen] = useState(false);
   const [portalUrlCopied, setPortalUrlCopied] = useState(false);
   const [config, setConfig] = useState<TermReportConfigState>(() => readTermReportConfig(schoolId, edition));
 
@@ -47,6 +70,7 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
       setConfig(readTermReportConfig(schoolId, edition));
       setStep('preview');
       setConfirmOpen(false);
+      setInsufficientOpen(false);
       setPortalUrlCopied(false);
     }
   }, [open, schoolId, edition]);
@@ -61,10 +85,15 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   const handleClose = () => {
     setStep('preview');
     setConfirmOpen(false);
+    setInsufficientOpen(false);
     onClose();
   };
 
   const handleOpenConfirm = () => {
+    if (edition === 'personal' && personalEligibility && !personalEligibility.eligible) {
+      setInsufficientOpen(true);
+      return;
+    }
     setConfirmOpen(true);
   };
 
@@ -76,6 +105,16 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   const closeConfirmSheet = () => {
     setConfirmOpen(false);
     setPortalUrlCopied(false);
+  };
+
+  const closeInsufficientSheet = () => {
+    setInsufficientOpen(false);
+  };
+
+  const handleGoRecord = () => {
+    setInsufficientOpen(false);
+    onClose();
+    onGoRecord?.();
   };
 
   const handleCopyPortalUrl = async () => {
@@ -288,6 +327,70 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
               className="inline-flex h-[var(--tm-sheet-action-height)] flex-1 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
             >
               确认提交
+            </button>
+          </div>
+        </div>
+      </MobileBottomSheet>
+
+      {/* 个人版人均成长记录不足拦截弹窗 */}
+      <MobileBottomSheet
+        open={insufficientOpen}
+        title="暂未满足生成条件"
+        size="content"
+        showHandle={false}
+        footerDivider={false}
+        contentInset="none"
+        sheetClassName="tm-gold-sheet"
+        header={<MobileSunlitSheetHeader title="暂未满足生成条件" onClose={closeInsufficientSheet} />}
+        onClose={closeInsufficientSheet}
+      >
+        <div className="tm-gold-sheet-body pb-5">
+          <div className="rounded-[var(--tm-radius-card)] bg-[var(--tm-brand-primary-soft)] px-4 py-3.5">
+            <div className="flex items-start gap-2">
+              <AlertCircle
+                size={16}
+                className="mt-[3px] shrink-0 text-[var(--tm-brand-primary-strong)]"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <p className="m-0 text-[14px] font-medium leading-[21px] text-[var(--tm-text-primary)]">
+                  当前共有{' '}
+                  <strong className="font-bold tabular-nums text-[var(--tm-brand-primary-strong)]">
+                    {personalEligibility?.totalStudents ?? 0}
+                  </strong>{' '}
+                  名学生、{' '}
+                  <strong className="font-bold tabular-nums text-[var(--tm-brand-primary-strong)]">
+                    {personalEligibility?.totalRecords ?? 0}
+                  </strong>{' '}
+                  条成长记录
+                </p>
+                <p className="m-0 text-[13px] font-semibold leading-[19px] text-[var(--tm-brand-primary-strong)]">
+                  暂未达到人均 {personalEligibility?.minAvgExclusive ?? 2} 条以上的生成要求
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-1 px-0.5 text-[13px] font-medium leading-[20px] text-[var(--tm-text-secondary)]">
+            <p className="m-0">记录偏少时，报告难以看出孩子的个体差异。</p>
+            <p className="m-0 text-[var(--tm-text-tertiary)]">请先补充日常成长记录，再提交申请。</p>
+          </div>
+
+          <div className="mt-5 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={closeInsufficientSheet}
+              className="inline-flex h-[var(--tm-sheet-action-height)] shrink-0 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-medium text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))]"
+            >
+              我知道了
+            </button>
+            <button
+              type="button"
+              onClick={handleGoRecord}
+              className="inline-flex h-[var(--tm-sheet-action-height)] flex-1 items-center justify-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
+            >
+              <PenLine size={15} aria-hidden="true" />
+              <span>去记录学生成长</span>
             </button>
           </div>
         </div>

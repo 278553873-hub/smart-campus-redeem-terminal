@@ -211,6 +211,47 @@ export const setTermReportDataSourceScope = (
   };
 };
 
+export const PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY = 'ops_term_report_default_section_names_v1';
+
+/** 读取运营后台配置的平台默认板块名称（sectionId -> name） */
+export const readPlatformDefaultSectionNames = (): Record<string, string> => {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'string' && value.trim()) {
+        result[key] = value.trim();
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+};
+
+/** 写入运营后台配置的平台默认板块名称（供学校期末报告默认读取，学校端仍可独立改名覆写） */
+export const writePlatformDefaultSectionNames = (names: Record<string, string>): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleaned: Record<string, string> = {};
+    for (const [key, value] of Object.entries(names)) {
+      if (typeof value === 'string' && value.trim()) {
+        cleaned[key] = value.trim();
+      }
+    }
+    window.localStorage.setItem(PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY, JSON.stringify(cleaned));
+    if (typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(TERM_REPORT_CONFIG_UPDATED, { detail: {} }));
+    }
+  } catch {
+    // 忽略浏览器存储异常
+  }
+};
+
 export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = [
   {
     id: 'fiveEducationRadar',
@@ -232,6 +273,13 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
     category: 'imprints',
     enabled: false,
     description: '展示学生本学期代表性成长片段。',
+  },
+  {
+    id: 'fiveAbilitiesAnalysis',
+    name: '五力分析',
+    category: 'guidance',
+    enabled: true,
+    description: '围绕学习力、自律力、表达力、合作力、实践力五个维度展开综合成长分析。',
   },
   {
     id: 'overallEvaluation',
@@ -285,16 +333,29 @@ export const applyTermReportEditionConstraints = (
   };
 };
 
+export const getEffectiveDefaultSectionName = (sectionId: string, fallbackName?: string): string => {
+  const platformNames = readPlatformDefaultSectionNames();
+  if (platformNames[sectionId]) return platformNames[sectionId];
+  const builtin = DEFAULT_TERM_REPORT_SECTIONS.find(item => item.id === sectionId)?.name;
+  return builtin ?? fallbackName ?? sectionId;
+};
+
 export const createDefaultTermReportConfig = (
   edition: TermReportConfigEdition = 'school',
-): TermReportConfigState => applyTermReportEditionConstraints({
-  dataSources: DEFAULT_TERM_REPORT_DATA_SOURCES.map(source => ({ ...source })),
-  categoryOrder: [...DEFAULT_TERM_REPORT_CATEGORY_ORDER],
-  categoryTitles: { ...DEFAULT_TERM_REPORT_CATEGORY_TITLES },
-  sections: DEFAULT_TERM_REPORT_SECTIONS.map(section => ({ ...section })),
-  subjectDisplayMode: 'score_only',
-  fiveEducationChartStyle: 'radar',
-}, edition);
+): TermReportConfigState => {
+  const platformNames = readPlatformDefaultSectionNames();
+  return applyTermReportEditionConstraints({
+    dataSources: DEFAULT_TERM_REPORT_DATA_SOURCES.map(source => ({ ...source })),
+    categoryOrder: [...DEFAULT_TERM_REPORT_CATEGORY_ORDER],
+    categoryTitles: { ...DEFAULT_TERM_REPORT_CATEGORY_TITLES },
+    sections: DEFAULT_TERM_REPORT_SECTIONS.map(section => ({
+      ...section,
+      name: platformNames[section.id] || section.name,
+    })),
+    subjectDisplayMode: 'score_only',
+    fiveEducationChartStyle: 'radar',
+  }, edition);
+};
 
 export const setTermReportFiveEducationChartStyle = (
   config: TermReportConfigState,
@@ -581,7 +642,7 @@ const sanitizeTermReportNames = (config: TermReportConfigState): TermReportConfi
   });
   const sections = config.sections.map(section => ({
     ...section,
-    name: section.name.trim() || defaultSectionNameMap.get(section.id) || section.name,
+    name: section.name.trim() || getEffectiveDefaultSectionName(section.id, section.name),
   }));
   return {
     ...config,
@@ -726,7 +787,11 @@ export const saveTermReportConfig = (
         categoryTitles: normalized.categoryTitles,
         sectionOrder: normalized.sections.map(item => item.id),
         sectionEnabled: Object.fromEntries(normalized.sections.map(item => [item.id, item.enabled])),
-        sectionNames: Object.fromEntries(normalized.sections.map(item => [item.id, item.name])),
+        sectionNames: Object.fromEntries(
+          normalized.sections
+            .filter(item => item.name.trim() !== getEffectiveDefaultSectionName(item.id))
+            .map(item => [item.id, item.name.trim()]),
+        ),
         subjectDisplayMode: normalized.subjectDisplayMode,
         fiveEducationChartStyle: normalized.fiveEducationChartStyle,
       };
@@ -757,7 +822,7 @@ export const subscribeTermReportConfig = (
     }
   };
   const handleStorage = (event: StorageEvent) => {
-    if (!event.key || event.key === storageKey) {
+    if (!event.key || event.key === storageKey || event.key === PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY) {
       onChange();
     }
   };

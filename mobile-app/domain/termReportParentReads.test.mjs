@@ -34,10 +34,12 @@ const {
 } = await loadModule('./termReportParentReads.ts');
 
 const {
+  ensureDemoClassTermReportShowcaseBatch,
   loadStudentTermReportReadRecords,
   loadTermReportStickyDismissed,
   recordTermReportParentRead,
   saveTermReportStickyDismissed,
+  subscribeTermReportParentReads,
 } = await loadModule('../services/termReportParentReadStore.ts');
 
 // 1. 家长称呼格式化规则：默认“家长”一律展示手机号后4位；爸爸/妈妈等直接展示称呼
@@ -221,5 +223,34 @@ assert.equal(
   }).visible,
   false,
 );
+
+// 批量演示数据初始化只触发 1 次监听回调，并支持 c_2025_4 等常规班级编号
+let readNotifyCount = 0;
+const unsubscribeReads = subscribeTermReportParentReads(() => {
+  readNotifyCount += 1;
+});
+const makeBatchStudents = prefix => Array.from({ length: 10 }, (_, idx) => ({
+  id: `${prefix}_s${idx + 1}`,
+  studentNo: String(idx + 1).padStart(2, '0'),
+  name: `学生${idx + 1}`,
+  gender: idx % 2 === 0 ? 'male' : 'female',
+  avatar: '',
+  points: 100,
+  status: 'active',
+  guardianContacts: [{ phone: `1380000${String(1000 + idx)}`, relation: '家长' }],
+}));
+
+ensureDemoClassTermReportShowcaseBatch([
+  { spaceId: 'school-batch', classId: 'c_2026_1', students: makeBatchStudents('2026_1') },
+  { spaceId: 'school-batch', classId: 'c_2025_4', students: makeBatchStudents('2025_4') },
+]);
+assert.equal(readNotifyCount, 1, '首次批量初始化多个演示班级只应触发 1 次订阅通知');
+
+ensureDemoClassTermReportShowcaseBatch([
+  { spaceId: 'school-batch', classId: 'c_2026_1', students: makeBatchStudents('2026_1') },
+  { spaceId: 'school-batch', classId: 'c_2025_4', students: makeBatchStudents('2025_4') },
+]);
+assert.equal(readNotifyCount, 1, '重复执行批量初始化应直接命中缓存且不触发冗余通知');
+unsubscribeReads();
 
 console.log('termReportParentReads assertions passed');

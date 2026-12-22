@@ -46,12 +46,16 @@
 }
 
 @keyframes tm-pending-dot-pulse {
-  0%, 100% {
+  0% {
     transform: scale(1);
-    opacity: 0.68;
+    opacity: 0.56;
   }
-  50% {
-    transform: scale(2.05);
+  58% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.35);
     opacity: 0;
   }
 }
@@ -62,18 +66,18 @@
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background-color: var(--tm-accent-apricot-graphic, #FF9240);
+  background-color: var(--tm-notification-badge, #FF3B30);
 }
 
 .tm-pending-breathing-dot::after {
   content: '';
   position: absolute;
-  inset: -2px;
+  inset: 0;
   border-radius: 999px;
-  background-color: var(--tm-accent-apricot-graphic, #FF9240);
-  opacity: 0.45;
+  background-color: var(--tm-notification-badge, #FF3B30);
   pointer-events: none;
-  animation: tm-pending-dot-pulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+  animation: tm-pending-dot-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 .tm-pending-breathing-dot--sm {
@@ -82,6 +86,25 @@
 }
 
 .tm-pending-breathing-dot--avatar {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 1.5px var(--tm-bg-surface, #FFFFFF);
+}
+
+.tm-pending-static-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: var(--tm-notification-badge, #FF3B30);
+}
+
+.tm-pending-static-dot--sm {
+  width: 6px;
+  height: 6px;
+}
+
+.tm-pending-static-dot--avatar {
   width: 8px;
   height: 8px;
   box-shadow: 0 0 0 1.5px var(--tm-bg-surface, #FFFFFF);
@@ -103,8 +126,8 @@
 
   .tm-pending-breathing-dot::after {
     animation: none;
-    opacity: 0.28;
-    transform: scale(1.35);
+    opacity: 0.24;
+    transform: scale(1.65);
   }
 }
 

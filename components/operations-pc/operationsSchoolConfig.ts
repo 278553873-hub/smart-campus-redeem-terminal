@@ -66,6 +66,16 @@ export const schoolFeatureCatalog: SchoolFeatureItem[] = [
     ],
   },
   {
+    id: 'term_report',
+    name: '期末报告',
+    tier: 'addon',
+    subgroup: 'tools',
+    helpTitle: '期末报告说明',
+    helpContent: [
+      '默认开启。开启后，学校可使用期末学生成长报告功能，并按所选模版生成报告板块与卡片样式。',
+    ],
+  },
+  {
     id: 'monthly_report',
     name: '月度报告',
     tier: 'addon',
@@ -114,7 +124,7 @@ export const allSchoolFeatureIds = schoolFeatureCatalog.map(item => item.id);
 export const baseSchoolFeatureIds = schoolFeatureCatalog.filter(item => item.tier === 'base').map(item => item.id);
 export const defaultAiFeatureIds = schoolFeatureCatalog.filter(item => item.subgroup === 'ai').map(item => item.id);
 export const defaultEnabledSchoolFeatureIds = schoolFeatureCatalog
-  .filter(item => item.tier === 'base' || item.subgroup === 'ai')
+  .filter(item => item.tier === 'base' || item.subgroup === 'ai' || item.id === 'term_report')
   .map(item => item.id);
 
 export type StudentEvaluationCycle = 'term';
@@ -144,6 +154,7 @@ export interface SchoolServiceConfig {
   enabledFeatures: string[];
   studentEvaluationCycle: StudentEvaluationCycle;
   classEvaluationCycle: ClassEvaluationCycle;
+  termReportTemplateId: string;
   vending: SchoolVendingServiceConfig;
 }
 
@@ -153,6 +164,7 @@ export const createDefaultSchoolServiceConfig = (
   enabledFeatures: normalizeSchoolFeatures(overrides?.enabledFeatures ?? defaultEnabledSchoolFeatureIds),
   studentEvaluationCycle: 'term',
   classEvaluationCycle: overrides?.classEvaluationCycle ?? 'week',
+  termReportTemplateId: overrides?.termReportTemplateId?.trim() || 'general',
   vending: {
     allowedLoginMethods: overrides?.vending?.allowedLoginMethods?.length
       ? [...new Set(overrides.vending.allowedLoginMethods)]
@@ -185,6 +197,9 @@ export const sanitizeSchoolServiceConfig = (raw: unknown, fallback?: SchoolServi
       : base.enabledFeatures,
     studentEvaluationCycle: 'term',
     classEvaluationCycle: candidate.classEvaluationCycle === 'month' ? 'month' : 'week',
+    termReportTemplateId: typeof candidate.termReportTemplateId === 'string' && candidate.termReportTemplateId.trim()
+      ? candidate.termReportTemplateId.trim()
+      : base.termReportTemplateId,
     vending: {
       allowedLoginMethods: rawMethods.length ? [...new Set(rawMethods)] : ['password'],
       lowStockAlertEnabled: Boolean(rawVending.lowStockAlertEnabled),
@@ -223,6 +238,7 @@ export const summarizeServiceConfigChanges = (previous: SchoolServiceConfig, nex
   const featureDiff = summarizeFeatureChanges(previous.enabledFeatures, next.enabledFeatures);
   const configChanged = previous.studentEvaluationCycle !== next.studentEvaluationCycle
     || previous.classEvaluationCycle !== next.classEvaluationCycle
+    || previous.termReportTemplateId !== next.termReportTemplateId
     || JSON.stringify(previous.vending) !== JSON.stringify(next.vending);
   return {
     ...featureDiff,
@@ -251,6 +267,16 @@ export const personalFeatureCatalog: SchoolFeatureItem[] = [
     helpTitle: 'AI 班主任助理说明',
     helpContent: [
       '开启后，个人版教师可在小程序中使用 AI 班主任助理，辅助日常带班与育人行动建议。',
+    ],
+  },
+  {
+    id: 'term_report',
+    name: '期末报告',
+    tier: 'addon',
+    subgroup: 'tools',
+    helpTitle: '期末报告说明',
+    helpContent: [
+      '默认开启。开启后，学校可使用期末学生成长报告功能，并按所选模版生成报告板块与卡片样式。',
     ],
   },
   {

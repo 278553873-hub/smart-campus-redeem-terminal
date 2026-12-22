@@ -10,8 +10,11 @@ import {
 import type { GuardianContact, Student } from '../types';
 import {
   buildStudentReportVisibilityKey,
+  notifyStudentReportVisibilityListeners,
   saveStudentReportVisibility,
 } from './studentReportVisibilityStore';
+
+const DEMO_SHOWCASE_CLASS_ID_PATTERN = /^c_\d{4}_\d+$/;
 
 const READS_STORAGE_PREFIX = 'teacher-term-report-parent-reads:v1:';
 const DISMISS_STORAGE_PREFIX = 'teacher-term-report-sticky-dismissed:v1:';
@@ -72,6 +75,7 @@ export function loadStudentTermReportReadRecords(params: {
 export function saveStudentTermReportReadRecords(
   params: { spaceId: string; studentId: string; reportId?: string },
   records: Record<string, TermReportGuardianReadRecord>,
+  options?: { silent?: boolean },
 ): Record<string, TermReportGuardianReadRecord> {
   const storage = getStorage();
   if (storage) {
@@ -82,7 +86,9 @@ export function saveStudentTermReportReadRecords(
       // 隐私模式或存储受限时保持容错
     }
   }
-  notifyListeners();
+  if (!options?.silent) {
+    notifyListeners();
+  }
   return records;
 }
 
@@ -164,20 +170,23 @@ export function subscribeTermReportParentReads(listener: () => void): () => void
  * - 其余在校生已推送给家长，覆盖多家长已看/部分未看/默认“家长(尾号)”/未绑定家长等全量情形。
  * 仅在本地尚无任何已存记录时写入一次，不覆盖用户后续手动确认或单测默认状态。
  */
-export function ensureDemoClassTermReportShowcase(params: {
-  spaceId: string;
-  classId: string;
-  students: readonly Student[];
-  generatedAt?: string;
-}): void {
+export function ensureDemoClassTermReportShowcase(
+  params: {
+    spaceId: string;
+    classId: string;
+    students: readonly Student[];
+    generatedAt?: string;
+  },
+  options?: { silent?: boolean },
+): boolean {
   const { spaceId, classId, students, generatedAt = DEFAULT_TERM_REPORT_GENERATED_AT } = params;
-  if (classId !== 'c_2026_1' && classId !== 'c_2025_1') return;
+  if (!DEMO_SHOWCASE_CLASS_ID_PATTERN.test(classId)) return false;
   const storage = getStorage();
-  if (!storage) return;
+  if (!storage) return false;
 
   const seedKey = `${DEMO_SEED_PREFIX}${spaceId}:${classId}`;
   try {
-    if (storage.getItem(seedKey)) return;
+    if (storage.getItem(seedKey)) return false;
 
     const activeStudents = students.filter(student => (student.status ?? 'active') === 'active');
     const hasExistingVisibility = activeStudents.some(student => Boolean(
@@ -185,7 +194,7 @@ export function ensureDemoClassTermReportShowcase(params: {
     ));
     if (hasExistingVisibility) {
       storage.setItem(seedKey, '1');
-      return;
+      return false;
     }
 
     const demoReadTimestamps = [
@@ -213,6 +222,7 @@ export function ensureDemoClassTermReportShowcase(params: {
           hasEverBeenPushed: true,
           updatedAt: '2026-12-17T10:00:00+08:00',
         },
+        { silent: true },
       );
 
       const contacts = resolveStudentGuardianContacts(student);
@@ -237,12 +247,38 @@ export function ensureDemoClassTermReportShowcase(params: {
       });
 
       if (Object.keys(records).length > 0) {
-        saveStudentTermReportReadRecords({ spaceId, studentId: student.id }, records);
+        saveStudentTermReportReadRecords({ spaceId, studentId: student.id }, records, { silent: true });
       }
     });
 
     storage.setItem(seedKey, '1');
+    if (!options?.silent) {
+      notifyStudentReportVisibilityListeners();
+      notifyListeners();
+    }
+    return true;
   } catch {
     // 忽略本地存储异常
+    return false;
+  }
+}
+
+export function ensureDemoClassTermReportShowcaseBatch(
+  items: ReadonlyArray<{
+    spaceId: string;
+    classId: string;
+    students: readonly Student[];
+    generatedAt?: string;
+  }>,
+): void {
+  let didSeed = false;
+  for (const item of items) {
+    if (ensureDemoClassTermReportShowcase(item, { silent: true })) {
+      didSeed = true;
+    }
+  }
+  if (didSeed) {
+    notifyStudentReportVisibilityListeners();
+    notifyListeners();
   }
 }

@@ -15,7 +15,7 @@ import {
 } from './services/studentReportVisibilityStore';
 import { summarizeClassTermReportProgress } from './domain/termReportParentReads';
 import {
-    ensureDemoClassTermReportShowcase,
+    ensureDemoClassTermReportShowcaseBatch,
     loadStudentTermReportReadRecords,
     loadTermReportStickyDismissed,
     saveTermReportStickyDismissed,
@@ -27,6 +27,7 @@ import ParentRecordingSettingsView from './views/ParentRecordingSettingsView';
 import { DEFAULT_TEACHER_PROFILE, INITIAL_TEACHER_PROFILES_BY_SPACE, TEACHER_PROFILE_SUBJECTS, TEACHER_PROFILE_DEPARTMENTS } from './data/teacherProfile';
 import { TEACHER_SPACE_OPTIONS } from './data/teacherSpaces';
 import { getClassDirectoryWithKindergartenPreview, KINDERGARTEN_DEMO_CLASS } from './data/kindergartenDemo';
+import { useTeacherRecordAnalysis } from './hooks/useTeacherRecordAnalysis';
 import { updateClassPetEvaluation } from '../shared/classPetRoster';
 import { canManageSchoolMedals, getTeacherSpaceMenuPolicy } from './domain/teacherSpaceAccess';
 import { canIssueSchoolMedals, getManuallyIssuableMedals, getSchoolMedalCatalog } from './domain/schoolMedals';
@@ -49,7 +50,7 @@ import StudentTeamDetailView from './views/student-team/StudentTeamDetailView';
 import StudentTeamInfoView from './views/student-team/StudentTeamInfoView';
 import type { StudentTeamEditorValue, StudentTeamSearchResult } from './views/student-team/StudentTeamEditorView';
 import ClassInfoView, { type ClassInfoRole } from './views/ClassInfoView';
-import ClassDetailView from './views/ClassDetailView';
+import ClassDetailView, { type ClassGroupLocation } from './views/ClassDetailView';
 import AddStudentView, { type AddStudentDraft } from './views/AddStudentView';
 import RecordInputView from './views/RecordInputView';
 import ClassRecordLogView, { INITIAL_LOGS, type TeacherRecordLog, type TeacherRecordSubmission } from './views/ClassRecordLogView';
@@ -100,7 +101,7 @@ import type { ClassReportEvaluationRecord } from './domain/classReportEvaluation
 import PrincipalPeriodicReportView from './views/PrincipalPeriodicReportView';
 import PrincipalReportHistoryView from './views/PrincipalReportHistoryView';
 import PrincipalTermReportView from './views/PrincipalTermReportView';
-import TermReportApplySheet from './components/term-report/TermReportApplySheet';
+import TermReportApplySheet, { type PersonalTermReportEligibility } from './components/term-report/TermReportApplySheet';
 import TermReportNotReadySheet from './components/term-report/TermReportNotReadySheet';
 import TermReportTrackingView from './views/TermReportTrackingView';
 import { createOperationsTodos } from '../components/operations-pc/operationsTodos';
@@ -115,6 +116,7 @@ import {
     TERM_REPORT_ME_PREVIEW_COMMAND_EVENT,
     TERM_REPORT_ME_PREVIEW_STATE_EVENT,
     type TermReportMePreviewStatus,
+    type PersonalRecordThresholdMode,
 } from '../shared/termReportApplicationStore';
 import {
     CoinIssuanceView,
@@ -604,7 +606,8 @@ const App: React.FC<MobileAppProps> = ({
     const [reportDetailNavigation, setReportDetailNavigation] = useState<{ title: string; onBack: () => void } | null>(null);
     const handleReportDetailPageChange = useCallback((page: { title: string; onBack: () => void } | null) => setReportDetailNavigation(page), []);
 
-    const [history, setHistory] = useState<ViewState[]>([]);
+    const [history, setHistory] = useState<{ view: ViewState; group?: ClassGroupLocation }[]>([]);
+    const [initialClassGroup, setInitialClassGroup] = useState<ClassGroupLocation>();
     const scrollPositionsRef = useRef<Partial<Record<ViewState, number>>>({});
     const pendingScrollTopRef = useRef<number | null>(0);
 
@@ -623,7 +626,7 @@ const App: React.FC<MobileAppProps> = ({
     const [selectedStudent, setSelectedStudent] = useState<Student>(MOCK_STUDENTS_CLASS_1[0]);
     const [studentDetailInitialSection, setStudentDetailInitialSection] = useState<'evaluation' | 'report' | 'collection'>('evaluation');
     const [studentDetailTerm, setStudentDetailTerm] = useState<string>(CURRENT_STUDENT_TERM.value);
-    const [, setTermReportVisibilityVersion] = useState(0);
+    const [termReportVisibilityVersion, setTermReportVisibilityVersion] = useState(0);
     useEffect(() => {
         const unsubVisibility = subscribeStudentReportVisibility(() => {
             setTermReportVisibilityVersion(current => current + 1);
@@ -710,7 +713,7 @@ const App: React.FC<MobileAppProps> = ({
     const schoolStudentEvaluationRecords = evaluationRecordsByStudentId[activeStudent.id] ?? createInitialStudentEvaluationRecords();
     const [selectedSubject, setSelectedSubject] = useState<string>('');
     const [batchStudentIds, setBatchStudentIds] = useState<string[]>([]);
-    const [isClassGroupingEditorOpen, setIsClassGroupingEditorOpen] = useState(false);
+    const [isClassInputBarHidden, setIsClassInputBarHidden] = useState(false);
     const [classDetailScrollFooter, setClassDetailScrollFooter] = useState<HTMLDivElement | null>(null);
     const [classDetailHasOverflowBelow, setClassDetailHasOverflowBelow] = useState(false);
     const [teacherProfileEdits, setTeacherProfileEdits] = useState<Record<string, Record<string, TeacherProfile>>>({});
@@ -1116,7 +1119,6 @@ const App: React.FC<MobileAppProps> = ({
         class: false,
     });
     const [recordContextToast, setRecordContextToast] = useState('');
-    const [pendingRecordData, setPendingRecordData] = useState<(TeacherRecordSubmission & { requestId: string; owner: string })[]>([]);
     const recordOwner = JSON.stringify([loginAccount?.phone, activeTeacherId, activeTeacherSpace.id]);
     const { plans: selectedClassGroupPlans, scoreResetAtByGroupId } = useClassGrouping<GroupPlan>(
         getClassGroupingStorageKey('teacher-mobile', activeTeacherSpace.id, selectedClassId),
@@ -1148,7 +1150,6 @@ const App: React.FC<MobileAppProps> = ({
             }];
         }));
     }, [recordLogsByOwner, activeTeacherSpace.id, selectedClassGroupPlans, scoreResetAtByGroupId]);
-    const nextPendingRecord = pendingRecordData.find(record => record.owner === recordOwner);
     const updateRecordLogs = useCallback((update: React.SetStateAction<TeacherRecordLog[]>) => {
         setRecordLogsByOwner(current => {
             const previous = current[recordOwner] ?? INITIAL_LOGS;
@@ -1206,6 +1207,7 @@ const App: React.FC<MobileAppProps> = ({
     const [showTermReportApplySheet, setShowTermReportApplySheet] = useState(false);
     const [termReportApplyEnabled, setTermReportApplyEnabled] = useState<boolean>(readTermReportApplyEnabled);
     const [termReportAppliedVersion, setTermReportAppliedVersion] = useState(0);
+    const [personalRecordThresholdMode, setPersonalRecordThresholdMode] = useState<PersonalRecordThresholdMode>('auto');
     const [genModalType, setGenModalType] = useState<'subject' | 'term'>('subject'); // Track which report type
     const [selectedTerm, setSelectedTerm] = useState(DEFAULT_TERM);
     const [selectedGradeScope, setSelectedGradeScope] = useState(DEFAULT_GRADE_SCOPE);
@@ -1319,14 +1321,15 @@ const App: React.FC<MobileAppProps> = ({
     };
 
     // Helper to change view and push to history
-    const navigateTo = (view: ViewState) => {
+    const navigateTo = (view: ViewState, fromGroup?: ClassGroupLocation) => {
         // 每次进入班主任助理都从学校配置档开始预览，避免上一次的预览被误当成线上配置。
         if (view === 'ai_headteacher_assistant' || view === 'ai_headteacher_assistant_v2') {
             onHeadteacherAssistantScopePreviewChange?.(null);
         }
         rememberCurrentScroll();
         pendingScrollTopRef.current = 0;
-        setHistory(prev => [...prev, currentView]);
+        setHistory(prev => [...prev, { view: currentView, group: fromGroup }]);
+        setInitialClassGroup(undefined);
         setCurrentView(view);
         setShowTeacherSpaceSheet(false);
 
@@ -1340,7 +1343,8 @@ const App: React.FC<MobileAppProps> = ({
     const goBack = () => {
         if (history.length === 0) return;
         rememberCurrentScroll();
-        const prev = history[history.length - 1];
+        const { view: prev, group } = history[history.length - 1];
+        setInitialClassGroup(group);
         pendingScrollTopRef.current = scrollPositionsRef.current[prev] ?? 0;
         setHistory(prevHist => prevHist.slice(0, -1));
         setCurrentView(prev);
@@ -1502,11 +1506,11 @@ const App: React.FC<MobileAppProps> = ({
         navigateTo('leader_report');
     };
 
-    const handleSelectStudent = (student: Student) => {
+    const handleSelectStudent = (student: Student, fromGroup?: ClassGroupLocation) => {
         setSelectedStudent(studentOverrides[student.id] ?? student);
         setStudentDetailInitialSection('evaluation');
         setStudentDetailTerm(CURRENT_STUDENT_TERM.value);
-        navigateTo('student_detail');
+        navigateTo('student_detail', fromGroup);
     };
 
     // 订阅共享人脸库：老师录入人脸后，所有展示学生头像的页面一起刷新。
@@ -1552,15 +1556,15 @@ const App: React.FC<MobileAppProps> = ({
 
     useEffect(() => {
         if (!isAuthenticated) return;
-        const targetClassIds = new Set<string>(['c_2026_1', 'c_2025_1']);
+        const targetClassIds = new Set<string>(['c_2026_1', 'c_2025_4', 'c_2025_1']);
         if (selectedClassId) targetClassIds.add(selectedClassId);
-        targetClassIds.forEach(classId => {
-            ensureDemoClassTermReportShowcase({
+        ensureDemoClassTermReportShowcaseBatch(
+            Array.from(targetClassIds).map(classId => ({
                 spaceId: activeTeacherSpace.id,
                 classId,
                 students: getMergedStudentsForClass(classId),
-            });
-        });
+            })),
+        );
     }, [activeTeacherSpace.id, getMergedStudentsForClass, isAuthenticated, selectedClassId]);
 
     const coinLedgerToday = useMemo(() => new Date(), []);
@@ -1763,6 +1767,18 @@ const App: React.FC<MobileAppProps> = ({
             .flatMap(getGroupRecordTargets),
         [activeSpaceClasses, activeTeacherSpace.type, isSchoolManager, activeTeacherClassIds, getGroupRecordTargets, selectedClassGroupPlans],
     );
+    const recordAnalysis = useTeacherRecordAnalysis({
+        setLogs: updateRecordLogs,
+        classes: recordAuthorizedClasses,
+        studentTargets: recordStudentTargets,
+        groupTargets: recordGroupTargets,
+        onStudentEvaluationChange: (record, remove) => {
+            for (const classInfo of activeSpaceClasses) {
+                const members = new Set(getMergedStudentsForClass(classInfo.id).map(student => student.id));
+                updateClassPetEvaluation(activeTeacherSpace.id, classInfo.id, record.studentIds.filter(id => members.has(id)), { id: record.id, score: record.score, recordedAt: record.recordedAt }, remove);
+            }
+        },
+    });
     const getSelectedRecordGroups = () => {
         if (currentView === 'class_detail' && recordPhotoDraft.photos.length && groupPhotoTarget.current?.group?.classId === selectedClassId) {
             return [groupPhotoTarget.current];
@@ -2245,9 +2261,13 @@ const App: React.FC<MobileAppProps> = ({
         setClassGroupSelectionState({ active: false, count: 0 });
     };
 
+    const isClassDetailRecording = currentView === 'class_detail'
+        || (currentView === 'record_input' && history.at(-1)?.view === 'class_detail');
+    const recordScope = isClassDetailRecording ? 'student' : activeLogTab;
+
     const handleAnalysisComplete = (result: TeacherRecordSubmission & { candidateStudentIds?: string[] }) => {
         const shouldReturnToStudentTeam = currentView === 'student_team_detail'
-            || (currentView === 'record_input' && history[history.length - 1] === 'student_team_detail');
+            || (currentView === 'record_input' && history.at(-1)?.view === 'student_team_detail');
         const photos = recordPhotoDraft.photos.map(photo => photo.file);
         const validation = validateRecordSubmissionText(result.text ?? '', {
             hasPhotos: photos.length > 0,
@@ -2257,10 +2277,9 @@ const App: React.FC<MobileAppProps> = ({
             setRecordContextToast(validation.message);
             return;
         }
-        const scope = result.groupTargets?.length || (photos.length && currentView !== 'home_log') ? 'student' : activeLogTab;
-        const submission = {
+        const scope = result.groupTargets?.length || (photos.length && currentView !== 'home_log') ? 'student' : recordScope;
+        recordAnalysis.submitRecord({
             ...result,
-            owner: recordOwner,
             scope,
             photos,
             photoTargets: photos.length ? (result.mockStudents ?? []).map(id => ({
@@ -2270,8 +2289,7 @@ const App: React.FC<MobileAppProps> = ({
             requestId: typeof crypto?.randomUUID === 'function'
                 ? crypto.randomUUID()
                 : `record_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        };
-        setPendingRecordData(current => [...current, submission]);
+        });
         setRecordGuidePending(current => current[scope] ? { ...current, [scope]: false } : current);
         recordPhotoDraft.clearPhotos();
         groupPhotoTarget.current = null;
@@ -2279,6 +2297,11 @@ const App: React.FC<MobileAppProps> = ({
         if (showKeyboard) {
             setShowKeyboard(false);
             resetInputDraft();
+        }
+        if (isClassDetailRecording) {
+            if (currentView === 'record_input') goBack();
+            setRecordContextToast('记录已提交');
+            return;
         }
         if (shouldReturnToStudentTeam) {
             if (currentView === 'record_input') {
@@ -2323,7 +2346,7 @@ const App: React.FC<MobileAppProps> = ({
                     const targetNames = targetIds.map(id => activeSpaceStudentById.get(id)?.name).filter(Boolean).join('、');
                     const groupNames = groupTargets.map(target => target.name).join('、');
                     submitVoice(groupNames ? `${groupNames}课堂上积极回答问题。`
-                        : activeLogTab === 'class' ? '三年级2班早操队伍整齐，做操规范。'
+                        : recordScope === 'class' ? '三年级2班早操队伍整齐，做操规范。'
                             : `今天数学课，${targetNames || '大家'}表现都很积极，主动回答问题。`);
                 },
                 cancel() { closed = true; callbacks.finish(); },
@@ -2452,14 +2475,64 @@ const App: React.FC<MobileAppProps> = ({
     const isPersonalTermReportSpace = activeTeacherSpace.type === 'personal';
     const termReportEdition = isPersonalTermReportSpace ? 'personal' : 'school';
     const termReportSchoolName = isPersonalTermReportSpace ? '个人版空间' : activeTeacherSpace.name;
+    const personalTermReportEligibility = useMemo<PersonalTermReportEligibility>(() => {
+        const minAvgExclusive = 2;
+        const targetClasses = activeSpaceClasses.length > 0 ? activeSpaceClasses : classes.slice(0, 1);
+        const classStats = targetClasses.map(classInfo => {
+            const activeStudents = getMergedStudentsForClass(classInfo.id).filter(
+                student => (student.status ?? 'active') === 'active',
+            );
+            const studentCount = activeStudents.length > 0 ? activeStudents.length : (classInfo.studentCount ?? 0);
+            const actualRecordCount = activeStudents.reduce(
+                (sum, student) => sum + (recordEvaluationByStudentId[student.id]?.length ?? 0),
+                0,
+            );
+            let recordCount = actualRecordCount;
+            if (personalRecordThresholdMode === 'insufficient') {
+                recordCount = Math.max(0, Math.floor(studentCount * 1.3));
+            } else if (personalRecordThresholdMode === 'sufficient') {
+                recordCount = Math.max(actualRecordCount, Math.floor(studentCount * 3.2) + 1);
+            }
+            const avgRecordsPerStudent = studentCount > 0 ? recordCount / studentCount : 0;
+            return {
+                classId: classInfo.id,
+                className: classInfo.name,
+                studentCount,
+                recordCount,
+                avgRecordsPerStudent,
+                eligible: studentCount > 0 && avgRecordsPerStudent > minAvgExclusive,
+            };
+        });
+        const totalStudents = classStats.reduce((sum, item) => sum + item.studentCount, 0);
+        const totalRecords = classStats.reduce((sum, item) => sum + item.recordCount, 0);
+        const overallAvg = totalStudents > 0 ? totalRecords / totalStudents : 0;
+        const eligible = totalStudents > 0 && overallAvg > minAvgExclusive;
+        return {
+            minAvgExclusive,
+            eligible,
+            totalStudents,
+            totalRecords,
+            overallAvg,
+            classStats,
+        };
+    }, [activeSpaceClasses, classes, getMergedStudentsForClass, personalRecordThresholdMode, recordEvaluationByStudentId]);
+
     const termReportStudentCount = useMemo(() => {
-        const currentStudents = classes.reduce(
-            (sum, item) => sum + (Array.isArray((item as any).students) ? (item as any).students.length : (item.studentCount ?? 0)),
+        if (isPersonalTermReportSpace) {
+            return personalTermReportEligibility.totalStudents;
+        }
+        const currentStudents = activeSpaceClasses.reduce(
+            (sum, item) => {
+                const activeCount = getMergedStudentsForClass(item.id).filter(
+                    student => (student.status ?? 'active') === 'active',
+                ).length;
+                return sum + (activeCount > 0 ? activeCount : (item.studentCount ?? 0));
+            },
             0,
         );
-        return isPersonalTermReportSpace ? currentStudents : Math.max(currentStudents, 1620);
-    }, [classes, isPersonalTermReportSpace]);
-    const termReportScopeSummary = `共 ${termReportStudentCount.toLocaleString('zh-CN')} 名学生`;
+        return Math.max(currentStudents, 1620);
+    }, [activeSpaceClasses, getMergedStudentsForClass, isPersonalTermReportSpace, personalTermReportEligibility.totalStudents]);
+    const termReportScopeSummary = `共 ${termReportStudentCount.toLocaleString('zh-CN')} 名在读学生`;
     const termReportApplied = useMemo(
         () => hasSubmittedTermReportApplication(termReportSchoolName, DEFAULT_TERM),
         [termReportSchoolName, termReportAppliedVersion],
@@ -2472,14 +2545,32 @@ const App: React.FC<MobileAppProps> = ({
             : 'open';
 
     useEffect(() => {
-        window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, { detail: currentTermReportPreviewStatus }));
-    }, [currentTermReportPreviewStatus]);
+        window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, {
+            detail: {
+                status: currentTermReportPreviewStatus,
+                isPersonal: isPersonalTermReportSpace,
+                thresholdMode: personalRecordThresholdMode,
+            },
+        }));
+    }, [currentTermReportPreviewStatus, isPersonalTermReportSpace, personalRecordThresholdMode]);
 
     useEffect(() => {
         const handlePreviewCommand = (event: Event) => {
-            const command = (event as CustomEvent<TermReportMePreviewStatus | 'sync'>).detail;
+            const command = (event as CustomEvent<
+                TermReportMePreviewStatus | 'sync' | { type: 'threshold'; mode: PersonalRecordThresholdMode }
+            >).detail;
+            if (command && typeof command === 'object' && command.type === 'threshold') {
+                setPersonalRecordThresholdMode(command.mode);
+                return;
+            }
             if (command === 'sync') {
-                window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, { detail: currentTermReportPreviewStatus }));
+                window.dispatchEvent(new CustomEvent(TERM_REPORT_ME_PREVIEW_STATE_EVENT, {
+                    detail: {
+                        status: currentTermReportPreviewStatus,
+                        isPersonal: isPersonalTermReportSpace,
+                        thresholdMode: personalRecordThresholdMode,
+                    },
+                }));
                 return;
             }
             if (command === 'closed') {
@@ -2624,6 +2715,82 @@ const App: React.FC<MobileAppProps> = ({
     const activeWeeklyAdvice = WEEKLY_ACTION_ADVICE_CURRENT_BY_CLASS[headteacherAssistantClassId] ?? CURRENT_WEEKLY_ACTION_ADVICE;
     const activeEvaluationReview = TEACHER_EVALUATION_REVIEW_CURRENT_BY_CLASS[headteacherAssistantClassId]
         ?? CURRENT_TEACHER_EVALUATION_REVIEW;
+    const isTermReportClassScopedView = currentView === 'class_detail' || currentView === 'term_report_tracking';
+    const selectedClassMergedStudents = useMemo(
+        () => (isTermReportClassScopedView ? getMergedStudentsForClass(selectedClassId) : []),
+        [getMergedStudentsForClass, isTermReportClassScopedView, selectedClassId],
+    );
+    const selectedClassTermReportProgress = useMemo(() => {
+        if (!isTermReportClassScopedView) return null;
+        return summarizeClassTermReportProgress({
+            students: selectedClassMergedStudents,
+            isStudentPendingConfirmation: studentId => isTermReportPendingConfirmation(
+                loadStudentReportVisibility({
+                    spaceId: activeTeacherSpace.id,
+                    studentId,
+                    reportId: TERM_REPORT_ID,
+                    kind: 'term',
+                    generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
+                }),
+            ),
+            getStudentReadRecords: studentId => loadStudentTermReportReadRecords({
+                spaceId: activeTeacherSpace.id,
+                studentId,
+            }),
+        });
+    }, [activeTeacherSpace.id, isTermReportClassScopedView, selectedClassMergedStudents, termReportVisibilityVersion]);
+    const selectedClassPendingTermReportStudentIds = useMemo(
+        () => new Set(
+            (selectedClassTermReportProgress?.students ?? [])
+                .filter(item => item.isPendingConfirmation)
+                .map(item => item.student.id),
+        ),
+        [selectedClassTermReportProgress],
+    );
+    const selectedClassTermReportStickyDismissed = useMemo(
+        () => (isTermReportClassScopedView
+            ? loadTermReportStickyDismissed({
+                spaceId: activeTeacherSpace.id,
+                classId: selectedClassId,
+            })
+            : false),
+        [activeTeacherSpace.id, isTermReportClassScopedView, selectedClassId, termReportVisibilityVersion],
+    );
+    const selectedClassPerformanceByStudentId = useMemo(() => {
+        if (currentView !== 'class_detail') return {};
+        return Object.fromEntries(
+            selectedClassMergedStudents.map(student => {
+                const records = evaluationRecordsByStudentId[student.id];
+                const initial = records ? summarizeStudentPerformance(records) : createDemoStudentPerformanceSummary(student);
+                const performance = (recordEvaluationByStudentId[student.id] ?? []).reduce(
+                    (current, record) => applyStudentPerformanceEvent(current, record.scoreChange),
+                    initial,
+                );
+                return [student.id, performance];
+            }),
+        );
+    }, [currentView, evaluationRecordsByStudentId, recordEvaluationByStudentId, selectedClassMergedStudents]);
+    const selectedClassLevelNetScoreByStudentId = useMemo(() => {
+        if (currentView !== 'class_detail') return {};
+        return Object.fromEntries(
+            selectedClassMergedStudents.map(student => {
+                const confirmedRecords = evaluationRecordsByStudentId[student.id];
+                const levelRecords = [
+                    ...(confirmedRecords?.length ? confirmedRecords : createDemoStudentLevelEvaluationRecords(student, CURRENT_PRINCIPAL_TERM)),
+                    ...(recordEvaluationByStudentId[student.id] ?? []),
+                ];
+
+                return [
+                    student.id,
+                    getStudentLevelNetScore(
+                        levelRecords,
+                        'term',
+                        CURRENT_PRINCIPAL_TERM,
+                    ),
+                ];
+            }),
+        );
+    }, [currentView, evaluationRecordsByStudentId, recordEvaluationByStudentId, selectedClassMergedStudents]);
 
     const getActiveStudentNames = () => {
         return batchStudentIds
@@ -2639,7 +2806,7 @@ const App: React.FC<MobileAppProps> = ({
         const isGroupSelectionTarget = selectedGroups.length > 0 || (isMultiSelectMode && classGroupSelectionState.active);
         const selectedTargetCount = isGroupSelectionTarget ? selectedGroups.length : targetIds.length;
         const selectedTargetUnit = isGroupSelectionTarget ? '个小组' : '人';
-        const emptySelectionPrompt = isGroupSelectionTarget ? '请选择小组' : activeLogTab === 'class' ? '请选择班级' : '请选择学生';
+        const emptySelectionPrompt = isGroupSelectionTarget ? '请选择小组' : recordScope === 'class' ? '请选择班级' : '请选择学生';
         const hasSelectionTarget = !isMultiSelectMode || selectedTargetCount > 0;
         return (
             <TeacherRecordInputBar
@@ -2678,7 +2845,7 @@ const App: React.FC<MobileAppProps> = ({
     };
 
     const showInputBar = ['home_log', 'class_detail', 'student_team_detail'].includes(currentView)
-        && !(currentView === 'class_detail' && isClassGroupingEditorOpen);
+        && !(currentView === 'class_detail' && isClassInputBarHidden);
     const showRecordCamera = showInputBar && recordPhotoDraft.cameraOpen;
     const isStudentTeamFullPage = currentView === 'class_list' && isStudentTeamFullPageOpen;
     const isAirecView = currentView === 'airec_devices' || currentView === 'airec_add_device';
@@ -2885,15 +3052,8 @@ const App: React.FC<MobileAppProps> = ({
                                     onBack={goBack}
                                     isMainView={true}
                                     onStartRecord={() => handleStartRecord([], 'voice')}
-                                    onStudentEvaluationChange={(record, remove) => {
-                                        for (const classInfo of activeSpaceClasses) {
-                                            const members = new Set(getMergedStudentsForClass(classInfo.id).map(student => student.id));
-                                            updateClassPetEvaluation(activeTeacherSpace.id, classInfo.id, record.studentIds.filter(id => members.has(id)), { id: record.id, score: record.score, recordedAt: record.recordedAt }, remove);
-                                        }
-                                    }}
+                                    analysis={recordAnalysis}
                                     logsState={[recordLogsByOwner[recordOwner] ?? INITIAL_LOGS, updateRecordLogs]}
-                                    newRecordData={nextPendingRecord}
-                                    onClearNewRecord={() => setPendingRecordData(current => current.filter(record => record.requestId !== nextPendingRecord?.requestId))}
                                     onToggleModal={setIsOverlayActive}
                                     addDemoTopBreathingSpace={!showPhoneShell}
                                     canRecordClass={canRecordClassForActiveSpace}
@@ -2990,47 +3150,21 @@ const App: React.FC<MobileAppProps> = ({
                                 />
                             )}
 
-                            {currentView === 'class_detail' && (() => {
-                                const classStudents = getMergedStudentsForClass(selectedClassId);
-                                const termReportProgress = summarizeClassTermReportProgress({
-                                    students: classStudents,
-                                    isStudentPendingConfirmation: studentId => isTermReportPendingConfirmation(
-                                        loadStudentReportVisibility({
-                                            spaceId: activeTeacherSpace.id,
-                                            studentId,
-                                            reportId: TERM_REPORT_ID,
-                                            kind: 'term',
-                                            generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
-                                        }),
-                                    ),
-                                    getStudentReadRecords: studentId => loadStudentTermReportReadRecords({
-                                        spaceId: activeTeacherSpace.id,
-                                        studentId,
-                                    }),
-                                });
-                                const pendingTermReportStudentIds = new Set(
-                                    termReportProgress.students
-                                        .filter(item => item.isPendingConfirmation)
-                                        .map(item => item.student.id),
-                                );
-                                const termReportStickyDismissed = loadTermReportStickyDismissed({
-                                    spaceId: activeTeacherSpace.id,
-                                    classId: selectedClassId,
-                                });
-                                return (
+                            {currentView === 'class_detail' && selectedClassTermReportProgress && (
                                 <ClassDetailView
                                     key={groupCardDisplayKey}
+                                    initialGroup={initialClassGroup}
                                     schoolId={activeTeacherSpace.id}
                                     classInfo={classes.find(c => c.id === selectedClassId)!}
-                                    students={classStudents}
+                                    students={selectedClassMergedStudents}
                                     hasLoaded={true /* 当前演示数据同步就绪；正式接入改传该班学生列表请求的成功标记。 */}
                                     demoLoadDuration={LIST_DEMO_LOAD_MS}
                                     currentTeacherName={teacherProfile.name}
                                     onSelectStudent={handleSelectStudent}
-                                    pendingTermReportStudentIds={pendingTermReportStudentIds}
+                                    pendingTermReportStudentIds={selectedClassPendingTermReportStudentIds}
                                     onReviewPendingTermReports={student => handleReviewPendingTermReports(student, true)}
-                                    termReportProgress={termReportProgress}
-                                    termReportStickyDismissed={termReportStickyDismissed}
+                                    termReportProgress={selectedClassTermReportProgress}
+                                    termReportStickyDismissed={selectedClassTermReportStickyDismissed}
                                     onDismissTermReportStickyBar={() => saveTermReportStickyDismissed({
                                         spaceId: activeTeacherSpace.id,
                                         classId: selectedClassId,
@@ -3045,38 +3179,11 @@ const App: React.FC<MobileAppProps> = ({
                                     onSelectionChange={handleMultiSelectionChange}
                                     onGroupSelectionStateChange={setClassGroupSelectionState}
                                     onBack={goBack}
-                                    onGroupingEditorChange={setIsClassGroupingEditorOpen}
+                                    onInputBarHiddenChange={setIsClassInputBarHidden}
                                     scrollFooter={classDetailScrollFooter}
                                     onScrollBelowChange={setClassDetailHasOverflowBelow}
-                                    performanceByStudentId={Object.fromEntries(
-                                        getMergedStudentsForClass(selectedClassId).map(student => {
-                                            const records = evaluationRecordsByStudentId[student.id];
-                                            const initial = records ? summarizeStudentPerformance(records) : createDemoStudentPerformanceSummary(student);
-                                            const performance = (recordEvaluationByStudentId[student.id] ?? []).reduce(
-                                                (current, record) => applyStudentPerformanceEvent(current, record.scoreChange),
-                                                initial,
-                                            );
-                                            return [student.id, performance];
-                                        }),
-                                    )}
-                                    levelNetScoreByStudentId={Object.fromEntries(
-                                        getMergedStudentsForClass(selectedClassId).map(student => {
-                                            const confirmedRecords = evaluationRecordsByStudentId[student.id];
-                                            const levelRecords = [
-                                                ...(confirmedRecords?.length ? confirmedRecords : createDemoStudentLevelEvaluationRecords(student, CURRENT_PRINCIPAL_TERM)),
-                                                ...(recordEvaluationByStudentId[student.id] ?? []),
-                                            ];
-
-                                            return [
-                                                student.id,
-                                                getStudentLevelNetScore(
-                                                    levelRecords,
-                                                    'term',
-                                                    CURRENT_PRINCIPAL_TERM,
-                                                ),
-                                            ];
-                                        }),
-                                    )}
+                                    performanceByStudentId={selectedClassPerformanceByStudentId}
+                                    levelNetScoreByStudentId={selectedClassLevelNetScoreByStudentId}
                                     canAddStudent={selectedClassRole === 'headTeacher' || selectedClassRole === 'deputyHeadTeacher'}
                                     onAddStudent={() => navigateTo('student_add')}
                                     onUpdateStudentCardDisplaySettings={settings => handleUpdateStudentCardDisplaySettings(selectedClassId, settings)}
@@ -3126,46 +3233,22 @@ const App: React.FC<MobileAppProps> = ({
                                         );
                                     }}
                                 />
-                                );
-                            })()}
+                            )}
 
-                            {currentView === 'term_report_tracking' && selectedClassInfo && (() => {
-                                const classStudents = getMergedStudentsForClass(selectedClassId);
-                                const termReportProgress = summarizeClassTermReportProgress({
-                                    students: classStudents,
-                                    isStudentPendingConfirmation: studentId => isTermReportPendingConfirmation(
-                                        loadStudentReportVisibility({
-                                            spaceId: activeTeacherSpace.id,
-                                            studentId,
-                                            reportId: TERM_REPORT_ID,
-                                            kind: 'term',
-                                            generatedAt: DEFAULT_TERM_REPORT_GENERATED_AT,
-                                        }),
-                                    ),
-                                    getStudentReadRecords: studentId => loadStudentTermReportReadRecords({
+                            {currentView === 'term_report_tracking' && selectedClassInfo && selectedClassTermReportProgress && (
+                                <TermReportTrackingView
+                                    classInfo={selectedClassInfo}
+                                    progress={selectedClassTermReportProgress}
+                                    stickyDismissed={selectedClassTermReportStickyDismissed}
+                                    onRestoreStickyBar={() => saveTermReportStickyDismissed({
                                         spaceId: activeTeacherSpace.id,
-                                        studentId,
-                                    }),
-                                });
-                                const stickyDismissed = loadTermReportStickyDismissed({
-                                    spaceId: activeTeacherSpace.id,
-                                    classId: selectedClassId,
-                                });
-                                return (
-                                    <TermReportTrackingView
-                                        classInfo={selectedClassInfo}
-                                        progress={termReportProgress}
-                                        stickyDismissed={stickyDismissed}
-                                        onRestoreStickyBar={() => saveTermReportStickyDismissed({
-                                            spaceId: activeTeacherSpace.id,
-                                            classId: selectedClassId,
-                                        }, false)}
-                                        onBack={goBack}
-                                        onStartBatchReview={student => handleReviewPendingTermReports(student, true)}
-                                        onOpenStudentReport={(student, reviewPendingOnly) => handleReviewPendingTermReports(student, reviewPendingOnly)}
-                                    />
-                                );
-                            })()}
+                                        classId: selectedClassId,
+                                    }, false)}
+                                    onBack={goBack}
+                                    onStartBatchReview={student => handleReviewPendingTermReports(student, true)}
+                                    onOpenStudentReport={(student, reviewPendingOnly) => handleReviewPendingTermReports(student, reviewPendingOnly)}
+                                />
+                            )}
 
                             {currentView === 'student_add' && selectedClassInfo && (
                                 <AddStudentView
@@ -4029,7 +4112,7 @@ const App: React.FC<MobileAppProps> = ({
                         {currentView === 'record_input' && (
                             <div className="absolute inset-0 z-50 overflow-hidden">
                                 <RecordInputView
-                                    scope={history[history.length - 1] === 'home_log' ? activeLogTab : 'student'}
+                                    scope={history.at(-1)?.view === 'home_log' ? activeLogTab : 'student'}
                                     initialStudentIds={batchStudentIds}
                                     candidateStudentIds={recordCandidateStudentIds}
                                     studentNameList={getActiveStudentNames()}
@@ -4097,6 +4180,11 @@ const App: React.FC<MobileAppProps> = ({
                             termName={DEFAULT_TERM}
                             scopeSummary={termReportScopeSummary}
                             alreadyApplied={termReportApplied}
+                            personalEligibility={isPersonalTermReportSpace ? personalTermReportEligibility : undefined}
+                            onGoRecord={() => {
+                                setShowTermReportApplySheet(false);
+                                setCurrentView('home_log');
+                            }}
                             onSubmitApplication={handleSubmitTermReportApplication}
                             onClose={() => setShowTermReportApplySheet(false)}
                         />

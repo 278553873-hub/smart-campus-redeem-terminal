@@ -37,7 +37,7 @@ if (groupAvatarImports.length !== 16 || new Set(groupAvatarImports).size !== 16)
   failures.push('正式小组头像目录应完整接入16张不重复图片。');
 }
 
-requireText(viewSource, "activeView, setActiveView] = useState<'student' | 'group'>('student')", '班级详情页应支持学生/分组双视图切换。');
+requireText(viewSource, "initialGroup ? 'group' : 'student'", '从小组成员返回时恢复分组页签，普通进入班级默认显示学生。');
 
 requireText(viewSource, 'class-detail-titlebar-switcher', '班级详情页应把学生/分组切换放入标题栏。');
 requireText(viewSource, 'onBack?: () => void;', '班级详情页应接管返回按钮，避免 App 额外显示班级标题。');
@@ -166,7 +166,7 @@ requireText(viewSource, 'activeGroupPlan', '分组视图应有当前分组方案
 requireText(viewSource, 'showGroupPlanSheet', '点击分组方案应打开底部抽屉。');
 requireText(viewSource, 'currentTeacherName: string;', '班级详情应接收当前教师姓名以判断编辑权限。');
 requireText(appSource, 'currentTeacherName={teacherProfile.name}', 'App 应把当前教师身份传给分组页。');
-requireText(appSource, 'onGroupingEditorChange={setIsClassGroupingEditorOpen}', '进入分组编辑时应通知应用外壳隐藏全局录入条。');
+requireText(appSource, 'onInputBarHiddenChange={setIsClassInputBarHidden}', '分组为空或进入编辑时应通知应用外壳隐藏全局录入条。');
 requireText(viewSource, 'title="切换分组方案"', '分组方案切换弹窗应使用明确的完整标题。');
 requireText(viewSource, 'flex min-h-11 min-w-0 flex-1 items-center', '当前分组应使用左对齐的单行轻量下拉入口。');
 requireText(viewSource, 'text-[length:var(--tm-font-size-body)] font-medium', '当前分组应使用正文字号，不应伪装成页面标题。');
@@ -324,7 +324,7 @@ requireText(viewSource, 'addGroupMovedStudentCount', '添加小组应计算本�
 requireText(viewSource, 'adjustStudentGroupMovedStudentCount', '调整学生应计算本次跨组移动人数。');
 requireText(viewSource, '，含移动${addGroupMovedStudentCount}人', '添加小组的完成按钮应同时披露总人数和跨组移动人数。');
 requireText(viewSource, '，含移动${adjustStudentGroupMovedStudentCount}人', '调整学生的保存按钮应同时披露总人数和跨组移动人数。');
-requireText(viewSource, 'MobileToast message={groupingToastMessage}', '跨组移动保存后应复用公共轻提示反馈结果。');
+requireText(viewSource, 'MobileToast message={petNotice || groupingToastMessage}', '添加小组时跨组移动应复用公共轻提示反馈结果。');
 requireText(viewSource, 'setGroupingToastMessage(`${movedStudentCount}名学生已从原小组移入`)', '跨组移动成功提示应只保留移动结果。');
 if (viewSource.includes('已添加小组，${movedStudentCount}') || viewSource.includes('已保存，${movedStudentCount}')) {
   failures.push('跨组移动成功提示不应重复说明已添加或已保存。');
@@ -333,6 +333,8 @@ if (viewSource.includes('确认移动') || viewSource.includes('showMoveStudentC
   failures.push('跨组移动是可恢复操作，不应增加阻断式二次确认。');
 }
 requireText(viewSource, 'handleSaveAdjustStudentGroup', '调整学生应保存到当前具体小组。');
+const saveMembers = viewSource.slice(viewSource.indexOf('const handleSaveAdjustStudentGroup'), viewSource.indexOf('const handleStartEditStudentGroup'));
+if (saveMembers.includes('setGroupingToastMessage')) failures.push('调整学生保存后不应重复弹出移动结果。');
 requireText(viewSource, 'handleSaveStudentGroupSettings', '小组设置应同时保存当前小组的名称和头像。');
 requireText(viewSource, '? { ...group, name, avatarKey: studentGroupAvatarKey }', '小组设置不得影响其他小组。');
 requireText(viewSource, '<MobileImageSelectionTile', '小组头像应复用公共图片选择卡。');

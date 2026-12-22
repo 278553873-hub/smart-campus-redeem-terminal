@@ -34,14 +34,14 @@ const CARD_META: Readonly<Record<TermReportMessageAuthor, {
 }>> = {
   parent: {
     defaultTitle: '家长对我说',
-    emptyText: '暂未留言，支持打字或语音录入对孩子本学期的寄语，留作未来回顾。',
+    emptyText: '暂未留言，支持打字、语音或上传图片记录对孩子本学期的寄语。',
     readonlyEmptyText: '暂未填写家长寄语。',
     placeholder: '写下对孩子本学期的肯定、想法与期待...',
     accentTone: 'gold',
   },
   student: {
     defaultTitle: '我对自己说',
-    emptyText: '暂未留言，支持打字或语音录下这学期的收获与当时的想法。',
+    emptyText: '暂未留言，支持打字、语音或上传图片记录这学期的收获与想法。',
     readonlyEmptyText: '暂未填写学生自我寄语。',
     placeholder: '写下这学期的收获、难忘的事或想对未来说的话...',
     accentTone: 'sky',
@@ -65,9 +65,9 @@ export const ParentTermReportMessageCard: React.FC<ParentTermReportMessageCardPr
     () => readTermReportMessages(studentKey, period),
   );
   const content = author === 'parent' ? entry.parentMessage : entry.studentMessage;
-  const updatedAt = author === 'parent' ? entry.parentUpdatedAt : entry.studentUpdatedAt;
   const voice = author === 'parent' ? entry.parentVoice : entry.studentVoice;
-  const hasContent = content.trim().length > 0 || Boolean(voice);
+  const images = author === 'parent' ? entry.parentImages : entry.studentImages;
+  const hasContent = content.trim().length > 0 || Boolean(voice) || Boolean(images?.length);
 
   const [isEditing, setIsEditing] = useState(false);
 
@@ -82,8 +82,8 @@ export const ParentTermReportMessageCard: React.FC<ParentTermReportMessageCardPr
       author={author}
       title={resolvedTitle}
       content={content}
-      updatedAt={updatedAt}
       voice={voice}
+      images={images}
       editable={editable}
       emptyPrompt={editable ? meta.emptyText : meta.readonlyEmptyText}
       placeholder={meta.placeholder}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import MobileInputComposer from '../../mobile-app/components/ui/MobileInputComposer';
 import MobilePhotoCapture from '../../mobile-app/components/ui/MobilePhotoCapture';
 import { useHoldToTalk } from '../../mobile-app/hooks/useHoldToTalk';
+import { compressImageFileToDataUrl } from '../../shared/imageUploadUtils';
 import { todayForParentRecord, type ParentBehaviorDraft } from '../../shared/parentBehaviorRecords';
 import { correctParentRecordText } from '../../shared/parentRecordText';
 import voiceOnboardingArrow from '../../mobile-app/assets/resources/teacher-mobile-icons/by-page/02-记录/记录首页/voice-onboarding-arrow-solid-gold.svg';
@@ -18,27 +19,12 @@ interface Props {
 }
 
 const MAX_PHOTOS = 3;
-const readPhoto = (file: File): Promise<string> => new Promise((resolve, reject) => {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { reject(new Error('请选择 JPG、PNG 或 WebP 图片。')); return; }
-  if (file.size > 10 * 1024 * 1024) { reject(new Error('单张图片不能超过10MB。')); return; }
-  const url = URL.createObjectURL(file);
-  const image = new Image();
-  image.onload = () => {
-    try {
-      const ratio = Math.min(1, 1200 / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.width * ratio));
-      canvas.height = Math.max(1, Math.round(image.height * ratio));
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('图片读取失败，请重新选择。');
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/jpeg', 0.8));
-    } catch { reject(new Error('图片读取失败，请重新选择。')); }
-    finally { URL.revokeObjectURL(url); }
-  };
-  image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败，请重新选择。')); };
-  image.src = url;
-});
+const readPhoto = (file: File): Promise<string> =>
+  compressImageFileToDataUrl(file, {
+    allowedTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    typeErrorMessage: '请选择 JPG、PNG 或 WebP 图片。',
+    sizeErrorMessage: '单张图片不能超过10MB。',
+  });
 
 /** 家长业务适配：公共输入控件只负责交互，草稿及保存仍按当前孩子隔离。 */
 export default function ParentBehaviorRecordComposer({ draft, onChange, onSave, error, photoEnabled = true, disabled = false, showFirstRecordGuide = false }: Props) {

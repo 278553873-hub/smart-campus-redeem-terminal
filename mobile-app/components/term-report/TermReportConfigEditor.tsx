@@ -10,6 +10,7 @@ import {
   DEFAULT_TERM_REPORT_CATEGORY_TITLES,
   DEFAULT_TERM_REPORT_SECTIONS,
   FIVE_EDUCATION_SECTION_ID,
+  getEffectiveDefaultSectionName,
   groupTermReportDataSources,
   isSchoolOnlyTermReportDataSource,
   isTermReportDataSourceEnabled,
@@ -536,7 +537,7 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                           section.id === SUBJECT_SCORES_SECTION_ID
                           && section.enabled;
                         const isSectionDragging = dragging?.kind === 'section' && dragging.id === section.id;
-                        const defaultSectionName = DEFAULT_SECTION_NAME_MAP.get(section.id) ?? section.name;
+                        const defaultSectionName = getEffectiveDefaultSectionName(section.id, section.name);
                         return (
                           <div
                             key={section.id}

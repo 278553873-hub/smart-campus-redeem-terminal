@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Square, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import '../record/RecordCards.css';
 import { createVoicePlaybackController } from '../../utils/recordVoicePlayback';
 import type { TermReportVoiceAttachment } from '../../../shared/termReportMessagesStore';
@@ -10,19 +10,20 @@ export interface TermReportVoiceBubbleProps {
   transcript?: string;
   /** A4 打印静态模式 */
   a4Mode?: boolean;
+  /** 无障碍朗读前缀（不在界面直接渲染） */
   labelPrefix?: string;
 }
 
 /**
- * 期末报告留言「原始语音」播放胶囊：
- * - 复用记录页 .tm-rec-voice-btn 样式与进度条动效；
- * - 优先播放真实录制的原始音频 Data URL；若无原始音频流则通过通用朗读控制器演示播放与进度条。
+ * 期末报告留言语音播放条：
+ * - 对齐教师端记录卡片 .tm-rec-voice-btn 样式与晨光晴金进度条动效；
+ * - 优先播放真实录制的音频 Data URL；若无音频流则通过通用朗读控制器演示播放与进度条。
  */
 const TermReportVoiceBubble: React.FC<TermReportVoiceBubbleProps> = ({
   voice,
   transcript,
   a4Mode = false,
-  labelPrefix = '原始语音',
+  labelPrefix = '语音',
 }) => {
   const durationSeconds = Math.max(1, Math.round(voice.durationSeconds));
   const durationMs = durationSeconds * 1000;
@@ -49,7 +50,7 @@ const TermReportVoiceBubble: React.FC<TermReportVoiceBubbleProps> = ({
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tm-border-subtle,#DCE3EC)] bg-[var(--tm-bg-surface-soft,#F7F9FB)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--tm-text-secondary,#646E7A)]">
         <Volume2 className="h-3 w-3" aria-hidden="true" />
-        <span>{labelPrefix} {durationSeconds}&quot;</span>
+        <span>{durationSeconds}&quot;</span>
       </span>
     );
   }
@@ -106,14 +107,14 @@ const TermReportVoiceBubble: React.FC<TermReportVoiceBubbleProps> = ({
       aria-pressed={isPlaying}
       aria-label={isPlaying ? `停止播放${labelPrefix}，时长${durationSeconds}秒` : `播放${labelPrefix}，时长${durationSeconds}秒`}
       style={isPlaying ? ({ '--tm-voice-duration': `${durationMs}ms` } as React.CSSProperties) : undefined}
-      className={`tm-rec-voice-btn min-h-[28px] !px-3 !text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+      className={`tm-rec-voice-btn min-w-[72px] !h-[26px] !px-3 !text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
         isPlaying ? 'tm-rec-voice-btn--playing' : ''
       }`}
     >
       {isPlaying && <span className="tm-rec-voice-progress" aria-hidden="true" />}
       <span className="tm-rec-voice-btn-content">
         <span className="tm-rec-voice-icon" aria-hidden="true">
-          {isPlaying ? <Square className="h-[10px] w-[10px] fill-current" /> : <Volume2 className="h-[12px] w-[12px]" />}
+          <Volume2 className="h-[12px] w-[12px]" />
         </span>
         <span>{durationSeconds}&quot;</span>
       </span>

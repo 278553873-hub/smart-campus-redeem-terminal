@@ -1,11 +1,12 @@
 const APPLY_ENABLED_STORAGE_KEY = 'letu-term-report-apply-enabled:v1';
 const APPLY_ENABLED_EVENT = 'letu:term-report-apply-enabled-change';
-export const OPERATIONS_TODOS_STORAGE_KEY = 'letu-operations-todos:v1';
+export const OPERATIONS_TODOS_STORAGE_KEY = 'letu-operations-todos:v2';
 export const OPERATIONS_TODOS_EVENT = 'letu:operations-todos-change';
 export const TERM_REPORT_ME_PREVIEW_COMMAND_EVENT = 'letu:term-report-me-preview-command';
 export const TERM_REPORT_ME_PREVIEW_STATE_EVENT = 'letu:term-report-me-preview-state';
 
 export type TermReportMePreviewStatus = 'closed' | 'open' | 'applied';
+export type PersonalRecordThresholdMode = 'auto' | 'insufficient' | 'sufficient';
 
 export interface SubmittedTermReportApplicationInput {
   schoolId: string;
@@ -14,7 +15,10 @@ export interface SubmittedTermReportApplicationInput {
   termName: string;
   applicantName: string;
   phone: string;
+  /** 在读学生人数（不含已毕业学生） */
   studentCount: number;
+  /** 已生成报告数，新申请默认 0 */
+  generatedReportCount?: number;
 }
 
 export const readTermReportApplyEnabled = (): boolean => {
@@ -93,9 +97,13 @@ export const appendTermReportApplicationToStore = (
   if (typeof window === 'undefined') return;
   try {
     const parsed = JSON.parse(window.localStorage.getItem(OPERATIONS_TODOS_STORAGE_KEY) ?? 'null');
-    const base = (parsed?.version === 1 && Array.isArray(parsed.data?.termReportApplications))
+    const base = (parsed?.version === 2 && Array.isArray(parsed.data?.termReportApplications))
       ? parsed.data
       : seedFallback();
+    const generatedReportCount = Math.max(0, input.generatedReportCount ?? 0);
+    const status = generatedReportCount <= 0
+      ? ('未处理' as const)
+      : (input.studentCount > 0 && generatedReportCount >= input.studentCount ? ('已处理' as const) : ('处理中' as const));
     const record = {
       id: `TR-${Date.now()}`,
       schoolId: input.schoolId,
@@ -105,14 +113,15 @@ export const appendTermReportApplicationToStore = (
       applicantName: input.applicantName,
       phone: input.phone,
       studentCount: input.studentCount,
+      generatedReportCount,
       appliedAt: formatNowDateTime(),
-      status: '未处理' as const,
+      status,
     };
     const next = {
       ...base,
       termReportApplications: [record, ...base.termReportApplications],
     };
-    window.localStorage.setItem(OPERATIONS_TODOS_STORAGE_KEY, JSON.stringify({ version: 1, data: next }));
+    window.localStorage.setItem(OPERATIONS_TODOS_STORAGE_KEY, JSON.stringify({ version: 2, data: next }));
     window.dispatchEvent(new CustomEvent(OPERATIONS_TODOS_EVENT));
   } catch { /* 忽略本地存储异常 */ }
 };
@@ -125,7 +134,7 @@ export const removeTermReportApplicationFromStore = (
   if (typeof window === 'undefined') return;
   try {
     const parsed = JSON.parse(window.localStorage.getItem(OPERATIONS_TODOS_STORAGE_KEY) ?? 'null');
-    const base = (parsed?.version === 1 && Array.isArray(parsed.data?.termReportApplications))
+    const base = (parsed?.version === 2 && Array.isArray(parsed.data?.termReportApplications))
       ? parsed.data
       : seedFallback();
     const next = {
@@ -134,7 +143,7 @@ export const removeTermReportApplicationFromStore = (
         (item: any) => !(item?.schoolName === schoolName && item?.termName === termName),
       ),
     };
-    window.localStorage.setItem(OPERATIONS_TODOS_STORAGE_KEY, JSON.stringify({ version: 1, data: next }));
+    window.localStorage.setItem(OPERATIONS_TODOS_STORAGE_KEY, JSON.stringify({ version: 2, data: next }));
     window.dispatchEvent(new CustomEvent(OPERATIONS_TODOS_EVENT));
   } catch { /* 忽略本地存储异常 */ }
 };

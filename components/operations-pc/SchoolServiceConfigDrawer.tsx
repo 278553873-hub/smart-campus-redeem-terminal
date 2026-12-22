@@ -1,8 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, Drawer, Message, Popover, Radio, Switch } from '@arco-design/web-react';
+import { Alert, Button, Checkbox, Drawer, Message, Popover, Radio, Select, Switch } from '@arco-design/web-react';
 import { HelpCircle } from 'lucide-react';
 import { getSchoolAuthorizationStatus, type SchoolCustomer } from './operationsCustomers';
 import { confirmDiscardOperationsDraft } from './operationsDialogs';
+import {
+  GENERAL_PROMPT_PROFILE_ID,
+  getDefaultPromptProfileId,
+  readOperationsPromptProfileStore,
+  saveOperationsPromptProfileStore,
+  setSchoolAssignedProfile,
+} from './operationsTermReportPrompts';
 import {
   classEvaluationCycleOptions,
   normalizeSchoolFeatures,
@@ -28,6 +35,9 @@ interface SchoolServiceConfigDrawerProps {
 const addonSubgroups: SchoolFeatureSubgroup[] = ['ai', 'tools', 'hardware'];
 
 export default function SchoolServiceConfigDrawer({ school, onSave, onClose }: SchoolServiceConfigDrawerProps) {
+  const promptProfileStore = useMemo(() => readOperationsPromptProfileStore(), []);
+  const promptProfiles = promptProfileStore.profiles;
+  const defaultTemplateId = getDefaultPromptProfileId(promptProfileStore);
   const initialConfig = useMemo<SchoolServiceConfig>(() => JSON.parse(JSON.stringify(school.serviceConfig)), [school.serviceConfig]);
   const [draft, setDraft] = useState<SchoolServiceConfig>(() => JSON.parse(JSON.stringify(school.serviceConfig)));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -77,6 +87,9 @@ export default function SchoolServiceConfigDrawer({ school, onSave, onClose }: S
 
     try {
       onSave(school.id, draft);
+      const profileStore = readOperationsPromptProfileStore();
+      const targetProfileId = draft.termReportTemplateId || GENERAL_PROMPT_PROFILE_ID;
+      saveOperationsPromptProfileStore(setSchoolAssignedProfile(profileStore, school.id, targetProfileId));
       Message.success(`已保存「${school.name}」的${SCHOOL_ACTION_LABELS.serviceActivation}配置`);
       onClose();
     } catch (error) {
@@ -85,6 +98,30 @@ export default function SchoolServiceConfigDrawer({ school, onSave, onClose }: S
   };
 
   const renderFeatureSubConfig = (item: SchoolFeatureItem) => {
+    if (item.id === 'term_report' && selectedSet.has('term_report')) {
+      const currentTemplateId = promptProfiles.some(profile => profile.id === draft.termReportTemplateId)
+        ? draft.termReportTemplateId
+        : defaultTemplateId;
+      return (
+        <div className="ops-feature-subconfig ops-editable-form">
+          <div className="ops-subconfig-row">
+            <span className="ops-subconfig-label">使用模版</span>
+            <Select
+              size="small"
+              style={{ width: 240 }}
+              value={currentTemplateId}
+              onChange={value => setDraft(current => ({ ...current, termReportTemplateId: String(value) }))}
+              options={promptProfiles.map(profile => ({
+                label: profile.name,
+                value: profile.id,
+              }))}
+              aria-label="选择期末报告模版"
+            />
+          </div>
+        </div>
+      );
+    }
+
     if (item.id === 'class_evaluation' && selectedSet.has('class_evaluation')) {
       return (
         <div className="ops-feature-subconfig">

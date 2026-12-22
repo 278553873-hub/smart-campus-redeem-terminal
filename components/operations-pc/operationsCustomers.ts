@@ -162,6 +162,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
         enabledFeatures: [...allSchoolFeatureIds],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
+        termReportTemplateId: 'tpl-caotang',
         vending: {
           allowedLoginMethods: ['password', 'face'],
           lowStockAlertEnabled: true,
@@ -204,7 +205,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1052', name: '青禾第二小学', region: '四川省 / 成都市 / 高新区', administrator: '王老师', phone: '13900000002', schoolType: '小学', level: 4, teacherCount: 62, classCount: 24, studentCount: 1080, authorizationStartsAt: '2026-09-01', authorizationEndsAt: '2027-08-31', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'monthly_report', 'questionnaire_collection', 'growth_archive'],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'term_report', 'monthly_report', 'questionnaire_collection', 'growth_archive'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'month',
       }),
@@ -213,25 +214,27 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1051', name: '明远小学', region: '四川省 / 成都市 / 锦江区', administrator: '赵老师', phone: '13900000003', schoolType: '小学', level: 3, teacherCount: 48, classCount: 18, studentCount: 756, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'term_report'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
+        termReportTemplateId: 'tpl-chuanda-xi',
       }),
       brandCustomization: createDefaultSchoolBrandCustomization('明远小学'),
     },
     {
       id: '1050', name: '明远第二小学', region: '四川省 / 成都市 / 武侯区', administrator: '孙老师', phone: '13900000004', schoolType: '小学', level: 3, teacherCount: 52, classCount: 20, studentCount: 840, authorizationStartsAt: '2026-10-01', authorizationEndsAt: '2027-09-30', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds],
+        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds, 'term_report'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
+        termReportTemplateId: 'tpl-chuanda-xi',
       }),
       brandCustomization: createDefaultSchoolBrandCustomization('明远第二小学'),
     },
     {
       id: '1049', name: '云川中学', region: '四川省 / 成都市 / 青羊区', administrator: '吴老师', phone: '13900000005', schoolType: '初中', level: 4, teacherCount: 96, classCount: 30, studentCount: 1380, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'secondary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['class_evaluation', ...defaultAiFeatureIds],
+        enabledFeatures: ['class_evaluation', ...defaultAiFeatureIds, 'term_report'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'month',
       }),
@@ -240,7 +243,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1048', name: '梧桐实验学校', region: '四川省 / 成都市 / 成华区', administrator: '郑老师', phone: '13900000006', schoolType: '九年一贯制', level: 2, teacherCount: 72, classCount: 27, studentCount: 1188, authorizationStartsAt: '2027-02-01', authorizationEndsAt: '2028-01-31', indicatorId: 'primary-v1', status: '已开通',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'vending_terminal'],
+        enabledFeatures: [...baseSchoolFeatureIds, ...defaultAiFeatureIds, 'term_report', 'vending_terminal'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
         vending: {
@@ -253,7 +256,7 @@ export const createOperationsCustomers = (): OperationsCustomers => ({
     {
       id: '1047', name: '青禾第三小学', region: '四川省 / 成都市 / 金牛区', administrator: '钱老师', phone: '13900000007', schoolType: '小学', level: 1, teacherCount: 28, classCount: 12, studentCount: 480, authorizationStartsAt: '2025-09-01', authorizationEndsAt: '2026-08-31', indicatorId: 'primary-v1', status: '已停用',
       serviceConfig: createDefaultSchoolServiceConfig({
-        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds],
+        enabledFeatures: ['student_evaluation', ...defaultAiFeatureIds, 'term_report'],
         studentEvaluationCycle: 'term',
         classEvaluationCycle: 'week',
       }),

@@ -21,7 +21,10 @@ export interface TermReportApplication {
   termName: string;
   applicantName: string;
   phone: string;
+  /** 在读学生人数（不含已毕业学生） */
   studentCount: number;
+  /** 已生成期末报告份数 */
+  generatedReportCount: number;
   appliedAt: string;
   status: OperationsTodoStatus;
 }
@@ -48,6 +51,23 @@ export const operationsTodoStatuses: OperationsTodoStatus[] = ['未处理', '处
 export const isPendingTodoStatus = (status: OperationsTodoStatus) => (
   status === '未处理' || status === '处理中'
 );
+
+/**
+ * 期末报告申请状态自动推导规则：
+ * - 已生成报告数 = 0 → 未处理
+ * - 0 < 已生成报告数 < 在读学生人数 → 处理中
+ * - 已生成报告数 >= 在读学生人数（且在读学生人数 > 0）→ 已处理
+ */
+export const deriveTermReportStatus = (
+  generatedReportCount: number,
+  studentCount: number,
+): OperationsTodoStatus => {
+  const safeGenerated = Math.max(0, Math.floor(generatedReportCount));
+  const safeStudents = Math.max(0, Math.floor(studentCount));
+  if (safeGenerated <= 0) return '未处理';
+  if (safeStudents > 0 && safeGenerated >= safeStudents) return '已处理';
+  return '处理中';
+};
 
 export const createOperationsTodos = (): OperationsTodosState => ({
   feedbacks: [
@@ -120,6 +140,19 @@ export const createOperationsTodos = (): OperationsTodosState => ({
   ],
   termReportApplications: [
     {
+      id: 'TR-2026-007',
+      schoolId: 'personal-lin',
+      schoolName: '个人版空间',
+      edition: '个人版',
+      termName: '2026-2027学年第一学期',
+      applicantName: '林晓梅',
+      phone: '13811223344',
+      studentCount: 42,
+      generatedReportCount: 0,
+      appliedAt: '2026-12-17 10:18:40',
+      status: '未处理',
+    },
+    {
       id: 'TR-2026-004',
       schoolId: '1053',
       schoolName: '青禾实验小学',
@@ -128,8 +161,22 @@ export const createOperationsTodos = (): OperationsTodosState => ({
       applicantName: '李老师',
       phone: '13900000001',
       studentCount: 1620,
+      generatedReportCount: 0,
       appliedAt: '2026-12-16 14:20:15',
       status: '未处理',
+    },
+    {
+      id: 'TR-2026-006',
+      schoolId: 'personal-zhou',
+      schoolName: '个人版空间',
+      edition: '个人版',
+      termName: '2026-2027学年第一学期',
+      applicantName: '周明宇',
+      phone: '13855667788',
+      studentCount: 38,
+      generatedReportCount: 19,
+      appliedAt: '2026-12-16 11:05:12',
+      status: '处理中',
     },
     {
       id: 'TR-2026-003',
@@ -140,6 +187,7 @@ export const createOperationsTodos = (): OperationsTodosState => ({
       applicantName: '赵老师',
       phone: '13900000003',
       studentCount: 756,
+      generatedReportCount: 0,
       appliedAt: '2026-12-16 09:45:30',
       status: '未处理',
     },
@@ -152,8 +200,22 @@ export const createOperationsTodos = (): OperationsTodosState => ({
       applicantName: '王老师',
       phone: '13900000002',
       studentCount: 1080,
+      generatedReportCount: 648,
       appliedAt: '2026-12-15 17:10:08',
       status: '处理中',
+    },
+    {
+      id: 'TR-2026-005',
+      schoolId: 'personal-chen',
+      schoolName: '个人版空间',
+      edition: '个人版',
+      termName: '2026-2027学年第一学期',
+      applicantName: '陈思雨',
+      phone: '13799001122',
+      studentCount: 45,
+      generatedReportCount: 45,
+      appliedAt: '2026-12-14 15:32:09',
+      status: '已处理',
     },
     {
       id: 'TR-2026-001',
@@ -164,6 +226,7 @@ export const createOperationsTodos = (): OperationsTodosState => ({
       applicantName: '孙老师',
       phone: '13900000004',
       studentCount: 840,
+      generatedReportCount: 840,
       appliedAt: '2026-12-12 10:05:42',
       status: '已处理',
     },
@@ -210,6 +273,23 @@ export const deleteFeedbackRecord = (
 ): OperationsTodosState => ({
   ...state,
   feedbacks: state.feedbacks.filter(item => item.id !== id),
+});
+
+export const updateTermReportGeneratedCount = (
+  state: OperationsTodosState,
+  id: string,
+  nextGeneratedCount: number,
+): OperationsTodosState => ({
+  ...state,
+  termReportApplications: state.termReportApplications.map(item => {
+    if (item.id !== id) return item;
+    const clamped = Math.max(0, Math.min(item.studentCount, Math.floor(nextGeneratedCount)));
+    return {
+      ...item,
+      generatedReportCount: clamped,
+      status: deriveTermReportStatus(clamped, item.studentCount),
+    };
+  }),
 });
 
 export const updateTermReportApplicationStatus = (

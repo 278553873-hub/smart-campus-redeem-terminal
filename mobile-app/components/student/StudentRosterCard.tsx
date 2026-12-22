@@ -176,7 +176,7 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             <span
               aria-hidden="true"
               data-term-report-pending-dot=""
-              className={`tm-pending-breathing-dot tm-pending-breathing-dot--avatar pointer-events-none absolute z-10 ${showLevelIcons ? 'right-1 top-1' : 'right-0 top-0'}`}
+              className={`tm-pending-static-dot tm-pending-static-dot--avatar pointer-events-none absolute z-10 ${showLevelIcons ? 'right-1 top-1' : 'right-0 top-0'}`}
             />
           )}
         </span>

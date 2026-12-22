@@ -59,6 +59,11 @@ import { useScrollEdges } from '../hooks/useScrollEdges';
 
 type ClassDetailActionTarget = 'student' | 'group';
 
+export interface ClassGroupLocation {
+    planId: string;
+    groupId: string;
+}
+
 interface ClassDetailViewProps {
     schoolId?: string;
     classInfo: ClassInfo;
@@ -69,7 +74,8 @@ interface ClassDetailViewProps {
     demoLoadKey?: number;
     demoHoldLoading?: boolean;
     currentTeacherName: string;
-    onSelectStudent: (student: Student) => void;
+    initialGroup?: ClassGroupLocation;
+    onSelectStudent: (student: Student, fromGroup?: ClassGroupLocation) => void;
     /** 本班期末综合素质报告待确认的学生 ID 集合 */
     pendingTermReportStudentIds?: ReadonlySet<string>;
     /** 点击顶部“期末报告待确认”提醒条，直达第一位待确认学生连续审阅 */
@@ -93,7 +99,7 @@ interface ClassDetailViewProps {
     onStartRecord?: (studentIds: string[]) => void;
     onViewRecords?: () => void;
     onBack?: () => void;
-    onGroupingEditorChange?: (open: boolean) => void;
+    onInputBarHiddenChange?: (hidden: boolean) => void;
     scrollFooter?: HTMLElement | null;
     onScrollBelowChange?: (hasOverflowBelow: boolean) => void;
     performanceByStudentId?: Record<string, StudentPerformanceSummary>;
@@ -226,6 +232,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     demoLoadKey = 0,
     demoHoldLoading = false,
     currentTeacherName,
+    initialGroup,
     onSelectStudent,
     pendingTermReportStudentIds,
     onReviewPendingTermReports,
@@ -240,7 +247,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     onSelectionChange,
     onGroupSelectionStateChange,
     onBack,
-    onGroupingEditorChange,
+    onInputBarHiddenChange,
     scrollFooter,
     onScrollBelowChange,
     performanceByStudentId = {},
@@ -310,7 +317,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     });
     const studentCardDisplaySettings = getVisibleStudentCardDisplaySettings(savedStudentCardDisplaySettings, showUnreleasedStudentCardDisplay);
     const groupCardDisplayState = getMobileGroupCardDisplayState(groupCardDisplaySettings);
-    const [activeView, setActiveView] = useState<'student' | 'group'>('student');
+    const [activeView, setActiveView] = useState<'student' | 'group'>(initialGroup ? 'group' : 'student');
     const [searchQuery, setSearchQuery] = useState('');
     const {
         plans: groupPlans, activePlanId: activeGroupPlanId, setActivePlanId: setActiveGroupPlanId,
@@ -330,7 +337,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     const [renameGroupPlanTarget, setRenameGroupPlanTarget] = useState<GroupPlan | null>(null);
     const [renameGroupPlanName, setRenameGroupPlanName] = useState('');
     const [deleteGroupPlanTarget, setDeleteGroupPlanTarget] = useState<GroupPlan | null>(null);
-    const [groupDetailTargetId, setGroupDetailTargetId] = useState<string | null>(null);
     const [groupDetailMode, setGroupDetailMode] = useState<'view' | 'adjust' | 'settings'>('view');
     const [adjustStudentGroupMemberIds, setAdjustStudentGroupMemberIds] = useState<Set<string>>(new Set());
     const [adjustStudentGroupSearchQuery, setAdjustStudentGroupSearchQuery] = useState('');
@@ -366,6 +372,22 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         sessionKey: studentListSessionKey,
     });
     const activeStudentKey = activeStudents.map(student => student.id).join('|');
+    const rosterKey = `${studentListSessionKey}:${activeStudentKey}`;
+    const previousRosterKey = useRef(rosterKey);
+    const orderedGroupPlans = useMemo(() => (
+        [...groupPlans].sort((left, right) => {
+            const leftOwned = left.ownerName === currentTeacherName ? 0 : 1;
+            const rightOwned = right.ownerName === currentTeacherName ? 0 : 1;
+            return leftOwned - rightOwned;
+        })
+    ), [currentTeacherName, groupPlans]);
+
+    const activeGroupPlan = useMemo(() => (
+        groupPlans.find(plan => plan.id === activeGroupPlanId) || orderedGroupPlans[0] || null
+    ), [activeGroupPlanId, groupPlans, orderedGroupPlans]);
+    const [groupDetailTargetId, setGroupDetailTargetId] = useState<string | null>(() =>
+        initialGroup && activeGroupPlan?.id === initialGroup.planId ? initialGroup.groupId : null
+    );
     const studentsByGender = useMemo(() => ({
         male: activeStudents.filter(student => student.gender === 'male'),
         female: activeStudents.filter(student => student.gender === 'female'),
@@ -387,7 +409,11 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setGroupPlanActionTarget(null);
         setRenameGroupPlanTarget(null);
         setDeleteGroupPlanTarget(null);
-        setGroupDetailTargetId(null);
+        // 首次挂载保留返回时恢复的小组，只有花名册变化才清空。
+        if (previousRosterKey.current !== rosterKey) {
+            previousRosterKey.current = rosterKey;
+            setGroupDetailTargetId(null);
+        }
         setGroupDetailMode('view');
         setAdjustStudentGroupMemberIds(new Set());
         setAdjustStudentGroupSearchQuery('');
@@ -409,7 +435,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         setShowClearScoreConfirm(false);
         setClearGroupIds([]);
         setCardDisplayTarget(null);
-    }, [activeStudentKey, schoolId, classInfo.id, currentTeacherName]);
+    }, [rosterKey]);
 
     useEffect(() => {
         if (!groupingToastMessage) return undefined;
@@ -430,32 +456,22 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         }
     }, []);
 
-    const isGroupingEditorOpen = Boolean(groupEditor || moreActionTarget || cardDisplayTarget || showGroupScoringRules || isEnteringClearGroupScores || isClearingGroupScores);
-
-    useEffect(() => {
-        onGroupingEditorChange?.(isGroupingEditorOpen);
-        return () => onGroupingEditorChange?.(false);
-    }, [isGroupingEditorOpen, onGroupingEditorChange]);
-
     useEffect(() => {
         onStudentCardDisplayPreviewVisibilityChange?.(cardDisplayTarget === 'student');
         return () => onStudentCardDisplayPreviewVisibilityChange?.(false);
     }, [cardDisplayTarget, onStudentCardDisplayPreviewVisibilityChange]);
 
-    const orderedGroupPlans = useMemo(() => (
-        [...groupPlans].sort((left, right) => {
-            const leftOwned = left.ownerName === currentTeacherName ? 0 : 1;
-            const rightOwned = right.ownerName === currentTeacherName ? 0 : 1;
-            return leftOwned - rightOwned;
-        })
-    ), [currentTeacherName, groupPlans]);
-
-    const activeGroupPlan = useMemo(() => (
-        groupPlans.find(plan => plan.id === activeGroupPlanId) || orderedGroupPlans[0] || null
-    ), [activeGroupPlanId, groupPlans, orderedGroupPlans]);
-
     const isActiveGroupPlanOwnedByCurrentTeacher = Boolean(activeGroupPlan && activeGroupPlan.ownerName === currentTeacherName);
     const hasActiveStudentGroups = Boolean(activeGroupPlan?.groups.length);
+    const isEmptyGroupView = activeView === 'group' && !hasActiveStudentGroups;
+    const hideInputBar = isEmptyGroupView || Boolean(
+        groupEditor || moreActionTarget || cardDisplayTarget || showGroupScoringRules || isEnteringClearGroupScores || isClearingGroupScores
+    );
+
+    useLayoutEffect(() => {
+        onInputBarHiddenChange?.(hideInputBar);
+        return () => onInputBarHiddenChange?.(false);
+    }, [hideInputBar, onInputBarHiddenChange]);
 
     const studentById = useMemo(() => new Map(activeStudents.map(student => [student.id, student])), [activeStudents]);
 
@@ -924,13 +940,12 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     };
 
     const handleOpenGroupMemberStudent = (student: Student) => {
-        handleCloseStudentGroupDetail();
-        onSelectStudent(student);
+        if (!activeGroupPlan || !groupDetailTarget) return;
+        onSelectStudent(student, { planId: activeGroupPlan.id, groupId: groupDetailTarget.id });
     };
 
     const handleSaveAdjustStudentGroup = () => {
         if (!activeGroupPlan || !groupDetailTarget || !isActiveGroupPlanOwnedByCurrentTeacher) return;
-        const movedStudentCount = adjustStudentGroupMovedStudentCount;
         const memberIds = activeStudents
             .filter(student => adjustStudentGroupMemberIds.has(student.id))
             .map(student => student.id);
@@ -945,9 +960,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
             : plan));
         setGroupDetailMode('view');
         resetAdjustStudentGroupDraft();
-        if (movedStudentCount > 0) {
-            setGroupingToastMessage(`${movedStudentCount}名学生已从原小组移入`);
-        }
     };
 
     const handleStartEditStudentGroup = () => {
@@ -1341,7 +1353,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     );
 
     const renderGroupList = () => (
-        <div key="group" data-record-scroll className={`min-h-0 flex-1 overflow-y-auto bg-[var(--tm-page-plain-content-bg)] px-4 ${isClearingGroupScores ? 'pb-4' : 'pb-40'}`} ref={listScrollRef} onScroll={syncScrollEdges}>
+        <div key="group" data-record-scroll data-view-scroll-root className={`min-h-0 flex-1 overflow-y-auto bg-[var(--tm-page-plain-content-bg)] px-4 ${isEmptyGroupView || isClearingGroupScores ? 'pb-4' : 'pb-40'}`} ref={listScrollRef} onScroll={syncScrollEdges}>
             {activeGroupPlan && hasActiveStudentGroups ? (
                 <>
                     <div className={`flex items-center gap-2 ${isClearingGroupScores ? 'justify-end' : 'justify-between'}`}>
@@ -1589,7 +1601,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                         ) : termReportStickyBarState.phase === 'review_and_track' ? (
                             <div
                                 data-term-report-sticky-bar="review-and-track"
-                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-accent-apricot-soft-strong,#FFE6CC)] bg-[var(--tm-accent-apricot-soft,#FFF7F0)] px-2.5"
+                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5"
                             >
                                 <button
                                     type="button"
@@ -1598,7 +1610,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                     className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 >
                                     <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm shrink-0" aria-hidden="true" />
-                                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+                                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
                                         期末报告{' '}
                                         <span className="tm-numeral text-[13px] font-bold">{resolvedTermReportProgress.pendingCount}</span> 人待确认
                                         <span className="font-medium text-[var(--tm-text-secondary)]">
@@ -1626,7 +1638,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                             data-term-report-pending-banner=""
                                             onClick={() => onReviewPendingTermReports(pendingTermReportStudents[0])}
                                             aria-label={`去确认待审核的 ${resolvedTermReportProgress.pendingCount} 份期末报告`}
-                                            className="inline-flex h-8 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                            className="inline-flex h-8 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                         >
                                             <span>去确认</span>
                                             <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
@@ -1641,15 +1653,15 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                 data-term-report-pending-banner=""
                                 onClick={() => onReviewPendingTermReports?.(pendingTermReportStudents[0])}
                                 aria-label={`期末报告有${pendingTermReportStudents.length}人待确认，去确认`}
-                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-accent-apricot-soft-strong,#FFE6CC)] bg-[var(--tm-accent-apricot-soft,#FFF7F0)] px-2.5 text-left transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5 text-left transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
                                 <span className="flex min-w-0 items-center gap-2">
                                     <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm shrink-0" aria-hidden="true" />
-                                    <span className="truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+                                    <span className="truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
                                         期末报告有 <span className="tm-numeral text-[13px] font-bold">{pendingTermReportStudents.length}</span> 人待确认
                                     </span>
                                 </span>
-                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-accent-apricot-strong,#B84F04)]">
+                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
                                     <span>去确认</span>
                                     <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
                                 </span>

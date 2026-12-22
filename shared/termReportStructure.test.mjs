@@ -113,13 +113,33 @@ saveTermReportMessage(
   'student',
   '',
   new Date('2026-12-15T08:10:00Z'),
-  { voice: { durationSeconds: 8 } },
+  {
+    voice: { durationSeconds: 8 },
+    images: ['data:image/jpeg;base64,/9j/STUDENT1', 'data:image/png;base64,iVBORSTUDENT2'],
+  },
 );
 const fallbackVoiceEntry = readTermReportMessagesWithFallback(['stu-voice-missing', 'stu-voice-1'], '2025-2026下学期');
 assert.equal(fallbackVoiceEntry.studentVoice?.durationSeconds, 8);
+assert.deepEqual(fallbackVoiceEntry.studentImages, ['data:image/jpeg;base64,/9j/STUDENT1', 'data:image/png;base64,iVBORSTUDENT2']);
 assert.equal(hasTermReportMessageContent(fallbackVoiceEntry, 'student'), true);
 
-saveTermReportMessage('stu-voice-1', '2025-2026下学期', 'parent', editedTranscriptOnly.parentMessage, new Date('2026-12-15T08:15:00Z'), { voice: null });
-assert.equal(readTermReportMessages('stu-voice-1', '2025-2026下学期').parentVoice, undefined);
+// 仅更新图片（或删除语音时传 voice: null）互不覆盖
+saveTermReportMessage(
+  'stu-voice-1',
+  '2025-2026下学期',
+  'parent',
+  editedTranscriptOnly.parentMessage,
+  new Date('2026-12-15T08:15:00Z'),
+  { voice: null, images: ['data:image/jpeg;base64,/9j/PARENT1'] },
+);
+const parentAfterVoiceDelete = readTermReportMessages('stu-voice-1', '2025-2026下学期');
+assert.equal(parentAfterVoiceDelete.parentVoice, undefined);
+assert.deepEqual(parentAfterVoiceDelete.parentImages, ['data:image/jpeg;base64,/9j/PARENT1']);
 
-console.log('✅ termReportStructure 四分类模型与成长留言（文字+语音）存储测试通过');
+// 纯图片无文字无语音也视为有效留言
+saveTermReportMessage('stu-img-only', '2025-2026下学期', 'student', '', new Date('2026-12-15T09:00:00Z'), {
+  images: ['data:image/jpeg;base64,/9j/ONLYIMG'],
+});
+assert.equal(hasTermReportMessageContent(readTermReportMessages('stu-img-only', '2025-2026下学期'), 'student'), true);
+
+console.log('✅ termReportStructure 四分类模型与成长留言（文字+语音+图片）存储测试通过');

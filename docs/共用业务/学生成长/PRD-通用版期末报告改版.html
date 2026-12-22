@@ -536,11 +536,289 @@
       font-weight: 700;
     }
 
+    /* 手机端雷达图展示效果 */
+    .radar-mobile-stage {
+      margin: 14px 0 6px;
+      padding: 20px;
+      border-radius: 12px;
+      background: #E8ECF2;
+      display: grid;
+      grid-template-columns: 356px minmax(0, 1fr);
+      gap: 20px;
+      align-items: center;
+    }
+    .phone-preview-shell {
+      width: 100%;
+      max-width: 356px;
+      margin: 0 auto;
+      background: #F4F7FA;
+      border-radius: 26px;
+      border: 6px solid #262D34;
+      padding: 12px 12px 14px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+    }
+    .phone-preview-bar {
+      width: 68px;
+      height: 5px;
+      margin: 0 auto 10px;
+      border-radius: 99px;
+      background: #CBD5E1;
+    }
+    .phone-preview-cat {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 2px 2px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .phone-preview-cat__num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #FFDE6A 0%, #FFCE26 100%);
+      color: #4A2B04;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .phone-report-card {
+      background: #FFFFFF;
+      border: 1px solid #EAEFF5;
+      border-radius: 14px;
+      padding: 12px 10px 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .phone-report-card__head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 4px 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .phone-report-card__bar {
+      width: 3px;
+      height: 14px;
+      border-radius: 99px;
+      background: var(--gold-400);
+    }
+    .phone-radar-legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+    .phone-radar-legend__item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .radar-callouts {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .radar-callout-box {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .radar-callout-box__title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+    .radar-callout-box__desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text-sub);
+    }
+    .radar-mini-compare {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .radar-vertex-sample {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 76px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+    }
+    .radar-vertex-sample__name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+    .radar-vertex-sample__pill {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+    .radar-vertex-sample__empty {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .msg-mock-img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #FFFDF2 0%, #EEF4FF 100%);
+      padding: 14px 10px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    /* 家长与学生留言语音交互示意 */
+    .msg-flow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0 14px;
+    }
+    .msg-mock-card {
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg-mock-card__title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .msg-mock-card__inner {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-left: 3px solid var(--gold-400);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg-mock-card__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .msg-mock-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .msg-mock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid #C3CCD6;
+      background: #FFFFFF;
+      color: var(--text-main);
+    }
+    .msg-mock-btn--gold {
+      border-color: transparent;
+      background: var(--gold-400);
+      color: var(--gold-900);
+    }
+    .msg-voice-pill {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      align-self: flex-start;
+      min-width: 72px;
+      height: 26px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(38, 45, 52, 0.055);
+      color: #4E5969;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .msg-voice-pill--playing::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 58%;
+      background: #FFDF66;
+    }
+    .msg-voice-pill > span {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .msg-mock-textarea {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #C3CCD6;
+      background: var(--bg-soft);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text-main);
+    }
+    .msg-mock-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .msg-mock-text {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text-sub);
+    }
+
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
       aside { display: none; }
       .stage-row { grid-template-columns: 1fr; }
       .structure-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .radar-mobile-stage { grid-template-columns: 1fr; }
+      .msg-flow-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 600px) {
       .structure-flow { grid-template-columns: 1fr; }
@@ -775,6 +1053,132 @@
           <span class="radar-pill"><strong>8</strong><span class="radar-pill__sub" style="background:#EEF2FF;color:#3552C4;">#5B7CFA</span></span>
           <span class="radar-pill"><strong>第9项起</strong><span class="radar-pill__sub" style="background:#ECEFF3;color:#5B6572;">#C3CCD6</span></span>
         </div>
+
+        <div class="radar-mobile-stage" aria-label="手机端期末报告雷达图展示效果">
+          <div class="phone-preview-shell">
+            <div class="phone-preview-bar" aria-hidden="true"></div>
+            <div class="phone-preview-cat">
+              <span class="phone-preview-cat__num">01</span>
+              <span>成长概览</span>
+            </div>
+            <div class="phone-report-card">
+              <div class="phone-report-card__head">
+                <span class="phone-report-card__bar" aria-hidden="true"></span>
+                <span>发展雷达图</span>
+              </div>
+
+              <svg viewBox="0 0 348 318" style="width:100%;height:auto;display:block;overflow:visible;" role="img" aria-label="手机端发展雷达图展示指标说明胶囊示例">
+                <defs>
+                  <radialGradient id="prdRadarEndGrad" cx="50%" cy="50%" r="55%">
+                    <stop offset="0%" stop-color="rgba(255, 206, 38, 0.36)" />
+                    <stop offset="100%" stop-color="rgba(255, 206, 38, 0.13)" />
+                  </radialGradient>
+                </defs>
+
+                <!-- 分层同心网格 -->
+                <polygon points="174.0,60.0 276.7,134.6 237.5,255.4 110.5,255.4 71.3,134.6" fill="#F8FAFC" stroke="#DCE4EE" stroke-width="1.25" />
+                <polygon points="174.0,87.0 251.0,143.0 221.6,233.5 126.4,233.5 97.0,143.0" fill="#FFFFFF" stroke="#E5ECF4" stroke-width="0.9" stroke-dasharray="3 3" />
+                <polygon points="174.0,114.0 225.4,151.3 205.7,211.7 142.3,211.7 122.6,151.3" fill="#F8FAFC" stroke="#E5ECF4" stroke-width="0.9" stroke-dasharray="3 3" />
+                <polygon points="174.0,141.0 199.7,159.7 189.9,189.8 158.1,189.8 148.3,159.7" fill="#FFFFFF" stroke="#E5ECF4" stroke-width="0.9" stroke-dasharray="3 3" />
+
+                <!-- 放射轴线 -->
+                <line x1="174" y1="168" x2="174.0" y2="60.0" stroke="#E7EEF5" stroke-width="1" />
+                <line x1="174" y1="168" x2="276.7" y2="134.6" stroke="#E7EEF5" stroke-width="1" />
+                <line x1="174" y1="168" x2="237.5" y2="255.4" stroke="#E7EEF5" stroke-width="1" />
+                <line x1="174" y1="168" x2="110.5" y2="255.4" stroke="#E7EEF5" stroke-width="1" />
+                <line x1="174" y1="168" x2="71.3" y2="134.6" stroke="#E7EEF5" stroke-width="1" />
+
+                <!-- 学期开始（晴空蓝虚线） -->
+                <polygon points="174.0,92.4 250.0,143.3 215.9,225.7 128.3,230.9 104.2,145.3" fill="rgba(59, 158, 245, 0.08)" stroke="#3B9EF5" stroke-width="1.8" stroke-dasharray="4.5 3" stroke-linejoin="round" />
+                <circle cx="174.0" cy="92.4" r="2.6" fill="#3B9EF5" />
+                <circle cx="250.0" cy="143.3" r="2.6" fill="#3B9EF5" />
+                <circle cx="215.9" cy="225.7" r="2.6" fill="#3B9EF5" />
+                <circle cx="128.3" cy="230.9" r="2.6" fill="#3B9EF5" />
+                <circle cx="104.2" cy="145.3" r="2.6" fill="#3B9EF5" />
+
+                <!-- 学期结束（晨光暖金实线） -->
+                <polygon points="174.0,73.0 268.5,137.3 226.1,239.7 119.4,243.2 87.7,140.0" fill="url(#prdRadarEndGrad)" stroke="#D99B00" stroke-width="2.4" stroke-linejoin="round" />
+                <g>
+                  <circle cx="174.0" cy="73.0" r="6" fill="rgba(242, 184, 7, 0.22)" />
+                  <circle cx="174.0" cy="73.0" r="3.8" fill="#FFFFFF" stroke="#D99B00" stroke-width="2" />
+                  <circle cx="268.5" cy="137.3" r="6" fill="rgba(242, 184, 7, 0.22)" />
+                  <circle cx="268.5" cy="137.3" r="3.8" fill="#FFFFFF" stroke="#D99B00" stroke-width="2" />
+                  <circle cx="226.1" cy="239.7" r="6" fill="rgba(242, 184, 7, 0.22)" />
+                  <circle cx="226.1" cy="239.7" r="3.8" fill="#FFFFFF" stroke="#D99B00" stroke-width="2" />
+                  <circle cx="119.4" cy="243.2" r="6" fill="rgba(242, 184, 7, 0.22)" />
+                  <circle cx="119.4" cy="243.2" r="3.8" fill="#FFFFFF" stroke="#D99B00" stroke-width="2" />
+                  <circle cx="87.7" cy="140.0" r="6" fill="rgba(242, 184, 7, 0.22)" />
+                  <circle cx="87.7" cy="140.0" r="3.8" fill="#FFFFFF" stroke="#D99B00" stroke-width="2" />
+                </g>
+
+                <!-- 顶点 1：一级指标名 + 第1色说明胶囊 -->
+                <text x="174" y="21" text-anchor="middle" dominant-baseline="middle" fill="#1F2937" font-size="13" font-weight="700">崇德</text>
+                <rect x="148" y="30" width="52" height="19" rx="9.5" fill="#EBF5FF" stroke="#B6D6FD" stroke-width="1" />
+                <text x="174" y="40" text-anchor="middle" dominant-baseline="middle" fill="#145AB0" font-size="11" font-weight="700">德育</text>
+
+                <!-- 顶点 2：一级指标名 + 第2色说明胶囊 -->
+                <text x="296" y="100" text-anchor="middle" dominant-baseline="middle" fill="#1F2937" font-size="13" font-weight="700">求知</text>
+                <rect x="270" y="109" width="52" height="19" rx="9.5" fill="#FFF8DB" stroke="#F0D37A" stroke-width="1" />
+                <text x="296" y="119" text-anchor="middle" dominant-baseline="middle" fill="#9E5D00" font-size="11" font-weight="700">智育</text>
+
+                <!-- 顶点 3：一级指标名 + 第3色说明胶囊 -->
+                <text x="242" y="274" text-anchor="middle" dominant-baseline="middle" fill="#1F2937" font-size="13" font-weight="700">向阳</text>
+                <rect x="216" y="283" width="52" height="19" rx="9.5" fill="#E8F9F4" stroke="#9EE0CB" stroke-width="1" />
+                <text x="242" y="293" text-anchor="middle" dominant-baseline="middle" fill="#0F6858" font-size="11" font-weight="700">体育</text>
+
+                <!-- 顶点 4：一级指标名 + 第4色说明胶囊 -->
+                <text x="106" y="274" text-anchor="middle" dominant-baseline="middle" fill="#1F2937" font-size="13" font-weight="700">尚美</text>
+                <rect x="80" y="283" width="52" height="19" rx="9.5" fill="#F2EFFF" stroke="#D1C7FA" stroke-width="1" />
+                <text x="106" y="293" text-anchor="middle" dominant-baseline="middle" fill="#5B47C7" font-size="11" font-weight="700">美育</text>
+
+                <!-- 顶点 5：一级指标名 + 第5色说明胶囊 -->
+                <text x="52" y="100" text-anchor="middle" dominant-baseline="middle" fill="#1F2937" font-size="13" font-weight="700">躬行</text>
+                <rect x="26" y="109" width="52" height="19" rx="9.5" fill="#FFF3E8" stroke="#F6C89E" stroke-width="1" />
+                <text x="52" y="119" text-anchor="middle" dominant-baseline="middle" fill="#B85206" font-size="11" font-weight="700">劳育</text>
+              </svg>
+
+              <div class="phone-radar-legend">
+                <span class="phone-radar-legend__item">
+                  <span style="width:9px;height:9px;border-radius:99px;background:#FFCE26;border:1.5px solid #D99B00;"></span>
+                  <span>学期结束</span>
+                </span>
+                <span class="phone-radar-legend__item">
+                  <span style="width:14px;border-top:2px dashed #3B9EF5;"></span>
+                  <span>学期开始</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="radar-callouts">
+            <div class="radar-callout-box">
+              <div class="radar-callout-box__title">手机端排版位置</div>
+              <p class="radar-callout-box__desc">每个维度顶点保持<strong>「上行：校本一级指标名称」+「下行：彩色胶囊指标说明」</strong>的双行结构，紧凑贴合雷达图顶点外缘，保证文字最长 10 个字时仍清晰不遮挡图形。</p>
+            </div>
+            <div class="radar-callout-box">
+              <div class="radar-callout-box__title">常见情况展示对照</div>
+              <div class="radar-mini-compare">
+                <div class="radar-vertex-sample">
+                  <span class="radar-vertex-sample__name">创客</span>
+                  <span class="radar-vertex-sample__pill" style="background:#FDF0FA;color:#A83B8E;border:1px solid #EDC2E5;">第6育配色</span>
+                </div>
+                <div class="radar-vertex-sample">
+                  <span class="radar-vertex-sample__name">行健</span>
+                  <span class="radar-vertex-sample__pill" style="background:#ECEFF3;color:#5B6572;border:1px solid #D3DAE3;">第9育起冷灰</span>
+                </div>
+                <div class="radar-vertex-sample">
+                  <span class="radar-vertex-sample__name">德育</span>
+                  <span class="radar-vertex-sample__pill" style="background:#EBF5FF;color:#145AB0;border:1px solid #B6D6FD;">德育</span>
+                </div>
+                <div class="radar-vertex-sample">
+                  <span class="radar-vertex-sample__name">习惯</span>
+                  <span class="radar-vertex-sample__empty">（留空不显示）</span>
+                </div>
+              </div>
+              <p class="radar-callout-box__desc" style="margin-top:8px;">只要后台填写了指标说明，即便文案与一级指标同名（如指标「德育」配说明「德育」）同样正常显示胶囊；留空不填则仅展示上方指标名称。</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- 04 高光时刻无图不展示图 -->
@@ -813,7 +1217,7 @@
       <!-- 05 新增家长留言与学生留言 -->
       <section class="card" id="s5">
         <h2 class="sec-title"><span class="sec-num">05</span>新增板块：家长留言与学生留言</h2>
-        <p>归属于一级分类<strong>「03 成长寄语」</strong>下的两张独立子卡片，默认关闭，开启后在报告中展示。</p>
+        <p>归属于一级分类<strong>「03 成长寄语」</strong>下的两张独立子卡片，默认关闭，开启后在报告中展示；在家长端支持<strong>打字</strong>、<strong>语音</strong>与<strong>上传图片</strong>三种录入方式，并同步给教师端查看。</p>
 
         <div class="table-wrap">
           <table>
@@ -822,7 +1226,8 @@
                 <th style="width:130px;">卡片名称</th>
                 <th style="width:90px;">默认状态</th>
                 <th style="width:90px;">字数上限</th>
-                <th>填写角色</th>
+                <th style="width:185px;">录入与附件能力</th>
+                <th>填写角色与端内同步</th>
               </tr>
             </thead>
             <tbody>
@@ -830,16 +1235,93 @@
                 <td><strong>家长对我说</strong></td>
                 <td><span class="tag tag--gray">默认关闭</span></td>
                 <td>500 字</td>
-                <td>家长在家长小程序填写与修改</td>
+                <td>打字 / 语音 / 上传图片（最多 3 张）</td>
+                <td>家长在家长小程序录入与编辑；保存后同步至教师端期末报告（只读展示，支持播放语音与查看大图）</td>
               </tr>
               <tr>
                 <td><strong>我对自己说</strong></td>
                 <td><span class="tag tag--gray">默认关闭</span></td>
                 <td>500 字</td>
-                <td>学生通过家长小程序填写与修改</td>
+                <td>打字 / 语音 / 上传图片（最多 3 张）</td>
+                <td>学生通过家长小程序录入与编辑；保存后同步至教师端期末报告（只读展示，支持播放语音与查看大图）</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <h3>1. 交互与排版规则（与教师端记录展示对齐）</h3>
+        <ul>
+          <li><strong>未填写时（空态）</strong>：展示引导文案，并列提供「打字留言」「语音留言」「上传图片」三个按钮；编辑文字/语音过程中也保留轻量「上传图片」与「语音录入」入口。</li>
+          <li><strong>语音录制、编辑与管理</strong>：
+            <ul>
+              <li>点击「语音留言」进入录音状态（单次最长 60 秒，实时显示音量波纹、计时与识别文字）；点击「完成录音」后进入编辑态。</li>
+              <li>有录音的编辑态<strong>顶部直接展示语音播放条，同栏右侧提供「重录」与「删除语音」按钮</strong>，<strong>下方直接放置翻译过来的文案文本框</strong>；不显示「原始语音」「语音转文字（可编辑）」「语音转写文字」等提示标签。</li>
+              <li>保存后的展示态仅呈现在上方的语音播放条与下方的文案，点击右上角「编辑」可修改文案、重新录音、删除语音或增删图片。</li>
+            </ul>
+          </li>
+          <li><strong>上传图片展示规则（完整大图，不做缩略图）</strong>：支持选择本地图片（单次/累计最多 3 张）；无论编辑预览还是保存后展示，均<strong>按原比例整宽完整展示大图，不使用小方块或宫格缩略图裁切</strong>；点击图片可全屏大图浏览。</li>
+          <li><strong>不展示留存时间</strong>：家长/学生留言保存后，卡片底部<strong>不显示日期与“留存”时间文案</strong>，保持报告画面简洁。</li>
+          <li><strong>只读与打印边界</strong>：教师端查看通用版或定制版期末报告时保持只读（可点击播放语音条、点击查看大图，不可编辑）；A4 打印模式下未填写展示手写横线，已有记录时展示语音时长、文案及完整图片。</li>
+        </ul>
+
+        <div class="msg-flow-grid" aria-label="家长留言与学生留言交互态示意图">
+          <div class="msg-mock-card">
+            <div class="msg-mock-card__title">
+              <span>① 未填写（三入口）</span>
+              <span class="tag tag--gray">家长端</span>
+            </div>
+            <div class="msg-mock-card__inner">
+              <div class="msg-mock-card__head"><span>家长对我说</span></div>
+              <p class="msg-mock-text">暂未留言，支持打字、语音或上传图片记录对孩子本学期的寄语。</p>
+              <div class="msg-mock-btns">
+                <span class="msg-mock-btn">打字留言</span>
+                <span class="msg-mock-btn msg-mock-btn--gold">语音留言</span>
+                <span class="msg-mock-btn">上传图片</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="msg-mock-card">
+            <div class="msg-mock-card__title">
+              <span>② 编辑态（重录 / 删除 / 加图）</span>
+              <span class="tag tag--gold">可改文案</span>
+            </div>
+            <div class="msg-mock-card__inner">
+              <div class="msg-mock-card__head"><span>家长对我说</span></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                <div class="msg-voice-pill"><span>🔊 12&quot;</span></div>
+                <span class="msg-mock-btns">
+                  <span class="msg-mock-btn">重录</span>
+                  <span class="msg-mock-btn">删除语音</span>
+                </span>
+              </div>
+              <div class="msg-mock-textarea">孩子这学期主动分担家务，还学会自己整理书桌，继续加油！</div>
+              <div class="msg-mock-img">整宽完整展示上传图片（非缩略图，可移除）</div>
+              <div class="msg-mock-footer">
+                <span>27/500 · 上传图片</span>
+                <span class="msg-mock-btns">
+                  <span class="msg-mock-btn">取消</span>
+                  <span class="msg-mock-btn msg-mock-btn--gold">保存留言</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="msg-mock-card">
+            <div class="msg-mock-card__title">
+              <span>③ 保存后展示</span>
+              <span class="tag tag--green">无留存时间</span>
+            </div>
+            <div class="msg-mock-card__inner">
+              <div class="msg-mock-card__head">
+                <span>家长对我说</span>
+                <span style="font-size:11px;color:#9E5D00;">编辑</span>
+              </div>
+              <div class="msg-voice-pill msg-voice-pill--playing"><span>🔊 12&quot;</span></div>
+              <p class="msg-mock-text">孩子这学期主动分担家务，还学会自己整理书桌，继续加油！</p>
+              <div class="msg-mock-img">整宽完整展示大图（点击全屏看大图）</div>
+            </div>
+          </div>
         </div>
       </section>
     </main>

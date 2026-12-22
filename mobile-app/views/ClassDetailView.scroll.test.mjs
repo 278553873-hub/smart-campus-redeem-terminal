@@ -27,7 +27,7 @@ function findElement(node, predicate) {
   return predicate(node.props) ? node.props : findElement(node.props.children, predicate);
 }
 
-test('学生和分组切换时各自恢复滚动位置，并同步显示工具栏分界', () => {
+function createClassView(overrides = {}, groupCount = 6) {
   const noop = () => {};
   const hooks = [];
   const layoutEffects = [];
@@ -53,7 +53,7 @@ test('学生和分组切换时各自恢复滚动位置，并同步显示工具�
   };
 
   const students = Array.from({ length: 6 }, (_, index) => ({ id: String(index), name: `学生${index}`, studentNo: String(index) }));
-  const groups = students.map(student => ({ id: `g${student.id}`, name: `小组${student.id}`, memberIds: [student.id] }));
+  const groups = students.slice(0, groupCount).map(student => ({ id: `g${student.id}`, name: `小组${student.id}`, memberIds: [student.id] }));
   const groupingSnapshot = JSON.stringify({
     activePlanId: 'plan',
     plans: [{ id: 'plan', name: '已有分组', ownerName: '刘飞', groups }],
@@ -72,6 +72,7 @@ test('学生和分组切换时各自恢复滚动位置，并同步显示工具�
     currentTeacherName: '刘飞',
     selectedIds: new Set(),
     onSelectionChange: noop,
+    ...overrides,
   };
   function render() {
     hookIndex = 0;
@@ -81,6 +82,38 @@ test('学生和分组切换时各自恢复滚动位置，并同步显示工具�
   }
 
   const tab = (view, label) => findElement(view, props => props.role === 'tab' && props.children === label);
+  return { render, tab };
+}
+
+test('从小组成员进入学生详情后返回原小组，关闭后仍显示分组列表', () => {
+  let origin;
+  const { render, tab } = createClassView({
+    onSelectStudent(student, group) {
+      assert.equal(student.id, '3');
+      origin = group;
+    },
+  });
+  tab(render(), '分组').onClick();
+  findElement(render(), props => props['aria-label'] === '查看小组3').onClick();
+  const sheet = view => findElement(view, props => props.open && props.title === '小组3');
+  findElement(sheet(render()).children, props => props.student?.id === '3').onClick();
+  assert.equal(origin.planId, 'plan');
+  assert.equal(origin.groupId, 'g3');
+
+  const returned = createClassView({ initialGroup: origin });
+  const restored = returned.render();
+  assert.equal(tab(restored, '分组')['aria-selected'], true);
+  sheet(restored).onClose();
+  assert.equal(sheet(returned.render()), null);
+  assert.equal(tab(returned.render(), '分组')['aria-selected'], true);
+  assert.equal(tab(createClassView().render(), '学生')['aria-selected'], true);
+
+  const changedPlan = createClassView({ initialGroup: { ...origin, planId: 'other' } });
+  assert.equal(sheet(changedPlan.render()), null, '分组方案已改变时不打开同编号小组');
+});
+
+test('学生和分组切换时各自恢复滚动位置，并同步显示工具栏分界', () => {
+  const { render, tab } = createClassView();
   const getList = view => findElement(view, props => props['data-record-scroll']);
   const top = 120;
   const scale = 1.5;
@@ -123,4 +156,21 @@ test('学生和分组切换时各自恢复滚动位置，并同步显示工具�
   scroller.scrollTop = 0;
   list.onScroll({ currentTarget: scroller });
   assert.equal(isToolbarElevated(), false);
+});
+
+
+test('只有当前分组为空时隐藏录入条，切回学生页立即恢复', () => {
+  for (const groupCount of [0, 2]) {
+    let hidden;
+    const { render, tab } = createClassView({ onInputBarHiddenChange: value => { hidden = value; } }, groupCount);
+    const student = render();
+    assert.equal(hidden, false);
+    tab(student, '分组').onClick();
+    const group = render();
+    assert.equal(hidden, groupCount === 0);
+    assert.equal(Boolean(findElement(group, props => props.title === '还没有分组')), groupCount === 0);
+    tab(group, '学生').onClick();
+    render();
+    assert.equal(hidden, false);
+  }
 });

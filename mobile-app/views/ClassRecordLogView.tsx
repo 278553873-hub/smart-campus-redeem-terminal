@@ -29,16 +29,14 @@ import MobileFramelessTabBar from '../components/ui/MobileFramelessTabBar';
 import MobileSunlitDatePickerSheet from '../components/ui/MobileSunlitDatePickerSheet';
 import MobileSunlitSheetHeader from '../components/ui/MobileSunlitSheetHeader';
 import MobileToast from '../components/ui/MobileToast';
-import { MOCK_STUDENTS_CLASS_1 } from '../constants';
+import { useTeacherRecordAnalysis, type RecordAnalysisOptions } from '../hooks/useTeacherRecordAnalysis';
 import {
     appendGroupsAndSyncStudents,
-    buildDemoRecordEvents,
     buildDemoSingleEventAnalysis,
     dedupeGroupTargets,
     extractSubmissionDate,
     formatScoreValue,
     formatTargetFullLabel,
-    getEventTotalScore,
     getGroupMembersFromTargets,
     getRecordEvents,
     getRecordTargetKind,
@@ -84,7 +82,8 @@ const CLASS_RECORD_GUIDE_EXAMPLES = [
 
 interface ClassRecordLogViewProps {
     headerRightAccessory?: React.ReactNode;
-    onStudentEvaluationChange?: (record: { id: string; studentIds: string[]; score: number; recordedAt: string }, remove?: boolean) => void;
+    onStudentEvaluationChange?: RecordAnalysisOptions['onStudentEvaluationChange'];
+    analysis?: ReturnType<typeof useTeacherRecordAnalysis>;
     classNameStr?: string;
     onBack: () => void;
     onStartRecord?: () => void;
@@ -201,6 +200,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     studentTargets,
     groupTargets = emptyTargets,
     onStudentEvaluationChange,
+    analysis,
     headerRightAccessory,
 }) => {
     const recordScopes = availableRecordScopes.filter(scope => scope !== 'class' || canRecordClass);
@@ -209,7 +209,8 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const localLogsState = useState<TeacherRecordLog[]>(INITIAL_TEACHER_RECORD_LOGS);
     const [logs, setLogs] = logsState ?? localLogsState;
     const processedRecordIdsRef = useRef<Set<string>>(new Set());
-    const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+    const localAnalysis = useTeacherRecordAnalysis({ setLogs, classes, studentTargets, groupTargets, onStudentEvaluationChange });
+    const { submitRecord, notifyPetForLog, scheduleDemoAnalysis, pendingTimersRef } = analysis ?? localAnalysis;
     const voicePlaybackRef = useRef(createVoicePlaybackController());
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -276,32 +277,9 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     }, [isAnyOverlayOpen, onToggleModal]);
 
     useEffect(() => () => {
-        pendingTimersRef.current.forEach(timer => clearTimeout(timer));
-        pendingTimersRef.current.clear();
         voicePlaybackRef.current.stop();
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     }, []);
-
-    const notifyPetForLog = (log: TeacherRecordLog, events: TeacherRecordEvent[], remove = false) => {
-        if (log.scope !== 'student' || !log.recordedAt) return;
-        const scoresByStudent = new Map<string, number>();
-        for (const event of events) {
-            if (!remove && !event.scores.length) continue;
-            const score = remove ? 0 : getEventTotalScore(event);
-            for (const { id: studentId } of getRecordEventStudents(event, studentCandidates)) {
-                scoresByStudent.set(studentId, (scoresByStudent.get(studentId) ?? 0) + score);
-            }
-        }
-        const studentsByScore = new Map<number, string[]>();
-        for (const [id, score] of scoresByStudent) {
-            const studentIds = studentsByScore.get(score) ?? [];
-            studentIds.push(id);
-            studentsByScore.set(score, studentIds);
-        }
-        for (const [score, studentIds] of studentsByScore) {
-            onStudentEvaluationChange?.({ id: log.id, studentIds, score, recordedAt: log.recordedAt }, remove);
-        }
-    };
 
     const patchSingleEvent = (
         logId: string,
@@ -318,58 +296,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         }));
     };
 
-    const scheduleDemoAnalysis = (
-        targetLogId: string,
-        text: string,
-        scope: 'student' | 'class',
-        dateStr: string,
-        recordedAtIso: string,
-        preferredTargets?: RecordTarget[],
-        retainSelectedGroups = false,
-    ) => {
-        const existingTimer = pendingTimersRef.current.get(targetLogId);
-        if (existingTimer) clearTimeout(existingTimer);
-
-        const timer = setTimeout(() => {
-            pendingTimersRef.current.delete(targetLogId);
-            const result = buildDemoRecordEvents({
-                logId: targetLogId,
-                text,
-                scope,
-                dateStr,
-                classes,
-                studentPool: studentCandidates,
-                groupMemberPool: studentTargets,
-                availableGroups: groupTargets,
-                preferredTargets,
-                retainSelectedGroups,
-            });
-
-            if (result.status === 'failed') {
-                setLogs(prev => prev.map(log => log.id === targetLogId ? {
-                    ...log,
-                    status: 'failed',
-                    failureKind: result.failureKind ?? 'network',
-                    errorMessage: result.errorMessage,
-                    events: [],
-                } : log));
-                return;
-            }
-
-            setLogs(prev => prev.map(log => {
-                if (log.id !== targetLogId) return log;
-                const updatedLog = { ...log, recordedAt: recordedAtIso };
-                notifyPetForLog(updatedLog, result.events);
-                return syncLogWithEvents({
-                    ...updatedLog,
-                    audioDuration: log.type === 'voice' ? (log.audioDuration || '8s') : log.audioDuration,
-                }, result.events);
-            }));
-        }, 1400);
-
-        pendingTimersRef.current.set(targetLogId, timer);
-    };
-
     // 承接悬浮录入条提交的新记录
     useEffect(() => {
         if (!newRecordData) return;
@@ -377,46 +303,8 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         if (processedRecordIdsRef.current.has(recordRequestId)) return;
         processedRecordIdsRef.current.add(recordRequestId);
 
-        const newId = `new_${recordRequestId}`;
-        const now = new Date();
-        const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const timeString = `${dateStr} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const scope = newRecordData.scope ?? activeTab;
-        const hasPhotos = Boolean(newRecordData.photos?.length);
-        const photoOnly = hasPhotos && !newRecordData.text?.trim();
-        const preferredTargets: RecordTarget[] | undefined = newRecordData.groupTargets?.length
-            ? newRecordData.groupTargets
-            : newRecordData.photoTargets?.length
-            ? newRecordData.photoTargets
-            : newRecordData.mockStudents?.length
-                ? newRecordData.mockStudents.map(id => {
-                    const matched = MOCK_STUDENTS_CLASS_1.find(student => student.id === id);
-                    return { id, name: matched?.name ?? id, className: matched ? '2025级1班' : undefined };
-                })
-                : undefined;
-
-        const incomingLog: TeacherRecordLog = {
-            id: newId,
-            type: newRecordData.type || 'voice',
-            status: photoOnly ? 'done' : 'processing',
-            time: timeString,
-            content: photoOnly ? '' : (newRecordData.text || '正在转写语音内容…'),
-            photos: newRecordData.photos,
-            students: preferredTargets,
-            events: photoOnly && newRecordData.groupTargets?.length ? [{
-                id: `${newId}_evt_0`, occurredDate: dateStr, targets: newRecordData.groupTargets,
-                scores: [], aiSummary: '', theme: 'neutral',
-            }] : undefined,
-            audioDuration: newRecordData.type === 'voice' ? '6s' : undefined,
-            recordedAt: now.toISOString(),
-            scope,
-        };
-
-        setLogs(prev => [incomingLog, ...prev]);
+        submitRecord({ ...newRecordData, requestId: recordRequestId, scope: newRecordData.scope ?? activeTab });
         onClearNewRecord?.();
-        if (photoOnly) return;
-
-        scheduleDemoAnalysis(newId, incomingLog.content, scope, dateStr, now.toISOString(), preferredTargets, incomingLog.type === 'text');
     }, [newRecordData, onClearNewRecord]);
 
     // 语音播放与停止反馈（支持最长 60 秒，无暂停态；完整播完后可无限次重新播放）

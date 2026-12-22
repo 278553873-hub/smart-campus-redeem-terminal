@@ -10,9 +10,11 @@ export interface TermReportMessagesEntry {
   parentMessage: string;
   parentUpdatedAt?: string;
   parentVoice?: TermReportVoiceAttachment;
+  parentImages?: readonly string[];
   studentMessage: string;
   studentUpdatedAt?: string;
   studentVoice?: TermReportVoiceAttachment;
+  studentImages?: readonly string[];
 }
 
 export type TermReportMessageAuthor = 'parent' | 'student';
@@ -20,7 +22,11 @@ export type TermReportMessageAuthor = 'parent' | 'student';
 export interface SaveTermReportMessageOptions {
   /** undefined：保留已有语音；null：删除已有语音；对象：写入新语音 */
   voice?: TermReportVoiceAttachment | null;
+  /** undefined：保留已有图片；null 或 []：清空图片；数组：写入新图片列表（最多 3 张） */
+  images?: readonly string[] | null;
 }
+
+export const MAX_TERM_REPORT_MESSAGE_IMAGES = 3;
 
 const STORAGE_KEY = 'term_report_messages_v1';
 const EMPTY_ENTRY: TermReportMessagesEntry = Object.freeze({
@@ -50,6 +56,27 @@ const formatChinaTimestamp = (date = new Date()): string => {
 };
 
 const MAX_AUDIO_DATA_URL_LENGTH = 1_200_000;
+const MAX_IMAGE_DATA_URL_LENGTH = 1_600_000;
+
+const normalizeImages = (raw: unknown): readonly string[] | undefined => {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > MAX_IMAGE_DATA_URL_LENGTH) continue;
+    const isAllowedScheme =
+      trimmed.startsWith('data:image/') ||
+      trimmed.startsWith('blob:') ||
+      trimmed.startsWith('https://') ||
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('/');
+    if (!isAllowedScheme) continue;
+    cleaned.push(trimmed);
+    if (cleaned.length >= MAX_TERM_REPORT_MESSAGE_IMAGES) break;
+  }
+  return cleaned.length > 0 ? Object.freeze(cleaned) : undefined;
+};
 
 const normalizeVoice = (raw: unknown): TermReportVoiceAttachment | undefined => {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -80,19 +107,32 @@ const normalizeEntry = (raw: unknown): TermReportMessagesEntry => {
   const parentMessage = typeof entry.parentMessage === 'string' ? entry.parentMessage : '';
   const parentUpdatedAt = typeof entry.parentUpdatedAt === 'string' ? entry.parentUpdatedAt : undefined;
   const parentVoice = normalizeVoice(entry.parentVoice);
+  const parentImages = normalizeImages(entry.parentImages);
   const studentMessage = typeof entry.studentMessage === 'string' ? entry.studentMessage : '';
   const studentUpdatedAt = typeof entry.studentUpdatedAt === 'string' ? entry.studentUpdatedAt : undefined;
   const studentVoice = normalizeVoice(entry.studentVoice);
-  if (!parentMessage && !parentVoice && !parentUpdatedAt && !studentMessage && !studentVoice && !studentUpdatedAt) {
+  const studentImages = normalizeImages(entry.studentImages);
+  if (
+    !parentMessage &&
+    !parentVoice &&
+    !parentImages &&
+    !parentUpdatedAt &&
+    !studentMessage &&
+    !studentVoice &&
+    !studentImages &&
+    !studentUpdatedAt
+  ) {
     return EMPTY_ENTRY;
   }
   return Object.freeze({
     parentMessage,
     parentUpdatedAt,
     ...(parentVoice ? { parentVoice } : {}),
+    ...(parentImages ? { parentImages } : {}),
     studentMessage,
     studentUpdatedAt,
     ...(studentVoice ? { studentVoice } : {}),
+    ...(studentImages ? { studentImages } : {}),
   });
 };
 
@@ -154,8 +194,14 @@ export const hasTermReportMessageContent = (
   entry: TermReportMessagesEntry,
   author?: TermReportMessageAuthor,
 ): boolean => {
-  const hasParent = entry.parentMessage.trim().length > 0 || Boolean(entry.parentVoice);
-  const hasStudent = entry.studentMessage.trim().length > 0 || Boolean(entry.studentVoice);
+  const hasParent =
+    entry.parentMessage.trim().length > 0 ||
+    Boolean(entry.parentVoice) ||
+    Boolean(entry.parentImages?.length);
+  const hasStudent =
+    entry.studentMessage.trim().length > 0 ||
+    Boolean(entry.studentVoice) ||
+    Boolean(entry.studentImages?.length);
   if (author === 'parent') return hasParent;
   if (author === 'student') return hasStudent;
   return hasParent || hasStudent;
@@ -179,35 +225,48 @@ export const readTermReportMessagesWithFallback = (
   let mergedParent = '';
   let mergedParentUpdatedAt: string | undefined;
   let mergedParentVoice: TermReportVoiceAttachment | undefined;
+  let mergedParentImages: readonly string[] | undefined;
   let mergedStudent = '';
   let mergedStudentUpdatedAt: string | undefined;
   let mergedStudentVoice: TermReportVoiceAttachment | undefined;
+  let mergedStudentImages: readonly string[] | undefined;
 
   for (const key of studentKeys) {
     if (!key) continue;
     const entry = map[buildEntryKey(key, period)];
     if (!entry) continue;
-    if (!mergedParent && !mergedParentVoice && (entry.parentMessage.trim() || entry.parentVoice)) {
+    if (!mergedParent && !mergedParentVoice && !mergedParentImages && (entry.parentMessage.trim() || entry.parentVoice || entry.parentImages?.length)) {
       mergedParent = entry.parentMessage;
       mergedParentUpdatedAt = entry.parentUpdatedAt;
       mergedParentVoice = entry.parentVoice;
+      mergedParentImages = entry.parentImages;
     }
-    if (!mergedStudent && !mergedStudentVoice && (entry.studentMessage.trim() || entry.studentVoice)) {
+    if (!mergedStudent && !mergedStudentVoice && !mergedStudentImages && (entry.studentMessage.trim() || entry.studentVoice || entry.studentImages?.length)) {
       mergedStudent = entry.studentMessage;
       mergedStudentUpdatedAt = entry.studentUpdatedAt;
       mergedStudentVoice = entry.studentVoice;
+      mergedStudentImages = entry.studentImages;
     }
   }
 
-  const resolved: TermReportMessagesEntry = (!mergedParent && !mergedParentVoice && !mergedStudent && !mergedStudentVoice)
+  const resolved: TermReportMessagesEntry = (
+    !mergedParent &&
+    !mergedParentVoice &&
+    !mergedParentImages &&
+    !mergedStudent &&
+    !mergedStudentVoice &&
+    !mergedStudentImages
+  )
     ? EMPTY_ENTRY
     : Object.freeze({
       parentMessage: mergedParent,
       ...(mergedParentUpdatedAt ? { parentUpdatedAt: mergedParentUpdatedAt } : {}),
       ...(mergedParentVoice ? { parentVoice: mergedParentVoice } : {}),
+      ...(mergedParentImages ? { parentImages: mergedParentImages } : {}),
       studentMessage: mergedStudent,
       ...(mergedStudentUpdatedAt ? { studentUpdatedAt: mergedStudentUpdatedAt } : {}),
       ...(mergedStudentVoice ? { studentVoice: mergedStudentVoice } : {}),
+      ...(mergedStudentImages ? { studentImages: mergedStudentImages } : {}),
     });
 
   if (!perMapCache) {
@@ -231,12 +290,18 @@ export const saveTermReportMessage = (
   const existing = readTermReportMessages(studentKey, period);
   const trimmed = content.trim();
   const existingVoice = author === 'parent' ? existing.parentVoice : existing.studentVoice;
+  const existingImages = author === 'parent' ? existing.parentImages : existing.studentImages;
   const nextVoice = options?.voice === null
     ? undefined
     : options?.voice !== undefined
       ? normalizeVoice(options.voice)
       : existingVoice;
-  const hasAnyContent = Boolean(trimmed || nextVoice);
+  const nextImages = options?.images === null
+    ? undefined
+    : options?.images !== undefined
+      ? normalizeImages(options.images)
+      : existingImages;
+  const hasAnyContent = Boolean(trimmed || nextVoice || nextImages?.length);
   const timestamp = hasAnyContent ? formatChinaTimestamp(now) : undefined;
   const nextEntry: TermReportMessagesEntry = author === 'parent'
     ? {
@@ -244,12 +309,14 @@ export const saveTermReportMessage = (
       parentMessage: trimmed,
       parentUpdatedAt: timestamp,
       parentVoice: nextVoice,
+      parentImages: nextImages,
     }
     : {
       ...existing,
       studentMessage: trimmed,
       studentUpdatedAt: timestamp,
       studentVoice: nextVoice,
+      studentImages: nextImages,
     };
 
   writeStoreMap({

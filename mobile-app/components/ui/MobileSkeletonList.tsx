@@ -20,6 +20,25 @@ interface SkeletonRect {
     order: number;
 }
 
+const isSameSkeletonRects = (previous: readonly SkeletonRect[], next: readonly SkeletonRect[]) => {
+    if (previous.length !== next.length) return false;
+    for (let index = 0; index < next.length; index += 1) {
+        const a = previous[index];
+        const b = next[index];
+        if (
+            a.x !== b.x
+            || a.y !== b.y
+            || a.width !== b.width
+            || a.height !== b.height
+            || a.radius !== b.radius
+            || a.order !== b.order
+        ) {
+            return false;
+        }
+    }
+    return true;
+};
+
 interface MobileSkeletonListProps {
     loading: boolean;
     label: string;
@@ -105,14 +124,14 @@ const MobileSkeletonList: React.FC<MobileSkeletonListProps> = ({ loading, label,
                 const target = block.dataset.skeletonRightTo && rectsByAnchor.get(block.dataset.skeletonRightTo);
                 if (target) nextRects[index].width = Math.max(0, target.x + target.width - nextRects[index].x);
             });
-            setRects(nextRects);
+            setRects(previous => (isSameSkeletonRects(previous, nextRects) ? previous : nextRects));
         };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(root);
         root.querySelectorAll<HTMLElement>('[data-skeleton-block]').forEach(block => observer.observe(block));
         return () => observer.disconnect();
-    }, [loading, phase, children]);
+    }, [loading, phase]);
 
     const currentPhase = loading ? 'loading' : phase;
     return (
