@@ -3,29 +3,47 @@ import {
   Alert, Button, Drawer, Input, Message, Modal, Radio, Select, Switch, Tag,
 } from '@arco-design/web-react';
 import { Eye, PencilLine, RotateCcw } from 'lucide-react';
-import ReportCardMiniPreview from './ReportCardMiniPreview';
+import ReportCardMiniPreview, { SubjectDetailMiniPreview } from './ReportCardMiniPreview';
 import TermReportThemePhonePreview from './TermReportThemePhonePreview';
+import TermReportA4Preview from '../term-report/TermReportA4Preview';
 import {
   compileTermReportPromptsForProfile,
   COVER_SECTION_KEY,
+  FIVE_EDUCATION_STYLE_OPTIONS,
   getCardStyleMeta,
+  getContentModeLabel,
   getCoverStyleMeta,
+  getFiveEducationStyleLabel,
+  getSubjectDetailStyleLabel,
   groupPromptSectionsByCategory,
+  isSectionDefaultEnabledForSchool,
   isSectionEnabledInProfile,
+  NON_AI_RADAR_SECTION_KEY,
   REPORT_CARD_STYLE_OPTIONS,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
   SUBJECT_DETAIL_SECTION_KEY,
+  SUBJECT_DETAIL_STYLE_OPTIONS,
   type PromptSectionModuleId,
   type ReportCardStyleId,
   type ReportCoverStyleId,
   type ReportPromptProfile,
+  type SubjectDetailStyleId,
   type TermReportPromptTemplate,
 } from './operationsTermReportPrompts';
 import {
   createDefaultTermReportConfig,
+  SUBJECT_SCORES_SECTION_ID,
+  type FiveEducationChartStyle,
   type SubjectGradeDisplayMode,
 } from '../../shared/termReportConfig';
+import {
+  getA4SlotMeta,
+  getTermReportSectionA4Spec,
+  resolveSectionA4SlotSize,
+  TERM_REPORT_A4_SLOT_OPTIONS,
+  type TermReportA4SlotSize,
+} from '../../shared/termReportA4Layout';
 
 type SelectedTemplateNode =
   | { kind: 'cover'; id: typeof COVER_SECTION_KEY }
@@ -57,6 +75,17 @@ export default function ReportTemplateEditorDrawer({
   // 编辑态局部草稿
   const [editCoverStyle, setEditCoverStyle] = useState<ReportCoverStyleId>(profile.overrides.coverStyle ?? template.coverStyle);
   const [editCardStyle, setEditCardStyle] = useState<ReportCardStyleId>('style1_white');
+  const [editFiveEduStyle, setEditFiveEduStyle] = useState<FiveEducationChartStyle>(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
+  const [editSubjectDetailStyle, setEditSubjectDetailStyle] = useState<SubjectDetailStyleId>(
+    profile.overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle,
+  );
+  const [editSubjectPhysicalFitness, setEditSubjectPhysicalFitness] = useState<boolean>(
+    typeof profile.overrides.subjectDetailPhysicalFitness === 'boolean'
+      ? profile.overrides.subjectDetailPhysicalFitness
+      : template.subjectDetailModule.includePhysicalFitness,
+  );
+  const [editSchoolDefaultEnabled, setEditSchoolDefaultEnabled] = useState<boolean>(true);
+  const [editA4SlotSize, setEditA4SlotSize] = useState<TermReportA4SlotSize>('half');
   const [editPromptText, setEditPromptText] = useState<string>('');
 
   // 模版基本信息（名称/备注）编辑态
@@ -66,7 +95,7 @@ export default function ReportTemplateEditorDrawer({
 
   // 模版内嵌「预览完整效果」弹窗
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
-  const [fullPreviewTab, setFullPreviewTab] = useState<'visual' | 'overall' | 'subjectDetail'>('visual');
+  const [fullPreviewTab, setFullPreviewTab] = useState<'visual' | 'a4' | 'overall' | 'subjectDetail'>('visual');
   const [previewSubjectMode, setPreviewSubjectMode] = useState<SubjectGradeDisplayMode>('score_only');
 
   const groupedSections = useMemo(
@@ -102,14 +131,22 @@ export default function ReportTemplateEditorDrawer({
     const cleanedEnabled = Object.fromEntries(
       Object.entries(nextOverrides.sectionEnabled ?? {}).filter(([, val]) => typeof val === 'boolean'),
     );
+    const cleanedDefaultEnabled = Object.fromEntries(
+      Object.entries(nextOverrides.sectionDefaultEnabled ?? {}).filter(([, val]) => typeof val === 'boolean'),
+    );
+    const cleanedA4Sizes = Object.fromEntries(
+      Object.entries(nextOverrides.sectionA4Sizes ?? {}).filter(([, val]) => Boolean(val)),
+    ) as Record<string, TermReportA4SlotSize>;
     onUpdateProfile({
       ...profile,
       updatedAt: formatNow(),
       overrides: {
         ...nextOverrides,
         sectionEnabled: cleanedEnabled,
+        sectionDefaultEnabled: cleanedDefaultEnabled,
         sections: cleanedSections,
         sectionCardStyles: cleanedStyles,
+        sectionA4Sizes: cleanedA4Sizes,
         subjectDetail: nextOverrides.subjectDetail?.trim() || undefined,
       },
     });
@@ -149,8 +186,21 @@ export default function ReportTemplateEditorDrawer({
     } else if (selected.kind === 'section' && selectedSection) {
       const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
       setEditCardStyle(profile.overrides.sectionCardStyles?.[sectionKey] ?? selectedSection.cardStyle);
+      setEditFiveEduStyle(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
+      setEditSchoolDefaultEnabled(isSectionDefaultEnabledForSchool(selectedSection, profile.overrides));
+      setEditA4SlotSize(resolveSectionA4SlotSize(
+        sectionKey,
+        profile.overrides.sectionA4Sizes?.[sectionKey] ?? selectedSection.a4SlotSize,
+        selectedSection.contentMode,
+      ));
       setEditPromptText(profile.overrides.sections?.[sectionKey] ?? selectedSection.content);
     } else if (selected.kind === 'subjectDetail') {
+      setEditSubjectDetailStyle(profile.overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle);
+      setEditSubjectPhysicalFitness(
+        typeof profile.overrides.subjectDetailPhysicalFitness === 'boolean'
+          ? profile.overrides.subjectDetailPhysicalFitness
+          : template.subjectDetailModule.includePhysicalFitness,
+      );
       setEditPromptText(profile.overrides.subjectDetail ?? template.subjectDetailModule.content);
     }
     setIsEditingNode(true);
@@ -171,9 +221,14 @@ export default function ReportTemplateEditorDrawer({
 
     if (selected.kind === 'section' && selectedSection) {
       const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
+      const contentMode = selectedSection.contentMode ?? 'ai';
       const trimmedPrompt = editPromptText.trim();
-      if (!trimmedPrompt) {
+      if (contentMode === 'ai' && !trimmedPrompt) {
         Message.warning('板块提示词不能为空');
+        return;
+      }
+      if (contentMode === 'fixedText' && !trimmedPrompt) {
+        Message.warning('固定文案不能为空');
         return;
       }
       commitOverrides(
@@ -183,12 +238,37 @@ export default function ReportTemplateEditorDrawer({
           else nextStyles[sectionKey] = editCardStyle;
 
           const nextSections = { ...(prev.sections ?? {}) };
-          if (trimmedPrompt === selectedSection.content.trim()) delete nextSections[sectionKey];
-          else nextSections[sectionKey] = trimmedPrompt;
+          if (contentMode === 'userInput' || contentMode === 'systemData' || trimmedPrompt === selectedSection.content.trim()) {
+            delete nextSections[sectionKey];
+          } else {
+            nextSections[sectionKey] = trimmedPrompt;
+          }
+
+          const nextDefaultEnabled = { ...(prev.sectionDefaultEnabled ?? {}) };
+          const baseSchoolDefault = selectedSection.defaultSchoolEnabled !== false;
+          if (editSchoolDefaultEnabled === baseSchoolDefault) {
+            delete nextDefaultEnabled[sectionKey];
+          } else {
+            nextDefaultEnabled[sectionKey] = editSchoolDefaultEnabled;
+          }
+
+          const nextA4Sizes = { ...(prev.sectionA4Sizes ?? {}) };
+          const baseA4Slot = resolveSectionA4SlotSize(sectionKey, selectedSection.a4SlotSize, contentMode);
+          const sanitizedA4Slot = resolveSectionA4SlotSize(sectionKey, editA4SlotSize, contentMode);
+          if (sanitizedA4Slot === baseA4Slot) {
+            delete nextA4Sizes[sectionKey];
+          } else {
+            nextA4Sizes[sectionKey] = sanitizedA4Slot;
+          }
 
           return {
             ...prev,
+            fiveEducationChartStyle: sectionKey === NON_AI_RADAR_SECTION_KEY
+              ? (editFiveEduStyle === template.fiveEducationChartStyle ? undefined : editFiveEduStyle)
+              : prev.fiveEducationChartStyle,
             sectionCardStyles: nextStyles,
+            sectionDefaultEnabled: nextDefaultEnabled,
+            sectionA4Sizes: nextA4Sizes,
             sections: nextSections,
           };
         },
@@ -207,6 +287,12 @@ export default function ReportTemplateEditorDrawer({
       commitOverrides(
         prev => ({
           ...prev,
+          subjectDetailStyle: editSubjectDetailStyle === template.subjectDetailModule.detailStyle
+            ? undefined
+            : editSubjectDetailStyle,
+          subjectDetailPhysicalFitness: editSubjectPhysicalFitness === template.subjectDetailModule.includePhysicalFitness
+            ? undefined
+            : editSubjectPhysicalFitness,
           subjectDetail: trimmedPrompt === template.subjectDetailModule.content.trim() ? undefined : trimmedPrompt,
         }),
         `已保存「${template.subjectDetailModule.name}」配置`,
@@ -226,15 +312,34 @@ export default function ReportTemplateEditorDrawer({
       commitOverrides(prev => {
         const nextSections = { ...(prev.sections ?? {}) };
         const nextStyles = { ...(prev.sectionCardStyles ?? {}) };
+        const nextDefaultEnabled = { ...(prev.sectionDefaultEnabled ?? {}) };
+        const nextA4Sizes = { ...(prev.sectionA4Sizes ?? {}) };
         delete nextSections[sectionKey];
         delete nextStyles[sectionKey];
-        return { ...prev, sections: nextSections, sectionCardStyles: nextStyles };
-      }, `「${selectedSection.name}」已恢复为板块库默认配置`);
+        delete nextDefaultEnabled[sectionKey];
+        delete nextA4Sizes[sectionKey];
+        return {
+          ...prev,
+          fiveEducationChartStyle: sectionKey === NON_AI_RADAR_SECTION_KEY ? undefined : prev.fiveEducationChartStyle,
+          sections: nextSections,
+          sectionCardStyles: nextStyles,
+          sectionDefaultEnabled: nextDefaultEnabled,
+          sectionA4Sizes: nextA4Sizes,
+        };
+      }, `「${selectedSection.name}」已恢复默认配置`);
       setIsEditingNode(false);
       return;
     }
     if (selected.kind === 'subjectDetail') {
-      commitOverrides(prev => ({ ...prev, subjectDetail: undefined }), '已恢复默认提示词');
+      commitOverrides(
+        prev => ({
+          ...prev,
+          subjectDetail: undefined,
+          subjectDetailStyle: undefined,
+          subjectDetailPhysicalFitness: undefined,
+        }),
+        '已恢复默认配置',
+      );
       setIsEditingNode(false);
     }
   };
@@ -255,7 +360,12 @@ export default function ReportTemplateEditorDrawer({
   const effectiveCoverStyle = profile.overrides.coverStyle ?? template.coverStyle;
   const isCoverCustomized = Boolean(profile.overrides.coverStyle && profile.overrides.coverStyle !== template.coverStyle);
 
-  const includedPreviewSections = previewCompiledPlan.sectionStatuses.filter(item => item.kind === 'section' && item.included);
+  const includedPreviewSections = previewCompiledPlan.sectionStatuses.filter(item => item.included);
+  const resolvedFiveEduStyle = profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar';
+  const resolvedSubjectDetailStyle = profile.overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle ?? 'default_score';
+  const resolvedSubjectPhysicalFitness = typeof profile.overrides.subjectDetailPhysicalFitness === 'boolean'
+    ? profile.overrides.subjectDetailPhysicalFitness
+    : Boolean(template.subjectDetailModule.includePhysicalFitness);
 
   return (
     <>
@@ -383,7 +493,9 @@ export default function ReportTemplateEditorDrawer({
                             const enabled = isSectionEnabledInProfile(sec, profile.overrides);
                             const customized = Boolean(
                               profile.overrides.sections?.[sectionKey]?.trim()
-                              || profile.overrides.sectionCardStyles?.[sectionKey],
+                              || profile.overrides.sectionCardStyles?.[sectionKey]
+                              || typeof profile.overrides.sectionDefaultEnabled?.[sectionKey] === 'boolean'
+                              || (sectionKey === NON_AI_RADAR_SECTION_KEY && profile.overrides.fiveEducationChartStyle),
                             );
                             const isActive = selected.kind === 'section' && selected.id === sec.sectionId;
                             return (
@@ -410,7 +522,11 @@ export default function ReportTemplateEditorDrawer({
                           })}
 
                           {group.categoryId === 'overview' && (() => {
-                            const customized = Boolean(profile.overrides.subjectDetail?.trim());
+                            const customized = Boolean(
+                              profile.overrides.subjectDetail?.trim()
+                              || profile.overrides.subjectDetailStyle
+                              || typeof profile.overrides.subjectDetailPhysicalFitness === 'boolean',
+                            );
                             const isActive = selected.kind === 'subjectDetail';
                             return (
                               <div className={`ops-tpl-nav-row${isActive ? ' is-active' : ''}`}>
@@ -491,12 +607,29 @@ export default function ReportTemplateEditorDrawer({
 
               {selected.kind === 'section' && selectedSection && (() => {
                 const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
+                const contentMode = selectedSection.contentMode ?? 'ai';
                 const enabled = isSectionEnabledInProfile(selectedSection, profile.overrides);
+                const schoolDefaultEnabled = isSectionDefaultEnabledForSchool(selectedSection, profile.overrides);
+                const isFiveEducation = sectionKey === NON_AI_RADAR_SECTION_KEY;
+                const isSubjectScores = sectionKey === SUBJECT_SCORES_SECTION_ID;
                 const customStyle = profile.overrides.sectionCardStyles?.[sectionKey];
                 const customPrompt = profile.overrides.sections?.[sectionKey];
+                const customA4Size = profile.overrides.sectionA4Sizes?.[sectionKey];
                 const effectiveCardStyle = customStyle ?? selectedSection.cardStyle;
                 const effectivePrompt = customPrompt ?? selectedSection.content;
-                const isCustomized = Boolean(customStyle || customPrompt?.trim());
+                const effectiveA4Slot = resolveSectionA4SlotSize(
+                  sectionKey,
+                  customA4Size ?? selectedSection.a4SlotSize,
+                  contentMode,
+                );
+                const a4Spec = getTermReportSectionA4Spec(sectionKey, contentMode);
+                const isCustomized = Boolean(
+                  customStyle
+                  || customA4Size
+                  || (contentMode !== 'userInput' && contentMode !== 'systemData' && customPrompt?.trim())
+                  || typeof profile.overrides.sectionDefaultEnabled?.[sectionKey] === 'boolean'
+                  || (isFiveEducation && profile.overrides.fiveEducationChartStyle),
+                );
 
                 return (
                   <>
@@ -505,7 +638,7 @@ export default function ReportTemplateEditorDrawer({
                         <h2>{selectedSection.name}</h2>
                         {enabled && (
                           <Tag size="small" color={isCustomized ? 'arcoblue' : 'gray'}>
-                            {isCustomized ? '本模版已定制' : '跟随板块库默认'}
+                            {isCustomized ? '本模版已定制' : '跟随默认'}
                           </Tag>
                         )}
                       </div>
@@ -535,56 +668,153 @@ export default function ReportTemplateEditorDrawer({
                     {!enabled ? (
                       <div className="ops-tpl-disabled-empty">
                         <p className="ops-secondary" style={{ margin: 0 }}>
-                          当前模版未启用「{selectedSection.name}」板块。
+                          当前模版未向学校开放「{selectedSection.name}」板块。
                         </p>
                         <Button
                           size="small"
                           type="primary"
                           onClick={() => handleToggleSectionEnabled(sectionKey, true)}
                         >
-                          在本模版中启用
+                          向学校开放此板块
                         </Button>
                       </div>
                     ) : isEditingNode ? (
                       <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                        <div className="ops-field-item" style={{ maxWidth: 320 }}>
-                          <span className="ops-field-label">卡片风格</span>
-                          <Select
-                            value={editCardStyle}
-                            onChange={val => setEditCardStyle(val as ReportCardStyleId)}
-                            options={REPORT_CARD_STYLE_OPTIONS.map(item => ({
-                              label: item.label,
-                              value: item.value,
-                            }))}
-                          />
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">学校初始状态（学校端仍可自行开关）</span>
+                          <Radio.Group
+                            type="button"
+                            size="small"
+                            value={editSchoolDefaultEnabled ? 'on' : 'off'}
+                            onChange={val => setEditSchoolDefaultEnabled(val === 'on')}
+                          >
+                            <Radio value="on">默认开启</Radio>
+                            <Radio value="off">默认关闭</Radio>
+                          </Radio.Group>
                         </div>
+
+                        <div className="ops-field-item" style={{ maxWidth: 420 }}>
+                          <span className="ops-field-label">本模版 A4 打印篇幅档位（调整提示词长度时可同步切换，保持统一 10.5pt 字号）</span>
+                          {a4Spec.allowedSlotSizes.length > 1 ? (
+                            <Select
+                              value={editA4SlotSize}
+                              onChange={val => setEditA4SlotSize(val as TermReportA4SlotSize)}
+                              options={TERM_REPORT_A4_SLOT_OPTIONS
+                                .filter(opt => a4Spec.allowedSlotSizes.includes(opt.value))
+                                .map(opt => ({
+                                  label: opt.label,
+                                  value: opt.value,
+                                }))}
+                            />
+                          ) : (
+                            <div className="ops-secondary" style={{ fontSize: 13 }}>
+                              {a4Spec.printRuleSummary}
+                            </div>
+                          )}
+                        </div>
+
+                        {isFiveEducation ? (
+                          <div className="ops-field-item" style={{ maxWidth: 320 }}>
+                            <span className="ops-field-label">图表样式</span>
+                            <Select
+                              value={editFiveEduStyle}
+                              onChange={val => setEditFiveEduStyle(val as FiveEducationChartStyle)}
+                              options={FIVE_EDUCATION_STYLE_OPTIONS.map(item => ({
+                                label: item.label,
+                                value: item.value,
+                              }))}
+                            />
+                          </div>
+                        ) : contentMode !== 'systemData' ? (
+                          <div className="ops-field-item" style={{ maxWidth: 320 }}>
+                            <span className="ops-field-label">卡片风格</span>
+                            <Select
+                              value={editCardStyle}
+                              onChange={val => setEditCardStyle(val as ReportCardStyleId)}
+                              options={REPORT_CARD_STYLE_OPTIONS.map(item => ({
+                                label: item.label,
+                                value: item.value,
+                              }))}
+                            />
+                          </div>
+                        ) : null}
 
                         <div className="ops-section-preview-drawer">
                           <ReportCardMiniPreview
                             title={selectedSection.name}
                             category={selectedSection.category}
                             cardStyle={editCardStyle}
+                            contentMode={contentMode}
+                            fixedText={editPromptText}
+                            fiveEducationStyle={editFiveEduStyle}
+                            systemPreviewKind={isSubjectScores ? 'subjectScores' : 'fiveEducation'}
+                            previewLayout={selectedSection.previewLayout}
                             dualMode
                           />
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">本模版板块提示词</span>
-                          <Input.TextArea
-                            value={editPromptText}
-                            onChange={setEditPromptText}
-                            autoSize={{ minRows: 8, maxRows: 18 }}
-                            className="ops-prompt-textarea"
-                          />
-                        </div>
+                        {contentMode === 'ai' && (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">本模版板块提示词</span>
+                            <Input.TextArea
+                              value={editPromptText}
+                              onChange={setEditPromptText}
+                              autoSize={{ minRows: 8, maxRows: 18 }}
+                              className="ops-prompt-textarea"
+                            />
+                          </div>
+                        )}
+
+                        {contentMode === 'fixedText' && (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">本模版固定文案（支持空行分段，不调用 AI）</span>
+                            <Input.TextArea
+                              placeholder="请输入直接展示在报告中的固定文案，空行可分段"
+                              value={editPromptText}
+                              onChange={setEditPromptText}
+                              autoSize={{ minRows: 6, maxRows: 16 }}
+                            />
+                          </div>
+                        )}
+
+                        {contentMode === 'userInput' && (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            该板块由用户自行填写或上传内容，无需配置提示词。
+                          </div>
+                        )}
+
+                        {contentMode === 'systemData' && (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            该板块由系统统计数据直接渲染，无需配置提示词。
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>
                         <div className="ops-preview-meta-row">
                           <span className="ops-preview-meta-chip">
-                            <span className="ops-secondary">卡片风格：</span>
-                            <strong>{getCardStyleMeta(effectiveCardStyle).label}</strong>
+                            <span className="ops-secondary">学校初始状态：</span>
+                            <strong>{schoolDefaultEnabled ? '默认开启' : '默认关闭'}</strong>
                           </span>
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">内容方式：</span>
+                            <strong>{getContentModeLabel(contentMode)}</strong>
+                          </span>
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">A4 篇幅档位：</span>
+                            <strong>{getA4SlotMeta(effectiveA4Slot).shortLabel}</strong>
+                          </span>
+                          {isFiveEducation ? (
+                            <span className="ops-preview-meta-chip">
+                              <span className="ops-secondary">图表样式：</span>
+                              <strong>{getFiveEducationStyleLabel(resolvedFiveEduStyle)}</strong>
+                            </span>
+                          ) : contentMode !== 'systemData' ? (
+                            <span className="ops-preview-meta-chip">
+                              <span className="ops-secondary">卡片风格：</span>
+                              <strong>{getCardStyleMeta(effectiveCardStyle).label}</strong>
+                            </span>
+                          ) : null}
                         </div>
 
                         <div className="ops-section-preview-drawer">
@@ -592,14 +822,40 @@ export default function ReportTemplateEditorDrawer({
                             title={selectedSection.name}
                             category={selectedSection.category}
                             cardStyle={effectiveCardStyle}
+                            contentMode={contentMode}
+                            fixedText={effectivePrompt}
+                            fiveEducationStyle={resolvedFiveEduStyle}
+                            systemPreviewKind={isSubjectScores ? 'subjectScores' : 'fiveEducation'}
+                            previewLayout={selectedSection.previewLayout}
                             dualMode
                           />
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">当前生效提示词</span>
-                          <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
-                        </div>
+                        {contentMode === 'ai' && (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">当前生效提示词</span>
+                            <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
+                          </div>
+                        )}
+
+                        {contentMode === 'fixedText' && (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">当前生效固定文案（不调用 AI）</span>
+                            <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
+                          </div>
+                        )}
+
+                        {contentMode === 'userInput' && (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            由用户自行填写或上传内容，无需配置提示词。
+                          </div>
+                        )}
+
+                        {contentMode === 'systemData' && (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            由系统统计数据直接渲染，无需配置提示词。
+                          </div>
+                        )}
                       </>
                     )}
                   </>
@@ -609,14 +865,18 @@ export default function ReportTemplateEditorDrawer({
               {selected.kind === 'subjectDetail' && (() => {
                 const customPrompt = profile.overrides.subjectDetail;
                 const effectivePrompt = customPrompt ?? template.subjectDetailModule.content;
-                const isCustomized = Boolean(customPrompt?.trim());
+                const isCustomized = Boolean(
+                  customPrompt?.trim()
+                  || profile.overrides.subjectDetailStyle
+                  || typeof profile.overrides.subjectDetailPhysicalFitness === 'boolean',
+                );
                 return (
                   <>
                     <div className="ops-prompt-editor-head">
                       <div className="ops-prompt-editor-title">
                         <h2>{template.subjectDetailModule.name}</h2>
                         <Tag size="small" color={isCustomized ? 'arcoblue' : 'gray'}>
-                          {isCustomized ? '本模版已定制' : '跟随板块库默认'}
+                          {isCustomized ? '本模版已定制' : '跟随默认'}
                         </Tag>
                       </div>
                       <div className="ops-actions">
@@ -641,20 +901,79 @@ export default function ReportTemplateEditorDrawer({
                     </div>
 
                     {isEditingNode ? (
-                      <div className="ops-editable-form ops-field-item">
-                        <span className="ops-field-label">本模版学科明细提示词</span>
-                        <Input.TextArea
-                          value={editPromptText}
-                          onChange={setEditPromptText}
-                          autoSize={{ minRows: 10, maxRows: 20 }}
-                          className="ops-prompt-textarea"
-                        />
+                      <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        <div className="ops-field-item" style={{ maxWidth: 320 }}>
+                          <span className="ops-field-label">详情样式</span>
+                          <Select
+                            value={editSubjectDetailStyle}
+                            onChange={val => setEditSubjectDetailStyle(val as SubjectDetailStyleId)}
+                            options={SUBJECT_DETAIL_STYLE_OPTIONS.map(item => ({
+                              label: item.label,
+                              value: item.value,
+                            }))}
+                          />
+                        </div>
+
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">体育学科附带体质健康体测</span>
+                          <div className="ops-switch-inline-row">
+                            <Switch
+                              size="small"
+                              checked={editSubjectPhysicalFitness}
+                              onChange={setEditSubjectPhysicalFitness}
+                            />
+                            <span className="ops-secondary">
+                              开启后，体育学科导入体测数据时自动展示 BMI 与 4 项国标体测及国家标准区间（系统规则直出，不调用 AI）
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="ops-section-preview-drawer">
+                          <SubjectDetailMiniPreview
+                            detailStyle={editSubjectDetailStyle}
+                            includePhysicalFitness={editSubjectPhysicalFitness}
+                          />
+                        </div>
+
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">本模版学科评价提示词</span>
+                          <Input.TextArea
+                            value={editPromptText}
+                            onChange={setEditPromptText}
+                            autoSize={{ minRows: 9, maxRows: 20 }}
+                            className="ops-prompt-textarea"
+                          />
+                        </div>
                       </div>
                     ) : (
-                      <div className="ops-field-item">
-                        <span className="ops-field-label">当前生效提示词</span>
-                        <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
-                      </div>
+                      <>
+                        <div className="ops-preview-meta-row">
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">详情样式：</span>
+                            <strong>{getSubjectDetailStyleLabel(resolvedSubjectDetailStyle)}</strong>
+                          </span>
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">体育附带体测：</span>
+                            <strong>{resolvedSubjectPhysicalFitness ? '开启' : '关闭'}</strong>
+                          </span>
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">A4 排布规则：</span>
+                            <strong>独立起页 · 每页最多 2 科 · 导出自选</strong>
+                          </span>
+                        </div>
+
+                        <div className="ops-section-preview-drawer">
+                          <SubjectDetailMiniPreview
+                            detailStyle={resolvedSubjectDetailStyle}
+                            includePhysicalFitness={resolvedSubjectPhysicalFitness}
+                          />
+                        </div>
+
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">当前生效学科评价提示词</span>
+                          <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
+                        </div>
+                      </>
                     )}
                   </>
                 );
@@ -679,9 +998,10 @@ export default function ReportTemplateEditorDrawer({
               type="button"
               size="small"
               value={fullPreviewTab}
-              onChange={value => setFullPreviewTab(String(value) as 'visual' | 'overall' | 'subjectDetail')}
+              onChange={value => setFullPreviewTab(String(value) as 'visual' | 'a4' | 'overall' | 'subjectDetail')}
             >
               <Radio value="visual">手机端样式（封面 + {includedPreviewSections.length} 板块）</Radio>
+              <Radio value="a4">A4 打印分页预览</Radio>
               <Radio value="overall">完整拼接提示词</Radio>
               <Radio value="subjectDetail">学科明细子提示词</Radio>
             </Radio.Group>
@@ -714,6 +1034,10 @@ export default function ReportTemplateEditorDrawer({
                         title={status.name}
                         category={status.category ?? 'guidance'}
                         cardStyle={status.resolvedCardStyle ?? 'style1_white'}
+                        contentMode={status.contentMode ?? 'ai'}
+                        fixedText={status.resolvedContent}
+                        fiveEducationStyle={resolvedFiveEduStyle}
+                        systemPreviewKind={status.id === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
                         previewLayout={sectionDef?.previewLayout ?? 'numberedList'}
                       />
                     );
@@ -723,6 +1047,20 @@ export default function ReportTemplateEditorDrawer({
                 <Alert type="info" content="本模版暂未启用任何报告板块。" />
               )}
             </div>
+          ) : fullPreviewTab === 'a4' ? (
+            <TermReportA4Preview
+              sections={includedPreviewSections.map(status => ({
+                id: status.id,
+                name: status.name,
+                category: status.category ?? 'guidance',
+                enabled: true,
+                a4SlotSize: status.resolvedA4SlotSize,
+                contentMode: status.contentMode,
+              }))}
+              schoolName={`${profile.name}示例学校`}
+              supportsSubjectDetail={includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID)}
+              compact
+            />
           ) : fullPreviewTab === 'overall' ? (
             previewCompiledPlan.overallPrompt ? (
               <pre className="ops-code-block ops-code-block-tall">{previewCompiledPlan.overallPrompt}</pre>

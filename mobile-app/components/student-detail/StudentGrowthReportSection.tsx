@@ -18,20 +18,12 @@ import {
     formatMonthlyReportTitle,
     formatStudentReportDisplayTitle,
 } from '../../domain/studentReportNaming';
-import {
-    buildStudentTermReportReadSummary,
-    formatStudentTermReportReadSummaryText,
-} from '../../domain/termReportParentReads';
 import type { StudentTermOption } from '../../domain/studentTerms';
 import {
     loadStudentReportVisibility,
     subscribeStudentReportVisibility,
 } from '../../services/studentReportVisibilityStore';
-import {
-    loadStudentTermReportReadRecords,
-    subscribeTermReportParentReads,
-} from '../../services/termReportParentReadStore';
-import type { GuardianContact, GrowthReportItem, Student } from '../../types';
+import type { GrowthReportItem } from '../../types';
 import MobileEmptyState from '../ui/MobileEmptyState';
 import StudentTermSelector from './StudentTermSelector';
 import './StudentGrowthReportSection.css';
@@ -39,9 +31,6 @@ import './StudentGrowthReportSection.css';
 interface StudentGrowthReportSectionProps {
     spaceId?: string;
     studentId?: string;
-    studentName?: string;
-    studentGuardianContacts?: readonly GuardianContact[];
-    studentReservedPhones?: readonly string[];
     selectedTerm: string;
     selectedTermOption: StudentTermOption;
     termOptions: StudentTermOption[];
@@ -89,9 +78,6 @@ const formatGeneratedDateZh = (value: string): string => {
 const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
     spaceId = 'default',
     studentId = 'default',
-    studentName = '学生',
-    studentGuardianContacts,
-    studentReservedPhones,
     selectedTerm,
     selectedTermOption,
     termOptions,
@@ -106,58 +92,23 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
 }) => {
     const [visibilityVersion, setVisibilityVersion] = useState(0);
 
-    useEffect(() => {
-        const unsubVisibility = subscribeStudentReportVisibility(() => {
-            setVisibilityVersion(current => current + 1);
-        });
-        const unsubReads = subscribeTermReportParentReads(() => {
-            setVisibilityVersion(current => current + 1);
-        });
-        return () => {
-            unsubVisibility();
-            unsubReads();
-        };
-    }, []);
+    useEffect(() => subscribeStudentReportVisibility(() => {
+        setVisibilityVersion(current => current + 1);
+    }), []);
 
     const entries = useMemo<GrowthReportCardEntry[]>(() => {
         const list: GrowthReportCardEntry[] = [];
 
         if (selectedTermOption.isCurrent && onViewTermReport) {
-            let visibilityBadgeLabel: string | undefined;
-            let visibilityBadgeTone: ReportVisibilityBadgeTone | undefined;
-
-            if (showVisibilityBadge) {
-                const isPendingConfirm = isTermReportPendingConfirmation(
-                    loadStudentReportVisibility({
-                        spaceId,
-                        studentId,
-                        reportId: TERM_REPORT_ID,
-                        kind: 'term',
-                        generatedAt: termReportGeneratedAt,
-                    }),
-                );
-                visibilityBadgeLabel = isPendingConfirm ? '待确认' : undefined;
-                visibilityBadgeTone = isPendingConfirm ? 'pending' : undefined;
-
-                if (!isPendingConfirm && (studentGuardianContacts !== undefined || studentReservedPhones !== undefined)) {
-                    const pseudoStudent: Student = {
-                        id: studentId,
-                        name: studentName,
-                        gender: 'male',
-                        grade: '',
-                        class: '',
-                        guardianContacts: studentGuardianContacts ? [...studentGuardianContacts] : undefined,
-                        reservedPhones: studentReservedPhones ? [...studentReservedPhones] : undefined,
-                    };
-                    const readSummary = buildStudentTermReportReadSummary({
-                        student: pseudoStudent,
-                        isPendingConfirmation: false,
-                        recordsByGuardianKey: loadStudentTermReportReadRecords({ spaceId, studentId }),
-                    });
-                    visibilityBadgeLabel = formatStudentTermReportReadSummaryText(readSummary);
-                    visibilityBadgeTone = readSummary.status === 'pushed_read' ? 'positive' : 'neutral';
-                }
-            }
+            const isPendingConfirm = showVisibilityBadge && isTermReportPendingConfirmation(
+                loadStudentReportVisibility({
+                    spaceId,
+                    studentId,
+                    reportId: TERM_REPORT_ID,
+                    kind: 'term',
+                    generatedAt: termReportGeneratedAt,
+                }),
+            );
 
             list.push({
                 id: TERM_REPORT_ID,
@@ -165,8 +116,8 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
                 generatedDateLabel: formatGeneratedDateZh(termReportGeneratedAt),
                 kind: 'term',
                 iconSrc: reportTermPorcelain,
-                visibilityBadgeLabel,
-                visibilityBadgeTone,
+                visibilityBadgeLabel: isPendingConfirm ? '待确认' : undefined,
+                visibilityBadgeTone: isPendingConfirm ? 'pending' : undefined,
                 onOpen: onViewTermReport,
             });
         }
@@ -219,10 +170,7 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
         selectedTermOption.startDate,
         showVisibilityBadge,
         spaceId,
-        studentGuardianContacts,
         studentId,
-        studentName,
-        studentReservedPhones,
         termReportGeneratedAt,
         visibilityVersion,
     ]);
@@ -273,19 +221,27 @@ const StudentGrowthReportSection: React.FC<StudentGrowthReportSectionProps> = ({
                                     data-report-kind={entry.kind}
                                 />
                                 <span className="student-growth-report-card__body">
-                                    <span className="student-growth-report-card__title">{entry.title}</span>
+                                    <span className="student-growth-report-card__title-row">
+                                        <span className="student-growth-report-card__title">{entry.title}</span>
+                                        {entry.visibilityBadgeLabel && entry.visibilityBadgeTone === 'pending' && (
+                                            <span
+                                                className="student-growth-report-card__badge"
+                                                data-visibility-tone="pending"
+                                            >
+                                                <span className="tm-pending-static-dot tm-pending-static-dot--sm" aria-hidden="true" />
+                                                <span>{entry.visibilityBadgeLabel}</span>
+                                            </span>
+                                        )}
+                                    </span>
                                     <span className="student-growth-report-card__meta">
                                         <span className="student-growth-report-card__date tm-numeral">
                                             {entry.generatedDateLabel}
                                         </span>
-                                        {entry.visibilityBadgeLabel && (
+                                        {entry.visibilityBadgeLabel && entry.visibilityBadgeTone !== 'pending' && (
                                             <span
                                                 className="student-growth-report-card__badge"
                                                 data-visibility-tone={entry.visibilityBadgeTone}
                                             >
-                                                {entry.visibilityBadgeTone === 'pending' && (
-                                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
-                                                )}
                                                 <span>{entry.visibilityBadgeLabel}</span>
                                             </span>
                                         )}

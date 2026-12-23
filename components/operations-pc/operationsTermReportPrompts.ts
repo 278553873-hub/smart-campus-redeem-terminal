@@ -5,8 +5,15 @@ import {
   SUBJECT_SCORES_DATA_SOURCE_ID,
   SUBJECT_SCORES_SECTION_ID,
   writePlatformDefaultSectionNames,
+  writePlatformSchoolReportPolicies,
+  type FiveEducationChartStyle,
+  type PlatformSchoolReportPolicy,
   type TermReportConfigState,
 } from '../../shared/termReportConfig';
+import {
+  resolveSectionA4SlotSize,
+  type TermReportA4SlotSize,
+} from '../../shared/termReportA4Layout';
 import type { TermReportCategoryId } from '../../shared/termReportStructure';
 
 /** 运营后台板块归属分类（在报告 3 大标准分类之前包含「00 封面」） */
@@ -21,6 +28,7 @@ export const NON_AI_RADAR_SECTION_KEY = 'fiveEducationRadar';
 
 export type BuiltinPromptSectionModuleId =
   | 'openingPreface'
+  | 'fiveEducationRadar'
   | 'subjectGradeDistribution'
   | 'highlightMoments'
   | 'fiveAbilitiesAnalysis'
@@ -33,6 +41,49 @@ export type PromptSectionModuleId = BuiltinPromptSectionModuleId | (string & {})
 
 /** 封面样式预设（样式一：默认 / 样式二：草堂小学定制，易于后续扩展） */
 export type ReportCoverStyleId = 'default' | 'caotang';
+
+/** 板块内容方式：AI 生成 / 固定文案 / 用户填写 / 系统数据 */
+export type ReportSectionContentMode = 'ai' | 'fixedText' | 'userInput' | 'systemData';
+
+export const REPORT_SECTION_CONTENT_MODE_OPTIONS: ReadonlyArray<{
+  value: ReportSectionContentMode;
+  label: string;
+}> = [
+  { value: 'ai', label: 'AI 生成' },
+  { value: 'fixedText', label: '固定文案' },
+  { value: 'userInput', label: '用户填写' },
+  { value: 'systemData', label: '系统数据' },
+];
+
+export const getContentModeLabel = (mode: ReportSectionContentMode = 'ai'): string =>
+  REPORT_SECTION_CONTENT_MODE_OPTIONS.find(item => item.value === mode)?.label ?? 'AI 生成';
+
+/** 五育发展画像图表样式（对齐教师手机端雷达图 / 星云图 / 光芒图） */
+export const FIVE_EDUCATION_STYLE_OPTIONS: ReadonlyArray<{
+  value: FiveEducationChartStyle;
+  label: string;
+}> = [
+  { value: 'radar', label: '样式一：雷达图' },
+  { value: 'nebula', label: '样式二：星云图' },
+  { value: 'rays', label: '样式三：光芒图' },
+];
+
+export const getFiveEducationStyleLabel = (style: FiveEducationChartStyle = 'radar'): string =>
+  FIVE_EDUCATION_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：雷达图';
+
+/** 学科明细报告详情样式（对齐通用得分维度与草堂星级维度） */
+export type SubjectDetailStyleId = 'default_score' | 'caotang_stars';
+
+export const SUBJECT_DETAIL_STYLE_OPTIONS: ReadonlyArray<{
+  value: SubjectDetailStyleId;
+  label: string;
+}> = [
+  { value: 'default_score', label: '样式一：通用得分维度' },
+  { value: 'caotang_stars', label: '样式二：草堂星级维度' },
+];
+
+export const getSubjectDetailStyleLabel = (style: SubjectDetailStyleId = 'default_score'): string =>
+  SUBJECT_DETAIL_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：通用得分维度';
 
 /** 卡片风格单一预设（每种风格同时包含卡片外观与内部队列/列表样式，按输出 JSON 自动判断呈现） */
 export type ReportCardStyleId =
@@ -152,16 +203,23 @@ export interface PromptSectionModule {
   sectionId: PromptSectionModuleId;
   name: string;
   category: PromptSectionCategoryId;
+  /** 内容来源方式：ai（AI 生成）/ fixedText（固定文案）/ userInput（家长/学生小程序录入） */
+  contentMode: ReportSectionContentMode;
   /** 单一卡片风格字段（同时定义卡片外观与队列样式） */
   cardStyle: ReportCardStyleId;
   /** 默认示意版式（预览用，运行时由大模型输出的 JSON 自动判断段落或队列） */
   previewLayout: ReportSectionContentLayout;
-  /** 是否在平台通用模版中默认启用（特色板块可在模版库中按需开启） */
+  /** A4 打印默认篇幅档位（third=1/3页 / half=1/2页 / full=1整页） */
+  a4SlotSize?: TermReportA4SlotSize;
+  /** 是否在平台通用模版中默认开放给学校（上限开关） */
   defaultEnabled?: boolean;
+  /** 开放给学校后，学校端的初始默认开关状态（true=默认开启 / false=默认关闭） */
+  defaultSchoolEnabled?: boolean;
   isBuiltin?: boolean;
   outputFieldKeys: string[];
   schemaFragment: Record<string, unknown>;
   requiresDataSourceId?: 'studentSubjectScores';
+  /** AI 生成时为提示词正文；固定文案时为默认固定文案；用户填写时为空字符串 */
   content: string;
 }
 
@@ -169,6 +227,10 @@ export interface PromptSubjectDetailModule {
   id: typeof SUBJECT_DETAIL_SECTION_KEY;
   sectionKey: typeof SUBJECT_DETAIL_SECTION_KEY;
   name: string;
+  /** 学科明细页默认呈现样式：通用得分维度 / 草堂星级维度 */
+  detailStyle: SubjectDetailStyleId;
+  /** 体育学科是否附带体质健康体测（BMI + 4 项国标体测，系统规则直出，不调用 AI） */
+  includePhysicalFitness: boolean;
   outputFieldKeys: string[];
   schema: Record<string, unknown>;
   content: string;
@@ -177,18 +239,28 @@ export interface PromptSubjectDetailModule {
 export interface TermReportPromptTemplate {
   updatedAt: string;
   coverStyle: ReportCoverStyleId;
+  fiveEducationChartStyle: FiveEducationChartStyle;
   baseModules: PromptBaseModule[];
   sectionModules: PromptSectionModule[];
   subjectDetailModule: PromptSubjectDetailModule;
 }
 
-/** 模版增量覆盖：仅保存相对默认配置自定义的封面样式、板块开放开关、卡片风格与提示词 */
+/** 模版增量覆盖：仅保存相对默认配置自定义的封面样式、开放上限、学校初始默认态、样式与提示词 */
 export interface SchoolPromptOverrides {
   coverStyle?: ReportCoverStyleId;
-  /** 仅记录本模版显式开启/关闭的板块（sectionKey -> boolean）；未记录则沿用板块 defaultEnabled */
+  fiveEducationChartStyle?: FiveEducationChartStyle;
+  /** 学科明细报告详情样式覆写 */
+  subjectDetailStyle?: SubjectDetailStyleId;
+  /** 体育学科附带体质健康体测开关覆写 */
+  subjectDetailPhysicalFitness?: boolean;
+  /** 本模版是否向学校开放该板块（上限开关：true=开放 / false=不开放） */
   sectionEnabled?: Record<string, boolean | undefined>;
+  /** 开放给学校后的学校初始状态（true=学校默认开启 / false=学校默认关闭） */
+  sectionDefaultEnabled?: Record<string, boolean | undefined>;
   sections?: Record<string, string | undefined>;
   sectionCardStyles?: Record<string, ReportCardStyleId | undefined>;
+  /** 本模版对各板块 A4 打印篇幅档位的自定义覆写（按不同学校提示词长度灵活切换档位，不缩字号） */
+  sectionA4Sizes?: Record<string, TermReportA4SlotSize | undefined>;
   subjectDetail?: string;
   updatedAt?: string;
 }
@@ -218,13 +290,16 @@ export interface CompiledModuleStatus {
   sectionKey: string;
   name: string;
   kind: 'base' | 'section' | 'nonAiSection' | 'subjectDetail';
+  contentMode?: ReportSectionContentMode;
   included: boolean;
   reason?: string;
   outputFields?: string[];
   isOverridden: boolean;
   isStyleOverridden?: boolean;
   resolvedCardStyle?: ReportCardStyleId;
+  resolvedA4SlotSize?: TermReportA4SlotSize;
   resolvedVisual?: ReportSectionVisualStyle;
+  resolvedContent?: string;
   category?: PromptSectionCategoryId;
 }
 
@@ -244,12 +319,14 @@ export interface CompiledTermReportPlan {
     outputSchema: Record<string, unknown> | null;
     outputFieldKeys: string[];
     isOverridden: boolean;
+    resolvedDetailStyle: SubjectDetailStyleId;
+    includePhysicalFitness: boolean;
   };
   includedAiSectionCount: number;
   skippedAiSectionCount: number;
 }
 
-export const NON_AI_TERM_REPORT_SECTION_IDS = new Set([NON_AI_RADAR_SECTION_KEY]);
+export const NON_AI_TERM_REPORT_SECTION_IDS = new Set<string>([]);
 
 export const getCoverStyleMeta = (coverStyle: ReportCoverStyleId = 'default') =>
   REPORT_COVER_STYLE_OPTIONS.find(item => item.value === coverStyle) ?? REPORT_COVER_STYLE_OPTIONS[0];
@@ -277,6 +354,17 @@ export const resolveCardStyleVisual = (
   };
 };
 
+/** 判断某个板块在指定模版中对学校开放后的「学校初始状态」（默认开启 / 默认关闭） */
+export const isSectionDefaultEnabledForSchool = (
+  section: Pick<PromptSectionModule, 'sectionKey' | 'sectionId' | 'defaultSchoolEnabled'>,
+  overrides?: SchoolPromptOverrides,
+): boolean => {
+  const key = section.sectionKey || section.sectionId;
+  const explicit = overrides?.sectionDefaultEnabled?.[key];
+  if (typeof explicit === 'boolean') return explicit;
+  return section.defaultSchoolEnabled !== false;
+};
+
 /** 校验板块唯一主键 Key 是否全局唯一（支持编辑自身时忽略当前原 Key） */
 export const isSectionKeyUnique = (
   sections: readonly Pick<PromptSectionModule, 'sectionId' | 'sectionKey'>[],
@@ -289,7 +377,6 @@ export const isSectionKeyUnique = (
   if (
     normalized === COVER_SECTION_KEY
     || normalized === SUBJECT_DETAIL_SECTION_KEY
-    || normalized === NON_AI_RADAR_SECTION_KEY
   ) {
     return false;
   }
@@ -338,8 +425,10 @@ export const renameSectionKeyAcrossTemplateAndProfiles = (
     overrides: {
       ...profile.overrides,
       sectionEnabled: migrateRecordKey(profile.overrides.sectionEnabled),
+      sectionDefaultEnabled: migrateRecordKey(profile.overrides.sectionDefaultEnabled),
       sections: migrateRecordKey(profile.overrides.sections),
       sectionCardStyles: migrateRecordKey(profile.overrides.sectionCardStyles),
+      sectionA4Sizes: migrateRecordKey(profile.overrides.sectionA4Sizes),
     },
   }));
 
@@ -455,8 +544,9 @@ export const buildFlexibleSectionSchema = (fieldKey: string): Record<string, unk
 };
 
 export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplate => ({
-  updatedAt: '2026-12-22 14:00',
+  updatedAt: '2026-12-22 17:00',
   coverStyle: 'default',
+  fiveEducationChartStyle: 'radar',
   baseModules: [
     {
       id: 'commonPrefix',
@@ -488,51 +578,61 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'openingPreface',
       name: '开篇导语',
       category: 'cover',
+      contentMode: 'fixedText',
       cardStyle: 'style2_quote',
       previewLayout: 'prose',
+      a4SlotSize: 'half',
       defaultEnabled: false,
+      defaultSchoolEnabled: true,
       isBuiltin: true,
-      outputFieldKeys: ['openingPreface'],
-      schemaFragment: {
-        openingPreface: '温暖贴合校本理念的学期卷首开篇导语',
-      },
-      content: [
-        '### 板块：openingPreface（开篇导语）',
-        '- 结合提供的数据与学校育人理念，撰写 80～120 字的学期开篇卷首语，面向学生本人使用“你”。',
-        '- 语气温暖诗意、娓娓道来，引出本学期成长足迹，不罗列具体数据或成绩。',
-      ].join('\n'),
+      outputFieldKeys: [],
+      schemaFragment: {},
+      content: '一学期的时光悄然流淌，这份成长报告记录了你在课堂、校园与生活中的每一次认真与闪光，愿你在新的阶段继续向阳生长！',
+    },
+    {
+      sectionKey: 'fiveEducationRadar',
+      sectionId: 'fiveEducationRadar',
+      name: '五育发展画像',
+      category: 'overview',
+      contentMode: 'systemData',
+      cardStyle: 'style1_white',
+      previewLayout: 'scoreChart',
+      a4SlotSize: 'half',
+      defaultEnabled: true,
+      defaultSchoolEnabled: true,
+      isBuiltin: true,
+      outputFieldKeys: [],
+      schemaFragment: {},
+      content: '',
     },
     {
       sectionKey: 'subjectGradeDistribution',
       sectionId: 'subjectGradeDistribution',
       name: '学科学习',
       category: 'overview',
+      contentMode: 'systemData',
       cardStyle: 'style1_white',
       previewLayout: 'scoreChart',
+      a4SlotSize: 'half',
       defaultEnabled: true,
+      defaultSchoolEnabled: true,
       isBuiltin: true,
-      outputFieldKeys: ['subjectScores'],
+      outputFieldKeys: [],
       requiresDataSourceId: SUBJECT_SCORES_DATA_SOURCE_ID,
-      schemaFragment: {
-        subjectScores: {
-          '<学科名1>': '优',
-          '<学科名2>': '良',
-        },
-      },
-      content: [
-        '### 板块：subjectScores（学科学习）',
-        '- 仅根据提供的数据输出真实存在的学科，严禁补造不存在的学科。',
-        '- 每科仅输出非数字等级（如优 / 良 / 合格 / 待合格），严禁输出阿拉伯数字分数。',
-      ].join('\n'),
+      schemaFragment: {},
+      content: '',
     },
     {
       sectionKey: 'highlightMoments',
       sectionId: 'highlightMoments',
       name: '高光时刻',
       category: 'imprints',
+      contentMode: 'ai',
       cardStyle: 'style1_white',
       previewLayout: 'highlightMedia',
+      a4SlotSize: 'full',
       defaultEnabled: true,
+      defaultSchoolEnabled: false,
       isBuiltin: true,
       outputFieldKeys: ['highlightMoments'],
       schemaFragment: {
@@ -555,23 +655,26 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'fiveAbilitiesAnalysis',
       name: '五力分析',
       category: 'guidance',
+      contentMode: 'ai',
       cardStyle: 'style1_white',
       previewLayout: 'numberedList',
+      a4SlotSize: 'half',
       defaultEnabled: true,
+      defaultSchoolEnabled: false,
       isBuiltin: true,
       outputFieldKeys: ['fiveAbilitiesAnalysis'],
       schemaFragment: {
         fiveAbilitiesAnalysis: {
           intro: '结合本学期成长记录，从五个核心能力维度分析你的发展特点：',
           items: [
-            { title: '学习力', content: '结合日常学习表现总结亮点与可提升点' },
-            { title: '自律力', content: '结合习惯养成与自我管理表现进行评价' },
+            { title: '生活力', content: '结合日常自理、作息与抗挫表现进行评价' },
+            { title: '共情力', content: '结合同伴交往与合作倾听表现进行评价' },
           ],
         },
       },
       content: [
         '### 板块：fiveAbilitiesAnalysis（五力分析）',
-        '- 根据提供的数据，围绕学习力、自律力、表达力、合作力、实践力五个维度客观分析学生的优势与成长空间。',
+        '- 根据提供的数据，围绕「生活力、共情力、内驱力、思辨力、创造力」五个维度客观分析学生的成长特点与亮点。',
         '- 面向学生本人使用“你”，每个维度结合真实行为简明作答，严禁凭空编造事例。',
       ].join('\n'),
     },
@@ -580,8 +683,10 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'overallEvaluation',
       name: '老师眼中的你',
       category: 'guidance',
+      contentMode: 'ai',
       cardStyle: 'style2_quote',
       previewLayout: 'prose',
+      a4SlotSize: 'half',
       defaultEnabled: true,
       isBuiltin: true,
       outputFieldKeys: ['overallAssessment', 'studentTags'],
@@ -600,8 +705,10 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'growthSuggestions',
       name: '成长建议',
       category: 'guidance',
+      contentMode: 'ai',
       cardStyle: 'style1_white',
       previewLayout: 'numberedList',
+      a4SlotSize: 'half',
       defaultEnabled: true,
       isBuiltin: true,
       outputFieldKeys: ['growthAdvice'],
@@ -624,8 +731,10 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'parentChildActivityGuide',
       name: '家校共育',
       category: 'guidance',
+      contentMode: 'ai',
       cardStyle: 'style3_teal_accent',
       previewLayout: 'dotList',
+      a4SlotSize: 'half',
       defaultEnabled: true,
       isBuiltin: true,
       outputFieldKeys: ['parentActivityGuide'],
@@ -647,44 +756,40 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       sectionId: 'parentMessage',
       name: '家长留言',
       category: 'guidance',
+      contentMode: 'userInput',
       cardStyle: 'style1_white',
       previewLayout: 'prose',
+      a4SlotSize: 'half',
       defaultEnabled: true,
+      defaultSchoolEnabled: false,
       isBuiltin: true,
-      outputFieldKeys: ['parentMessage'],
-      schemaFragment: {
-        parentMessage: '家长给孩子的学期寄语与鼓励（支持家长补充编辑）',
-      },
-      content: [
-        '### 板块：parentMessage（家长留言）',
-        '- 根据提供的家庭日常成长记录与亲子互动片段，生成一段 80～120 字温暖真诚的家长寄语草稿，供家长参考或自行修改。',
-        '- 面向孩子使用“你”或亲切称呼，聚焦肯定进步与陪伴鼓励。',
-      ].join('\n'),
+      outputFieldKeys: [],
+      schemaFragment: {},
+      content: '',
     },
     {
       sectionKey: 'studentMessage',
       sectionId: 'studentMessage',
       name: '学生留言',
       category: 'guidance',
+      contentMode: 'userInput',
       cardStyle: 'style1_white',
       previewLayout: 'prose',
+      a4SlotSize: 'half',
       defaultEnabled: true,
+      defaultSchoolEnabled: false,
       isBuiltin: true,
-      outputFieldKeys: ['studentMessage'],
-      schemaFragment: {
-        studentMessage: '学生本学期自我总结与新学期小目标（支持学生补充编辑）',
-      },
-      content: [
-        '### 板块：studentMessage（学生留言）',
-        '- 根据提供的本学期成长表现与自评信息，以第一人称“我”生成 60～100 字的学期收获回顾与下学期小期许，供学生参考或自由改写。',
-        '- 语言贴合学生年龄段，真实自然、不大人腔。',
-      ].join('\n'),
+      outputFieldKeys: [],
+      schemaFragment: {},
+      content: '',
     },
   ],
   subjectDetailModule: {
     id: SUBJECT_DETAIL_SECTION_KEY,
     sectionKey: SUBJECT_DETAIL_SECTION_KEY,
     name: '学科明细报告',
+    detailStyle: 'default_score',
+    includePhysicalFitness: false,
     outputFieldKeys: ['subjectAssessment', 'performanceHighlights', 'improvementAdvice'],
     schema: {
       subjectAssessment: '基于学科综合等级与整体表现的定性评价',
@@ -705,24 +810,33 @@ export interface CreateCustomSectionInput {
   name: string;
   sectionKey: string;
   category: PromptSectionCategoryId;
+  contentMode?: ReportSectionContentMode;
   cardStyle: ReportCardStyleId;
+  a4SlotSize?: TermReportA4SlotSize;
   content: string;
 }
 
 export const createCustomSectionModule = (input: CreateCustomSectionInput): PromptSectionModule => {
   const cleanKey = input.sectionKey.trim().replace(/[^a-zA-Z0-9_]/g, '') || `customSection_${Date.now()}`;
+  const contentMode: ReportSectionContentMode = input.contentMode ?? 'ai';
   return {
     sectionKey: cleanKey,
     sectionId: cleanKey,
     name: input.name.trim(),
     category: input.category,
+    contentMode,
     cardStyle: input.cardStyle,
-    previewLayout: 'numberedList',
+    previewLayout: contentMode === 'ai' ? 'numberedList' : 'prose',
+    a4SlotSize: resolveSectionA4SlotSize(cleanKey, input.a4SlotSize, contentMode),
     defaultEnabled: true,
     isBuiltin: false,
-    outputFieldKeys: [cleanKey],
-    schemaFragment: buildFlexibleSectionSchema(cleanKey),
-    content: input.content.trim() || `### 板块：${cleanKey}（${input.name.trim()}）\n- 根据提供的数据生成真实具体的评价内容。`,
+    outputFieldKeys: contentMode === 'ai' ? [cleanKey] : [],
+    schemaFragment: contentMode === 'ai' ? buildFlexibleSectionSchema(cleanKey) : {},
+    content: contentMode === 'userInput' || contentMode === 'systemData'
+      ? ''
+      : input.content.trim() || (contentMode === 'fixedText'
+        ? '请在此填写固定展示文案。'
+        : `### 板块：${cleanKey}（${input.name.trim()}）\n- 根据提供的数据生成真实具体的评价内容。`),
   };
 };
 
@@ -744,10 +858,23 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
       updatedAt: '2026-12-22 15:40',
       overrides: {
         coverStyle: 'caotang',
+        fiveEducationChartStyle: 'radar',
+        subjectDetailStyle: 'caotang_stars',
+        subjectDetailPhysicalFitness: true,
         sectionEnabled: {
           openingPreface: true,
         },
+        sectionDefaultEnabled: {
+          openingPreface: true,
+        },
         sections: {
+          openingPreface: [
+            '时针在我们快乐的学习和幸福的生活中悄然移动，转眼又是一个收获的季节，回首，那一个个熟悉的脚印，串起我们多少成长的记忆。',
+            '',
+            '多少次，忘情于激情飞扬的操场，奔跑、跳跃、运动……弹奏着自己快乐无忧的歌；多少次，沉醉于诗意流淌的校园，漫步、品读、创作……任热爱诗歌的心飞扬；多少回，留恋于书卷溢香的教室，阅读、交流、会友……我们泛舟书海，乐在其中；多少回，兴奋于演绎精彩的习惯连锁总店，争创、充值、培养……好习惯让我们扬帆远航。',
+            '',
+            '亲爱的小学子们，让我们一起握着手中的笔，寻找自己的成长的足迹，写下属于自己的故事，分享彼此的感动，憧憬下一站的精彩吧！',
+          ].join('\n'),
           overallEvaluation: [
             '### 板块：overallAssessment 与 studentTags（老师眼中的你 · 草堂小学专属）',
             '- `studentTags`：提炼 3 个成长关键词，优先呼应“诗意阅读 / 自主自律 / 阳光合作”。',
@@ -762,6 +889,7 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
           '1. `subjectAssessment`：先肯定习惯与学习态度，再用等级定性描述当前掌握水平。',
           '2. `performanceHighlights`：结合课堂表现与明细强项，写清孩子做对了什么具体动作。',
           '3. `improvementAdvice`：给出 1 个家庭可配合的“每日 10 分钟小练习”，语气柔和具体。',
+          '4. 体育与健康如附带体质健康体测数据，可自然结合体测亮点给予鼓励；国标区间与达标判定由系统规则直出，无需重复计算。',
         ].join('\n'),
       },
     },
@@ -771,10 +899,14 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
       description: '星云图和五力分析',
       updatedAt: '2026-12-22 15:30',
       overrides: {
+        fiveEducationChartStyle: 'nebula',
+        sectionDefaultEnabled: {
+          fiveAbilitiesAnalysis: true,
+        },
         sections: {
           fiveAbilitiesAnalysis: [
             '### 板块：fiveAbilitiesAnalysis（五力分析 · 川大附小西专属）',
-            '- 结合星云图综合发展数据与日常表现，围绕学习力、自律力、表达力、合作力、实践力五个维度展开精准画像分析。',
+            '- 结合星云图六维发展数据与日常表现，围绕「生活力、共情力、内驱力、思辨力、创造力」五个维度展开精准画像分析。',
             '- 每个维度用 1～2 句具体事例佐证，面向学生本人使用“你”。',
           ].join('\n'),
           growthSuggestions: [
@@ -854,9 +986,14 @@ export const setSchoolAssignedProfile = (
 
 export const countSchoolPromptOverrides = (overrides: SchoolPromptOverrides): number => (
   (overrides.coverStyle ? 1 : 0)
+  + (overrides.fiveEducationChartStyle ? 1 : 0)
+  + (overrides.subjectDetailStyle ? 1 : 0)
+  + (typeof overrides.subjectDetailPhysicalFitness === 'boolean' ? 1 : 0)
   + Object.values(overrides.sectionEnabled ?? {}).filter(value => typeof value === 'boolean').length
+  + Object.values(overrides.sectionDefaultEnabled ?? {}).filter(value => typeof value === 'boolean').length
   + Object.values(overrides.sections ?? {}).filter(value => Boolean(value?.trim())).length
   + Object.values(overrides.sectionCardStyles ?? {}).filter(Boolean).length
+  + Object.values(overrides.sectionA4Sizes ?? {}).filter(Boolean).length
   + (overrides.subjectDetail?.trim() ? 1 : 0)
 );
 
@@ -920,31 +1057,48 @@ export const compileTermReportPrompts = (
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
     const overrideCardStyle = overrides.sectionCardStyles?.[promptSection.sectionId];
     const resolvedCardStyle = overrideCardStyle ?? promptSection.cardStyle;
+    const resolvedA4SlotSize = resolveSectionA4SlotSize(
+      promptSection.sectionId,
+      overrides.sectionA4Sizes?.[promptSection.sectionId] ?? promptSection.a4SlotSize,
+      promptSection.contentMode,
+    );
     const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, promptSection.previewLayout);
+    const contentMode = promptSection.contentMode ?? 'ai';
+    const isAiSection = contentMode === 'ai';
+    const resolvedContent = customText || promptSection.content;
 
     sectionStatuses.push({
       id: promptSection.sectionId,
       sectionKey: promptSection.sectionKey || promptSection.sectionId,
       name: promptSection.name,
-      kind: 'section',
+      kind: isAiSection ? 'section' : 'nonAiSection',
+      contentMode,
       included,
       reason: included
-        ? undefined
+        ? (contentMode === 'fixedText'
+          ? '固定文案直出，不调用 AI'
+          : contentMode === 'userInput'
+            ? '用户填写录入，不调用 AI'
+            : contentMode === 'systemData'
+              ? '系统统计数据直出，不调用 AI'
+              : undefined)
         : !enabledByProfile
           ? '当前模版未启用此板块'
           : requiredSourceMissing
             ? '未提供学科成绩数据，跳过此板块'
             : '学校未开启此板块',
-      outputFields: promptSection.outputFieldKeys,
+      outputFields: isAiSection ? promptSection.outputFieldKeys : [],
       isOverridden: Boolean(included && customText),
       isStyleOverridden: Boolean(included && overrideCardStyle),
       resolvedCardStyle,
+      resolvedA4SlotSize,
       resolvedVisual,
+      resolvedContent: contentMode === 'fixedText' ? resolvedContent : undefined,
       category: promptSection.category,
     });
 
-    if (included) {
-      includedSectionBlocks.push(customText || promptSection.content);
+    if (included && isAiSection) {
+      includedSectionBlocks.push(resolvedContent);
       Object.assign(overallOutputSchema, promptSection.schemaFragment);
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
@@ -961,25 +1115,46 @@ export const compileTermReportPrompts = (
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
     const overrideCardStyle = overrides.sectionCardStyles?.[promptSection.sectionId];
     const resolvedCardStyle = overrideCardStyle ?? promptSection.cardStyle;
+    const resolvedA4SlotSize = resolveSectionA4SlotSize(
+      promptSection.sectionId,
+      overrides.sectionA4Sizes?.[promptSection.sectionId] ?? promptSection.a4SlotSize,
+      promptSection.contentMode,
+    );
     const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, promptSection.previewLayout);
+    const contentMode = promptSection.contentMode ?? 'ai';
+    const isAiSection = contentMode === 'ai';
+    const resolvedContent = customText || promptSection.content;
 
     sectionStatuses.push({
       id: promptSection.sectionId,
       sectionKey: promptSection.sectionKey || promptSection.sectionId,
       name: promptSection.name,
-      kind: 'section',
+      kind: isAiSection ? 'section' : 'nonAiSection',
+      contentMode,
       included,
-      reason: included ? undefined : !enabledByProfile ? '当前模版未启用此板块' : '缺少关联数据，跳过此板块',
-      outputFields: promptSection.outputFieldKeys,
+      reason: included
+        ? (contentMode === 'fixedText'
+          ? '固定文案直出，不调用 AI'
+          : contentMode === 'userInput'
+            ? '用户填写录入，不调用 AI'
+            : contentMode === 'systemData'
+              ? '系统统计数据直出，不调用 AI'
+              : undefined)
+        : !enabledByProfile
+          ? '当前模版未启用此板块'
+          : '缺少关联数据，跳过此板块',
+      outputFields: isAiSection ? promptSection.outputFieldKeys : [],
       isOverridden: Boolean(included && customText),
       isStyleOverridden: Boolean(included && overrideCardStyle),
       resolvedCardStyle,
+      resolvedA4SlotSize,
       resolvedVisual,
+      resolvedContent: contentMode === 'fixedText' ? resolvedContent : undefined,
       category: promptSection.category,
     });
 
-    if (included) {
-      includedSectionBlocks.push(customText || promptSection.content);
+    if (included && isAiSection) {
+      includedSectionBlocks.push(resolvedContent);
       Object.assign(overallOutputSchema, promptSection.schemaFragment);
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
@@ -1058,6 +1233,10 @@ export const compileTermReportPrompts = (
       outputSchema: subjectDetailEnabled ? template.subjectDetailModule.schema : null,
       outputFieldKeys: subjectDetailEnabled ? template.subjectDetailModule.outputFieldKeys : [],
       isOverridden: Boolean(subjectDetailEnabled && customSubjectDetail),
+      resolvedDetailStyle: overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle ?? 'default_score',
+      includePhysicalFitness: typeof overrides.subjectDetailPhysicalFitness === 'boolean'
+        ? overrides.subjectDetailPhysicalFitness
+        : Boolean(template.subjectDetailModule.includePhysicalFitness),
     },
     includedAiSectionCount: aiSectionStatuses.filter(item => item.included).length,
     skippedAiSectionCount: aiSectionStatuses.filter(item => !item.included).length,
@@ -1125,8 +1304,61 @@ export const getOperationsSchoolTermReportConfig = (schoolId: string): TermRepor
   };
 };
 
-const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v7';
-const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v5';
+const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v10';
+const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v8';
+
+/** 将当前模版库的上限与默认状态策略同步到学校端共享桥接存储 */
+export const syncSchoolPoliciesToSharedBridge = (
+  template: TermReportPromptTemplate,
+  store: OperationsPromptProfileStore,
+): void => {
+  const buildPolicyForProfile = (profile: ReportPromptProfile): PlatformSchoolReportPolicy => {
+    const allowedSectionIds: string[] = [];
+    const defaultEnabledMap: Record<string, boolean> = {};
+    const sectionA4Sizes: Record<string, TermReportA4SlotSize> = {};
+    const extraSections: PlatformSchoolReportPolicy['extraSections'] = [];
+
+    for (const sec of template.sectionModules) {
+      const key = sec.sectionKey || sec.sectionId;
+      if (!isSectionEnabledInProfile(sec, profile.overrides)) continue;
+      const resolvedSlotSize = resolveSectionA4SlotSize(
+        key,
+        profile.overrides.sectionA4Sizes?.[key] ?? sec.a4SlotSize,
+        sec.contentMode,
+      );
+      allowedSectionIds.push(key);
+      defaultEnabledMap[key] = isSectionDefaultEnabledForSchool(sec, profile.overrides);
+      sectionA4Sizes[key] = resolvedSlotSize;
+      extraSections.push({
+        id: key,
+        name: sec.name,
+        category: sec.category === 'cover' ? 'overview' : sec.category,
+        description: sec.contentMode === 'fixedText' ? '固定展示文案板块。' : undefined,
+        a4SlotSize: resolvedSlotSize,
+      });
+    }
+
+    return {
+      allowedSectionIds,
+      defaultEnabledMap,
+      defaultFiveEducationStyle: profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar',
+      sectionA4Sizes,
+      extraSections,
+    };
+  };
+
+  const defaultId = getDefaultPromptProfileId(store);
+  const defaultProfile = store.profiles.find(item => item.id === defaultId) ?? store.profiles[0];
+  const defaultPolicy = buildPolicyForProfile(defaultProfile);
+  const bySchoolId: Record<string, PlatformSchoolReportPolicy> = {};
+
+  for (const [schoolId, profileId] of Object.entries(store.schoolBindings)) {
+    const profile = store.profiles.find(item => item.id === profileId) ?? defaultProfile;
+    bySchoolId[schoolId] = buildPolicyForProfile(profile);
+  }
+
+  writePlatformSchoolReportPolicies(bySchoolId, defaultPolicy);
+};
 
 export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
   const fallback = createDefaultTermReportPromptTemplate();
@@ -1149,27 +1381,47 @@ export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
       .filter(item => item.isBuiltin)
       .map(sec => {
         const stored = parsed.sectionModules?.find(item => item.sectionId === sec.sectionId);
-        return stored ? { ...sec, ...stored, cardStyle: sanitizeCardStyle(stored.cardStyle), sectionKey: sec.sectionKey, isBuiltin: true } : sec;
+        return stored
+          ? {
+            ...sec,
+            ...stored,
+            contentMode: stored.contentMode ?? sec.contentMode,
+            cardStyle: sanitizeCardStyle(stored.cardStyle),
+            a4SlotSize: resolveSectionA4SlotSize(sec.sectionKey, stored.a4SlotSize ?? sec.a4SlotSize, stored.contentMode ?? sec.contentMode),
+            sectionKey: sec.sectionKey,
+            isBuiltin: true,
+          }
+          : sec;
       });
     const storedCustoms = (parsed.sectionModules ?? [])
       .filter(item => !builtinIds.has(item.sectionId))
       .map(item => ({
         ...item,
         sectionKey: item.sectionKey || item.sectionId,
+        contentMode: item.contentMode ?? 'ai',
         cardStyle: sanitizeCardStyle(item.cardStyle),
         previewLayout: item.previewLayout ?? 'numberedList',
+        a4SlotSize: resolveSectionA4SlotSize(item.sectionKey || item.sectionId, item.a4SlotSize, item.contentMode ?? 'ai'),
       }));
 
     return {
       updatedAt: typeof parsed.updatedAt === 'string' && parsed.updatedAt ? parsed.updatedAt : fallback.updatedAt,
       coverStyle: parsed.coverStyle ?? fallback.coverStyle,
+      fiveEducationChartStyle: parsed.fiveEducationChartStyle ?? fallback.fiveEducationChartStyle,
       baseModules: fallback.baseModules.map(base => {
         const stored = parsed.baseModules?.find(item => item.id === base.id);
         return stored?.content ? { ...base, content: stored.content } : base;
       }),
       sectionModules: [...mergedBuiltins, ...storedCustoms],
-      subjectDetailModule: parsed.subjectDetailModule?.content
-        ? { ...fallback.subjectDetailModule, content: parsed.subjectDetailModule.content }
+      subjectDetailModule: parsed.subjectDetailModule
+        ? {
+          ...fallback.subjectDetailModule,
+          detailStyle: parsed.subjectDetailModule.detailStyle ?? fallback.subjectDetailModule.detailStyle,
+          includePhysicalFitness: typeof parsed.subjectDetailModule.includePhysicalFitness === 'boolean'
+            ? parsed.subjectDetailModule.includePhysicalFitness
+            : fallback.subjectDetailModule.includePhysicalFitness,
+          content: parsed.subjectDetailModule.content || fallback.subjectDetailModule.content,
+        }
         : fallback.subjectDetailModule,
     };
   } catch {
@@ -1187,6 +1439,7 @@ export const saveOperationsPromptTemplate = (template: TermReportPromptTemplate)
           .map(item => [item.sectionKey || item.sectionId, item.name.trim()]),
       );
       writePlatformDefaultSectionNames(defaultNames);
+      syncSchoolPoliciesToSharedBridge(template, readOperationsPromptProfileStore());
     } catch {
       // 忽略浏览器存储异常
     }
@@ -1235,6 +1488,7 @@ export const saveOperationsPromptProfileStore = (
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(PROFILE_STORE_STORAGE_KEY, JSON.stringify(store));
+      syncSchoolPoliciesToSharedBridge(readOperationsPromptTemplate(), store);
     } catch {
       // 忽略浏览器存储异常
     }

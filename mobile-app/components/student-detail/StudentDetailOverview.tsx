@@ -177,19 +177,19 @@ export default function StudentDetailOverview({
                     type="button"
                     className="student-detail-shortcut student-detail-shortcut--reports"
                     onClick={onOpenReports}
-                    aria-label={hasPendingTermReport ? `成长报告，${reportCount}份，期末报告待确认` : `成长报告，${reportCount}份`}
+                    aria-label={hasPendingTermReport ? `成长报告，${reportCount}份，有未确认期末报告` : `成长报告，${reportCount}份`}
                 >
                     <span className="student-detail-shortcut-copy">
                         <span className="student-detail-shortcut-header">
                             <span className="student-detail-shortcut-title">成长报告</span>
-                            {hasPendingTermReport ? (
-                                <span className="student-detail-shortcut-pending-badge">
-                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
-                                    <span>待确认</span>
-                                </span>
-                            ) : (
-                                <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
+                            {hasPendingTermReport && (
+                                <span
+                                    aria-hidden="true"
+                                    data-term-report-pending-dot=""
+                                    className="tm-pending-static-dot tm-pending-static-dot--lg ml-0.5"
+                                />
                             )}
+                            <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
                         </span>
                         <span className="student-detail-shortcut-count">
                             <strong className="student-detail-shortcut-value">{reportCount}</strong>

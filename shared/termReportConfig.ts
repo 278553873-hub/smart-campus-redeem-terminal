@@ -1,4 +1,8 @@
 import {
+  resolveSectionA4SlotSize,
+  type TermReportA4SlotSize,
+} from './termReportA4Layout';
+import {
   DEFAULT_TERM_REPORT_CATEGORY_ORDER,
   moveTermReportCategory,
   moveTermReportModuleWithinCategory,
@@ -82,6 +86,8 @@ export interface TermReportSectionConfig extends CategorizedTermReportModule {
   category: TermReportCategoryId;
   enabled: boolean;
   description: string;
+  /** A4 打印篇幅档位（由运营后台模版策略下发或按模块默认规格回退，学校端无感读取） */
+  a4SlotSize?: TermReportA4SlotSize;
 }
 
 export type TermReportCategoryTitles = Record<TermReportCategoryId, string>;
@@ -212,6 +218,63 @@ export const setTermReportDataSourceScope = (
 };
 
 export const PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY = 'ops_term_report_default_section_names_v1';
+export const PLATFORM_SCHOOL_POLICIES_STORAGE_KEY = 'ops_term_report_school_policies_v1';
+
+export interface PlatformSchoolReportPolicy {
+  allowedSectionIds: string[];
+  defaultEnabledMap: Record<string, boolean>;
+  defaultFiveEducationStyle?: FiveEducationChartStyle;
+  /** 各板块在当前模版下生效的 A4 打印篇幅档位（third / half / full） */
+  sectionA4Sizes?: Record<string, TermReportA4SlotSize>;
+  extraSections?: Array<{
+    id: string;
+    name: string;
+    category: TermReportCategoryId;
+    description?: string;
+    a4SlotSize?: TermReportA4SlotSize;
+  }>;
+}
+
+interface StoredPlatformPoliciesPayload {
+  defaultPolicy?: PlatformSchoolReportPolicy;
+  bySchoolId?: Record<string, PlatformSchoolReportPolicy>;
+}
+
+/** 读取运营后台写入的学校模版上限与默认状态策略（学校端无感读取，不出现“模版”字眼） */
+export const readPlatformSchoolReportPolicy = (schoolId?: string): PlatformSchoolReportPolicy | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PLATFORM_SCHOOL_POLICIES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredPlatformPoliciesPayload;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (schoolId && parsed.bySchoolId?.[schoolId]) {
+      return parsed.bySchoolId[schoolId];
+    }
+    return parsed.defaultPolicy ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** 写入运营后台各学校模版上限与默认状态策略，并通知学校端配置实时刷新 */
+export const writePlatformSchoolReportPolicies = (
+  bySchoolId: Record<string, PlatformSchoolReportPolicy>,
+  defaultPolicy: PlatformSchoolReportPolicy,
+): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      PLATFORM_SCHOOL_POLICIES_STORAGE_KEY,
+      JSON.stringify({ defaultPolicy, bySchoolId }),
+    );
+    if (typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(TERM_REPORT_CONFIG_UPDATED, { detail: {} }));
+    }
+  } catch {
+    // 忽略浏览器存储异常
+  }
+};
 
 /** 读取运营后台配置的平台默认板块名称（sectionId -> name） */
 export const readPlatformDefaultSectionNames = (): Record<string, string> => {
@@ -278,8 +341,8 @@ export const DEFAULT_TERM_REPORT_SECTIONS: readonly TermReportSectionConfig[] = 
     id: 'fiveAbilitiesAnalysis',
     name: '五力分析',
     category: 'guidance',
-    enabled: true,
-    description: '围绕学习力、自律力、表达力、合作力、实践力五个维度展开综合成长分析。',
+    enabled: false,
+    description: '围绕生活力、共情力、内驱力、思辨力、创造力五个维度展开成长分析。',
   },
   {
     id: 'overallEvaluation',
@@ -340,20 +403,63 @@ export const getEffectiveDefaultSectionName = (sectionId: string, fallbackName?:
   return builtin ?? fallbackName ?? sectionId;
 };
 
+const applyPlatformPolicyToSections = (
+  baseSections: TermReportSectionConfig[],
+  policy: PlatformSchoolReportPolicy | null,
+  platformNames: Record<string, string>,
+): TermReportSectionConfig[] => {
+  if (!policy) return baseSections;
+  const allowedSet = new Set(policy.allowedSectionIds);
+  const existingMap = new Map(baseSections.map(item => [item.id, item]));
+  const result: TermReportSectionConfig[] = [];
+
+  // 先加入运营开放的扩展板块（如草堂专属开篇导语或运营新增板块）
+  for (const extra of policy.extraSections ?? []) {
+    if (!allowedSet.has(extra.id) || existingMap.has(extra.id)) continue;
+    result.push({
+      id: extra.id,
+      name: platformNames[extra.id] || extra.name,
+      category: extra.category,
+      enabled: typeof policy.defaultEnabledMap[extra.id] === 'boolean' ? policy.defaultEnabledMap[extra.id] : true,
+      description: extra.description ?? '由平台开放的期末报告板块。',
+      a4SlotSize: resolveSectionA4SlotSize(extra.id, policy.sectionA4Sizes?.[extra.id] ?? extra.a4SlotSize),
+    });
+  }
+
+  for (const sec of baseSections) {
+    if (!allowedSet.has(sec.id)) continue;
+    result.push({
+      ...sec,
+      enabled: typeof policy.defaultEnabledMap[sec.id] === 'boolean'
+        ? policy.defaultEnabledMap[sec.id]
+        : sec.enabled,
+      a4SlotSize: resolveSectionA4SlotSize(sec.id, policy.sectionA4Sizes?.[sec.id] ?? sec.a4SlotSize),
+    });
+  }
+
+  return result;
+};
+
 export const createDefaultTermReportConfig = (
   edition: TermReportConfigEdition = 'school',
+  schoolId?: string,
 ): TermReportConfigState => {
   const platformNames = readPlatformDefaultSectionNames();
+  const policy = edition === 'school' ? readPlatformSchoolReportPolicy(schoolId) : null;
+  const baseSections = DEFAULT_TERM_REPORT_SECTIONS.map(section => ({
+    ...section,
+    name: platformNames[section.id] || section.name,
+    a4SlotSize: resolveSectionA4SlotSize(section.id),
+  }));
+  const sections = applyPlatformPolicyToSections(baseSections, policy, platformNames);
+
   return applyTermReportEditionConstraints({
     dataSources: DEFAULT_TERM_REPORT_DATA_SOURCES.map(source => ({ ...source })),
     categoryOrder: [...DEFAULT_TERM_REPORT_CATEGORY_ORDER],
     categoryTitles: { ...DEFAULT_TERM_REPORT_CATEGORY_TITLES },
-    sections: DEFAULT_TERM_REPORT_SECTIONS.map(section => ({
-      ...section,
-      name: platformNames[section.id] || section.name,
-    })),
+    sections,
     subjectDisplayMode: 'score_only',
-    fiveEducationChartStyle: 'radar',
+    fiveEducationChartStyle: policy?.defaultFiveEducationStyle ?? 'radar',
   }, edition);
 };
 
@@ -651,8 +757,8 @@ const sanitizeTermReportNames = (config: TermReportConfigState): TermReportConfi
   };
 };
 
-const normalizeStoredConfig = (raw: unknown): TermReportConfigState => {
-  const fallback = createDefaultTermReportConfig();
+const normalizeStoredConfig = (raw: unknown, schoolId?: string): TermReportConfigState => {
+  const fallback = createDefaultTermReportConfig('school', schoolId);
   if (!raw || typeof raw !== 'object') return fallback;
   const candidate = raw as Partial<{
     dataSourceEnabled: Record<string, boolean>;
@@ -756,14 +862,14 @@ export const readTermReportConfig = (
   schoolId: string,
   edition: TermReportConfigEdition = 'school',
 ): TermReportConfigState => {
-  if (typeof window === 'undefined') return createDefaultTermReportConfig(edition);
+  if (typeof window === 'undefined') return createDefaultTermReportConfig(edition, schoolId);
   try {
     const resolvedSchoolId = resolveTermReportSchoolId(schoolId);
     const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${resolvedSchoolId}`);
-    if (!raw) return createDefaultTermReportConfig(edition);
-    return applyTermReportEditionConstraints(normalizeStoredConfig(JSON.parse(raw)), edition);
+    if (!raw) return createDefaultTermReportConfig(edition, resolvedSchoolId);
+    return applyTermReportEditionConstraints(normalizeStoredConfig(JSON.parse(raw), resolvedSchoolId), edition);
   } catch {
-    return createDefaultTermReportConfig(edition);
+    return createDefaultTermReportConfig(edition, schoolId);
   }
 };
 
@@ -822,7 +928,12 @@ export const subscribeTermReportConfig = (
     }
   };
   const handleStorage = (event: StorageEvent) => {
-    if (!event.key || event.key === storageKey || event.key === PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY) {
+    if (
+      !event.key
+      || event.key === storageKey
+      || event.key === PLATFORM_DEFAULT_SECTION_NAMES_STORAGE_KEY
+      || event.key === PLATFORM_SCHOOL_POLICIES_STORAGE_KEY
+    ) {
       onChange();
     }
   };

@@ -453,23 +453,6 @@
     color: var(--shortcut-arrow, var(--tm-text-secondary));
 }
 
-.student-detail-shortcut-pending-badge {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 5px;
-    margin-inline-start: 4px;
-    padding: 1px 6px;
-    border: 1px solid var(--tm-notification-badge-soft-strong, rgba(224, 58, 58, 0.2));
-    border-radius: 999px;
-    background: var(--tm-notification-badge-soft, #FFF4F2);
-    color: var(--tm-notification-badge-text, #D13232);
-    font-size: var(--tm-font-size-badge, 11px);
-    font-weight: 600;
-    line-height: 1.35;
-    white-space: nowrap;
-}
-
 .student-detail-shortcut-count {
     display: flex;
     min-width: 0;

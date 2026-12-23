@@ -1,0 +1,418 @@
+import {
+  groupTermReportModulesByCategory,
+  type TermReportCategoryId,
+} from './termReportStructure';
+
+/**
+ * 期末报告 A4 打印篇幅档位（横跨整行版心宽度，不跨模块左右拼栏）：
+ * - third：精简档（占 1/3 页）
+ * - half：标准档（占 1/2 页）
+ * - full：深度档 / 大画幅（占 1 整页）
+ */
+export type TermReportA4SlotSize = 'third' | 'half' | 'full';
+
+/** A4 统一排版标准常量（全本锁定标准正文字号，严禁为塞字乱缩字号） */
+export const TERM_REPORT_A4_TYPOGRAPHY = {
+  /** 正文统一基准字号（磅） */
+  bodyFontSizePt: 10.5,
+  /** 舒适默认行距 */
+  comfortableLineHeight: 1.65,
+  /** 轻微溢出时允许收敛的最小行距（不动字号，仅微收行距与内边距） */
+  compactLineHeight: 1.45,
+  /** 学科明细报告每页最多学科数（每科固定占 0.5 页，留足安全冗余，不做 2×2 四科网格） */
+  subjectDetailPerPage: 2,
+} as const;
+
+export interface TermReportA4SlotMeta {
+  value: TermReportA4SlotSize;
+  label: string;
+  shortLabel: string;
+  /** 以 6 格为一整页的整数权重，避免浮点精度误差（2=1/3页，3=1/2页，6=整页） */
+  gridUnits: 2 | 3 | 6;
+  /** 占一整页比例 */
+  pageRatio: number;
+  /** 界面展示给运营的提示词建议字数范围（预留 60~80 字安全缓冲垫） */
+  recommendedChars: string;
+  /** 统一 10.5pt 字号 + 行距微调后可无感承接的安全上限字数 */
+  safeMaxChars: number;
+}
+
+export const TERM_REPORT_A4_GRID_UNITS_PER_PAGE = 6;
+
+export const TERM_REPORT_A4_SLOT_OPTIONS: readonly TermReportA4SlotMeta[] = [
+  {
+    value: 'third',
+    label: '精简档（占 1/3 页 · 建议 120～180 字）',
+    shortLabel: '1/3 页',
+    gridUnits: 2,
+    pageRatio: 1 / 3,
+    recommendedChars: '120～180 字',
+    safeMaxChars: 230,
+  },
+  {
+    value: 'half',
+    label: '标准档（占 1/2 页 · 建议 200～320 字）',
+    shortLabel: '1/2 页',
+    gridUnits: 3,
+    pageRatio: 0.5,
+    recommendedChars: '200～320 字',
+    safeMaxChars: 450,
+  },
+  {
+    value: 'full',
+    label: '深度档（占 1 整页 · 建议 400～650 字）',
+    shortLabel: '1 整页',
+    gridUnits: 6,
+    pageRatio: 1,
+    recommendedChars: '400～650 字',
+    safeMaxChars: 850,
+  },
+] as const;
+
+export const getA4SlotMeta = (slotSize: TermReportA4SlotSize = 'half'): TermReportA4SlotMeta =>
+  TERM_REPORT_A4_SLOT_OPTIONS.find(item => item.value === slotSize) ?? TERM_REPORT_A4_SLOT_OPTIONS[1];
+
+export interface TermReportSectionA4Spec {
+  sectionId: string;
+  defaultSlotSize: TermReportA4SlotSize;
+  /** 允许运营/模版配置的档位集合；长度为 1 表示固定版面规格 */
+  allowedSlotSizes: readonly TermReportA4SlotSize[];
+  /** A4 打印规则说明（运营后台和预览展示用） */
+  printRuleSummary: string;
+  /** 极小概率超长/超量时的溢出兜底策略 */
+  overflowRule: string;
+  /** 无数据或未填写时的纸面空态策略 */
+  emptyStateRule: string;
+}
+
+/**
+ * 期末报告全模块 A4 打印占位与内容约束总表（V3 规范唯一真相源）：
+ * - 封面：独立占第 1 页
+ * - 学科汇总表：固定 1/2 页（多列横排兼容至 10 科）
+ * - 学科明细报告：独立起页、每页最多 2 科（每科 1/2 页，不做 2×2 四科网格），导出时用户自选
+ * - 高光时刻：默认 1 整页大画幅，兼容绝大多数情况，条数少自动放大卡片，极少数超量再截断
+ * - 家长/学生留言：各固定占 1/2 页（双开合拼独立整页），未填印手写横线，语音直出文字
+ */
+export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSectionA4Spec>> = {
+  reportCover: {
+    sectionId: 'reportCover',
+    defaultSlotSize: 'full',
+    allowedSlotSizes: ['full'],
+    printRuleSummary: '独立占第 1 页整页（A4 满幅封面）',
+    overflowRule: '固定元素结构，不溢出',
+    emptyStateRule: '使用默认年级插画与素养标签',
+  },
+  openingPreface: {
+    sectionId: 'openingPreface',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页，可根据校本导语长度调整为 1/3 页或 1 整页',
+    overflowRule: '不动字号，微收行距；极端超长句末省略',
+    emptyStateRule: '未配置文案时不展示',
+  },
+  fiveEducationRadar: {
+    sectionId: 'fiveEducationRadar',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half'],
+    printRuleSummary: '固定占 1/2 页（内部左图右文双栏：左侧五育图表 + 右侧维度解读）',
+    overflowRule: '定高图表容器，不溢出',
+    emptyStateRule: '展示默认五育基准维度',
+  },
+  subjectGradeDistribution: {
+    sectionId: 'subjectGradeDistribution',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half'],
+    printRuleSummary: '成绩汇总表固定占 1/2 页（多列横排表格，稳妥兼容至 10 科）',
+    overflowRule: '按年级学科数定容表格，同年级一致',
+    emptyStateRule: '未录入成绩时不展示',
+  },
+  highlightMoments: {
+    sectionId: 'highlightMoments',
+    defaultSlotSize: 'full',
+    allowedSlotSizes: ['half', 'full'],
+    printRuleSummary: '默认占 1 整页大画幅（兼容 1～6 条，条数少自动放大卡片铺满美感）',
+    overflowRule: '少部分超出上限（6 条）时精选展示并提示电子版查看全部',
+    emptyStateRule: '无高光记录时展示温和成长留白卡片',
+  },
+  fiveAbilitiesAnalysis: {
+    sectionId: 'fiveAbilitiesAnalysis',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half', 'full'],
+    printRuleSummary: '默认占 1/2 页（5 维紧凑双列卡片），提示词偏长时可切至 1 整页',
+    overflowRule: '不动字号，微收行距；极端超长句末省略',
+    emptyStateRule: '由 AI 按数据生成基础五力评价',
+  },
+  overallEvaluation: {
+    sectionId: 'overallEvaluation',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略并提示查看电子版',
+    emptyStateRule: '由 AI 结合成长记录生成正向寄语',
+  },
+  growthSuggestions: {
+    sectionId: 'growthSuggestions',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略',
+    emptyStateRule: '由 AI 结合成长记录生成阶段建议',
+  },
+  parentChildActivityGuide: {
+    sectionId: 'parentChildActivityGuide',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略',
+    emptyStateRule: '由 AI 结合成长记录生成共育活动建议',
+  },
+  parentMessage: {
+    sectionId: 'parentMessage',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half'],
+    printRuleSummary: '固定占 1/2 页（与学生留言双开合拼独立 1 整页）；语音直接展示文字',
+    overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
+    emptyStateRule: '未填写时自动渲染 6～7 行宽松手写横线与签名栏',
+  },
+  studentMessage: {
+    sectionId: 'studentMessage',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half'],
+    printRuleSummary: '固定占 1/2 页（与家长留言双开合拼独立 1 整页）；语音直接展示文字',
+    overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
+    emptyStateRule: '未填写时自动渲染 6～7 行宽松手写横线与签名栏',
+  },
+  subjectDetailedReport: {
+    sectionId: 'subjectDetailedReport',
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['half'],
+    printRuleSummary: '独立另起新页，每科固定占 1/2 页（每页最多 2 科，留足安全冗余）；导出时由用户自选是否包含',
+    overflowRule: '每科为不可拆分原子卡片，绝不跨页劈断；同年级科目数一致因此页数完全一致',
+    emptyStateRule: '仅在学校开启「含学科明细报告」且导出勾选时附加',
+  },
+};
+
+export const getTermReportSectionA4Spec = (
+  sectionId: string,
+  contentMode?: 'ai' | 'fixedText' | 'userInput' | 'systemData',
+): TermReportSectionA4Spec => {
+  const builtin = BUILTIN_TERM_REPORT_A4_SPECS[sectionId];
+  if (builtin) return builtin;
+  if (contentMode === 'userInput') {
+    return {
+      sectionId,
+      defaultSlotSize: 'half',
+      allowedSlotSizes: ['half'],
+      printRuleSummary: '固定占 1/2 页；未填展示手写横线，语音直接展示文字',
+      overflowRule: '极端超长句末省略',
+      emptyStateRule: '渲染宽松手写横线区',
+    };
+  }
+  if (contentMode === 'systemData') {
+    return {
+      sectionId,
+      defaultSlotSize: 'half',
+      allowedSlotSizes: ['half', 'full'],
+      printRuleSummary: '系统数据板块，默认占 1/2 页，数据量大时可设为 1 整页',
+      overflowRule: '条数过多时按权重精选并提示电子版查看全部',
+      emptyStateRule: '无数据时展示引导占位',
+    };
+  }
+  return {
+    sectionId,
+    defaultSlotSize: 'half',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页，可随提示词或固定文案长度调整为 1/3 页或 1 整页',
+    overflowRule: '不动字号，同页借留白 + 微收行距；极端超长句末省略',
+    emptyStateRule: '无内容时不渲染或展示默认文案',
+  };
+};
+
+export const resolveSectionA4SlotSize = (
+  sectionId: string,
+  configured?: TermReportA4SlotSize | null,
+  contentMode?: 'ai' | 'fixedText' | 'userInput' | 'systemData',
+): TermReportA4SlotSize => {
+  const spec = getTermReportSectionA4Spec(sectionId, contentMode);
+  if (configured && spec.allowedSlotSizes.includes(configured)) {
+    return configured;
+  }
+  return spec.defaultSlotSize;
+};
+
+export interface A4PlanInputSection {
+  id: string;
+  name: string;
+  category: TermReportCategoryId | 'cover';
+  enabled: boolean;
+  a4SlotSize?: TermReportA4SlotSize;
+  contentMode?: 'ai' | 'fixedText' | 'userInput' | 'systemData';
+}
+
+export interface A4PlannedBlock {
+  kind: 'cover' | 'section' | 'subjectDetail';
+  id: string;
+  title: string;
+  categoryTitle?: string;
+  slotSize: TermReportA4SlotSize;
+  gridUnits: 2 | 3 | 6;
+  /** 仅学科明细块携带学科名称 */
+  subjectName?: string;
+}
+
+export interface A4PlannedPage {
+  pageNumber: number;
+  kind: 'cover' | 'content' | 'subjectDetail';
+  blocks: A4PlannedBlock[];
+  usedGridUnits: number;
+}
+
+export interface TermReportA4LayoutPlan {
+  pages: A4PlannedPage[];
+  basePageCount: number;
+  subjectDetailPageCount: number;
+  totalPageCount: number;
+  subjectCount: number;
+  includeSubjectDetail: boolean;
+}
+
+export interface PlanTermReportA4PagesInput {
+  sections: readonly A4PlanInputSection[];
+  categoryOrder?: readonly TermReportCategoryId[] | null;
+  categoryTitles?: Partial<Record<TermReportCategoryId, string>>;
+  /** 是否在本次 A4 排版/导出中包含「学科明细报告」独立附页 */
+  includeSubjectDetail?: boolean;
+  /** 本年级学科明细列表（如 ['语文', '数学', ...]）；用于按每页 2 科准确排页 */
+  subjectNames?: readonly string[];
+  /** 当未传 subjectNames 时，按科目数自动生成占位名称（默认 6 科） */
+  subjectCount?: number;
+}
+
+const DEFAULT_SUBJECT_NAMES = ['语文', '数学', '英语', '体育与健康', '道德与法治', '科学'] as const;
+
+/**
+ * 期末报告 A4 自动拼页引擎（纯函数）：
+ * 1. 第 1 页固定为封面；
+ * 2. 正文板块按分类顺序与板块顺序依次装箱，每个板块为不可拆分的原子块，绝不跨页截断；
+ * 3. 学科明细报告仅在勾选时独立另起新页，严格每页最多 2 科（单科 1/2 页），同年级页数 100% 一致；
+ * 4. 本期不做奇数页智能封底兜底。
+ */
+export const planTermReportA4Pages = (input: PlanTermReportA4PagesInput): TermReportA4LayoutPlan => {
+  const pages: A4PlannedPage[] = [
+    {
+      pageNumber: 1,
+      kind: 'cover',
+      usedGridUnits: TERM_REPORT_A4_GRID_UNITS_PER_PAGE,
+      blocks: [
+        {
+          kind: 'cover',
+          id: 'reportCover',
+          title: '成长档案封面',
+          slotSize: 'full',
+          gridUnits: 6,
+        },
+      ],
+    },
+  ];
+
+  // 开篇导语等归属于 cover 分类的启用板块紧跟封面之后进入正文第一页
+  const coverExtraSections = input.sections.filter(sec => sec.enabled && sec.category === 'cover');
+  const categorizedInput = input.sections.filter(
+    (sec): sec is A4PlanInputSection & { category: TermReportCategoryId } => sec.category !== 'cover',
+  );
+
+  const orderedSections: Array<{
+    section: A4PlanInputSection;
+    categoryTitle: string;
+  }> = [
+    ...coverExtraSections.map(section => ({ section, categoryTitle: '开篇寄语' })),
+  ];
+
+  const grouped = groupTermReportModulesByCategory(categorizedInput, input.categoryOrder);
+  for (const group of grouped) {
+    const displayCategoryTitle = input.categoryTitles?.[group.category.id]?.trim() || group.category.title;
+    for (const sec of group.modules) {
+      if (!sec.enabled) continue;
+      orderedSections.push({ section: sec, categoryTitle: displayCategoryTitle });
+    }
+  }
+
+  let currentPage: A4PlannedPage | null = null;
+  for (const { section, categoryTitle } of orderedSections) {
+    const slotSize = resolveSectionA4SlotSize(section.id, section.a4SlotSize, section.contentMode);
+    const meta = getA4SlotMeta(slotSize);
+
+    if (
+      !currentPage
+      || currentPage.usedGridUnits + meta.gridUnits > TERM_REPORT_A4_GRID_UNITS_PER_PAGE
+    ) {
+      currentPage = {
+        pageNumber: pages.length + 1,
+        kind: 'content',
+        usedGridUnits: 0,
+        blocks: [],
+      };
+      pages.push(currentPage);
+    }
+
+    currentPage.blocks.push({
+      kind: 'section',
+      id: section.id,
+      title: section.name,
+      categoryTitle,
+      slotSize,
+      gridUnits: meta.gridUnits,
+    });
+    currentPage.usedGridUnits += meta.gridUnits;
+  }
+
+  const basePageCount = pages.length;
+
+  const resolvedSubjects: string[] = input.subjectNames && input.subjectNames.length > 0
+    ? [...input.subjectNames]
+    : Array.from(
+        { length: Math.max(0, input.subjectCount ?? DEFAULT_SUBJECT_NAMES.length) },
+        (_, idx) => DEFAULT_SUBJECT_NAMES[idx] ?? `学科${idx + 1}`,
+      );
+
+  const includeSubjectDetail = Boolean(input.includeSubjectDetail && resolvedSubjects.length > 0);
+  let subjectDetailPageCount = 0;
+
+  if (includeSubjectDetail) {
+    const perPage = TERM_REPORT_A4_TYPOGRAPHY.subjectDetailPerPage;
+    for (let i = 0; i < resolvedSubjects.length; i += perPage) {
+      const slice = resolvedSubjects.slice(i, i + perPage);
+      const detailBlocks: A4PlannedBlock[] = slice.map((subjectName, idx) => ({
+        kind: 'subjectDetail',
+        id: `subjectDetail_${i + idx}_${subjectName}`,
+        title: `${subjectName} · 学科明细报告`,
+        categoryTitle: '学科明细附页',
+        slotSize: 'half',
+        gridUnits: 3,
+        subjectName,
+      }));
+      pages.push({
+        pageNumber: pages.length + 1,
+        kind: 'subjectDetail',
+        usedGridUnits: detailBlocks.reduce((sum, block) => sum + block.gridUnits, 0),
+        blocks: detailBlocks,
+      });
+      subjectDetailPageCount += 1;
+    }
+  }
+
+  return {
+    pages,
+    basePageCount,
+    subjectDetailPageCount,
+    totalPageCount: pages.length,
+    subjectCount: resolvedSubjects.length,
+    includeSubjectDetail,
+  };
+};
+
+/** 仅按学科数快速计算学科明细附页页数（每页最多 2 科） */
+export const calculateSubjectDetailA4PageCount = (subjectCount: number): number => {
+  if (subjectCount <= 0) return 0;
+  return Math.ceil(subjectCount / TERM_REPORT_A4_TYPOGRAPHY.subjectDetailPerPage);
+};

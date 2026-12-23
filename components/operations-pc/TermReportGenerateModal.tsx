@@ -14,6 +14,11 @@ import {
   type TermReportConfigState,
 } from '../../shared/termReportConfig';
 import { type TermReportApplication } from './operationsTodos';
+import {
+  getDefaultPromptProfileId,
+  getSchoolAssignedProfile,
+  readOperationsPromptProfileStore,
+} from './operationsTermReportPrompts';
 
 interface TermReportGenerateModalProps {
   record: TermReportApplication | null;
@@ -154,6 +159,16 @@ const TermReportGenerateModal: React.FC<TermReportGenerateModalProps> = ({
   }, [record]);
 
   const config = useMemo(() => (record ? resolveApplicationConfig(record) : null), [record]);
+
+  const resolvedTemplateName = useMemo(() => {
+    if (!record) return '';
+    const store = readOperationsPromptProfileStore();
+    if (record.edition === '个人版') {
+      const defaultId = getDefaultPromptProfileId(store);
+      return store.profiles.find(item => item.id === defaultId)?.name ?? '通用模版';
+    }
+    return getSchoolAssignedProfile(store, record.schoolId).name;
+  }, [record]);
 
   const enabledSources = useMemo(
     () => (config ? config.dataSources.filter(item => item.enabled) : []),
@@ -365,6 +380,10 @@ const TermReportGenerateModal: React.FC<TermReportGenerateModalProps> = ({
             <div className="ops-generate-audit-title-row">
               <h4>配置核查</h4>
               <Tag color={isPersonal ? 'gold' : 'arcoblue'} size="small">{record.edition}</Tag>
+            </div>
+            <div className="ops-generate-audit-template">
+              <span className="ops-secondary">使用模版：</span>
+              <strong>{resolvedTemplateName}</strong>
             </div>
           </div>
 

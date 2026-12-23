@@ -32,16 +32,16 @@ export default function StudentPetRosterCard({ student, pet, showSelection, sele
           {selected ? <CheckIcon className="h-3 w-3 [stroke-width:3]" /> : <CircleIcon className="h-[18px] w-[18px] text-[var(--tm-border-subtle)]" />}
         </span>
       )}
+      {hasPendingTermReport && !showSelection && (
+        <span
+          aria-hidden="true"
+          data-term-report-pending-dot=""
+          className="tm-pending-static-dot tm-pending-static-dot--corner pointer-events-none absolute -right-1 -top-1 z-10"
+        />
+      )}
       <span {...skeletonBlock(0, 'tag', 0.82, 12)} className="tm-student-pet-card__identity">
         <StudentRosterNumber studentNo={studentNo} variant="student-card" />
         <span title={student.name} className="min-w-0 truncate text-[length:var(--tm-student-card-name-font-size)] font-semibold">{student.name}</span>
-        {hasPendingTermReport && !showSelection && (
-          <span
-            aria-hidden="true"
-            data-term-report-pending-dot=""
-            className="tm-pending-static-dot tm-pending-static-dot--sm ml-auto shrink-0"
-          />
-        )}
       </span>
       {pet === 'unclaimed' ? <span {...skeletonBlock(1, 'tag', 0.68, 12)} className="tm-student-pet-card__empty">尚未领取</span> : <>
         <span aria-hidden="true" data-skeleton-decoration data-pet-stage={PET_STAGE_KEYS[pet.stage]} className="pet-stage-badge tm-student-pet-card__stage">{PET_STAGE_LABELS[pet.stage]}</span>

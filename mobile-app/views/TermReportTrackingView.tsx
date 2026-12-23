@@ -100,7 +100,7 @@ const TermReportTrackingView: React.FC<TermReportTrackingViewProps> = ({
     if (summary.status === 'pending') {
       return (
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5 py-1 text-[length:var(--tm-font-size-badge,11px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
-          <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm" aria-hidden="true" />
+          <span className="tm-pending-static-dot tm-pending-static-dot--sm" aria-hidden="true" />
           <span>待确认</span>
           <ChevronRight size={12} strokeWidth={2.2} aria-hidden="true" />
         </span>

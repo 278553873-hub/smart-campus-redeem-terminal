@@ -327,6 +327,7 @@ const CLASS_MEMBERSHIP_BY_SPACE: Record<string, Record<string, 'created' | 'join
         c_2025_2: 'joined',
     },
 };
+const EMPTY_CLASS_MEMBERSHIP: Record<string, 'created' | 'joined'> = {};
 
 const INITIAL_SCHOOL_SUBJECTS: SchoolSubjectItem[] = [
     { id: 'subject-cn', name: '语文' },
@@ -663,7 +664,10 @@ const App: React.FC<MobileAppProps> = ({
             },
         ]))
     ));
-    const classes = teacherDemoClasses.map(classInfo => classOverrides[classInfo.id] ?? classInfo);
+    const classes = useMemo(
+        () => teacherDemoClasses.map(classInfo => classOverrides[classInfo.id] ?? classInfo),
+        [classOverrides],
+    );
     const [groupCardDisplayPreferences, setGroupCardDisplayPreferences] = useState<Record<string, GroupCardDisplaySettings>>({});
     const [homeworkRosterVersions] = useState<HomeworkRosterVersion[]>(() => (
         MOCK_CLASSES.map(classInfo => buildRosterVersion({
@@ -710,7 +714,10 @@ const App: React.FC<MobileAppProps> = ({
     const activeStudent = studentOverrides[selectedStudent.id] ?? selectedStudent;
     const [coinIssuanceConfig, setCoinIssuanceConfig] = useState<CoinIssuanceConfig>(DEFAULT_COIN_ISSUANCE_CONFIG);
     const [growthProfile, setGrowthProfile] = useState(() => ensureStudentGrowthProfile(activeStudent.id));
-    const schoolStudentEvaluationRecords = evaluationRecordsByStudentId[activeStudent.id] ?? createInitialStudentEvaluationRecords();
+    const schoolStudentEvaluationRecords = useMemo(
+        () => evaluationRecordsByStudentId[activeStudent.id] ?? createInitialStudentEvaluationRecords(),
+        [activeStudent.id, evaluationRecordsByStudentId],
+    );
     const [selectedSubject, setSelectedSubject] = useState<string>('');
     const [batchStudentIds, setBatchStudentIds] = useState<string[]>([]);
     const [isClassInputBarHidden, setIsClassInputBarHidden] = useState(false);
@@ -898,28 +905,31 @@ const App: React.FC<MobileAppProps> = ({
         });
         return used;
     }, [evaluationRecordsByStudentId, liveClassReportRecords, schoolStudentEvaluationRecords]);
-    const activeStudentEvaluationRecords: StudentEvaluationRecord[] = [
-        ...(recordEvaluationByStudentId[activeStudent.id] ?? []),
-        ...schoolStudentEvaluationRecords,
-        ...readParentBehaviorRecords().filter(record =>
-            parentRecordingSchoolId(record.subject.schoolCode) === activeTeacherSpace.id
-            && record.subject.studentNo === (activeStudent.studentNo || activeStudent.id)
-        ).map(record => {
-            const createdDate = Number.isFinite(record.createdAt) ? new Date(record.createdAt) : null;
-            const timePart = createdDate && !Number.isNaN(createdDate.getTime())
-                ? `${String(createdDate.getHours()).padStart(2, '0')}:${String(createdDate.getMinutes()).padStart(2, '0')}:${String(createdDate.getSeconds()).padStart(2, '0')}`
-                : '';
-            const timestamp = timePart ? `${record.occurredOn} ${timePart}` : record.occurredOn;
-            return {
-                id: `parent:${record.id}`, source: 'parent' as const,
-                evaluation_date: record.occurredOn, timestamp, images: record.images,
-                description: record.content, aiComment: '', indicatorPath: [],
-                scoreChange: 0, isBad: false,
-                teacherId: `parent:${record.guardianId}`, teacherName: record.author,
-                guardianRelation: activeStudent.guardianContacts?.find(contact => contact.phone === record.guardianId)?.relation || record.author || '家长',
-            };
-        }),
-    ];
+    const activeStudentEvaluationRecords = useMemo<StudentEvaluationRecord[]>(() => {
+        if (currentView !== 'student_detail') return [];
+        return [
+            ...(recordEvaluationByStudentId[activeStudent.id] ?? []),
+            ...schoolStudentEvaluationRecords,
+            ...readParentBehaviorRecords().filter(record =>
+                parentRecordingSchoolId(record.subject.schoolCode) === activeTeacherSpace.id
+                && record.subject.studentNo === (activeStudent.studentNo || activeStudent.id)
+            ).map(record => {
+                const createdDate = Number.isFinite(record.createdAt) ? new Date(record.createdAt) : null;
+                const timePart = createdDate && !Number.isNaN(createdDate.getTime())
+                    ? `${String(createdDate.getHours()).padStart(2, '0')}:${String(createdDate.getMinutes()).padStart(2, '0')}:${String(createdDate.getSeconds()).padStart(2, '0')}`
+                    : '';
+                const timestamp = timePart ? `${record.occurredOn} ${timePart}` : record.occurredOn;
+                return {
+                    id: `parent:${record.id}`, source: 'parent' as const,
+                    evaluation_date: record.occurredOn, timestamp, images: record.images,
+                    description: record.content, aiComment: '', indicatorPath: [],
+                    scoreChange: 0, isBad: false,
+                    teacherId: `parent:${record.guardianId}`, teacherName: record.author,
+                    guardianRelation: activeStudent.guardianContacts?.find(contact => contact.phone === record.guardianId)?.relation || record.author || '家长',
+                };
+            }),
+        ];
+    }, [activeStudent.guardianContacts, activeStudent.id, activeStudent.studentNo, activeTeacherSpace.id, currentView, recordEvaluationByStudentId, schoolStudentEvaluationRecords]);
     const activeSchoolTermReportProfile = getSchoolTermReportProfile(activeTeacherSpace.id);
     const activeStudentReportContent = getSchoolStudentReportContent(activeTeacherSpace.id, activeStudent.name);
     const gradeScopeOptions = ['全年级', ...(getTeacherSchoolGradeOptions(activeTeacherSpace) ?? GRADE_SCOPES.slice(1))];
@@ -1003,15 +1013,15 @@ const App: React.FC<MobileAppProps> = ({
     useEffect(() => setAirecSyncToastVersion(0), [activeTeacherSpace.id, activeTeacherId, isAuthenticated]);
     const activeTeacherEdition: TeacherCampaignEdition = activeTeacherSpace.type === 'school' ? 'school' : 'personal';
     const isSchoolManager = activeTeacherSpace.type === 'school' && Boolean(teacherProfile.departmentId);
-    const activeClassMembershipById = CLASS_MEMBERSHIP_BY_SPACE[activeTeacherSpace.id] ?? {};
+    const activeClassMembershipById = CLASS_MEMBERSHIP_BY_SPACE[activeTeacherSpace.id] ?? EMPTY_CLASS_MEMBERSHIP;
     const activeSpaceClasses = useMemo(() => (
         activeTeacherSpace.type === 'school'
             ? classes.filter(classInfo => classInfo.id !== KINDERGARTEN_DEMO_CLASS.id)
             : classes.filter(classInfo => activeClassMembershipById[classInfo.id])
     ), [activeTeacherSpace.type, classes, activeClassMembershipById]);
-    const classDirectoryClasses = getClassDirectoryWithKindergartenPreview(
+    const classDirectoryClasses = useMemo(() => getClassDirectoryWithKindergartenPreview(
         activeTeacherSpace.id, activeSpaceClasses, classOverrides[KINDERGARTEN_DEMO_CLASS.id],
-    );
+    ), [activeSpaceClasses, activeTeacherSpace.id, classOverrides]);
     const activeSpaceStudentTeams = studentTeams.filter(team => (
         team.spaceId === activeTeacherSpace.id
         && team.status === 'active'
@@ -1033,7 +1043,10 @@ const App: React.FC<MobileAppProps> = ({
         ));
     const activeStudentClassId = classes.find(classInfo => classInfo.name === activeStudent.class)?.id ?? selectedClassId;
     const activeStudentClassSize = classes.find(classInfo => classInfo.id === activeStudentClassId)?.studentCount ?? 60;
-    const activeCampusCoinDetail = GET_MOCK_CAMPUS_COIN_DETAIL(activeStudent, coinIssuanceConfig, activeStudentClassSize);
+    const activeCampusCoinDetail = useMemo(
+        () => GET_MOCK_CAMPUS_COIN_DETAIL(activeStudent, coinIssuanceConfig, activeStudentClassSize),
+        [activeStudent, coinIssuanceConfig, activeStudentClassSize],
+    );
     const canCorrectVendingRecord = (record: VendingExchangeRecord) => {
         if (activeTeacherSpace.type !== 'school' || record.schoolId !== activeTeacherSpace.id) return false;
         if (activeTeacherSpace.role === 'administrator' || activeTeacherSpace.role === 'leader') return true;
@@ -1516,10 +1529,15 @@ const App: React.FC<MobileAppProps> = ({
     // 订阅共享人脸库：老师录入人脸后，所有展示学生头像的页面一起刷新。
     const studentFaceLibraryVersion = useStudentFaceLibrary();
 
+    const currentRosterVersions = useMemo(
+        () => getCurrentRosterVersions(homeworkRosterVersions),
+        [homeworkRosterVersions],
+    );
+
     const getMergedStudentsForClass = useCallback((classId: string, showRecordedFaces = true) => {
         const sourceClassInfo = teacherDemoClasses.find(classInfo => classInfo.id === classId);
         const currentClassInfo = classes.find(classInfo => classInfo.id === classId) ?? sourceClassInfo;
-        const importedRoster = getCurrentRosterVersions(homeworkRosterVersions)
+        const importedRoster = currentRosterVersions
             .find(roster => roster.classId === classId && (roster.version > 1 || !sourceClassInfo));
         const sourceStudents: Student[] = importedRoster
             ? importedRoster.students.map((student, index) => ({
@@ -1552,7 +1570,7 @@ const App: React.FC<MobileAppProps> = ({
         // 只用原名册预置演示人脸，避免新分配的头像被当成已录入人脸。
         seedClassFaceLibrary(classId, mergedStudents);
         return showRecordedFaces ? applyFaceAvatars(studentsWithAvatars) : studentsWithAvatars;
-    }, [classes, homeworkRosterVersions, studentAdditionsByClassId, studentOverrides, studentFaceLibraryVersion]);
+    }, [classes, currentRosterVersions, studentAdditionsByClassId, studentOverrides, studentFaceLibraryVersion]);
 
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -1562,7 +1580,7 @@ const App: React.FC<MobileAppProps> = ({
             Array.from(targetClassIds).map(classId => ({
                 spaceId: activeTeacherSpace.id,
                 classId,
-                students: getMergedStudentsForClass(classId),
+                students: () => getMergedStudentsForClass(classId),
             })),
         );
     }, [activeTeacherSpace.id, getMergedStudentsForClass, isAuthenticated, selectedClassId]);
@@ -1671,7 +1689,8 @@ const App: React.FC<MobileAppProps> = ({
     };
 
     const activeStudentCoinAssets = getStudentCoinAssets(activeStudent.id);
-    const activeStudentCampusCoinDetail = (() => {
+    const activeStudentCampusCoinDetail = useMemo(() => {
+        if (currentView !== 'student_coin_detail') return activeCampusCoinDetail;
         const entries = getCoinLedgerForClass(activeStudentClassId);
         const { expenses, incomes } = getVendingExchangeCoinFlows(getStudentVendingCorrections(activeStudent.id, coinAccount));
         return {
@@ -1680,7 +1699,7 @@ const App: React.FC<MobileAppProps> = ({
             issueRecords: [...activeCampusCoinDetail.issueRecords, ...expandCoinLedgerRefundsForStudent(entries, activeStudent.id), ...incomes],
             consumeRecords: [...activeCampusCoinDetail.consumeRecords, ...expandCoinLedgerForStudent(entries, activeStudent.id), ...expenses],
         };
-    })();
+    }, [activeCampusCoinDetail, activeStudent.id, activeStudentClassId, activeStudentCoinAssets, coinAccount, currentView]);
 
     const activeSpaceStudents = useMemo(
         () => activeSpaceClasses.flatMap(classInfo => getMergedStudentsForClass(classInfo.id)),

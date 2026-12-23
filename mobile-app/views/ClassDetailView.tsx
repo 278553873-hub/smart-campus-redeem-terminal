@@ -1609,7 +1609,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                     aria-label={`期末报告 ${resolvedTermReportProgress.pendingCount} 人待确认，${resolvedTermReportProgress.readStudentCount}/${resolvedTermReportProgress.totalActiveCount} 已看，点击查看明细`}
                                     className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                 >
-                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm shrink-0" aria-hidden="true" />
+                                    <span className="tm-pending-static-dot tm-pending-static-dot--lg shrink-0" aria-hidden="true" />
                                     <span className="min-w-0 truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
                                         期末报告{' '}
                                         <span className="tm-numeral text-[13px] font-bold">{resolvedTermReportProgress.pendingCount}</span> 人待确认
@@ -1656,7 +1656,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                                 className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5 text-left transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
                                 <span className="flex min-w-0 items-center gap-2">
-                                    <span className="tm-pending-breathing-dot tm-pending-breathing-dot--sm shrink-0" aria-hidden="true" />
+                                    <span className="tm-pending-static-dot tm-pending-static-dot--lg shrink-0" aria-hidden="true" />
                                     <span className="truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
                                         期末报告有 <span className="tm-numeral text-[13px] font-bold">{pendingTermReportStudents.length}</span> 人待确认
                                     </span>

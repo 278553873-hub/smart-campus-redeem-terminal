@@ -14,13 +14,11 @@ import {
   SCHOOL_ACTION_LABELS,
   schoolNavIconOptions,
   schoolPageBackgroundOptions,
-  schoolTermReportTemplateOptions,
   validateSchoolBrandCustomization,
   type SchoolBottomNavItem,
   type SchoolBrandCustomization,
   type SchoolNavIconKey,
   type SchoolPageBackgroundKey,
-  type SchoolTermReportTemplateKey,
 } from './operationsSchoolConfig';
 
 const navIconComponents: Record<SchoolNavIconKey, LucideIcon> = {
@@ -39,7 +37,6 @@ const navIconComponents: Record<SchoolNavIconKey, LucideIcon> = {
 };
 
 const MAX_SPLASH_IMAGE_BYTES = 2 * 1024 * 1024;
-const MAX_REPORT_COVER_BYTES = 5 * 1024 * 1024;
 const MAX_ICON_IMAGE_BYTES = 512 * 1024;
 const DEFAULT_BOTTOM_NAV = createDefaultBottomNav();
 
@@ -75,15 +72,13 @@ interface SchoolCustomizationDrawerProps {
 export default function SchoolCustomizationDrawer({ school, onSave, onClose }: SchoolCustomizationDrawerProps) {
   const initialSnapshot = useMemo(() => JSON.stringify(school.brandCustomization), [school.brandCustomization]);
   const [draft, setDraft] = useState<SchoolBrandCustomization>(() => JSON.parse(initialSnapshot));
-  const [previewMode, setPreviewMode] = useState<'home' | 'splash' | 'termReport'>('home');
+  const [previewMode, setPreviewMode] = useState<'home' | 'splash'>('home');
   const [activePreviewTab, setActivePreviewTab] = useState<SchoolBottomNavItem['id']>('record');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [iconPopoverId, setIconPopoverId] = useState<SchoolBottomNavItem['id'] | null>(null);
   const splashInputRef = useRef<HTMLInputElement>(null);
   const iconUploadTargetRef = useRef<SchoolBottomNavItem['id'] | null>(null);
   const iconInputRef = useRef<HTMLInputElement>(null);
-  const reportCoverInputRef = useRef<HTMLInputElement>(null);
-  const reportLogoInputRef = useRef<HTMLInputElement>(null);
 
   const isDirty = JSON.stringify(draft) !== initialSnapshot;
   const previewTabs = draft.bottomNavEnabled ? draft.bottomNav : DEFAULT_BOTTOM_NAV;
@@ -111,10 +106,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
 
   const updatePageBackground = (patch: Partial<SchoolBrandCustomization['pageBackground']>) => {
     setDraft(current => ({ ...current, pageBackground: { ...current.pageBackground, ...patch } }));
-  };
-
-  const updateTermReport = (patch: Partial<SchoolBrandCustomization['termReport']>) => {
-    setDraft(current => ({ ...current, termReport: { ...current.termReport, ...patch } }));
   };
 
   const updateNavItem = (id: SchoolBottomNavItem['id'], patch: Partial<SchoolBottomNavItem>) => {
@@ -157,29 +148,12 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     }
   };
 
-  const handleReportImageUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-    slot: 'cover' | 'logo',
-  ) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    try {
-      const dataUrl = await readImageFile(file, slot === 'cover' ? MAX_REPORT_COVER_BYTES : MAX_SPLASH_IMAGE_BYTES);
-      if (slot === 'cover') {
-        updateTermReport({ coverEnabled: true, coverImageDataUrl: dataUrl, coverImageName: file.name });
-      } else {
-        updateTermReport({ coverEnabled: true, logoImageDataUrl: dataUrl, logoImageName: file.name });
-      }
-      clearError('termReportCover');
-      setPreviewMode('termReport');
-    } catch (error) {
-      Message.error(error instanceof Error ? error.message : '上传失败');
-    }
-  };
-
   const handleSave = () => {
-    const nextErrors = validateSchoolBrandCustomization(draft);
+    const draftWithoutLegacyReport: SchoolBrandCustomization = {
+      ...draft,
+      termReport: { ...draft.termReport, enabled: false },
+    };
+    const nextErrors = validateSchoolBrandCustomization(draftWithoutLegacyReport);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       Message.error(Object.values(nextErrors)[0]);
@@ -187,20 +161,14 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
     }
     try {
       const cleaned: SchoolBrandCustomization = {
-        ...draft,
-        enabled: draft.splash.enabled || draft.bottomNavEnabled || draft.pageBackground.enabled || draft.termReport.enabled,
+        ...draftWithoutLegacyReport,
+        enabled: draft.splash.enabled || draft.bottomNavEnabled || draft.pageBackground.enabled,
         splash: {
           ...draft.splash,
           title: draft.splash.title.trim(),
           slogan: draft.splash.slogan.trim(),
         },
         bottomNav: draft.bottomNav.map(item => ({ ...item, label: item.label.trim() })),
-        termReport: {
-          ...draft.termReport,
-          prefaceTitle: draft.termReport.prefaceTitle.trim(),
-          prefaceContent: draft.termReport.prefaceContent.trim(),
-          prefaceSignature: draft.termReport.prefaceSignature.trim(),
-        },
       };
       onSave(school.id, cleaned);
       Message.success(`已保存「${school.name}」的${SCHOOL_ACTION_LABELS.brandCustomization}`);
@@ -212,9 +180,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
 
   const splashTitle = draft.splash.enabled ? (draft.splash.title.trim() || school.name) : '乐途AI智慧教育';
   const splashSlogan = draft.splash.enabled ? draft.splash.slogan.trim() : '';
-  const isFootprintTemplate = draft.termReport.enabled && draft.termReport.templateKey === 'custom-footprint';
-  const showCustomCover = draft.termReport.enabled && draft.termReport.coverEnabled;
-  const showCustomPreface = draft.termReport.enabled && draft.termReport.prefaceEnabled;
 
   return (
     <Drawer
@@ -249,20 +214,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
         accept="image/png,image/jpeg,image/webp,image/svg+xml"
         className="ops-visually-hidden"
         onChange={handleCustomIconUpload}
-      />
-      <input
-        ref={reportCoverInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="ops-visually-hidden"
-        onChange={event => handleReportImageUpload(event, 'cover')}
-      />
-      <input
-        ref={reportLogoInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-        className="ops-visually-hidden"
-        onChange={event => handleReportImageUpload(event, 'logo')}
       />
 
       <div className="ops-custom-workbench">
@@ -544,218 +495,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
               </div>
             )}
           </section>
-
-          {/* 4. 期末报告（模板绑定 + 专属封面 + 开篇导语） */}
-          <section className={`ops-feature-row${draft.termReport.enabled ? ' is-enabled' : ''}`} aria-labelledby="ops-custom-term-report">
-            <div className="ops-feature-row-head">
-              <span id="ops-custom-term-report" className="ops-feature-row-title">期末报告</span>
-              <Switch
-                checked={draft.termReport.enabled}
-                aria-labelledby="ops-custom-term-report"
-                onChange={checked => {
-                  updateTermReport({ enabled: checked });
-                  clearError('termReportTemplate');
-                  clearError('termReportCover');
-                  clearError('termReportPrefaceTitle');
-                  clearError('termReportPrefaceContent');
-                  clearError('termReportPrefaceSignature');
-                  setPreviewMode(checked ? 'termReport' : 'home');
-                }}
-              />
-            </div>
-
-            {draft.termReport.enabled && (
-              <div className="ops-feature-subconfig">
-                {/* 报告模板绑定 */}
-                <div className="ops-subconfig-row">
-                  <span className="ops-subconfig-label" id="ops-report-template-label">报告模板</span>
-                  <div className="ops-subconfig-control">
-                    <Select
-                      aria-labelledby="ops-report-template-label"
-                      value={draft.termReport.templateKey}
-                      onChange={value => {
-                        updateTermReport({ templateKey: value as SchoolTermReportTemplateKey });
-                        clearError('termReportTemplate');
-                        setPreviewMode('termReport');
-                      }}
-                    >
-                      {schoolTermReportTemplateOptions.map(option => (
-                        <Select.Option key={option.key} value={option.key}>
-                          {option.name}
-                        </Select.Option>
-                      ))}
-                    </Select>
-                    {errors.termReportTemplate && <p className="ops-error-text" role="alert">{errors.termReportTemplate}</p>}
-                  </div>
-                </div>
-
-                {/* 专属封面覆盖 */}
-                <div className="ops-subconfig-block ops-subconfig-divider">
-                  <div className="ops-subconfig-row">
-                    <span className="ops-subconfig-label" id="ops-report-cover-toggle">专属封面</span>
-                    <div className="ops-subconfig-switch-line">
-                      <Switch
-                        size="small"
-                        checked={draft.termReport.coverEnabled}
-                        aria-labelledby="ops-report-cover-toggle"
-                        onChange={checked => {
-                          updateTermReport({ coverEnabled: checked });
-                          clearError('termReportCover');
-                          setPreviewMode('termReport');
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {draft.termReport.coverEnabled && (
-                    <div className="ops-report-cover-uploads">
-                      <div className="ops-subconfig-row">
-                        <span className="ops-subconfig-label">封面图</span>
-                        <div className="ops-actions">
-                          <Button
-                            size="mini"
-                            type="outline"
-                            icon={<ImagePlus size={13} aria-hidden="true" />}
-                            onClick={() => reportCoverInputRef.current?.click()}
-                          >
-                            {draft.termReport.coverImageDataUrl ? '更换封面图' : '上传封面图'}
-                          </Button>
-                          {draft.termReport.coverImageDataUrl && (
-                            <>
-                              <span className="ops-splash-image-name">{draft.termReport.coverImageName || '已上传'}</span>
-                              <Button
-                                size="mini"
-                                type="text"
-                                onClick={() => updateTermReport({ coverImageDataUrl: '', coverImageName: '' })}
-                              >
-                                清除
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="ops-subconfig-row">
-                        <span className="ops-subconfig-label">校徽</span>
-                        <div className="ops-actions">
-                          <Button
-                            size="mini"
-                            type="outline"
-                            icon={<Upload size={13} aria-hidden="true" />}
-                            onClick={() => reportLogoInputRef.current?.click()}
-                          >
-                            {draft.termReport.logoImageDataUrl ? '更换校徽' : '上传校徽'}
-                          </Button>
-                          {draft.termReport.logoImageDataUrl && (
-                            <>
-                              <span className="ops-splash-image-name">{draft.termReport.logoImageName || '已上传'}</span>
-                              <Button
-                                size="mini"
-                                type="text"
-                                onClick={() => updateTermReport({ logoImageDataUrl: '', logoImageName: '' })}
-                              >
-                                清除
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      {errors.termReportCover && <p className="ops-error-text" role="alert">{errors.termReportCover}</p>}
-                    </div>
-                  )}
-                </div>
-
-                {/* 开篇导语 */}
-                <div className="ops-subconfig-block ops-subconfig-divider">
-                  <div className="ops-subconfig-row">
-                    <span className="ops-subconfig-label" id="ops-report-preface-toggle">开篇导语</span>
-                    <div className="ops-subconfig-switch-line">
-                      <Switch
-                        size="small"
-                        checked={draft.termReport.prefaceEnabled}
-                        aria-labelledby="ops-report-preface-toggle"
-                        onChange={checked => {
-                          updateTermReport({ prefaceEnabled: checked });
-                          clearError('termReportPrefaceTitle');
-                          clearError('termReportPrefaceContent');
-                          clearError('termReportPrefaceSignature');
-                          setPreviewMode('termReport');
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {draft.termReport.prefaceEnabled && (
-                    <div className="ops-report-preface-fields">
-                      <div className="ops-subconfig-row">
-                        <label className="ops-subconfig-label" htmlFor="ops-preface-title">导语标题</label>
-                        <div className="ops-subconfig-control">
-                          <Input
-                            id="ops-preface-title"
-                            size="small"
-                            value={draft.termReport.prefaceTitle}
-                            maxLength={16}
-                            placeholder="如：卷首语、校长寄语"
-                            error={Boolean(errors.termReportPrefaceTitle)}
-                            aria-invalid={Boolean(errors.termReportPrefaceTitle)}
-                            onFocus={() => setPreviewMode('termReport')}
-                            onChange={value => {
-                              updateTermReport({ prefaceTitle: value });
-                              clearError('termReportPrefaceTitle');
-                            }}
-                          />
-                          {errors.termReportPrefaceTitle && <p className="ops-error-text" role="alert">{errors.termReportPrefaceTitle}</p>}
-                        </div>
-                      </div>
-
-                      <div className="ops-subconfig-row ops-subconfig-row-top">
-                        <label className="ops-subconfig-label" htmlFor="ops-preface-content">导语正文</label>
-                        <div className="ops-subconfig-control">
-                          <Input.TextArea
-                            id="ops-preface-content"
-                            value={draft.termReport.prefaceContent}
-                            maxLength={300}
-                            showWordLimit
-                            autoSize={{ minRows: 3, maxRows: 5 }}
-                            placeholder="输入展示在封面后的开篇导语内容"
-                            error={Boolean(errors.termReportPrefaceContent)}
-                            aria-invalid={Boolean(errors.termReportPrefaceContent)}
-                            onFocus={() => setPreviewMode('termReport')}
-                            onChange={value => {
-                              updateTermReport({ prefaceContent: value });
-                              clearError('termReportPrefaceContent');
-                            }}
-                          />
-                          {errors.termReportPrefaceContent && <p className="ops-error-text" role="alert">{errors.termReportPrefaceContent}</p>}
-                        </div>
-                      </div>
-
-                      <div className="ops-subconfig-row">
-                        <label className="ops-subconfig-label" htmlFor="ops-preface-sign">落款</label>
-                        <div className="ops-subconfig-control">
-                          <Input
-                            id="ops-preface-sign"
-                            size="small"
-                            value={draft.termReport.prefaceSignature}
-                            maxLength={24}
-                            placeholder="选填，如：青禾实验小学 · 2026年夏"
-                            error={Boolean(errors.termReportPrefaceSignature)}
-                            aria-invalid={Boolean(errors.termReportPrefaceSignature)}
-                            onFocus={() => setPreviewMode('termReport')}
-                            onChange={value => {
-                              updateTermReport({ prefaceSignature: value });
-                              clearError('termReportPrefaceSignature');
-                            }}
-                          />
-                          {errors.termReportPrefaceSignature && <p className="ops-error-text" role="alert">{errors.termReportPrefaceSignature}</p>}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </section>
         </div>
 
         {/* 右侧：实时小程序预览 */}
@@ -765,11 +504,10 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
               type="button"
               size="small"
               value={previewMode}
-              onChange={value => setPreviewMode(value as 'home' | 'splash' | 'termReport')}
+              onChange={value => setPreviewMode(value as 'home' | 'splash')}
             >
               <Radio value="home">首页</Radio>
               <Radio value="splash">启动页</Radio>
-              <Radio value="termReport">期末报告</Radio>
             </Radio.Group>
 
             <div className="ops-phone-frame">
@@ -791,51 +529,6 @@ export default function SchoolCustomizationDrawer({ school, onSave, onClose }: S
                     )}
                     <strong>{splashTitle}</strong>
                     {splashSlogan && <p>{splashSlogan}</p>}
-                  </div>
-                </div>
-              ) : previewMode === 'termReport' ? (
-                <div className={`ops-phone-report${isFootprintTemplate ? ' is-footprint' : ''}`}>
-                  <div
-                    className={`ops-phone-report-cover${isFootprintTemplate ? ' is-footprint' : ''}`}
-                    style={showCustomCover && draft.termReport.coverImageDataUrl
-                      ? { backgroundImage: `linear-gradient(180deg, rgba(15,23,42,0.18), rgba(15,23,42,0.48)), url(${draft.termReport.coverImageDataUrl})` }
-                      : undefined}
-                  >
-                    <div className="ops-phone-report-school">
-                      {showCustomCover && draft.termReport.logoImageDataUrl ? (
-                        <img src={draft.termReport.logoImageDataUrl} alt="" className="ops-phone-report-logo" />
-                      ) : (
-                        <span className="ops-phone-report-school-dot" aria-hidden="true" />
-                      )}
-                      <span>{school.name}</span>
-                    </div>
-                    <strong className="ops-phone-report-title">
-                      {isFootprintTemplate ? '成长足迹' : '学期成长报告'}
-                    </strong>
-                    <span className="ops-phone-report-period">2026—2027 学年 · 上学期</span>
-                    <span className="ops-phone-report-student">张明宇 · 三年级一班</span>
-                  </div>
-
-                  <div className="ops-phone-report-body">
-                    {showCustomPreface && (
-                      <div className="ops-phone-report-preface">
-                        <h4>{draft.termReport.prefaceTitle.trim() || '卷首语'}</h4>
-                        <p>{draft.termReport.prefaceContent.trim() || '导语正文将展示在这里…'}</p>
-                        {draft.termReport.prefaceSignature.trim() && (
-                          <span className="ops-phone-report-preface-sign">{draft.termReport.prefaceSignature.trim()}</span>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="ops-phone-demo-card">
-                      <div className="ops-phone-report-cat">01 成长概览</div>
-                      <div className="ops-phone-skeleton-title" />
-                      <div className="ops-phone-skeleton-line" />
-                    </div>
-                    <div className="ops-phone-demo-card">
-                      <div className="ops-phone-report-cat">04 成长留言</div>
-                      <div className="ops-phone-skeleton-line is-short" />
-                    </div>
                   </div>
                 </div>
               ) : (

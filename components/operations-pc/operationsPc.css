@@ -810,6 +810,198 @@
   font-weight: var(--ops-weight-semibold);
   color: var(--ops-color-text-secondary);
 }
+.ops-rcp-fixed-paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ops-rcp-user-input-box {
+  padding: 12px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 8px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.ops-rcp-system-chart {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+}
+.ops-rcp-system-chart-icon {
+  flex-shrink: 0;
+}
+.ops-rcp-system-chart-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ops-color-text);
+}
+.ops-rcp-subject-scores-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ops-rcp-subject-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ops-rcp-subject-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1px solid #D8F5DF;
+  background: #F2FAF4;
+}
+.ops-rcp-subject-cell--good {
+  border-color: #DBEAFE;
+  background: #EFF6FF;
+}
+.ops-rcp-subject-cell-name {
+  font-size: 11px;
+  color: var(--ops-color-text);
+  white-space: nowrap;
+}
+.ops-rcp-subject-cell-grade {
+  font-size: 13px;
+  font-weight: 700;
+  color: #168652;
+}
+.ops-rcp-subject-cell--good .ops-rcp-subject-cell-grade {
+  color: #1D4ED8;
+}
+.ops-rcp-subject-hint {
+  font-size: 11px;
+  color: var(--ops-color-text-secondary);
+  text-align: center;
+}
+.ops-rcp-subject-stars {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #F59E0B;
+}
+.ops-rcp-detail-canvas {
+  max-width: 440px;
+}
+.ops-rcp-detail-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #E8F8EE;
+  color: #168652;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ops-rcp-dim-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ops-rcp-dim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #F7F9FB;
+  font-size: 12px;
+}
+.ops-rcp-dim-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ops-color-text);
+}
+.ops-rcp-dim-score {
+  font-size: 12px;
+  color: var(--ops-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.ops-rcp-bonus-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #E6F6EE;
+  color: #1B6F4B;
+  font-weight: 500;
+}
+.ops-rcp-fitness-box {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #DCF0E6;
+  background: #F4FBF7;
+}
+.ops-rcp-fitness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #1B6F4B;
+}
+.ops-rcp-fitness-head span {
+  font-size: 11px;
+  color: #5E7D6E;
+}
+.ops-rcp-fitness-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ops-rcp-fitness-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid #E5F1EB;
+  font-size: 11px;
+}
+.ops-rcp-fitness-item span {
+  color: var(--ops-color-text-secondary);
+}
+.ops-rcp-fitness-item strong {
+  font-size: 12px;
+  color: var(--ops-color-text);
+  font-variant-numeric: tabular-nums;
+}
+.ops-rcp-detail-eval {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #E5E8EF;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ops-rcp-detail-eval-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ops-color-text-secondary);
+}
+.ops-switch-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.ops-generate-audit-template {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ops-color-text);
+}
 @media (max-width: 900px) {
   .ops-rcp-dual-grid {
     grid-template-columns: 1fr;

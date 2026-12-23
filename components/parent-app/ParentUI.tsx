@@ -14,17 +14,19 @@ import {
 const cx = (...classes: Array<string | false | null | undefined>) => classes.filter(Boolean).join(' ');
 
 /** 普通子页标题栏，与正文滚动区分开挂载。 */
-export const ParentPageHeader = ({ title, onBack, backLabel = '返回' }: {
+export const ParentPageHeader = ({ title, onBack, backLabel = '返回', rightSlot }: {
   title: string;
   onBack: () => void;
   backLabel?: string;
+  rightSlot?: React.ReactNode;
 }) => (
-  <header className="relative flex h-[var(--pm-size-touch)] shrink-0 items-center bg-[var(--pm-page-plain-header-bg)] px-[var(--pm-space-4)]">
+  <header className="relative flex h-[var(--pm-size-touch)] shrink-0 items-center justify-between bg-[var(--pm-page-plain-header-bg)] px-[var(--pm-space-4)]">
     <button type="button" onClick={onBack} aria-label={backLabel}
       className="-ml-[var(--pm-space-2)] flex h-[var(--pm-size-touch)] w-[var(--pm-size-touch)] shrink-0 items-center justify-center rounded-[var(--pm-radius-control-compact)] text-[var(--pm-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pm-focus-ring)]">
       <ChevronLeft className="h-[var(--pm-space-5)] w-[var(--pm-space-5)]" aria-hidden="true" />
     </button>
     <h1 className="pointer-events-none absolute inset-x-[calc(var(--pm-size-touch)+var(--pm-space-4))] truncate text-center text-[length:var(--pm-font-size-nav-title)] font-[var(--pm-font-weight-bold)] text-[var(--pm-text-primary)]">{title}</h1>
+    {rightSlot ? <div className="relative z-10 flex shrink-0 items-center">{rightSlot}</div> : null}
   </header>
 );
 

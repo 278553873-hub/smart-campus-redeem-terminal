@@ -133,6 +133,13 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             : <CircleIcon className="h-[18px] w-[18px] fill-white text-[var(--tm-border-subtle)]" />}
         </span>
       )}
+      {hasPendingTermReport && !showSelection && (
+        <span
+          aria-hidden="true"
+          data-term-report-pending-dot=""
+          className="tm-pending-static-dot tm-pending-static-dot--corner pointer-events-none absolute -right-1 -top-1 z-10"
+        />
+      )}
       {contextLabel && (
         <span {...skeletonBlock(0, 'tag', 0.62, 10)} className="flex h-[18px] w-full shrink-0 items-center justify-center truncate px-1 text-[10px] font-medium leading-[18px] text-[var(--tm-text-tertiary)]">
           {contextLabel}
@@ -172,13 +179,6 @@ const StudentRosterCard: React.FC<StudentRosterCardProps> = ({
             decorative
             positionClassName={showLevelIcons ? 'bottom-1.5 right-1.5' : undefined}
           />
-          {hasPendingTermReport && !showSelection && (
-            <span
-              aria-hidden="true"
-              data-term-report-pending-dot=""
-              className={`tm-pending-static-dot tm-pending-static-dot--avatar pointer-events-none absolute z-10 ${showLevelIcons ? 'right-1 top-1' : 'right-0 top-0'}`}
-            />
-          )}
         </span>
         {showPerformanceValues && (
           <span {...skeletonBlock(1, 'tag', 0.72, 12)} className="flex w-full items-center justify-center">

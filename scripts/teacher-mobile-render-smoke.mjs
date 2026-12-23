@@ -975,7 +975,7 @@ for (const [balance, bankDeposit] of [[320.5, 1200.25], [1234567.89, 98765432.12
     }
   });
 }
-await renderPage('学生资料卡（待确认呼吸点引导）', () => loadCoinScoped(() => import('../mobile-app/components/student-detail/StudentDetailOverview')), {
+await renderPage('学生资料卡（待确认红点引导）', () => loadCoinScoped(() => import('../mobile-app/components/student-detail/StudentDetailOverview')), {
   student: demoStudents[0], className: '三年级1班',
   medalCount: 3, archiveCount: 2, questionnaireCount: 4, reportCount: 2,
   hasPendingTermReport: true,
@@ -983,8 +983,8 @@ await renderPage('学生资料卡（待确认呼吸点引导）', () => loadCoin
   onBack: noop, onEdit: noop, onOpenMedals: noop, onOpenArchive: noop, onOpenQuestionnaires: noop,
   onOpenCoins: noop, onOpenReports: noop, onOpenStudentActions: noop,
 }, html => {
-  if (!html.includes('tm-pending-breathing-dot') || !html.includes('待确认')) {
-    throw new Error('学生详情成长报告快捷卡待确认态应包含呼吸点与待确认徽标');
+  if (!html.includes('tm-pending-static-dot') || !html.includes('data-term-report-pending-dot') || html.includes('待确认')) {
+    throw new Error('学生详情成长报告快捷卡待确认态应仅以红点引导打开，不显示待确认文字');
   }
 });
 define('localStorage', coinStorageBefore);
@@ -1304,8 +1304,8 @@ await renderPage('学生列表（期末报告吸顶引导与呼吸点）', () =>
   onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
   onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
 }, html => {
-  if (!html.includes('data-term-report-sticky-bar') || !html.includes('data-term-report-pending-dot')) {
-    throw new Error('班级学生列表应渲染期末报告吸顶提醒条与呼吸点');
+  if (!html.includes('data-term-report-sticky-bar') || !html.includes('data-term-report-pending-dot') || !html.includes('-right-1 -top-1')) {
+    throw new Error('班级学生列表应渲染期末报告吸顶提醒条与卡片右上顶点跨边红点');
   }
 });
 await renderPage('期末报告查看情况页', () => import('../mobile-app/views/TermReportTrackingView'), {
@@ -1319,11 +1319,9 @@ await renderPage('期末报告查看情况页', () => import('../mobile-app/view
     throw new Error('期末报告查看情况页应完整渲染统计和明细');
   }
 });
-await renderPage('成长报告目录（待确认呼吸点）', () => import('../mobile-app/components/student-detail/StudentGrowthReportSection'), {
+await renderPage('成长报告目录（待确认标贴标题旁引导）', () => import('../mobile-app/components/student-detail/StudentGrowthReportSection'), {
   spaceId: 'term-track-audit',
   studentId: rosterStudents[0]?.id ?? 's1',
-  studentName: rosterStudents[0]?.name ?? '张梓童',
-  studentGuardianContacts: [{ phone: '13800002688', relation: '家长' }],
   selectedTerm: '2026-fall',
   selectedTermOption: { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
   termOptions: [{ value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true }],
@@ -1331,15 +1329,38 @@ await renderPage('成长报告目录（待确认呼吸点）', () => import('../
   growthReports: [],
   onViewTermReport: noop,
 }, html => {
-  if (!html.includes('tm-pending-breathing-dot') || !html.includes('待确认')) {
-    throw new Error('成长报告列表中的待确认期末报告应展示呼吸点');
+  if (!html.includes('tm-pending-static-dot') || !html.includes('待确认') || !html.includes('student-growth-report-card__title-row')) {
+    throw new Error('成长报告列表中的待确认期末报告应在报告名称旁展示待确认标签和红点');
   }
 });
-await renderPage('期末报告悬浮操作栏（已推送可点查阅读）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {
+localStorage.getItem = key => {
+  if (key === 'teacher-student-report-visibility:v1:term-track-audit:pushed-smoke-student:term-report') {
+    return JSON.stringify({
+      version: 1,
+      visibleToParent: true,
+      hasEverBeenPushed: true,
+      updatedAt: '2026-12-17T10:00:00+08:00',
+    });
+  }
+  return originalPetRosterGet.call(localStorage, key);
+};
+await renderPage('成长报告目录（已推送后隐藏状态标签）', () => import('../mobile-app/components/student-detail/StudentGrowthReportSection'), {
   spaceId: 'term-track-audit',
-  studentId: 'pushed-student-smoke',
-  studentName: '张艺瀚',
-  guardianContacts: [{ phone: '13800002688', relation: '家长' }, { phone: '13900002002', relation: '妈妈' }],
+  studentId: 'pushed-smoke-student',
+  selectedTerm: '2026-fall',
+  selectedTermOption: { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  termOptions: [{ value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true }],
+  onSelectedTermChange: noop,
+  growthReports: [],
+  onViewTermReport: noop,
+}, html => {
+  if (html.includes('待确认') || html.includes('已推送') || html.includes('家长未看') || html.includes('家长已看')) {
+    throw new Error('成长报告列表在期末报告已推送后不应再展示任何推送或阅读状态提示');
+  }
+});
+await renderPage('期末报告悬浮操作栏（未推送待确认）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {
+  spaceId: 'term-track-audit',
+  studentId: 'unpushed-student-smoke',
   reportId: 'term-report',
   reportTitle: '期末报告',
   kind: 'term',
@@ -1347,6 +1368,18 @@ await renderPage('期末报告悬浮操作栏（已推送可点查阅读）', ()
 }, html => {
   if (!html.includes('确认并推送给家长')) {
     throw new Error('未推送期末报告底栏应展示确认并推送按钮');
+  }
+});
+await renderPage('期末报告悬浮操作栏（已推送仅留导出）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {
+  spaceId: 'term-track-audit',
+  studentId: 'pushed-smoke-student',
+  reportId: 'term-report',
+  reportTitle: '期末报告',
+  kind: 'term',
+  onExport: noop,
+}, html => {
+  if (!html.includes('导出') || html.includes('已推送') || html.includes('家长未看') || html.includes('家长已看')) {
+    throw new Error('已推送期末报告底栏应隐藏推送与阅读提示，仅保留导出按钮');
   }
 });
 localStorage.getItem = originalPetRosterGet;

@@ -174,7 +174,7 @@ export function ensureDemoClassTermReportShowcase(
   params: {
     spaceId: string;
     classId: string;
-    students: readonly Student[];
+    students: readonly Student[] | (() => readonly Student[]);
     generatedAt?: string;
   },
   options?: { silent?: boolean },
@@ -188,7 +188,8 @@ export function ensureDemoClassTermReportShowcase(
   try {
     if (storage.getItem(seedKey)) return false;
 
-    const activeStudents = students.filter(student => (student.status ?? 'active') === 'active');
+    const resolvedStudents = typeof students === 'function' ? students() : students;
+    const activeStudents = resolvedStudents.filter(student => (student.status ?? 'active') === 'active');
     const hasExistingVisibility = activeStudents.some(student => Boolean(
       storage.getItem(buildStudentReportVisibilityKey(spaceId, student.id, TERM_REPORT_ID)),
     ));
@@ -267,7 +268,7 @@ export function ensureDemoClassTermReportShowcaseBatch(
   items: ReadonlyArray<{
     spaceId: string;
     classId: string;
-    students: readonly Student[];
+    students: readonly Student[] | (() => readonly Student[]);
     generatedAt?: string;
   }>,
 ): void {

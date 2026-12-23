@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ZoomIn } from 'lucide-react';
+import { Download, ZoomIn } from 'lucide-react';
 import '../../mobile-app/components/student-report/studentReport.css';
 import TermReportCover from '../../mobile-app/components/term-report/TermReportCover';
 import FiveEducationRadarSimple from '../../mobile-app/components/FiveEducationRadarSimple';
@@ -40,7 +40,13 @@ import {
   subscribeTermReportConfig,
   type TermReportConfigState,
 } from '../../shared/termReportConfig';
-import { resolveTermReportMessageStudentKey } from '../../shared/termReportMessagesStore';
+import {
+  readTermReportMessages,
+  resolveTermReportMessageStudentKey,
+} from '../../shared/termReportMessagesStore';
+import StudentReportExportSheet from '../../mobile-app/components/student-report/StudentReportExportSheet';
+import type { StudentReportLongImagePayload } from '../../mobile-app/utils/studentReportLongImageExport';
+import type { StudentReportA4PdfPayload } from '../../mobile-app/utils/studentReportA4PdfExport';
 import MobileBottomSheet from '../../mobile-app/components/ui/MobileBottomSheet';
 import { ImagePreview } from '../media/ImageGallery';
 import { ParentTermReportMessageCard } from './ParentTermReportMessages';
@@ -213,6 +219,7 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
 
   const [activeDetailSubject, setActiveDetailSubject] = useState<string | null>(null);
   const [previewHighlightImage, setPreviewHighlightImage] = useState<string | null>(null);
+  const [exportSheetOpen, setExportSheetOpen] = useState(false);
 
   const reportStudent: Student = useMemo(() => ({
     id: child.id,
@@ -496,9 +503,29 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
     }
   };
 
+  const stripHtml = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const supportsSubjectDetailExport =
+    reportConfig.subjectDisplayMode === 'detailed_report'
+    && Boolean(reportConfig.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled);
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ParentPageHeader title="期末报告" backLabel="返回报告列表" onBack={onBack} />
+      <ParentPageHeader
+        title="期末报告"
+        backLabel="返回报告列表"
+        onBack={onBack}
+        rightSlot={(
+          <button
+            type="button"
+            onClick={() => setExportSheetOpen(true)}
+            aria-label="导出期末报告"
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--pm-bg-surface-soft)] px-3 text-[12px] font-semibold text-[var(--pm-text-primary)] active:opacity-80"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>导出</span>
+          </button>
+        )}
+      />
       <ParentPageShell className="bg-[var(--pm-page-plain-content-bg)] pb-10">
         <div
           style={teacherBrandCssVariables as React.CSSProperties}
@@ -596,6 +623,87 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
           onClose={() => setPreviewHighlightImage(null)}
         />
       )}
+
+      <StudentReportExportSheet
+        open={exportSheetOpen}
+        reportTitle="期末报告"
+        currentStudent={{ id: child.id, name: child.name }}
+        a4PdfConfig={{
+          supportsSubjectDetail: supportsSubjectDetailExport,
+          subjectDetailCount: MOCK_SUBJECTS.length,
+          defaultFormat: 'a4_pdf',
+          buildA4Payload: (_student, { includeSubjectDetail }): StudentReportA4PdfPayload => {
+            const msgEntry = readTermReportMessages(messageStudentKey, TERM_REPORT_PERIOD.id);
+            return {
+              reportTitle: '学生综合素质期末报告',
+              subtitle: '2026-2027 学年第一学期',
+              schoolName: child.school,
+              className: child.className,
+              studentName: child.name,
+              generatedDate: '2026-11-30',
+              sections: reportConfig.sections,
+              categoryOrder: reportConfig.categoryOrder,
+              categoryTitles: reportConfig.categoryTitles,
+              includeSubjectDetail,
+              subjectDetails: MOCK_SUBJECTS.map(sub => ({
+                subject: sub.subject,
+                grade: sub.grade,
+                dimensions: resolveSubjectDimensions(sub.subject),
+                evaluation: resolveSubjectEvaluationText(sub.subject, childGrade, child.name).join('\n'),
+              })),
+              sectionContents: {
+                fiveEducationRadar: {
+                  dimensions: endDimensions.map(dim => ({ label: dim.label, score: dim.score })),
+                },
+                subjectGradeDistribution: {
+                  subjectScores: MOCK_SUBJECTS.map(sub => ({ subject: sub.subject, grade: sub.grade })),
+                },
+                overallEvaluation: {
+                  paragraphs: [stripHtml(overallHtml)],
+                },
+                growthSuggestions: {
+                  paragraphs: [stripHtml(growthAdviceHtml)],
+                },
+                parentChildActivityGuide: {
+                  paragraphs: [stripHtml(parentGuideHtml)],
+                },
+                parentMessage: {
+                  paragraphs: msgEntry.parentMessage.trim() ? [msgEntry.parentMessage.trim()] : [],
+                  isEmptyUserInput: !msgEntry.parentMessage.trim(),
+                },
+                studentMessage: {
+                  paragraphs: msgEntry.studentMessage.trim() ? [msgEntry.studentMessage.trim()] : [],
+                  isEmptyUserInput: !msgEntry.studentMessage.trim(),
+                },
+              },
+            };
+          },
+        }}
+        buildStudentPayload={(): StudentReportLongImagePayload => ({
+          kind: 'term',
+          reportTitle: '期末报告',
+          subtitle: '2026-2027学年上学期 · 综合素质成长档案',
+          schoolName: child.school,
+          className: child.className,
+          studentName: child.name,
+          generatedDate: '2026-11-30',
+          sections: [
+            {
+              title: '五育发展画像',
+              lines: endDimensions.map(dim => `${dim.label}：${dim.score} 分`),
+            },
+            {
+              title: '老师眼中的你',
+              lines: [stripHtml(overallHtml)],
+            },
+            {
+              title: '成长建议',
+              lines: [stripHtml(growthAdviceHtml)],
+            },
+          ],
+        })}
+        onClose={() => setExportSheetOpen(false)}
+      />
     </div>
   );
 };

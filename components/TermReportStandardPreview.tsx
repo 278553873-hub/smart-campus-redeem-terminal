@@ -29,6 +29,8 @@ import {
   type TermReportConfigEdition,
   type TermReportConfigState,
 } from '../shared/termReportConfig';
+import { planTermReportA4Pages } from '../shared/termReportA4Layout';
+import TermReportA4Preview from './term-report/TermReportA4Preview';
 
 interface TermReportStandardPreviewProps {
   config: TermReportConfigState;
@@ -123,10 +125,21 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
   embedded = false,
 }) => {
   const [activeDetailSubject, setActiveDetailSubject] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState<'mobile' | 'a4'>('mobile');
 
   const showDetailedSubjectReport = edition !== 'personal' && config.subjectDisplayMode === 'detailed_report';
   const subjectSectionEnabled = Boolean(
     config.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled,
+  );
+  const a4SummaryPlan = useMemo(
+    () =>
+      planTermReportA4Pages({
+        sections: config.sections,
+        categoryOrder: config.categoryOrder,
+        categoryTitles: config.categoryTitles,
+        includeSubjectDetail: false,
+      }),
+    [config.sections, config.categoryOrder, config.categoryTitles],
   );
 
   useEffect(() => {
@@ -442,10 +455,63 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
       aria-label="预览"
       className="w-full shrink-0 xl:sticky xl:top-4 xl:w-[384px]"
     >
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="m-0 text-sm font-semibold text-[#1D2129]">预览</h3>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="m-0 text-sm font-semibold text-[#1D2129]">预览</h3>
+          <span className="rounded bg-[#F2F3F5] px-1.5 py-0.5 text-[11px] font-medium text-[#4E5969]">
+            A4 约 {a4SummaryPlan.basePageCount} 页
+          </span>
+        </div>
+        <div
+          className="inline-flex items-center rounded bg-[#F2F3F5] p-0.5"
+          role="radiogroup"
+          aria-label="报告预览形态"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={previewMode === 'mobile'}
+            onClick={() => setPreviewMode('mobile')}
+            className={`rounded px-2.5 py-0.5 text-xs font-medium transition-colors ${
+              previewMode === 'mobile'
+                ? 'bg-white text-[#165DFF] shadow-sm'
+                : 'text-[#4E5969] hover:text-[#1D2129]'
+            }`}
+          >
+            手机端
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={previewMode === 'a4'}
+            onClick={() => setPreviewMode('a4')}
+            className={`rounded px-2.5 py-0.5 text-xs font-medium transition-colors ${
+              previewMode === 'a4'
+                ? 'bg-white text-[#165DFF] shadow-sm'
+                : 'text-[#4E5969] hover:text-[#1D2129]'
+            }`}
+          >
+            A4 打印版
+          </button>
+        </div>
       </div>
-      {previewCard}
+
+      {previewMode === 'mobile' ? (
+        previewCard
+      ) : (
+        <div className="max-h-[760px] overflow-y-auto rounded-[20px] border border-[#E5E6EB] bg-[#F7F9FB] p-3">
+          <TermReportA4Preview
+            sections={config.sections}
+            categoryOrder={config.categoryOrder}
+            categoryTitles={config.categoryTitles}
+            schoolName={schoolName?.trim() || '示范学校'}
+            studentName={PREVIEW_STUDENT.name}
+            classLabel={PREVIEW_STUDENT.class}
+            supportsSubjectDetail={showDetailedSubjectReport && subjectSectionEnabled}
+            compact
+          />
+        </div>
+      )}
     </aside>
   );
 };

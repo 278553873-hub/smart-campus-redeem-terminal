@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import { calculateSubjectDetailA4PageCount } from "../../../shared/termReportA4Layout";
 import { teacherBrandCssVariables } from "../../styles/teacherMobileTokens";
+import {
+  generateStudentReportA4Pdf,
+  type GeneratedStudentReportA4Pdf,
+  type StudentReportA4PdfPayload,
+} from "../../utils/studentReportA4PdfExport";
 import {
   generateStudentReportLongImages,
   type GeneratedStudentReportImage,
@@ -13,6 +20,21 @@ import "../report/ReportExportSheet.css";
 import "./studentReport.css";
 
 export type StudentReportExportScope = "current" | "class";
+export type StudentReportExportFormat = "image" | "a4_pdf";
+
+export interface StudentReportA4ExportConfig {
+  /** 当前报告是否包含可导出的「学科明细报告」；为 true 时在导出 A4 时让用户自行勾选是否包含 */
+  supportsSubjectDetail?: boolean;
+  /** 学科明细包含的学科数量（用于向用户明确展示勾选后按每页最多 2 科预计增加的页数） */
+  subjectDetailCount?: number;
+  /** 默认导出格式（默认 image，家长端或打印入口可按需设为 a4_pdf） */
+  defaultFormat?: StudentReportExportFormat;
+  /** 构造单个学生的 A4 打印版 PDF 数据载荷 */
+  buildA4Payload: (
+    student: { id: string; name: string },
+    options: { includeSubjectDetail: boolean },
+  ) => StudentReportA4PdfPayload;
+}
 
 export interface StudentReportExportSheetProps {
   open: boolean;
@@ -21,16 +43,20 @@ export interface StudentReportExportSheetProps {
   currentStudent: { id: string; name: string };
   classStudents?: ReadonlyArray<StudentReportExportCandidate>;
   buildStudentPayload: (student: { id: string; name: string }) => StudentReportLongImagePayload;
+  /** 可选：启用 A4 打印版（PDF）导出能力（教师端与家长端期末报告共用） */
+  a4PdfConfig?: StudentReportA4ExportConfig;
   onClose: () => void;
   onToast?: (message: string) => void;
 }
 
-type ExportTask = { scope: StudentReportExportScope } & (
+type ExportTask = { scope: StudentReportExportScope; format: StudentReportExportFormat } & (
   | { stage: "generating"; progress: StudentReportExportProgress }
   | { stage: "failed" }
   | {
       stage: "ready";
-      images: GeneratedStudentReportImage[];
+      images?: GeneratedStudentReportImage[];
+      pdf?: GeneratedStudentReportA4Pdf;
+      pdfs?: GeneratedStudentReportA4Pdf[];
       canShare: boolean;
     }
 );
@@ -49,10 +75,16 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
   currentStudent,
   classStudents,
   buildStudentPayload,
+  a4PdfConfig,
   onClose,
   onToast,
 }) => {
+  const supportsA4Pdf = Boolean(a4PdfConfig);
   const [scope, setScope] = useState<StudentReportExportScope>("current");
+  const [format, setFormat] = useState<StudentReportExportFormat>(
+    a4PdfConfig?.defaultFormat ?? "image",
+  );
+  const [includeSubjectDetail, setIncludeSubjectDetail] = useState(false);
   const [task, setTask] = useState<ExportTask | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -101,6 +133,8 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       setScope("current");
+      setFormat(a4PdfConfig?.defaultFormat ?? "image");
+      setIncludeSubjectDetail(false);
       setTask(null);
       setPreviewOpen(false);
       setSharing(false);
@@ -108,7 +142,7 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       setDeliveryNotice("");
     }
     wasOpenRef.current = open;
-  }, [open]);
+  }, [open, a4PdfConfig?.defaultFormat]);
 
   useEffect(() => {
     if (open && previewOpen) {
@@ -132,10 +166,15 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     onClose();
   };
 
-  const startGenerate = async (targetScope: StudentReportExportScope) => {
+  const startGenerate = async (
+    targetScope: StudentReportExportScope,
+    targetFormat: StudentReportExportFormat = format,
+  ) => {
     if (task?.stage === "generating") return;
+    const effectiveScope: StudentReportExportScope =
+      targetFormat === "a4_pdf" ? "current" : targetScope;
     const targetStudents =
-      targetScope === "class"
+      effectiveScope === "class"
         ? readyClassStudents.map((item) => ({
             id: item.studentId,
             name: item.studentName,
@@ -148,12 +187,52 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     const controller = new AbortController();
     operationRef.current = controller;
     setDeliveryNotice("");
+
+    if (targetFormat === "a4_pdf" && a4PdfConfig) {
+      setTask({
+        scope: "current",
+        format: "a4_pdf",
+        stage: "generating",
+        progress: {
+          label: `正在生成 ${currentStudent.name} 的 A4 打印版（PDF）`,
+          percent: 8,
+        },
+      });
+      try {
+        const pdf = await generateStudentReportA4Pdf({
+          studentId: currentStudent.id,
+          payload: a4PdfConfig.buildA4Payload(currentStudent, {
+            includeSubjectDetail: Boolean(
+              a4PdfConfig.supportsSubjectDetail && includeSubjectDetail,
+            ),
+          }),
+          signal: controller.signal,
+          onProgress: (progress) => {
+            if (!controller.signal.aborted) {
+              setTask({ scope: "current", format: "a4_pdf", stage: "generating", progress });
+            }
+          },
+        });
+        if (controller.signal.aborted) return;
+        const canShare =
+          typeof navigator.share === "function" &&
+          navigator.canShare?.({ files: [pdf.file] }) === true;
+        setTask({ scope: "current", format: "a4_pdf", stage: "ready", pdf, canShare });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("[学生报告导出] A4 PDF 生成失败", error);
+        setTask({ scope: "current", format: "a4_pdf", stage: "failed" });
+      }
+      return;
+    }
+
     setTask({
-      scope: targetScope,
+      scope: effectiveScope,
+      format: "image",
       stage: "generating",
       progress: {
         label:
-          targetScope === "class"
+          effectiveScope === "class"
             ? `正在生成全班长图（0 / ${targetStudents.length}）`
             : `正在生成 ${currentStudent.name} 的长图`,
         percent: 0,
@@ -163,36 +242,38 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     try {
       const images = await generateStudentReportLongImages({
         students: targetStudents,
-        isBatch: targetScope === "class",
+        isBatch: effectiveScope === "class",
         buildPayload: buildStudentPayload,
         signal: controller.signal,
         onProgress: (progress) => {
           if (!controller.signal.aborted) {
-            setTask({ scope: targetScope, stage: "generating", progress });
+            setTask({ scope: effectiveScope, format: "image", stage: "generating", progress });
           }
         },
       });
       if (controller.signal.aborted) return;
       const firstFile = images[0]?.file;
       const canShare =
-        targetScope === "current" &&
+        effectiveScope === "current" &&
         Boolean(firstFile) &&
         typeof navigator.share === "function" &&
         navigator.canShare?.({ files: [firstFile] }) === true;
-      setTask({ scope: targetScope, stage: "ready", images, canShare });
+      setTask({ scope: effectiveScope, format: "image", stage: "ready", images, canShare });
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error("[学生报告导出] 长图生成失败", error);
-      setTask({ scope: targetScope, stage: "failed" });
+      setTask({ scope: effectiveScope, format: "image", stage: "failed" });
     }
   };
 
-  const handleShareWechat = async (file: File, canShare: boolean) => {
+  const handleShareWechat = async (file: File, canShare: boolean, isPdf = false) => {
     const controller = operationRef.current;
     if (!controller || sharing) return;
     if (!canShare) {
       setDeliveryNotice(
-        "演示环境暂不直接调起微信，正式环境将拉起微信转发面板；当前可点击「预览」查看长图。",
+        isPdf
+          ? `演示环境暂不直接调起微信，正式微信小程序将直接转发「${file.name}」到微信；当前可点击「预览」查看 A4 分页效果。`
+          : "演示环境暂不直接调起微信，正式环境将拉起微信转发面板；当前可点击「预览」查看长图。",
       );
       return;
     }
@@ -202,7 +283,11 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       await navigator.share({ files: [file] });
     } catch (error) {
       if (!controller.signal.aborted && (error as DOMException)?.name !== "AbortError") {
-        setDeliveryNotice("未能打开转发面板，请重试或先点击「预览」查看长图。");
+        setDeliveryNotice(
+          isPdf
+            ? "未能打开转发面板，请重试或先点击「预览」查看 PDF。"
+            : "未能打开转发面板，请重试或先点击「预览」查看长图。",
+        );
       }
     } finally {
       if (!controller.signal.aborted) setSharing(false);
@@ -228,12 +313,21 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     close();
   };
 
-  const title = previewOpen ? "图片预览" : "导出报告";
+  const title = previewOpen
+    ? task?.format === "a4_pdf"
+      ? "A4 文档预览"
+      : "图片预览"
+    : "导出报告";
 
   const classOptionTitle = `全班学生（${readyClassCount}/${totalClassCount}）`;
 
   const currentPreviewImage =
-    task?.stage === "ready" ? task.images[0] : undefined;
+    task?.stage === "ready" ? task.images?.[0] : undefined;
+  const currentReadyPdf =
+    task?.stage === "ready" ? task.pdf : undefined;
+  const subjectDetailPageCount = calculateSubjectDetailA4PageCount(
+    a4PdfConfig?.subjectDetailCount ?? 6,
+  );
 
   const singleActionClass =
     "tm-report-export-actions tm-report-export-actions--single tm-bottom-action-safe-area";
@@ -269,7 +363,28 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       size={previewOpen ? "full" : "content"}
       contentLayout={previewOpen ? "fill" : "scroll"}
     >
-      {previewOpen && task?.stage === "ready" && currentPreviewImage ? (
+      {previewOpen && task?.stage === "ready" && task.format === "a4_pdf" && currentReadyPdf ? (
+        <div className="tm-sr-export-preview-shell">
+          <div className="border-b border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)] px-4 py-2 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+            共 {currentReadyPdf.pageCount} 页 · 标准 A4 打印版（微信小程序中调用微信原生文档预览，右上角支持保存/发邮件/打印）
+          </div>
+          <div
+            role="region"
+            aria-label={`${currentReadyPdf.studentName}报告 A4 PDF 预览`}
+            className="tm-sr-export-preview-scroll tm-bottom-action-safe-area space-y-3"
+          >
+            {currentReadyPdf.pagePreviews.map((pageSrc, idx) => (
+              <div key={idx} className="overflow-hidden rounded-[8px] border border-[var(--tm-border-subtle)] bg-white shadow-sm">
+                <img
+                  src={pageSrc}
+                  alt={`${currentReadyPdf.studentName}${reportTitle}第${idx + 1}页`}
+                  className="tm-sr-export-preview-img"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : previewOpen && task?.stage === "ready" && currentPreviewImage ? (
         <div className="tm-sr-export-preview-shell">
           <div
             role="region"
@@ -317,13 +432,13 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
             {task.stage === "failed" && (
               <>
                 <p role="alert" className="tm-report-export-note">
-                  生成长图失败，请重试。
+                  {task.format === "a4_pdf" ? "生成 A4 打印版失败，请重试。" : "生成长图失败，请重试。"}
                 </p>
                 <div className={singleActionClass}>
                   <button
                     type="button"
                     className="tm-report-export-btn tm-report-export-btn--primary"
-                    onClick={() => startGenerate(task.scope)}
+                    onClick={() => startGenerate(task.scope, task.format)}
                   >
                     重新生成
                   </button>
@@ -331,7 +446,43 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
               </>
             )}
 
-            {task.stage === "ready" && task.scope === "current" && (
+            {task.stage === "ready" && task.format === "a4_pdf" && currentReadyPdf && (
+              <>
+                <p className="tm-report-export-note">
+                  A4 打印版（PDF，共 {currentReadyPdf.pageCount} 页）已生成，可直接转发到微信或打开预览。
+                </p>
+                {deliveryNotice && (
+                  <p role="alert" className="tm-report-export-note">
+                    {deliveryNotice}
+                  </p>
+                )}
+                <div className="tm-report-export-actions tm-report-export-actions--delivery tm-bottom-action-safe-area">
+                  <button
+                    type="button"
+                    disabled={sharing}
+                    onClick={() => {
+                      setDeliveryNotice("");
+                      setPreviewOpen(true);
+                    }}
+                    className="tm-report-export-btn tm-report-export-btn--secondary"
+                  >
+                    预览
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sharing}
+                    onClick={() =>
+                      handleShareWechat(currentReadyPdf.file, task.canShare, true)
+                    }
+                    className="tm-report-export-btn tm-report-export-btn--primary"
+                  >
+                    转发到微信
+                  </button>
+                </div>
+              </>
+            )}
+
+            {task.stage === "ready" && task.format === "image" && task.scope === "current" && task.images && (
               <>
                 <p className="tm-report-export-note">
                   报告已生成，请选择查看和转发方式。
@@ -357,8 +508,8 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
                     type="button"
                     disabled={sharing}
                     onClick={() =>
-                      task.images[0] &&
-                      handleShareWechat(task.images[0].file, task.canShare)
+                      task.images?.[0] &&
+                      handleShareWechat(task.images[0].file, task.canShare, false)
                     }
                     className="tm-report-export-btn tm-report-export-btn--primary"
                   >
@@ -368,7 +519,7 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
               </>
             )}
 
-            {task.stage === "ready" && task.scope === "class" && (
+            {task.stage === "ready" && task.format === "image" && task.scope === "class" && task.images && (
               <>
                 {savingAlbumProgress ? (
                   <div className="tm-bottom-action-safe-area">
@@ -414,7 +565,7 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
                     <div className={singleActionClass}>
                       <button
                         type="button"
-                        onClick={() => handleSaveAllToAlbum(task.images)}
+                        onClick={() => task.images && handleSaveAllToAlbum(task.images)}
                         className="tm-report-export-btn tm-report-export-btn--primary"
                       >
                         保存到相册
@@ -428,69 +579,134 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
         </div>
       ) : (
         <div className="tm-gold-sheet-body tm-report-export-body">
-          <div
-            role="radiogroup"
-            aria-label="选择导出范围"
-            className="tm-report-export-options"
-          >
+          {supportsA4Pdf && (
+            <div
+              role="radiogroup"
+              aria-label="选择导出格式"
+              className="mb-3 grid grid-cols-2 gap-2"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={format === "image"}
+                onClick={() => setFormat("image")}
+                className={`tm-report-export-option flex-col items-start justify-center gap-0.5 py-2.5 ${
+                  format === "image" ? "is-checked" : ""
+                }`}
+              >
+                <span className="tm-report-export-option-title">导出长图</span>
+                <span className="tm-sr-export-scope-desc">适合微信群分享</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={format === "a4_pdf"}
+                onClick={() => {
+                  setFormat("a4_pdf");
+                  setScope("current");
+                }}
+                className={`tm-report-export-option flex-col items-start justify-center gap-0.5 py-2.5 ${
+                  format === "a4_pdf" ? "is-checked" : ""
+                }`}
+              >
+                <span className="tm-report-export-option-title">A4 打印版（PDF）</span>
+                <span className="tm-sr-export-scope-desc">标准分页，适合打印</span>
+              </button>
+            </div>
+          )}
+
+          {supportsA4Pdf && format === "a4_pdf" && a4PdfConfig?.supportsSubjectDetail && (
             <button
               type="button"
-              role="radio"
-              aria-checked={scope === "current"}
-              onClick={() => setScope("current")}
-              className={`tm-report-export-option tm-sr-export-scope-option ${
-                scope === "current" ? "is-checked" : ""
+              role="checkbox"
+              aria-checked={includeSubjectDetail}
+              onClick={() => setIncludeSubjectDetail((prev) => !prev)}
+              className={`tm-report-export-option mb-3 py-2.5 ${
+                includeSubjectDetail ? "is-checked" : ""
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`tm-sr-export-radio ${scope === "current" ? "is-checked" : ""}`}
-              />
+                className={`tm-report-export-checkbox ${includeSubjectDetail ? "is-checked" : ""}`}
+              >
+                {includeSubjectDetail && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+              </span>
               <span className="tm-sr-export-scope-copy">
-                <span className="tm-report-export-option-title">
-                  {currentStudent.name}
-                </span>
+                <span className="tm-report-export-option-title">包含学科明细报告</span>
                 <span className="tm-sr-export-scope-desc">
-                  导出图片，可一键转发到微信
+                  独立另起新页，每页最多 2 科（预计增加 {subjectDetailPageCount} 页）
                 </span>
               </span>
             </button>
+          )}
 
-            {hasBatchOption && (
+          {(format === "image" && (hasBatchOption || !supportsA4Pdf)) && (
+            <div
+              role="radiogroup"
+              aria-label="选择导出范围"
+              className="tm-report-export-options"
+            >
               <button
                 type="button"
                 role="radio"
-                aria-checked={scope === "class"}
-                disabled={readyClassCount === 0}
-                onClick={() => setScope("class")}
+                aria-checked={scope === "current"}
+                onClick={() => setScope("current")}
                 className={`tm-report-export-option tm-sr-export-scope-option ${
-                  scope === "class" ? "is-checked" : ""
+                  scope === "current" ? "is-checked" : ""
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`tm-sr-export-radio ${scope === "class" ? "is-checked" : ""}`}
+                  className={`tm-sr-export-radio ${scope === "current" ? "is-checked" : ""}`}
                 />
                 <span className="tm-sr-export-scope-copy">
-                  <span className="tm-report-export-option-title">{classOptionTitle}</span>
+                  <span className="tm-report-export-option-title">
+                    {currentStudent.name}
+                  </span>
                   <span className="tm-sr-export-scope-desc">
-                    批量导出图片，保存到手机相册
+                    导出图片，可一键转发到微信
                   </span>
                 </span>
               </button>
-            )}
-          </div>
+
+              {hasBatchOption && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === "class"}
+                  disabled={readyClassCount === 0}
+                  onClick={() => setScope("class")}
+                  className={`tm-report-export-option tm-sr-export-scope-option ${
+                    scope === "class" ? "is-checked" : ""
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`tm-sr-export-radio ${scope === "class" ? "is-checked" : ""}`}
+                  />
+                  <span className="tm-sr-export-scope-copy">
+                    <span className="tm-report-export-option-title">{classOptionTitle}</span>
+                    <span className="tm-sr-export-scope-desc">
+                      批量导出图片，保存到手机相册
+                    </span>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           <div className={singleActionClass}>
             <button
               type="button"
-              disabled={scope === "class" && readyClassCount === 0}
-              onClick={() => startGenerate(scope)}
+              disabled={format === "image" && scope === "class" && readyClassCount === 0}
+              onClick={() => startGenerate(scope, format)}
               className="tm-report-export-btn tm-report-export-btn--primary"
             >
-              {scope === "class"
-                ? `批量导出图片（${readyClassCount}张）`
-                : "导出图片"}
+              {format === "a4_pdf"
+                ? "导出 A4 打印版（PDF）"
+                : scope === "class"
+                  ? `批量导出图片（${readyClassCount}张）`
+                  : "导出图片"}
             </button>
           </div>
         </div>

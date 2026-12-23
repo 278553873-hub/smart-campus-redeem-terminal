@@ -34,6 +34,7 @@ const {
   getOperationsSchoolTermReportConfig,
   getSchoolAssignedProfile,
   groupPromptSectionsByCategory,
+  isSectionDefaultEnabledForSchool,
   isSectionEnabledInProfile,
   isSectionKeyUnique,
   listSchoolsUsingProfile,
@@ -80,15 +81,24 @@ assert.ok(!defaultPlan.overallPrompt.includes('{{Teacher_Raw_Records}}'), '拼�
 
 assert.ok(!defaultPlan.overallOutputFieldKeys.includes('highlightMoments'), '默认关闭的高光时刻不应出现在输出字段中。');
 assert.ok(!template.sectionModules.some(item => item.sectionKey === 'schoolReadingObservation'), '板块库不应保留书香阅读观察。');
-assert.ok(template.sectionModules.some(item => item.sectionKey === 'openingPreface' && item.name === '开篇导语'), '板块库应包含「开篇导语」定制板块。');
-assert.ok(template.sectionModules.some(item => item.sectionKey === 'parentMessage' && item.name === '家长留言'), '板块库应包含家长留言。');
-assert.ok(template.sectionModules.some(item => item.sectionKey === 'studentMessage' && item.name === '学生留言'), '板块库应包含学生留言。');
+assert.ok(template.sectionModules.some(item => item.sectionKey === 'openingPreface' && item.name === '开篇导语' && item.contentMode === 'fixedText'), '「开篇导语」应为固定文案模式。');
+assert.ok(template.sectionModules.some(item => item.sectionKey === 'fiveEducationRadar' && item.name === '五育发展画像' && item.contentMode === 'systemData'), '「五育发展画像」应纳入 01 成长概览并为系统数据模式。');
+assert.ok(template.sectionModules.some(item => item.sectionKey === 'subjectGradeDistribution' && item.name === '学科学习' && item.contentMode === 'systemData'), '「学科学习」应为系统数据模式，直接展示成绩数值/等级，不调用 AI。');
+assert.equal(template.subjectDetailModule.detailStyle, 'default_score', '学科明细报告默认应为通用得分维度样式。');
+assert.equal(template.subjectDetailModule.includePhysicalFitness, false, '学科明细报告默认不开启体育附带体测。');
+assert.ok(template.sectionModules.some(item => item.sectionKey === 'parentMessage' && item.name === '家长留言' && item.contentMode === 'userInput'), '「家长留言」应为用户填写模式。');
+assert.ok(template.sectionModules.some(item => item.sectionKey === 'studentMessage' && item.name === '学生留言' && item.contentMode === 'userInput'), '「学生留言」应为用户填写模式。');
+const fiveAbilities = template.sectionModules.find(item => item.sectionKey === 'fiveAbilitiesAnalysis');
+assert.ok(fiveAbilities?.content.includes('生活力') && fiveAbilities?.content.includes('思辨力') && fiveAbilities?.content.includes('创造力'), '五力分析应采用川大真实的五力维度（生活力/共情力/内驱力/思辨力/创造力）。');
+assert.equal(isSectionEnabledInProfile(fiveAbilities, {}), true, '通用模版应对学校开放「五力分析」。');
+assert.equal(isSectionDefaultEnabledForSchool(fiveAbilities, {}), false, '通用模版下「五力分析」应对学校默认关闭。');
 assert.equal(defaultPlan.subjectDetailExecution.enabled, false, '默认仅展示分数时，学科明细报告不应触发。');
 
-// 3. 关闭学科成绩或家校共育 → 对应板块提示词同步剔除
+// 3. 学科学习直出系统数据（不占 AI 字段），关闭学科成绩数据时跳过展示；关闭家校共育同步剔除 AI 字段
+assert.ok(!defaultPlan.overallOutputFieldKeys.includes('subjectScores'), '「学科学习」为系统数据直出，不应拼入 AI 输出字段。');
 const noScoresConfig = toggleTermReportDataSource(defaultConfig, SUBJECT_SCORES_DATA_SOURCE_ID).next;
 const noScoresPlan = compileTermReportPrompts(template, noScoresConfig);
-assert.ok(!noScoresPlan.overallOutputFieldKeys.includes('subjectScores'), '缺少学科成绩时不应输出 subjectScores。');
+assert.equal(noScoresPlan.sectionStatuses.find(item => item.id === 'subjectGradeDistribution')?.included, false, '缺少学科成绩数据时应跳过「学科学习」板块。');
 
 const noParentGuideConfig = toggleTermReportSection(defaultConfig, 'parentChildActivityGuide').next;
 const noParentGuidePlan = compileTermReportPrompts(template, noParentGuideConfig);
@@ -197,6 +207,8 @@ assert.equal(isSectionEnabledInProfile(prefaceSection, {}), false, '「开篇导
 assert.equal(isSectionEnabledInProfile(prefaceSection, caotangProfile.overrides), true, '「开篇导语」应仅在草堂小学专属模版中开启。');
 const chuandaProfile = profileStore.profiles.find(p => p.id === 'tpl-chuanda-xi');
 assert.equal(isSectionEnabledInProfile(prefaceSection, chuandaProfile.overrides), false, '「开篇导语」在川大附小西专属模版中应默认关闭。');
+assert.equal(chuandaProfile.overrides.fiveEducationChartStyle, 'nebula', '川大附小西专属模版五育发展画像应默认星云图。');
+assert.equal(isSectionDefaultEnabledForSchool(fiveAbilities, chuandaProfile.overrides), true, '川大附小西专属模版下「五力分析」应对学校默认开启。');
 
 const caotangCompiled = compileTermReportPromptsForProfile(
   template,
@@ -205,7 +217,14 @@ const caotangCompiled = compileTermReportPromptsForProfile(
   '1053',
 );
 assert.equal(caotangCompiled.resolvedCoverStyle, 'caotang', '草堂小学专属模版应生效样式二：草堂小学定制封面。');
-assert.ok(caotangCompiled.overallOutputFieldKeys.includes('openingPreface'), '草堂小学专属模版应拼入「开篇导语」输出字段。');
+assert.equal(caotangCompiled.subjectDetailExecution.resolvedDetailStyle, 'caotang_stars', '草堂小学专属模版的学科明细报告应为样式二：草堂星级维度。');
+assert.equal(caotangCompiled.subjectDetailExecution.includePhysicalFitness, true, '草堂小学专属模版的学科明细报告应开启体育学科附带体测。');
+const caotangPrefaceStatus = caotangCompiled.sectionStatuses.find(item => item.id === 'openingPreface');
+assert.equal(caotangPrefaceStatus?.included, true, '草堂小学专属模版应展示「开篇导语」固定文案板块。');
+assert.equal(caotangPrefaceStatus?.contentMode, 'fixedText');
+assert.ok(caotangPrefaceStatus?.resolvedContent?.includes('时针在我们快乐的学习和幸福的生活中悄然移动'), '草堂小学专属应预置真实的《成长足迹》开篇导语固定文案。');
+assert.ok(!caotangCompiled.overallOutputFieldKeys.includes('openingPreface'), '固定文案「开篇导语」不应拼入 AI 输出结构。');
+assert.ok(!caotangCompiled.overallOutputFieldKeys.includes('parentMessage') && !caotangCompiled.overallOutputFieldKeys.includes('studentMessage'), '用户填写类板块「家长留言 / 学生留言」不应拼入 AI 输出结构。');
 assert.ok(caotangCompiled.overallPrompt.includes('草堂小学专属'), '草堂小学专属模版自定义提示词应生效。');
 const growthStatus = caotangCompiled.sectionStatuses.find(item => item.id === 'growthSuggestions');
 assert.equal(growthStatus?.resolvedCardStyle, 'style3_teal_accent', '草堂小学专属模版成长建议应覆写为风格三：青翠竖线圆点卡。');
@@ -268,6 +287,11 @@ assert.equal((promptMgmtSource.match(/layout="vertical"/g) ?? []).length, 2, '�
 assert.ok(!tplDrawerSource.includes('放弃未保存的修改'), '模版内切换板块应直接切换，不弹窗打断。');
 assert.ok(promptMgmtSource.includes('ops-prompt-readonly-box') && promptMgmtSource.includes('renameSectionKeyAcrossTemplateAndProfiles'), '提示词与板块应默认预览态，点编辑进入编辑态且支持修改主键 Key。');
 assert.ok(promptMgmtSource.includes('duplicatePromptProfile') && promptMgmtSource.includes('复制'), '报告模版列表应支持复制模版以复用校本侧重提示词。');
+const customizationDrawerSource = fs.readFileSync(new URL('./SchoolCustomizationDrawer.tsx', import.meta.url), 'utf8');
+const generateModalSource = fs.readFileSync(new URL('./TermReportGenerateModal.tsx', import.meta.url), 'utf8');
+assert.ok(!customizationDrawerSource.includes('ops-custom-term-report'), '「定制化服务」抽屉中应移除旧的期末报告配置块，避免双头冲突。');
+assert.ok(generateModalSource.includes('使用模版：'), '运营后台「生成期末报告」弹窗右侧配置核查区应展示当前使用的模版。');
+assert.ok(tplDrawerSource.includes('学校初始状态'), '模版配置工作台应支持为每个开放板块设置学校初始状态（默认开启 / 默认关闭）。');
 assert.ok(promptMgmtSource.includes('板块上限') && tplDrawerSource.includes('可用上限'), '运营后台报告模版列表与配置工作台均应写明“模版为学校可用板块上限”规则。');
 assert.ok(promptMgmtSource.includes('dualMode') && cardPreviewSource.includes('无列表时') && cardPreviewSource.includes('有列表时'), '卡片预览应常驻提供无列表时与有列表时双态预览。');
 assert.ok(!promptMgmtSource.includes('引用学校') && !promptMgmtSource.includes('通用默认'), '模版库应极简，不设引用学校配置列。');

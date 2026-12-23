@@ -31,6 +31,7 @@ import type {
     StudentReportExportCandidate,
     StudentReportLongImagePayload,
 } from '../utils/studentReportLongImageExport';
+import type { StudentReportA4PdfPayload } from '../utils/studentReportA4PdfExport';
 import ReportStudentSwitcherBar, { type ReportStudentSwitcherProps } from '../components/student-report/ReportStudentSwitcherBar';
 import {
     ReportCategory,
@@ -3664,9 +3665,6 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                     <ReportParentVisibilityBar
                         spaceId={currentSpace.id}
                         studentId={student.id}
-                        studentName={student.name}
-                        guardianContacts={student.guardianContacts}
-                        reservedPhones={student.reservedPhones}
                         reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
                         reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
                         kind={reportVisibilityMeta?.kind ?? 'term'}
@@ -3685,6 +3683,91 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                         reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
                         currentStudent={{ id: student.id, name: student.name }}
                         classStudents={classStudents}
+                        a4PdfConfig={
+                            (reportVisibilityMeta?.kind ?? 'term') === 'term'
+                                ? {
+                                    supportsSubjectDetail:
+                                        storedTermReportConfig.subjectDisplayMode === 'detailed_report'
+                                        && Boolean(storedTermReportConfig.sections.find(s => s.id === SUBJECT_SCORES_SECTION_ID)?.enabled),
+                                    subjectDetailCount: MOCK_SUBJECTS.length,
+                                    buildA4Payload: (targetStudent, { includeSubjectDetail }): StudentReportA4PdfPayload => {
+                                        const className = classInfo?.name || student.class || '当前班级';
+                                        const schoolName =
+                                            currentSpace?.type === 'school'
+                                                ? currentSpace.title
+                                                : '四川大学附属实验小学分校';
+                                        const msgKey = resolveTermReportMessageStudentKey({
+                                            schoolId: currentSpace.id,
+                                            studentNo: student.studentNo,
+                                            studentId: targetStudent.id,
+                                        });
+                                        const msgEntry = readTermReportMessagesWithFallback(
+                                            [msgKey, targetStudent.id],
+                                            TERM_REPORT_PERIOD.id,
+                                        );
+                                        const stripHtml = (html: string) =>
+                                            html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                                        const aiSeed = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
+                                        const shortTargetName = targetStudent.name.length > 2
+                                            ? targetStudent.name.slice(-2)
+                                            : targetStudent.name;
+                                        return {
+                                            reportTitle: reportVisibilityMeta?.reportTitle ?? '学生综合素质期末报告',
+                                            subtitle: '2026-2027 学年第一学期',
+                                            schoolName,
+                                            className,
+                                            studentName: targetStudent.name,
+                                            generatedDate: reportVisibilityMeta?.generatedAt || '2026-11-30',
+                                            sections: storedTermReportConfig.sections,
+                                            categoryOrder: storedTermReportConfig.categoryOrder,
+                                            categoryTitles: storedTermReportConfig.categoryTitles,
+                                            includeSubjectDetail,
+                                            subjectDetails: MOCK_SUBJECTS.map(sub => ({
+                                                subject: sub.subject,
+                                                grade: sub.grade,
+                                                evaluation: `${targetStudent.name}本学期在${sub.subject}学习中态度端正、基础扎实，课堂专注度与思考表达持续进步。`,
+                                            })),
+                                            sectionContents: {
+                                                fiveEducationRadar: {
+                                                    dimensions: (radarDimensions ?? []).length > 0
+                                                        ? (radarDimensions ?? []).map(d => ({ label: d.label, score: d.score }))
+                                                        : [
+                                                            { label: '德育', score: 94 },
+                                                            { label: '智育', score: 88 },
+                                                            { label: '体育', score: 85 },
+                                                            { label: '美育', score: 90 },
+                                                            { label: '劳育', score: 91 },
+                                                        ],
+                                                },
+                                                subjectGradeDistribution: {
+                                                    subjectScores: MOCK_SUBJECTS.map(sub => ({
+                                                        subject: sub.subject,
+                                                        grade: sub.grade,
+                                                    })),
+                                                },
+                                                overallEvaluation: {
+                                                    paragraphs: [stripHtml(aiSeed.overallAssessment.replace(/{name}/g, shortTargetName))],
+                                                },
+                                                growthSuggestions: {
+                                                    paragraphs: [stripHtml(aiSeed.growthAdvice)],
+                                                },
+                                                parentChildActivityGuide: {
+                                                    paragraphs: [stripHtml(aiSeed.parentActivityGuide)],
+                                                },
+                                                parentMessage: {
+                                                    paragraphs: msgEntry.parentMessage.trim() ? [msgEntry.parentMessage.trim()] : [],
+                                                    isEmptyUserInput: !msgEntry.parentMessage.trim(),
+                                                },
+                                                studentMessage: {
+                                                    paragraphs: msgEntry.studentMessage.trim() ? [msgEntry.studentMessage.trim()] : [],
+                                                    isEmptyUserInput: !msgEntry.studentMessage.trim(),
+                                                },
+                                            },
+                                        };
+                                    },
+                                }
+                                : undefined
+                        }
                         buildStudentPayload={(targetStudent): StudentReportLongImagePayload => {
                             const kind = reportVisibilityMeta?.kind ?? 'term';
                             const reportTitle = reportVisibilityMeta?.reportTitle ?? '期末报告';
