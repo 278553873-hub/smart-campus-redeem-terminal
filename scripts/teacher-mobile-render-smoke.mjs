@@ -1361,13 +1361,14 @@ await renderPage('成长报告目录（已推送后隐藏状态标签）', () =>
 await renderPage('期末报告悬浮操作栏（未推送待确认）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {
   spaceId: 'term-track-audit',
   studentId: 'unpushed-student-smoke',
+  studentName: '张艺瀚',
   reportId: 'term-report',
   reportTitle: '期末报告',
   kind: 'term',
   onExport: noop,
 }, html => {
-  if (!html.includes('确认并推送给家长')) {
-    throw new Error('未推送期末报告底栏应展示确认并推送按钮');
+  if (!html.includes('确认并推送给家长') || !html.includes('aria-haspopup="dialog"')) {
+    throw new Error('未推送期末报告底栏应展示确认并推送按钮及弹窗触发语义');
   }
 });
 await renderPage('期末报告悬浮操作栏（已推送仅留导出）', () => import('../mobile-app/components/student-report/ReportParentVisibilityBar'), {

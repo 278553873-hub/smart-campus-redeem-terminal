@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { calculateSubjectDetailA4PageCount } from "../../../shared/termReportA4Layout";
+import { setActiveA4PdfPreview } from "../../../shared/termReportA4PdfPreviewStore";
 import { teacherBrandCssVariables } from "../../styles/teacherMobileTokens";
 import {
   generateStudentReportA4Pdf,
@@ -14,6 +15,7 @@ import {
   type StudentReportExportProgress,
   type StudentReportLongImagePayload,
 } from "../../utils/studentReportLongImageExport";
+import CompactSegmentedControl from "../ui/CompactSegmentedControl";
 import MobileBottomSheet from "../ui/MobileBottomSheet";
 import MobileSunlitSheetHeader from "../ui/MobileSunlitSheetHeader";
 import "../report/ReportExportSheet.css";
@@ -127,6 +129,7 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     return () => {
       operationRef.current?.abort();
       saveOperationRef.current?.abort();
+      setActiveA4PdfPreview(null);
     };
   }, []);
 
@@ -313,9 +316,25 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     close();
   };
 
+  const currentReadyPdf =
+    task?.stage === "ready" ? task.pdf : undefined;
+
+  // 打开 A4 PDF 预览时同步到右侧外部预览控件卡片，提供「下载 PDF」按钮便于查验实际文件
+  useEffect(() => {
+    if (open && previewOpen && task?.stage === "ready" && task.format === "a4_pdf" && currentReadyPdf) {
+      setActiveA4PdfPreview({
+        file: currentReadyPdf.file,
+        fileName: currentReadyPdf.fileName,
+        pageCount: currentReadyPdf.pageCount,
+      });
+    } else {
+      setActiveA4PdfPreview(null);
+    }
+  }, [open, previewOpen, task, currentReadyPdf]);
+
   const title = previewOpen
     ? task?.format === "a4_pdf"
-      ? "A4 文档预览"
+      ? `A4 预览${currentReadyPdf ? `（共 ${currentReadyPdf.pageCount} 页）` : ""}`
       : "图片预览"
     : "导出报告";
 
@@ -323,8 +342,6 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
 
   const currentPreviewImage =
     task?.stage === "ready" ? task.images?.[0] : undefined;
-  const currentReadyPdf =
-    task?.stage === "ready" ? task.pdf : undefined;
   const subjectDetailPageCount = calculateSubjectDetailA4PageCount(
     a4PdfConfig?.subjectDetailCount ?? 6,
   );
@@ -365,9 +382,6 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     >
       {previewOpen && task?.stage === "ready" && task.format === "a4_pdf" && currentReadyPdf ? (
         <div className="tm-sr-export-preview-shell">
-          <div className="border-b border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)] px-4 py-2 text-[12px] font-medium text-[var(--tm-text-secondary)]">
-            共 {currentReadyPdf.pageCount} 页 · 标准 A4 打印版（微信小程序中调用微信原生文档预览，右上角支持保存/发邮件/打印）
-          </div>
           <div
             role="region"
             aria-label={`${currentReadyPdf.studentName}报告 A4 PDF 预览`}
@@ -580,64 +594,58 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       ) : (
         <div className="tm-gold-sheet-body tm-report-export-body">
           {supportsA4Pdf && (
-            <div
-              role="radiogroup"
-              aria-label="选择导出格式"
-              className="mb-3 grid grid-cols-2 gap-2"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={format === "image"}
-                onClick={() => setFormat("image")}
-                className={`tm-report-export-option flex-col items-start justify-center gap-0.5 py-2.5 ${
-                  format === "image" ? "is-checked" : ""
-                }`}
-              >
-                <span className="tm-report-export-option-title">导出长图</span>
-                <span className="tm-sr-export-scope-desc">适合微信群分享</span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={format === "a4_pdf"}
-                onClick={() => {
-                  setFormat("a4_pdf");
-                  setScope("current");
+            <div className="mb-3.5">
+              <CompactSegmentedControl<StudentReportExportFormat>
+                value={format}
+                fullWidth
+                motion="sliding"
+                shape="subtle"
+                ariaLabel="选择导出形态"
+                items={[
+                  { value: "image", label: "导出长图" },
+                  { value: "a4_pdf", label: "A4 打印版（PDF）" },
+                ]}
+                onChange={(nextFormat) => {
+                  setFormat(nextFormat);
+                  if (nextFormat === "a4_pdf") {
+                    setScope("current");
+                  }
                 }}
-                className={`tm-report-export-option flex-col items-start justify-center gap-0.5 py-2.5 ${
-                  format === "a4_pdf" ? "is-checked" : ""
-                }`}
-              >
-                <span className="tm-report-export-option-title">A4 打印版（PDF）</span>
-                <span className="tm-sr-export-scope-desc">标准分页，适合打印</span>
-              </button>
+              />
             </div>
           )}
 
-          {supportsA4Pdf && format === "a4_pdf" && a4PdfConfig?.supportsSubjectDetail && (
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={includeSubjectDetail}
-              onClick={() => setIncludeSubjectDetail((prev) => !prev)}
-              className={`tm-report-export-option mb-3 py-2.5 ${
-                includeSubjectDetail ? "is-checked" : ""
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`tm-report-export-checkbox ${includeSubjectDetail ? "is-checked" : ""}`}
-              >
-                {includeSubjectDetail && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-              </span>
-              <span className="tm-sr-export-scope-copy">
-                <span className="tm-report-export-option-title">包含学科明细报告</span>
-                <span className="tm-sr-export-scope-desc">
-                  独立另起新页，每页最多 2 科（预计增加 {subjectDetailPageCount} 页）
-                </span>
-              </span>
-            </button>
+          {supportsA4Pdf && format === "a4_pdf" && (
+            <div className="mb-3 space-y-2.5">
+              {a4PdfConfig?.supportsSubjectDetail ? (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={includeSubjectDetail}
+                  onClick={() => setIncludeSubjectDetail((prev) => !prev)}
+                  className={`tm-report-export-option py-2.5 ${
+                    includeSubjectDetail ? "is-checked" : ""
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`tm-report-export-checkbox ${includeSubjectDetail ? "is-checked" : ""}`}
+                  >
+                    {includeSubjectDetail && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                  </span>
+                  <span className="tm-sr-export-scope-copy">
+                    <span className="tm-report-export-option-title">包含学科明细报告</span>
+                    <span className="tm-sr-export-scope-desc">
+                      独立另起新页，每页最多 2 科（预计增加 {subjectDetailPageCount} 页）
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <p className="m-0 px-0.5 text-[12px] leading-[18px] text-[var(--tm-text-secondary)]">
+                  按标准 A4 分页排版，生成后可直接转发微信打印或预览查看。
+                </p>
+              )}
+            </div>
           )}
 
           {(format === "image" && (hasBatchOption || !supportsA4Pdf)) && (

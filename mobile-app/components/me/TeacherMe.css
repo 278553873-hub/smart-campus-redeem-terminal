@@ -502,7 +502,7 @@
   background: var(--tm-me-carousel-dot-active);
 }
 
-/* 极净分组列表（服务入口：微光质感图标 + 52px 舒展行高） */
+/* 极净分组列表（服务入口：去底块纯线性图标 + 52px 舒展行高，与上方更多工具图标同色） */
 .tm-me-list-wrap {
   display: flex;
   flex-direction: column;
@@ -529,20 +529,17 @@
 .tm-me-list-divider {
   height: 0.5px;
   background: var(--tm-me-divider);
-  margin: 0 11px 0 55px;
+  margin: 0 11px 0 43px;
 }
 
 .tm-me-list-icon {
   display: flex;
-  width: 32px;
-  height: 32px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  background: var(--tm-me-svc-slate-bg);
-  color: var(--tm-me-svc-slate-icon);
-  box-shadow: var(--tm-me-svc-slate-shadow);
+  color: var(--tm-me-tool-tray-icon);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -29,7 +29,9 @@ import { useReportAppearance } from '../../mobile-app/hooks/useReportAppearance'
 import { useTermReportTags } from '../../mobile-app/hooks/useTermReportTags';
 import { termReportTagKey } from '../../mobile-app/services/termReportTagStore';
 import { teacherBrandCssVariables } from '../../mobile-app/styles/teacherMobileTokens';
+import { getReportBackgroundStyleAssets } from '../../mobile-app/assets/termReportBackgroundAssets';
 import type { Student } from '../../mobile-app/types';
+import { DEFAULT_REPORT_BACKGROUND_STYLE } from '../../shared/termReportBackgroundStyles';
 import { groupTermReportModulesByCategory } from '../../shared/termReportStructure';
 import {
   DEFAULT_TERM_REPORT_CATEGORY_TITLES,
@@ -507,6 +509,8 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
   const supportsSubjectDetailExport =
     reportConfig.subjectDisplayMode === 'detailed_report'
     && Boolean(reportConfig.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled);
+  const activeBackgroundStyle = reportConfig.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+  const bgAssets = getReportBackgroundStyleAssets(activeBackgroundStyle);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -526,36 +530,51 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
           </button>
         )}
       />
-      <ParentPageShell className="bg-[var(--pm-page-plain-content-bg)] pb-10">
-        <div
-          style={teacherBrandCssVariables as React.CSSProperties}
-          data-color-theme="yellow"
-          className="tm-sr-term-canvas min-h-full"
-        >
-          <TermReportCover
-            student={reportStudent}
-            classLabel={child.className}
-            tags={coverTags}
-            appearance={coverAppearance}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {bgAssets.pageBgSrc && (
+          <div
+            aria-hidden="true"
+            className="tm-sr-watercolor-backdrop"
+            style={{ backgroundImage: `url(${bgAssets.pageBgSrc})` }}
           />
+        )}
+        <ParentPageShell className={`relative z-10 pb-10 ${bgAssets.pageBgSrc ? '!bg-transparent' : 'bg-[var(--pm-page-plain-content-bg)]'}`}>
+          <div
+            style={teacherBrandCssVariables as React.CSSProperties}
+            data-color-theme="yellow"
+            data-bg-style={activeBackgroundStyle}
+            className="tm-sr-term-canvas min-h-full"
+          >
+            <TermReportCover
+              student={reportStudent}
+              classLabel={child.className}
+              tags={coverTags}
+              appearance={coverAppearance}
+            />
 
-          <div className="space-y-6 px-4 pb-8 pt-4">
-            {groupedCategories.length === 0 ? (
-              <ReportSectionCard title="提示">
-                <p className="m-0 text-[13px] text-[var(--tm-text-secondary,#646E7A)]">
-                  学校暂未开启期末报告展示板块。
-                </p>
-              </ReportSectionCard>
-            ) : (
-              groupedCategories.map(group => (
-                <ReportCategory key={group.category.id} title={group.displayTitle}>
-                  {group.enabledModules.map(section => renderSectionCard(section.id, section.name))}
-                </ReportCategory>
-              ))
-            )}
+            <div className="space-y-6 px-4 pb-8 pt-4">
+              {groupedCategories.length === 0 ? (
+                <ReportSectionCard title="提示">
+                  <p className="m-0 text-[13px] text-[var(--tm-text-secondary,#646E7A)]">
+                    学校暂未开启期末报告展示板块。
+                  </p>
+                </ReportSectionCard>
+              ) : (
+                groupedCategories.map(group => (
+                  <ReportCategory key={group.category.id} title={group.displayTitle}>
+                    {group.enabledModules.map(section => renderSectionCard(section.id, section.name))}
+                  </ReportCategory>
+                ))
+              )}
+              {bgAssets.ornamentSrc && groupedCategories.length > 0 && (
+                <div className="tm-sr-end-ornament">
+                  <img src={bgAssets.ornamentSrc} alt="" aria-hidden="true" draggable={false} />
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </ParentPageShell>
+        </ParentPageShell>
+      </div>
 
       {/* 开启「含学科明细报告」时，点击学科方块展示该学科评价详情 */}
       <MobileBottomSheet
@@ -635,12 +654,16 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
           buildA4Payload: (_student, { includeSubjectDetail }): StudentReportA4PdfPayload => {
             const msgEntry = readTermReportMessages(messageStudentKey, TERM_REPORT_PERIOD.id);
             return {
-              reportTitle: '学生综合素质期末报告',
+              reportTitle: '期末报告',
               subtitle: '2026-2027 学年第一学期',
               schoolName: child.school,
               className: child.className,
               studentName: child.name,
-              generatedDate: '2026-11-30',
+              studentGender: child.gender,
+              studentGrade: childGrade,
+              tags: coverTags,
+              appearance: coverAppearance,
+              backgroundStyleId: activeBackgroundStyle,
               sections: reportConfig.sections,
               categoryOrder: reportConfig.categoryOrder,
               categoryTitles: reportConfig.categoryTitles,
@@ -653,18 +676,35 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
               })),
               sectionContents: {
                 fiveEducationRadar: {
-                  dimensions: endDimensions.map(dim => ({ label: dim.label, score: dim.score })),
+                  dimensions: endDimensions.map((dim, idx) => ({
+                    label: dim.label,
+                    score: dim.score,
+                    startScore: startDimensions[idx]?.score,
+                    description: dim.description,
+                  })),
                 },
                 subjectGradeDistribution: {
                   subjectScores: MOCK_SUBJECTS.map(sub => ({ subject: sub.subject, grade: sub.grade })),
+                },
+                highlightMoments: {
+                  highlights: highlightMoments.map((item, idx) => ({
+                    title: `高光瞬间 ${idx + 1}`,
+                    description: item.description,
+                    imageUrl: item.imageUrl || undefined,
+                  })),
+                  totalHighlightCount: highlightMoments.length,
                 },
                 overallEvaluation: {
                   paragraphs: [stripHtml(overallHtml)],
                 },
                 growthSuggestions: {
+                  intro: parsedAdvice.intro,
+                  structuredItems: parsedAdvice.items,
                   paragraphs: [stripHtml(growthAdviceHtml)],
                 },
                 parentChildActivityGuide: {
+                  intro: parsedActivities.intro,
+                  structuredItems: parsedActivities.items,
                   paragraphs: [stripHtml(parentGuideHtml)],
                 },
                 parentMessage: {

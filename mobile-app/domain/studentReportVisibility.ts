@@ -256,3 +256,25 @@ export function applyStudentReportVisibilityToggle(
     toastMessage: '已撤回',
   };
 }
+
+/**
+ * 判定当前期末报告是否实际展示学科成绩/学习评价板块，用于确认推送前决定是否提示核对学科评价：
+ * - 草堂小学定制版（《成长足迹》）包含「学科学习」九宫格与学科评价，固定为 true；
+ * - 川大附小定制版隐藏学科成绩，固定为 false；
+ * - 其余版本跟随配置开启状态与 hiddenSections 判定。
+ */
+export function resolveTermReportHasSubjectSection(params: {
+  isCaotangVersion?: boolean;
+  isChuandaVersion?: boolean;
+  isConfiguredPreview?: boolean;
+  useConfiguredStandardReport?: boolean;
+  isPreviewSubjectSectionEnabled?: boolean;
+  isConfiguredSubjectModuleEnabled?: boolean;
+  isSubjectResultsHidden?: boolean;
+}): boolean {
+  if (params.isCaotangVersion) return true;
+  if (params.isSubjectResultsHidden || params.isChuandaVersion) return false;
+  if (params.isConfiguredPreview) return Boolean(params.isPreviewSubjectSectionEnabled);
+  if (params.useConfiguredStandardReport) return Boolean(params.isConfiguredSubjectModuleEnabled);
+  return true;
+}

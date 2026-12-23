@@ -14,6 +14,7 @@ import HealthDataImportView from './HealthDataImportView';
 import GrowthDataSettingsView from './GrowthDataSettingsView';
 import SchoolBasicInfoSettings from './SchoolBasicInfoSettings';
 import TermReportConfigPanel from './TermReportConfigPanel';
+import SchoolTermReportBatchPanel from './SchoolTermReportBatchPanel';
 import { TEACHER_SPACE_OPTIONS } from '../mobile-app/data/teacherSpaces';
 import { PasswordRevealButton } from '../mobile-app/components/ui/PasswordRevealButton';
 import CoinIssuanceSettings from './CoinIssuanceSettings';
@@ -59,7 +60,7 @@ interface TeacherDashboardProps {
 /** 学校后台已设计页面的菜单白名单；未收录的菜单在左侧导航置灰不可点击 */
 const AVAILABLE_SCHOOL_MENUS = new Set([
     '货柜超市', '成长币发放', '发币记录', '储蓄银行', '终端设备',
-    '学生得分明细表',
+    '学生得分明细表', '学期报告',
     '学校基本信息', '角色管理', '考试等级管理',
     '期末报告配置',
     '成绩录入/查看', '作业数据', '成长数据设置', '成长数据导入',
@@ -2820,10 +2821,10 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 )}
 
                 {/* 内容区 - 采用精致的高端设计 */}
-                <main className={`flex-1 overflow-y-auto bg-[#f5f7fa] custom-scrollbar ${activeMenu === '成绩录入/查看' || activeMenu === '作业数据' || activeMenu === '设备基础配置' || activeMenu === '终端设备管理' || activeMenu === '终端设备' || activeMenu === '成长数据设置' || activeMenu === '成长数据导入' || activeMenu === '考试等级管理' || activeMenu === '期末报告配置' || activeMenu === '学生得分明细表' ? 'px-0 pt-0 pb-8' : embedded ? 'px-6 pt-4 pb-6' : 'p-8'}`}>
+                <main className={`flex-1 overflow-y-auto bg-[#f5f7fa] custom-scrollbar ${activeMenu === '成绩录入/查看' || activeMenu === '作业数据' || activeMenu === '设备基础配置' || activeMenu === '终端设备管理' || activeMenu === '终端设备' || activeMenu === '成长数据设置' || activeMenu === '成长数据导入' || activeMenu === '考试等级管理' || activeMenu === '期末报告配置' || activeMenu === '学期报告' || activeMenu === '学生得分明细表' ? 'px-0 pt-0 pb-8' : embedded ? 'px-6 pt-4 pb-6' : 'p-8'}`}>
 
                     {/* 页面面包屑 */}
-                    {activeMenu !== '成绩录入/查看' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置' && activeMenu !== '终端设备管理' && activeMenu !== '终端设备' && activeMenu !== '成长数据设置' && activeMenu !== '成长数据导入' && activeMenu !== '考试等级管理' && activeMenu !== '期末报告配置' && activeMenu !== '学生得分明细表' && (
+                    {activeMenu !== '成绩录入/查看' && activeMenu !== '作业数据' && activeMenu !== '设备基础配置' && activeMenu !== '终端设备管理' && activeMenu !== '终端设备' && activeMenu !== '成长数据设置' && activeMenu !== '成长数据导入' && activeMenu !== '考试等级管理' && activeMenu !== '期末报告配置' && activeMenu !== '学期报告' && activeMenu !== '学生得分明细表' && (
                         <div className="mb-4">
                             <Breadcrumb>
                                 <Breadcrumb.Item>
@@ -4509,6 +4510,14 @@ const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                         )
                     )}
 
+
+                    {/* 报表中心：学期报告（单人 A4 预览/下载 + 全班/全校批量导出 PDF） */}
+                    {activeMenu === '学期报告' && (
+                        <SchoolTermReportBatchPanel
+                            schoolId={schoolId}
+                            schoolName={schoolName}
+                        />
+                    )}
 
                     {/* 期末报告配置 */}
                     {activeMenu === '期末报告配置' && (

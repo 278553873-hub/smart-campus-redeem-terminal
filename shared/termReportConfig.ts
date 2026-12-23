@@ -2,6 +2,7 @@ import {
   resolveSectionA4SlotSize,
   type TermReportA4SlotSize,
 } from './termReportA4Layout';
+import type { ReportBackgroundStyleId } from './termReportBackgroundStyles';
 import {
   DEFAULT_TERM_REPORT_CATEGORY_ORDER,
   moveTermReportCategory,
@@ -99,6 +100,8 @@ export interface TermReportConfigState {
   sections: TermReportSectionConfig[];
   subjectDisplayMode: SubjectGradeDisplayMode;
   fiveEducationChartStyle: FiveEducationChartStyle;
+  /** 报告内页背景风格（由运营后台模版策略统一下发，默认背景风格一：清雅水彩） */
+  backgroundStyle?: ReportBackgroundStyleId;
 }
 
 export const DEFAULT_TERM_REPORT_CATEGORY_TITLES: Readonly<TermReportCategoryTitles> = {
@@ -224,6 +227,8 @@ export interface PlatformSchoolReportPolicy {
   allowedSectionIds: string[];
   defaultEnabledMap: Record<string, boolean>;
   defaultFiveEducationStyle?: FiveEducationChartStyle;
+  /** 当前模版下发的报告内页背景风格 */
+  defaultBackgroundStyle?: ReportBackgroundStyleId;
   /** 各板块在当前模版下生效的 A4 打印篇幅档位（third / half / full） */
   sectionA4Sizes?: Record<string, TermReportA4SlotSize>;
   extraSections?: Array<{
@@ -460,6 +465,7 @@ export const createDefaultTermReportConfig = (
     sections,
     subjectDisplayMode: 'score_only',
     fiveEducationChartStyle: policy?.defaultFiveEducationStyle ?? 'radar',
+    backgroundStyle: policy?.defaultBackgroundStyle ?? 'watercolor_mist',
   }, edition);
 };
 
@@ -855,6 +861,7 @@ const normalizeStoredConfig = (raw: unknown, schoolId?: string): TermReportConfi
     sections: normalizedSections,
     subjectDisplayMode,
     fiveEducationChartStyle,
+    backgroundStyle: fallback.backgroundStyle ?? 'watercolor_mist',
   };
 };
 

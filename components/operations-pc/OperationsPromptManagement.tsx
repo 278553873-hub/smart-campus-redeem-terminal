@@ -57,6 +57,12 @@ import {
   TERM_REPORT_A4_SLOT_OPTIONS,
   type TermReportA4SlotSize,
 } from '../../shared/termReportA4Layout';
+import {
+  DEFAULT_REPORT_BACKGROUND_STYLE,
+  getReportBackgroundStyleLabel,
+  REPORT_BACKGROUND_STYLE_OPTIONS,
+  type ReportBackgroundStyleId,
+} from '../../shared/termReportBackgroundStyles';
 
 type SelectedLibraryNode =
   | { kind: 'base'; id: PromptBaseModuleId }
@@ -116,6 +122,9 @@ export default function OperationsPromptManagement() {
   const [isEditingNode, setIsEditingNode] = useState(false);
   const [editBaseContent, setEditBaseContent] = useState('');
   const [editCoverStyle, setEditCoverStyle] = useState<ReportCoverStyleId>(template.coverStyle);
+  const [editBackgroundStyle, setEditBackgroundStyle] = useState<ReportBackgroundStyleId>(
+    template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
+  );
   const [editSectionDraft, setEditSectionDraft] = useState<SectionEditDraft>(createEmptyNewSectionDraft);
   const [editSubjectDetailStyle, setEditSubjectDetailStyle] = useState<SubjectDetailStyleId>('default_score');
   const [editSubjectPhysicalFitness, setEditSubjectPhysicalFitness] = useState<boolean>(false);
@@ -248,6 +257,7 @@ export default function OperationsPromptManagement() {
       setEditBaseContent(mod?.content ?? '');
     } else if (selected.kind === 'cover') {
       setEditCoverStyle(template.coverStyle);
+      setEditBackgroundStyle(template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE);
     } else if (selected.kind === 'section' && selectedSectionModule) {
       setEditSectionDraft({
         name: selectedSectionModule.name,
@@ -294,9 +304,10 @@ export default function OperationsPromptManagement() {
       commitTemplate({
         ...template,
         coverStyle: editCoverStyle,
+        backgroundStyle: editBackgroundStyle,
       });
       setIsEditingNode(false);
-      Message.success('已保存默认封面样式');
+      Message.success('已保存默认封面与背景风格');
       return;
     }
 
@@ -700,6 +711,9 @@ export default function OperationsPromptManagement() {
                         <Tag size="small" color="gray">
                           {getCoverStyleMeta(isEditingNode ? editCoverStyle : template.coverStyle).label}
                         </Tag>
+                        <Tag size="small" color="arcoblue">
+                          {getReportBackgroundStyleLabel(isEditingNode ? editBackgroundStyle : template.backgroundStyle)}
+                        </Tag>
                       </div>
                       <div className="ops-actions">
                         {isEditingNode ? (
@@ -716,13 +730,24 @@ export default function OperationsPromptManagement() {
                     </div>
 
                     {isEditingNode && (
-                      <div className="ops-editable-form" style={{ maxWidth: 320 }}>
+                      <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 420 }}>
                         <div className="ops-field-item">
                           <span className="ops-field-label">默认封面样式</span>
                           <Select
                             value={editCoverStyle}
                             onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
                             options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
+                              label: item.label,
+                              value: item.value,
+                            }))}
+                          />
+                        </div>
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">默认内页背景风格（手机端与 A4 打印同步生效）</span>
+                          <Select
+                            value={editBackgroundStyle}
+                            onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
+                            options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
                               label: item.label,
                               value: item.value,
                             }))}

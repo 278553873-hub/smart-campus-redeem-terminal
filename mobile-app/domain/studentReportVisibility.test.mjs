@@ -19,6 +19,7 @@ const {
   isTermReportPendingConfirmation,
   pickNextTermReportReviewStudent,
   resolveReportVisibilityPresentation,
+  resolveTermReportHasSubjectSection,
 } = await loadModule('./studentReportVisibility.ts');
 
 const {
@@ -195,6 +196,20 @@ assert.equal(
     generatedDate: '2026-10-30',
   }),
   '张三_初成像_2026-10-30',
+);
+
+// 5. 各报告版本是否展示学科成绩核对提示
+assert.equal(resolveTermReportHasSubjectSection({ isCaotangVersion: true }), true, '草堂小学定制版包含学科学习与等级评定，应提示核对学科成绩');
+assert.equal(resolveTermReportHasSubjectSection({ isChuandaVersion: true }), false, '川大附小定制版隐藏学科成绩，不应提示核对学科成绩');
+assert.equal(resolveTermReportHasSubjectSection({}), true, '标准默认版包含学科学习板块');
+assert.equal(resolveTermReportHasSubjectSection({ isSubjectResultsHidden: true }), false, '显式隐藏 subject-results 时不提示核对学科成绩');
+assert.equal(
+  resolveTermReportHasSubjectSection({ useConfiguredStandardReport: true, isConfiguredSubjectModuleEnabled: true }),
+  true,
+);
+assert.equal(
+  resolveTermReportHasSubjectSection({ useConfiguredStandardReport: true, isConfiguredSubjectModuleEnabled: false }),
+  false,
 );
 
 console.log('studentReportVisibility assertions passed');

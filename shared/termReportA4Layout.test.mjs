@@ -29,7 +29,10 @@ assert.equal(calculateSubjectDetailA4PageCount(3), 2);
 assert.equal(calculateSubjectDetailA4PageCount(6), 3);
 assert.equal(calculateSubjectDetailA4PageCount(10), 5);
 
-// 2. 高光时刻默认大画幅整页，家长/学生留言固定各占半页
+// 2. 开篇导语与高光时刻默认整页，家长/学生留言固定各占半页
+assert.equal(getTermReportSectionA4Spec('openingPreface').defaultSlotSize, 'full');
+assert.deepEqual(getTermReportSectionA4Spec('openingPreface').allowedSlotSizes, ['full']);
+assert.equal(resolveSectionA4SlotSize('openingPreface', 'half'), 'full');
 assert.equal(getTermReportSectionA4Spec('highlightMoments').defaultSlotSize, 'full');
 assert.equal(getTermReportSectionA4Spec('parentMessage').defaultSlotSize, 'half');
 assert.equal(getTermReportSectionA4Spec('studentMessage').defaultSlotSize, 'half');
@@ -90,5 +93,20 @@ assert.equal(tenSubjectPlan.totalPageCount, 7);
 const detailPages = tenSubjectPlan.pages.filter(p => p.kind === 'subjectDetail');
 assert.equal(detailPages.length, 5);
 assert.ok(detailPages.every(p => p.blocks.length === 2));
+
+// 6. 验证批量独立 PDF 打包的零依赖 ZIP 构建器（标准 PK 头、EOCD 尾与 UTF-8 中文文件名）
+const { buildZipArchive } = await bundleModule('../mobile-app/domain/zipArchiveBuilder.ts');
+const zipBytes = buildZipArchive([
+  { fileName: '二年级1班_唐欣妍_期末报告.pdf', data: new TextEncoder().encode('%PDF-1.4\n%%EOF') },
+  { fileName: '二年级1班_林小满_期末报告.pdf', data: new TextEncoder().encode('%PDF-1.4\n%%EOF') },
+]);
+assert.equal(zipBytes[0], 0x50);
+assert.equal(zipBytes[1], 0x4b);
+assert.equal(zipBytes[2], 0x03);
+assert.equal(zipBytes[3], 0x04);
+// EOCD 签名 0x06054b50 在倒数 22 字节处
+const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+assert.equal(view.getUint32(zipBytes.byteLength - 22, true), 0x06054b50);
+assert.equal(view.getUint16(zipBytes.byteLength - 12, true), 2);
 
 console.log('termReportA4Layout assertions passed');

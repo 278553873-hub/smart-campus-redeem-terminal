@@ -36,6 +36,7 @@ import ParentEvaluationFeaturePreviewControls from './components/ParentEvaluatio
 import ParentRecordDataPreviewControls from './components/ParentRecordDataPreviewControls';
 import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
 import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
+import TermReportA4PdfDownloadPreviewControl from './components/TermReportA4PdfDownloadPreviewControl';
 import TermReportMePreviewControls from './components/TermReportMePreviewControls';
 import TeacherMeLayoutPreviewControls, {
   type TeacherMeCoreLayoutMode,
@@ -2172,6 +2173,7 @@ const AppSwitcher: React.FC = () => {
                 onChange={updateParentGrowthCoinFeatures}
               />
             )}
+            <TermReportA4PdfDownloadPreviewControl />
           </div>
         </div>
       )}
@@ -2334,6 +2336,7 @@ const AppSwitcher: React.FC = () => {
             )}
 
             <TermReportVersionPreviewControls />
+            <TermReportA4PdfDownloadPreviewControl />
             <TermReportNebulaPreviewControls />
 
             {showClassActionsPreview && (

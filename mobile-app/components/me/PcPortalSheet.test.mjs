@@ -42,7 +42,10 @@ assert.equal(meSource.includes('平台服务'), false, '我的页不应再展示
 
 // 3. 底部服务卡与精简弹窗均严格遵循设计令牌与公共组件规范
 requireText(serviceCardSource, 'tm-me-list-row', '底部快捷服务应采用极净列表行布局。');
-requireText(serviceCardSource, 'tm-me-list-icon', '底部服务图标应统一使用温润冷灰微光底座样式。');
+requireText(serviceCardSource, 'tm-me-list-icon', '底部服务图标应统一使用去底块纯线性图标样式。');
+const cssSource = fs.readFileSync(new URL('./TeacherMe.css', import.meta.url), 'utf8');
+assert.equal(cssSource.includes('--tm-me-svc-slate-'), false, '底部服务图标不应再使用旧微立体渐变底块 Token。');
+requireText(cssSource, '.tm-me-list-icon {\n  display: flex;\n  width: 20px;\n  height: 20px;\n  flex-shrink: 0;\n  align-items: center;\n  justify-content: center;\n  color: var(--tm-me-tool-tray-icon);\n}', '底部服务图标应去底块并复用与更多工具同色的纯线性样式。');
 assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(serviceCardSource), false, 'TeacherMeServiceCard 不应写死十六进制色值。');
 
 requireText(sheetSource, "import MobileBottomSheet from '../ui/MobileBottomSheet';", '电脑端引导弹窗应复用公共 MobileBottomSheet。');

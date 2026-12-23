@@ -104,9 +104,9 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
   },
   openingPreface: {
     sectionId: 'openingPreface',
-    defaultSlotSize: 'half',
-    allowedSlotSizes: ['third', 'half', 'full'],
-    printRuleSummary: '默认占 1/2 页，可根据校本导语长度调整为 1/3 页或 1 整页',
+    defaultSlotSize: 'full',
+    allowedSlotSizes: ['full'],
+    printRuleSummary: '固定占 1 整页（紧跟封面作为独立扉页展示，不与后续数据板块混排）',
     overflowRule: '不动字号，微收行距；极端超长句末省略',
     emptyStateRule: '未配置文案时不展示',
   },
@@ -172,7 +172,7 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
     allowedSlotSizes: ['half'],
     printRuleSummary: '固定占 1/2 页（与学生留言双开合拼独立 1 整页）；语音直接展示文字',
     overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
-    emptyStateRule: '未填写时自动渲染 6～7 行宽松手写横线与签名栏',
+    emptyStateRule: '未填写时自动渲染 6 行宽松手写横线',
   },
   studentMessage: {
     sectionId: 'studentMessage',
@@ -180,7 +180,7 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
     allowedSlotSizes: ['half'],
     printRuleSummary: '固定占 1/2 页（与家长留言双开合拼独立 1 整页）；语音直接展示文字',
     overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
-    emptyStateRule: '未填写时自动渲染 6～7 行宽松手写横线与签名栏',
+    emptyStateRule: '未填写时自动渲染 6 行宽松手写横线',
   },
   subjectDetailedReport: {
     sectionId: 'subjectDetailedReport',

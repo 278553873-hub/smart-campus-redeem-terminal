@@ -44,6 +44,12 @@ import {
   TERM_REPORT_A4_SLOT_OPTIONS,
   type TermReportA4SlotSize,
 } from '../../shared/termReportA4Layout';
+import {
+  DEFAULT_REPORT_BACKGROUND_STYLE,
+  getReportBackgroundStyleLabel,
+  REPORT_BACKGROUND_STYLE_OPTIONS,
+  type ReportBackgroundStyleId,
+} from '../../shared/termReportBackgroundStyles';
 
 type SelectedTemplateNode =
   | { kind: 'cover'; id: typeof COVER_SECTION_KEY }
@@ -74,6 +80,9 @@ export default function ReportTemplateEditorDrawer({
 
   // 编辑态局部草稿
   const [editCoverStyle, setEditCoverStyle] = useState<ReportCoverStyleId>(profile.overrides.coverStyle ?? template.coverStyle);
+  const [editBackgroundStyle, setEditBackgroundStyle] = useState<ReportBackgroundStyleId>(
+    profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
+  );
   const [editCardStyle, setEditCardStyle] = useState<ReportCardStyleId>('style1_white');
   const [editFiveEduStyle, setEditFiveEduStyle] = useState<FiveEducationChartStyle>(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
   const [editSubjectDetailStyle, setEditSubjectDetailStyle] = useState<SubjectDetailStyleId>(
@@ -183,6 +192,7 @@ export default function ReportTemplateEditorDrawer({
   const enterNodeEdit = () => {
     if (selected.kind === 'cover') {
       setEditCoverStyle(profile.overrides.coverStyle ?? template.coverStyle);
+      setEditBackgroundStyle(profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE);
     } else if (selected.kind === 'section' && selectedSection) {
       const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
       setEditCardStyle(profile.overrides.sectionCardStyles?.[sectionKey] ?? selectedSection.cardStyle);
@@ -208,12 +218,14 @@ export default function ReportTemplateEditorDrawer({
 
   const handleSaveNode = () => {
     if (selected.kind === 'cover') {
+      const baseBg = template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
       commitOverrides(
         prev => ({
           ...prev,
           coverStyle: editCoverStyle === template.coverStyle ? undefined : editCoverStyle,
+          backgroundStyle: editBackgroundStyle === baseBg ? undefined : editBackgroundStyle,
         }),
-        '已保存封面样式',
+        '已保存封面与背景风格',
       );
       setIsEditingNode(false);
       return;
@@ -303,7 +315,10 @@ export default function ReportTemplateEditorDrawer({
 
   const handleRestoreNodeDefault = () => {
     if (selected.kind === 'cover') {
-      commitOverrides(prev => ({ ...prev, coverStyle: undefined }), '封面样式已恢复默认');
+      commitOverrides(
+        prev => ({ ...prev, coverStyle: undefined, backgroundStyle: undefined }),
+        '封面与背景风格已恢复默认',
+      );
       setIsEditingNode(false);
       return;
     }
@@ -358,7 +373,11 @@ export default function ReportTemplateEditorDrawer({
   };
 
   const effectiveCoverStyle = profile.overrides.coverStyle ?? template.coverStyle;
-  const isCoverCustomized = Boolean(profile.overrides.coverStyle && profile.overrides.coverStyle !== template.coverStyle);
+  const effectiveBackgroundStyle = profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+  const isCoverCustomized = Boolean(
+    (profile.overrides.coverStyle && profile.overrides.coverStyle !== template.coverStyle)
+    || (profile.overrides.backgroundStyle && profile.overrides.backgroundStyle !== (template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE)),
+  );
 
   const includedPreviewSections = previewCompiledPlan.sectionStatuses.filter(item => item.included);
   const resolvedFiveEduStyle = profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar';
@@ -558,6 +577,9 @@ export default function ReportTemplateEditorDrawer({
                       <Tag size="small" color={isCoverCustomized ? 'arcoblue' : 'gray'}>
                         {getCoverStyleMeta(isEditingNode ? editCoverStyle : effectiveCoverStyle).label}
                       </Tag>
+                      <Tag size="small" color="arcoblue">
+                        {getReportBackgroundStyleLabel(isEditingNode ? editBackgroundStyle : effectiveBackgroundStyle)}
+                      </Tag>
                     </div>
                     <div className="ops-actions">
                       {isEditingNode ? (
@@ -581,13 +603,24 @@ export default function ReportTemplateEditorDrawer({
                   </div>
 
                   {isEditingNode && (
-                    <div className="ops-editable-form" style={{ maxWidth: 320 }}>
+                    <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 420 }}>
                       <div className="ops-field-item">
                         <span className="ops-field-label">封面样式</span>
                         <Select
                           value={editCoverStyle}
                           onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
                           options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
+                            label: item.label,
+                            value: item.value,
+                          }))}
+                        />
+                      </div>
+                      <div className="ops-field-item">
+                        <span className="ops-field-label">内页背景风格（手机端与 A4 打印同步生效）</span>
+                        <Select
+                          value={editBackgroundStyle}
+                          onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
+                          options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
                             label: item.label,
                             value: item.value,
                           }))}
@@ -1056,8 +1089,13 @@ export default function ReportTemplateEditorDrawer({
                 enabled: true,
                 a4SlotSize: status.resolvedA4SlotSize,
                 contentMode: status.contentMode,
+                cardStyle: status.resolvedCardStyle,
+                fixedText: status.resolvedContent,
               }))}
-              schoolName={`${profile.name}示例学校`}
+              schoolName={profile.id === 'tpl-caotang' ? '草堂小学' : `${profile.name}示例学校`}
+              coverStyleId={previewCompiledPlan.resolvedCoverStyle}
+              backgroundStyleId={previewCompiledPlan.resolvedBackgroundStyle}
+              fiveEducationChartStyle={resolvedFiveEduStyle}
               supportsSubjectDetail={includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID)}
               compact
             />

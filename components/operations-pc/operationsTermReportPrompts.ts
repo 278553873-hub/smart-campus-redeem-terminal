@@ -14,6 +14,11 @@ import {
   resolveSectionA4SlotSize,
   type TermReportA4SlotSize,
 } from '../../shared/termReportA4Layout';
+import {
+  DEFAULT_REPORT_BACKGROUND_STYLE,
+  isValidReportBackgroundStyleId,
+  type ReportBackgroundStyleId,
+} from '../../shared/termReportBackgroundStyles';
 import type { TermReportCategoryId } from '../../shared/termReportStructure';
 
 /** 运营后台板块归属分类（在报告 3 大标准分类之前包含「00 封面」） */
@@ -239,15 +244,19 @@ export interface PromptSubjectDetailModule {
 export interface TermReportPromptTemplate {
   updatedAt: string;
   coverStyle: ReportCoverStyleId;
+  /** 报告内页默认背景风格（手机端与 A4 打印同步生效） */
+  backgroundStyle: ReportBackgroundStyleId;
   fiveEducationChartStyle: FiveEducationChartStyle;
   baseModules: PromptBaseModule[];
   sectionModules: PromptSectionModule[];
   subjectDetailModule: PromptSubjectDetailModule;
 }
 
-/** 模版增量覆盖：仅保存相对默认配置自定义的封面样式、开放上限、学校初始默认态、样式与提示词 */
+/** 模版增量覆盖：仅保存相对默认配置自定义的封面样式、背景风格、开放上限、学校初始默认态、样式与提示词 */
 export interface SchoolPromptOverrides {
   coverStyle?: ReportCoverStyleId;
+  /** 报告内页背景风格覆写 */
+  backgroundStyle?: ReportBackgroundStyleId;
   fiveEducationChartStyle?: FiveEducationChartStyle;
   /** 学科明细报告详情样式覆写 */
   subjectDetailStyle?: SubjectDetailStyleId;
@@ -306,6 +315,7 @@ export interface CompiledModuleStatus {
 export interface CompiledTermReportPlan {
   profileName?: string;
   resolvedCoverStyle: ReportCoverStyleId;
+  resolvedBackgroundStyle: ReportBackgroundStyleId;
   overallEnabled: boolean;
   overallPrompt: string | null;
   overallOutputSchema: Record<string, unknown>;
@@ -546,6 +556,7 @@ export const buildFlexibleSectionSchema = (fieldKey: string): Record<string, unk
 export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplate => ({
   updatedAt: '2026-12-22 17:00',
   coverStyle: 'default',
+  backgroundStyle: DEFAULT_REPORT_BACKGROUND_STYLE,
   fiveEducationChartStyle: 'radar',
   baseModules: [
     {
@@ -581,7 +592,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       contentMode: 'fixedText',
       cardStyle: 'style2_quote',
       previewLayout: 'prose',
-      a4SlotSize: 'half',
+      a4SlotSize: 'full',
       defaultEnabled: false,
       defaultSchoolEnabled: true,
       isBuiltin: true,
@@ -986,6 +997,7 @@ export const setSchoolAssignedProfile = (
 
 export const countSchoolPromptOverrides = (overrides: SchoolPromptOverrides): number => (
   (overrides.coverStyle ? 1 : 0)
+  + (overrides.backgroundStyle ? 1 : 0)
   + (overrides.fiveEducationChartStyle ? 1 : 0)
   + (overrides.subjectDetailStyle ? 1 : 0)
   + (typeof overrides.subjectDetailPhysicalFitness === 'boolean' ? 1 : 0)
@@ -1220,6 +1232,7 @@ export const compileTermReportPrompts = (
   return {
     profileName: options?.profileName,
     resolvedCoverStyle: overrides.coverStyle ?? template.coverStyle ?? 'default',
+    resolvedBackgroundStyle: overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
     overallEnabled,
     overallPrompt,
     overallOutputSchema,
@@ -1342,6 +1355,7 @@ export const syncSchoolPoliciesToSharedBridge = (
       allowedSectionIds,
       defaultEnabledMap,
       defaultFiveEducationStyle: profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar',
+      defaultBackgroundStyle: profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
       sectionA4Sizes,
       extraSections,
     };
@@ -1407,6 +1421,9 @@ export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
     return {
       updatedAt: typeof parsed.updatedAt === 'string' && parsed.updatedAt ? parsed.updatedAt : fallback.updatedAt,
       coverStyle: parsed.coverStyle ?? fallback.coverStyle,
+      backgroundStyle: isValidReportBackgroundStyleId(parsed.backgroundStyle)
+        ? parsed.backgroundStyle
+        : fallback.backgroundStyle,
       fiveEducationChartStyle: parsed.fiveEducationChartStyle ?? fallback.fiveEducationChartStyle,
       baseModules: fallback.baseModules.map(base => {
         const stored = parsed.baseModules?.find(item => item.id === base.id);

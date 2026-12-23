@@ -39,7 +39,7 @@ const TeacherMeServiceCard: React.FC<TeacherMeServiceCardProps> = ({ items }) =>
                                 className="tm-me-list-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                             >
                                 <span className="tm-me-list-icon" aria-hidden="true">
-                                    <Icon size={17} strokeWidth={1.85} absoluteStrokeWidth />
+                                    <Icon size={18} strokeWidth={1.85} absoluteStrokeWidth />
                                 </span>
                                 <span className="min-w-0 flex-1 truncate text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-text-primary)]">
                                     {item.title}

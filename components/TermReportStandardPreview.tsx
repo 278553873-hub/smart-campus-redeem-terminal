@@ -20,8 +20,10 @@ import {
 import { FIRST_GRADE_CHINESE_RUBRIC_DIMENSIONS } from '../mobile-app/data/firstGradeChineseTermReport';
 import { parseStructuredReportHtml } from '../mobile-app/domain/termReportStructuredContent';
 import { teacherBrandCssVariables } from '../mobile-app/styles/teacherMobileTokens';
-import type { ReportAppearance } from '../mobile-app/domain/termReportAppearance';
+import { getReportBackgroundStyleAssets } from '../mobile-app/assets/termReportBackgroundAssets';
+import { useReportAppearance } from '../mobile-app/hooks/useReportAppearance';
 import type { Student } from '../mobile-app/types';
+import { DEFAULT_REPORT_BACKGROUND_STYLE } from '../shared/termReportBackgroundStyles';
 import { groupTermReportModulesByCategory } from '../shared/termReportStructure';
 import {
   DEFAULT_TERM_REPORT_CATEGORY_TITLES,
@@ -30,9 +32,10 @@ import {
   type TermReportConfigState,
 } from '../shared/termReportConfig';
 import { planTermReportA4Pages } from '../shared/termReportA4Layout';
-import TermReportA4Preview from './term-report/TermReportA4Preview';
+import TermReportA4Preview, { type TermReportA4RealData } from './term-report/TermReportA4Preview';
 
 interface TermReportStandardPreviewProps {
+  schoolId?: string;
   config: TermReportConfigState;
   schoolName?: string;
   edition?: TermReportConfigEdition;
@@ -119,6 +122,7 @@ const resolveSubjectDimensions = (subject: string) => {
 
 /** 期末报告实时预览：直接复用教师手机端真实期末报告组件、文案数据与视觉令牌 */
 const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
+  schoolId = 'school-default',
   config,
   schoolName,
   edition = 'school',
@@ -148,12 +152,9 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
     }
   }, [showDetailedSubjectReport, subjectSectionEnabled]);
 
-  const previewAppearance = useMemo<ReportAppearance>(() => ({
-    schoolName: schoolName?.trim() || '',
-    defaultStyle: { theme: 'sunrise', artwork: 'preset', imageOffsetX: 0, imageOffsetY: 0, imageRotation: 0 },
-    gradeOverrides: {},
-    assets: {},
-  }), [schoolName]);
+  const previewAppearance = useReportAppearance(schoolId, schoolName?.trim() || '');
+  const activeBackgroundStyle = config.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+  const bgAssets = getReportBackgroundStyleAssets(activeBackgroundStyle);
 
   const shortName = PREVIEW_STUDENT.name.length > 2
     ? PREVIEW_STUDENT.name.substring(PREVIEW_STUDENT.name.length - 2)
@@ -176,6 +177,51 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
     if (!activeDetailSubject) return '';
     return resolveSubjectEvaluationText(activeDetailSubject, PREVIEW_STUDENT.name);
   }, [activeDetailSubject]);
+
+  const a4RealReportData = useMemo<TermReportA4RealData>(() => ({
+    tags: PREVIEW_TAGS,
+    fiveEducationDimensions: PREVIEW_RADAR_END.map((dim, idx) => ({
+      label: dim.label,
+      score: dim.score,
+      startScore: PREVIEW_RADAR_START[idx]?.score,
+      classAverageScore: PREVIEW_RADAR_AVG[idx]?.score,
+    })),
+    subjectScores: PREVIEW_SUBJECT_LIST.map(item => ({
+      subject: item.subject,
+      grade: item.grade,
+    })),
+    highlights: [
+      {
+        tag: '课堂之星',
+        date: '11月18日',
+        description: '科学实验课上主动协助小组完成观察记录与汇报，条理清晰，赢得全班掌声。',
+      },
+      {
+        tag: '阅读达人',
+        date: '12月04日',
+        description: '在班级读书分享会上声情并茂地讲述绘本故事，带动多位同学爱上阅读。',
+      },
+    ],
+    overallAssessment: overallHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    growthSuggestions: {
+      intro: parsedSuggestions.intro,
+      items: parsedSuggestions.items,
+      fallbackText: MOCK_TERM_REPORT_AI_DATA_FEMALE.growthAdvice.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    },
+    parentChildActivityGuide: {
+      intro: parsedActivities.intro,
+      items: parsedActivities.items,
+      fallbackText: MOCK_TERM_REPORT_AI_DATA_FEMALE.parentActivityGuide.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+    },
+    parentMessage: '',
+    studentMessage: '',
+    subjectDetails: PREVIEW_SUBJECT_LIST.map(item => ({
+      subject: item.subject,
+      grade: item.grade,
+      dimensions: resolveSubjectDimensions(item.subject),
+      evaluation: resolveSubjectEvaluationText(item.subject, PREVIEW_STUDENT.name),
+    })),
+  }), [overallHtml, parsedSuggestions, parsedActivities]);
 
   const groupedCategories = groupTermReportModulesByCategory(config.sections, config.categoryOrder)
     .map(group => ({
@@ -345,10 +391,17 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
       <div
         style={teacherBrandCssVariables as React.CSSProperties}
         className={embedded
-          ? 'relative overflow-hidden rounded-[var(--tm-radius-card)] border border-[var(--tm-border-subtle)] bg-[#F5F7FA]'
-          : 'relative overflow-hidden rounded-[24px] border border-[#DCE3EE] bg-[#F5F7FA] shadow-[0_10px_28px_rgba(15,23,42,0.06)]'}
+          ? 'relative overflow-hidden rounded-[var(--tm-radius-card)] border border-[var(--tm-border-subtle)] bg-white'
+          : 'relative overflow-hidden rounded-[24px] border border-[#DCE3EE] bg-white shadow-[0_10px_28px_rgba(15,23,42,0.06)]'}
       >
-        <div className={embedded ? '' : 'max-h-[720px] overflow-y-auto scrollbar-hide [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
+        {bgAssets.pageBgSrc && (
+          <div
+            aria-hidden="true"
+            className="tm-sr-watercolor-backdrop"
+            style={{ backgroundImage: `url(${bgAssets.pageBgSrc})` }}
+          />
+        )}
+        <div className={`relative z-10 ${embedded ? '' : 'max-h-[720px] overflow-y-auto scrollbar-hide [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}`}>
           {/* 教师手机端真实封面 */}
           <TermReportCover
             student={PREVIEW_STUDENT}
@@ -358,9 +411,12 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
           />
 
           {/* 教师手机端真实正文区 */}
-          <div className="space-y-5 px-3.5 pb-6 pt-4">
+          <div
+            data-bg-style={activeBackgroundStyle}
+            className={`tm-sr-term-canvas !p-0 !px-3.5 !pb-6 !pt-4 space-y-5 ${bgAssets.pageBgSrc ? '!bg-transparent' : '!bg-[#F5F7FA]'}`}
+          >
             {groupedCategories.length === 0 ? (
-              <div className="rounded-2xl border border-[#E5E6EB] bg-white px-4 py-10 text-center text-xs text-[#86909C]">
+              <div className="rounded-2xl border border-[#E5E6EB] bg-white/90 px-4 py-10 text-center text-xs text-[#86909C]">
                 暂未开启任何报告板块
               </div>
             ) : (
@@ -369,6 +425,11 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
                   {group.enabledModules.map(section => renderSectionCard(section.id, section.name))}
                 </ReportCategory>
               ))
+            )}
+            {bgAssets.ornamentSrc && groupedCategories.length > 0 && (
+              <div className="tm-sr-end-ornament">
+                <img src={bgAssets.ornamentSrc} alt="" aria-hidden="true" draggable={false} />
+              </div>
             )}
           </div>
         </div>
@@ -506,7 +567,13 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
             categoryTitles={config.categoryTitles}
             schoolName={schoolName?.trim() || '示范学校'}
             studentName={PREVIEW_STUDENT.name}
+            studentGender={PREVIEW_STUDENT.gender}
+            studentGrade={PREVIEW_STUDENT.grade}
             classLabel={PREVIEW_STUDENT.class}
+            appearance={previewAppearance}
+            backgroundStyleId={activeBackgroundStyle}
+            fiveEducationChartStyle={edition === 'personal' ? 'radar' : config.fiveEducationChartStyle}
+            reportData={a4RealReportData}
             supportsSubjectDetail={showDetailedSubjectReport && subjectSectionEnabled}
             compact
           />

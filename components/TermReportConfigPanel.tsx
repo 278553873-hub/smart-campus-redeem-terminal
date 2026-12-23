@@ -583,6 +583,7 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({
             </div>
 
             <TermReportStandardPreview
+              schoolId={schoolId}
               config={config}
               schoolName={schoolName}
               edition={edition}

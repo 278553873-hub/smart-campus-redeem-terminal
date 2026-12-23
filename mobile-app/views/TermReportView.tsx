@@ -14,6 +14,7 @@ import {
     MOCK_TERM_REPORT_AI_DATA_FEMALE
 } from '../constants';
 import { ASSETS } from '../assets/images';
+import { getReportBackgroundStyleAssets } from '../assets/termReportBackgroundAssets';
 import PageCover from '../components/term-report/TermReportCover';
 import CustomFootprintReport from '../components/term-report/custom-footprint/CustomFootprintReport';
 import {
@@ -26,6 +27,7 @@ import TermReportVoiceMessageContent from '../components/term-report/TermReportV
 import { useReportAppearance } from '../hooks/useReportAppearance';
 import TermReportTagEditor from '../components/term-report/TermReportTagEditor';
 import ReportParentVisibilityBar from '../components/student-report/ReportParentVisibilityBar';
+import { resolveTermReportHasSubjectSection } from '../domain/studentReportVisibility';
 import StudentReportExportSheet from '../components/student-report/StudentReportExportSheet';
 import type {
     StudentReportExportCandidate,
@@ -39,6 +41,7 @@ import {
 } from '../components/student-report';
 import { parseStructuredReportHtml } from '../domain/termReportStructuredContent';
 import { TERM_REPORT_CATEGORY_MAP } from '../../shared/termReportStructure';
+import { DEFAULT_REPORT_BACKGROUND_STYLE } from '../../shared/termReportBackgroundStyles';
 import { groupTermReportModulesByCategory } from '../../shared/termReportStructure';
 import {
     DEFAULT_TERM_REPORT_CATEGORY_TITLES,
@@ -3626,45 +3629,93 @@ const TermReportView: React.FC<TermReportViewProps> = ({
             )}
 
             {/* Main Viewport */}
-            <div
-                className={`flex-1 min-h-0 overflow-y-auto print:overflow-visible px-0 pt-0 print:p-0 flex justify-center items-start scroll-smooth ${viewMode === 'mobile' && !showSubjectSubPage && !isConfiguredPreview ? 'bg-[var(--tm-page-plain-content-bg,#F7F9FB)]' : 'bg-[var(--tm-bg-surface,#FFFFFF)] pb-10'}`}
-                id="report-scroll-container"
-            >
+            {(() => {
+                const activeBgStyle = storedTermReportConfig.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+                const bgAssets = getReportBackgroundStyleAssets(activeBgStyle);
+                const showWatercolorMobileBg =
+                    viewMode === 'mobile'
+                    && !isCaotangVersion
+                    && !showSubjectSubPage
+                    && !isConfiguredPreview
+                    && Boolean(bgAssets.pageBgSrc);
 
-                {/* 草堂小学定制版《成长足迹》或普通版/川大附小定制版报告 */}
-                {isCaotangVersion ? (
-                    <div className="w-full print:hidden">
-                        <CustomFootprintReport student={student} classLabel={displayStudentClassName} viewerRole={viewerRole} />
-                    </div>
-                ) : showSubjectSubPage ? (
-                    <div className="flex min-h-full w-full flex-col bg-white animate-in slide-in-from-right duration-300">
-                        <PageSubjectReportDetail student={student} activeSubject={currentSubjectName} />
-                    </div>
-                ) : (
-                    <>
-                        {viewMode === 'mobile' && (
-                            <div className={isConfiguredPreview ? 'w-full bg-white overflow-hidden pb-10 print:hidden configured-report-preview configured-report-preview-mobile' : 'tm-sr-term-canvas print:hidden'}>
-                                {resolvedMobilePages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
-                            </div>
+                return (
+                    <div className="relative flex flex-1 min-h-0 overflow-hidden print:overflow-visible">
+                        {showWatercolorMobileBg && bgAssets.pageBgSrc && (
+                            <div
+                                aria-hidden="true"
+                                className="tm-sr-watercolor-backdrop print:hidden"
+                                style={{ backgroundImage: `url(${bgAssets.pageBgSrc})` }}
+                            />
                         )}
+                        <div
+                            className={`relative z-10 flex-1 min-h-0 overflow-y-auto print:overflow-visible px-0 pt-0 print:p-0 flex justify-center items-start scroll-smooth ${
+                                showWatercolorMobileBg
+                                    ? 'bg-transparent'
+                                    : viewMode === 'mobile' && !showSubjectSubPage && !isConfiguredPreview
+                                        ? 'bg-[var(--tm-page-plain-content-bg,#F7F9FB)]'
+                                        : 'bg-[var(--tm-bg-surface,#FFFFFF)] pb-10'
+                            }`}
+                            id="report-scroll-container"
+                        >
 
-                        {viewMode === 'a4' && (
-                            <div className={`w-full bg-[var(--tm-page-plain-content-bg,#F7F9FB)] py-4 print:hidden ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`}>
-                                {resolvedA4Pages[currentPage]}
-                            </div>
-                        )}
-                        {printRoot && createPortal(<div className={`term-report-print-root hidden print:block w-full ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`} style={{ ...(teacherBrandCssVariables as React.CSSProperties), ...sunlitThemeStyle }}>
-                            {resolvedA4Pages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
-                        </div>, printRoot)}
-                    </>
-                )}
-            </div>
+                            {/* 草堂小学定制版《成长足迹》或普通版/川大附小定制版报告 */}
+                            {isCaotangVersion ? (
+                                <div className="w-full print:hidden">
+                                    <CustomFootprintReport student={student} classLabel={displayStudentClassName} viewerRole={viewerRole} />
+                                </div>
+                            ) : showSubjectSubPage ? (
+                                <div className="flex min-h-full w-full flex-col bg-white animate-in slide-in-from-right duration-300">
+                                    <PageSubjectReportDetail student={student} activeSubject={currentSubjectName} />
+                                </div>
+                            ) : (
+                                <>
+                                    {viewMode === 'mobile' && (
+                                        <div
+                                            data-bg-style={showWatercolorMobileBg ? activeBgStyle : undefined}
+                                            className={isConfiguredPreview ? 'w-full bg-white overflow-hidden pb-10 print:hidden configured-report-preview configured-report-preview-mobile' : 'tm-sr-term-canvas print:hidden'}
+                                        >
+                                            {resolvedMobilePages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
+                                            {showWatercolorMobileBg && bgAssets.ornamentSrc && (
+                                                <div className="tm-sr-end-ornament">
+                                                    <img src={bgAssets.ornamentSrc} alt="" aria-hidden="true" draggable={false} />
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {viewMode === 'a4' && (
+                                        <div className={`w-full bg-[var(--tm-page-plain-content-bg,#F7F9FB)] py-4 print:hidden ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`}>
+                                            {resolvedA4Pages[currentPage]}
+                                        </div>
+                                    )}
+                                    {printRoot && createPortal(<div className={`term-report-print-root hidden print:block w-full ${isConfiguredPreview ? 'configured-report-preview configured-report-preview-a4' : ''}`} style={{ ...(teacherBrandCssVariables as React.CSSProperties), ...sunlitThemeStyle }}>
+                                        {resolvedA4Pages.map((page, i) => <React.Fragment key={i}>{page}</React.Fragment>)}
+                                    </div>, printRoot)}
+                                </>
+                            )}
+                        </div>
+                    </div>
+                );
+            })()}
 
             {!showSubjectSubPage && !isConfiguredPreview && !isParentViewer && (
                 <>
                     <ReportParentVisibilityBar
                         spaceId={currentSpace.id}
                         studentId={student.id}
+                        studentName={student.name}
+                        hasSubjectSection={resolveTermReportHasSubjectSection({
+                            isCaotangVersion,
+                            isChuandaVersion,
+                            isConfiguredPreview,
+                            useConfiguredStandardReport,
+                            isPreviewSubjectSectionEnabled: sectionEnabled('subject-results'),
+                            isConfiguredSubjectModuleEnabled: Boolean(
+                                storedTermReportConfig.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled,
+                            ),
+                            isSubjectResultsHidden: hiddenSectionSet.has('subject-results'),
+                        })}
                         reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
                         reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
                         kind={reportVisibilityMeta?.kind ?? 'term'}
@@ -3711,33 +3762,47 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                         const shortTargetName = targetStudent.name.length > 2
                                             ? targetStudent.name.slice(-2)
                                             : targetStudent.name;
+                                        const parsedAdviceForPdf = parseStructuredReportHtml(aiSeed.growthAdvice);
+                                        const parsedGuideForPdf = parseStructuredReportHtml(aiSeed.parentActivityGuide);
+                                        const fiveForcesForPdf = buildChuandaFiveForces({ ...student, name: targetStudent.name });
+                                        const gradeTemplates = MOCK_GRADE_SUBJECT_REPORT_TEMPLATES[student.grade];
+                                        const pdfRadarSeries = buildStandardRadarSeries(student, radarDimensions);
                                         return {
-                                            reportTitle: reportVisibilityMeta?.reportTitle ?? '学生综合素质期末报告',
+                                            reportTitle: '期末报告',
                                             subtitle: '2026-2027 学年第一学期',
                                             schoolName,
                                             className,
                                             studentName: targetStudent.name,
-                                            generatedDate: reportVisibilityMeta?.generatedAt || '2026-11-30',
+                                            studentGender: student.gender,
+                                            studentGrade: student.grade,
+                                            tags: coverTags,
+                                            appearance: coverAppearance,
+                                            backgroundStyleId: storedTermReportConfig.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
                                             sections: storedTermReportConfig.sections,
                                             categoryOrder: storedTermReportConfig.categoryOrder,
                                             categoryTitles: storedTermReportConfig.categoryTitles,
                                             includeSubjectDetail,
-                                            subjectDetails: MOCK_SUBJECTS.map(sub => ({
-                                                subject: sub.subject,
-                                                grade: sub.grade,
-                                                evaluation: `${targetStudent.name}本学期在${sub.subject}学习中态度端正、基础扎实，课堂专注度与思考表达持续进步。`,
-                                            })),
+                                            subjectDetails: MOCK_SUBJECTS.map(sub => {
+                                                const tpl = gradeTemplates?.[sub.subject] || MOCK_SUBJECT_REPORT_TEMPLATES[sub.subject] || MOCK_PE_REPORT_DETAILS;
+                                                const evalText = tpl
+                                                    .map(sec => sec.content.replace(/宋卓/g, targetStudent.name).trim())
+                                                    .filter(Boolean)
+                                                    .slice(0, 2)
+                                                    .join('\n');
+                                                return {
+                                                    subject: sub.subject,
+                                                    grade: sub.grade,
+                                                    evaluation: evalText || `${targetStudent.name}本学期在${sub.subject}学习中态度端正、基础扎实，课堂专注度与思考表达持续进步。`,
+                                                };
+                                            }),
                                             sectionContents: {
                                                 fiveEducationRadar: {
-                                                    dimensions: (radarDimensions ?? []).length > 0
-                                                        ? (radarDimensions ?? []).map(d => ({ label: d.label, score: d.score }))
-                                                        : [
-                                                            { label: '德育', score: 94 },
-                                                            { label: '智育', score: 88 },
-                                                            { label: '体育', score: 85 },
-                                                            { label: '美育', score: 90 },
-                                                            { label: '劳育', score: 91 },
-                                                        ],
+                                                    dimensions: pdfRadarSeries.dimensions.map((d, idx) => ({
+                                                        label: d.label,
+                                                        score: d.score,
+                                                        startScore: pdfRadarSeries.startDimensions[idx]?.score,
+                                                        description: d.description,
+                                                    })),
                                                 },
                                                 subjectGradeDistribution: {
                                                     subjectScores: MOCK_SUBJECTS.map(sub => ({
@@ -3745,13 +3810,31 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                         grade: sub.grade,
                                                     })),
                                                 },
+                                                highlightMoments: {
+                                                    highlights: (aiSeed.highlightMoments ?? []).map((hm, idx) => ({
+                                                        title: `高光瞬间 ${idx + 1}`,
+                                                        description: hm.description || '',
+                                                        imageUrl: hm.imageUrl || undefined,
+                                                    })),
+                                                    totalHighlightCount: (aiSeed.highlightMoments ?? []).length,
+                                                },
+                                                fiveAbilitiesAnalysis: {
+                                                    structuredItems: fiveForcesForPdf.map(item => ({
+                                                        title: item.label,
+                                                        text: item.analysis,
+                                                    })),
+                                                },
                                                 overallEvaluation: {
                                                     paragraphs: [stripHtml(aiSeed.overallAssessment.replace(/{name}/g, shortTargetName))],
                                                 },
                                                 growthSuggestions: {
+                                                    intro: parsedAdviceForPdf.intro,
+                                                    structuredItems: parsedAdviceForPdf.items,
                                                     paragraphs: [stripHtml(aiSeed.growthAdvice)],
                                                 },
                                                 parentChildActivityGuide: {
+                                                    intro: parsedGuideForPdf.intro,
+                                                    structuredItems: parsedGuideForPdf.items,
                                                     paragraphs: [stripHtml(aiSeed.parentActivityGuide)],
                                                 },
                                                 parentMessage: {

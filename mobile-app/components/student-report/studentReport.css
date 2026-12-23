@@ -880,6 +880,45 @@
   background: var(--tm-page-plain-content-bg, #F7F9FB);
 }
 
+/* 背景风格一（清雅水彩）：视口固定水彩画纸底层 + 卡片微透纯白玻璃纸感（手机端长滑绝不拉伸变形） */
+.tm-sr-watercolor-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #FFFFFF;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center bottom;
+}
+
+.tm-sr-term-canvas[data-bg-style="watercolor_mist"] {
+  background: transparent;
+}
+
+.tm-sr-term-canvas[data-bg-style="watercolor_mist"] .tm-sr-card {
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-color: rgba(226, 234, 243, 0.85);
+}
+
+.tm-sr-end-ornament {
+  display: flex;
+  justify-content: center;
+  padding: 4px 16px 8px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tm-sr-end-ornament img {
+  width: 68%;
+  max-width: 240px;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.88;
+}
+
 .tm-sr-term-canvas .report-page-container {
   border-radius: var(--tm-radius-card-compact, 12px);
   border: 1px solid var(--tm-gold-card-border, var(--tm-border-subtle, #EAEFF5));
