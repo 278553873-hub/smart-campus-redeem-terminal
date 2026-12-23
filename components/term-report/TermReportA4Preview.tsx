@@ -34,7 +34,7 @@ import customFootprintMascot from '../../mobile-app/assets/resources/term-report
 import '../../mobile-app/components/term-report/custom-footprint/customFootprint.css';
 
 export interface TermReportA4PreviewSection extends A4PlanInputSection {
-  cardStyle?: string;
+  cardStyle?: string | { decoration?: string; listStyle?: string; accentColor?: string };
   fixedText?: string;
 }
 

@@ -24,11 +24,12 @@ const {
   compileTermReportPromptsForProfile,
   countProfileEnabledSections,
   COVER_SECTION_KEY,
+  CREATABLE_SECTION_CONTENT_MODE_OPTIONS,
   createCustomSectionModule,
   createDefaultPromptProfileStore,
   createDefaultTermReportPromptTemplate,
   duplicatePromptProfile,
-  getCardStyleMeta,
+  formatCardAppearanceSummary,
   getCoverStyleMeta,
   getDefaultPromptProfileId,
   getOperationsSchoolTermReportConfig,
@@ -38,13 +39,19 @@ const {
   isSectionEnabledInProfile,
   isSectionKeyUnique,
   listSchoolsUsingProfile,
+  normalizeCardAppearance,
+  OVERALL_STYLE_SECTION_KEY,
   renameSectionKeyAcrossTemplateAndProfiles,
-  REPORT_CARD_STYLE_OPTIONS,
+  REPORT_CARD_ACCENT_COLOR_OPTIONS,
+  REPORT_CARD_DECORATION_OPTIONS,
+  REPORT_CARD_LIST_STYLE_OPTIONS,
+  REPORT_CARD_WATERMARK_OPTIONS,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
   resolveCardStyleVisual,
   setDefaultPromptProfile,
   SUBJECT_DETAIL_SECTION_KEY,
+  SUBJECT_DETAIL_STYLE_OPTIONS,
 } = promptEngine;
 const {
   createDefaultTermReportConfig,
@@ -124,16 +131,68 @@ assert.deepEqual(
 );
 assert.equal(getCoverStyleMeta('caotang').label, '样式二：草堂小学定制');
 
-// 6. 单一「卡片风格」字段同时定义卡片外观与队列样式（取消浅底时间轴卡，保留 4 种清晰风格）
-assert.equal(REPORT_CARD_STYLE_OPTIONS.length, 4, '卡片风格应保留 4 种预设（已取消原风格四浅底时间轴卡）。');
-assert.equal(getCardStyleMeta('style1_white').label, '风格一：默认纯白卡');
-assert.equal(getCardStyleMeta('style4_sky_underline').label, '风格四：晴空竖线短横卡');
-const underlineVisual = resolveCardStyleVisual('style4_sky_underline', 'numberedList');
+// 6. 原子化卡片样式（边框装饰 + 底纹装饰 + 列表样式[含无样式/单色圆点/彩色圆点] + 共用强调色 + 固定文案首行缩进）
+assert.deepEqual(
+  REPORT_CARD_DECORATION_OPTIONS.map(item => item.label),
+  ['无装饰', '顶部细线', '左侧竖线'],
+);
+assert.deepEqual(
+  REPORT_CARD_WATERMARK_OPTIONS.map(item => item.label),
+  ['无底纹', '右下淡引号'],
+);
+assert.deepEqual(
+  REPORT_CARD_LIST_STYLE_OPTIONS.map(item => item.label),
+  ['无样式', '渐变数字', '软标签数字', '短横线数字', '单色圆点', '四色圆点'],
+);
+assert.deepEqual(
+  SUBJECT_DETAIL_STYLE_OPTIONS.map(item => [item.value, item.label]),
+  [
+    ['default_score', '样式一：雷达图维度'],
+    ['caotang_stars', '样式二：草堂星级维度'],
+  ],
+);
+assert.deepEqual(
+  CREATABLE_SECTION_CONTENT_MODE_OPTIONS.map(item => item.value),
+  ['ai', 'fixedText', 'userInput'],
+  '新增板块不允许创建系统数据类板块。',
+);
+assert.equal(REPORT_CARD_ACCENT_COLOR_OPTIONS[0].value, 'theme', '强调色首项应默认跟随整体风格。');
+assert.deepEqual(
+  normalizeCardAppearance('style2_quote'),
+  { decoration: 'topLine', watermark: 'quote', listStyle: 'softTagNumber', accentColor: 'theme', firstLineIndent: true },
+  '旧版顶线引号预设应拆解为顶部细线 + 右下淡引号底纹。',
+);
+assert.deepEqual(
+  normalizeCardAppearance('style4_sky_underline'),
+  { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true },
+  '旧版字符串预设应平滑迁移为原子化卡片样式对象。',
+);
+assert.equal(
+  formatCardAppearanceSummary({ decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal' }, 'ai'),
+  '左侧竖线 · 四色圆点 · 青翠',
+);
+assert.equal(
+  formatCardAppearanceSummary({ decoration: 'topLine', watermark: 'quote', listStyle: 'gradientNumber', accentColor: 'theme', firstLineIndent: true }, 'fixedText'),
+  '顶部细线 · 右下淡引号 · 首行空两格 · 跟随整体风格',
+  '固定文案摘要不应展示列表样式，应展示首行空两格。',
+);
+assert.equal(
+  formatCardAppearanceSummary({ decoration: 'none', watermark: 'none', listStyle: 'gradientNumber', accentColor: 'sky' }, 'userInput'),
+  '无装饰 · 晴空',
+  '用户填写摘要不应展示列表样式。',
+);
+const underlineVisual = resolveCardStyleVisual({ decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky' }, 'numberedList');
 assert.equal(underlineVisual.cardSurface, 'accent');
+assert.equal(underlineVisual.watermark, 'none');
 assert.equal(underlineVisual.listMarkerStyle, 'underline');
-const dotVisual = resolveCardStyleVisual('style3_teal_accent', 'numberedList');
+assert.equal(underlineVisual.accentColor, 'sky');
+const plainListVisual = resolveCardStyleVisual({ decoration: 'none', watermark: 'quote', listStyle: 'none', accentColor: 'gold' }, 'numberedList');
+assert.equal(plainListVisual.contentLayout, 'plainList');
+assert.equal(plainListVisual.watermark, 'quote');
+const dotVisual = resolveCardStyleVisual({ decoration: 'leftAccent', watermark: 'none', listStyle: 'dot', accentColor: 'apricot' }, 'numberedList');
 assert.equal(dotVisual.cardSurface, 'accent');
 assert.equal(dotVisual.contentLayout, 'dotList');
+assert.equal(dotVisual.accentColor, 'apricot');
 
 // 7. 全部板块（含封面与学科明细）主键 Key 全局唯一校验 + 按 01/02/03 分类分组
 assert.equal(REPORT_COVER_MODULE.sectionKey, COVER_SECTION_KEY);
@@ -153,11 +212,11 @@ const customSection = createCustomSectionModule({
   name: '假期自主清单',
   sectionKey: 'holidayChecklist',
   category: 'guidance',
-  cardStyle: 'style4_sky_underline',
+  cardStyle: { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true },
   content: '### 假期自主清单\n根据提供的数据输出 2 条可执行行动清单。',
 });
 assert.equal(customSection.sectionKey, 'holidayChecklist');
-assert.equal(customSection.cardStyle, 'style4_sky_underline');
+assert.deepEqual(customSection.cardStyle, { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true });
 
 const grouped = groupPromptSectionsByCategory(template.sectionModules);
 assert.deepEqual(
@@ -227,7 +286,11 @@ assert.ok(!caotangCompiled.overallOutputFieldKeys.includes('openingPreface'), '�
 assert.ok(!caotangCompiled.overallOutputFieldKeys.includes('parentMessage') && !caotangCompiled.overallOutputFieldKeys.includes('studentMessage'), '用户填写类板块「家长留言 / 学生留言」不应拼入 AI 输出结构。');
 assert.ok(caotangCompiled.overallPrompt.includes('草堂小学专属'), '草堂小学专属模版自定义提示词应生效。');
 const growthStatus = caotangCompiled.sectionStatuses.find(item => item.id === 'growthSuggestions');
-assert.equal(growthStatus?.resolvedCardStyle, 'style3_teal_accent', '草堂小学专属模版成长建议应覆写为风格三：青翠竖线圆点卡。');
+assert.deepEqual(
+  growthStatus?.resolvedCardStyle,
+  { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+  '草堂小学专属模版成长建议应覆写为左侧竖线 · 彩色圆点 · 青翠。',
+);
 
 const reassignedStore = assignSchoolsToPromptProfile(profileStore, 'tpl-caotang', ['1053', '1052']);
 const boundIds = listSchoolsUsingProfile(reassignedStore, 'tpl-caotang', [
@@ -240,10 +303,10 @@ assert.equal(isSectionKeyUnique(template.sectionModules, 'overallEvaluation', 'o
 assert.equal(isSectionKeyUnique(template.sectionModules, 'growthSuggestions', 'overallEvaluation'), false, '编辑时不允许修改为其他板块已占用的主键 Key。');
 const renamed = renameSectionKeyAcrossTemplateAndProfiles(template, profileStore, 'growthSuggestions', 'growthActionPlan');
 assert.ok(renamed.template.sectionModules.some(item => item.sectionKey === 'growthActionPlan'), '重命名后板块库应更新为新主键 Key。');
-assert.equal(
+assert.deepEqual(
   renamed.profileStore.profiles.find(p => p.id === 'tpl-caotang')?.overrides.sectionCardStyles?.growthActionPlan,
-  'style3_teal_accent',
-  '重命名主键 Key 后，关联模版中的卡片风格覆写应同步迁移。',
+  { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+  '重命名主键 Key 后，关联模版中的卡片样式覆写应同步迁移。',
 );
 assert.equal(
   renamed.profileStore.profiles.find(p => p.id === 'tpl-chuanda-xi')?.overrides.sections?.growthActionPlan?.includes('川大附小西专属'),
@@ -276,16 +339,33 @@ const serviceDrawerSource = fs.readFileSync(new URL('./SchoolServiceConfigDrawer
 const schoolConfigSource = fs.readFileSync(new URL('./operationsSchoolConfig.ts', import.meta.url), 'utf8');
 
 assert.match(opsAdminSource, /'prompts': OperationsPromptManagement/);
-assert.ok(promptMgmtSource.includes('报告模版') && promptMgmtSource.includes('提示词与板块'), '页面应收口为「报告模版」与「提示词与板块」2 个一级 Tab。');
+assert.ok(promptMgmtSource.includes('报告模版') && promptMgmtSource.includes('title="基础元件库"'), '页面应收口为「报告模版」与「基础元件库」2 个一级 Tab。');
+assert.ok(
+  promptMgmtSource.indexOf('公共提示词') < promptMgmtSource.indexOf('整体风格')
+  && promptMgmtSource.indexOf('整体风格') < promptMgmtSource.indexOf('新增板块'),
+  '基础元件库左侧导航应在「公共提示词」与「板块」之间增加「整体风格」卡片。',
+);
+assert.equal(OVERALL_STYLE_SECTION_KEY, 'reportOverallStyle');
+assert.ok(tplDrawerSource.includes('整体风格'), '报告模版配置工作台应独立提供「整体风格」配置入口。');
+assert.ok(promptMgmtSource.includes('CREATABLE_SECTION_CONTENT_MODE_OPTIONS'), '新增板块仅允许选择非系统数据内容方式。');
+assert.ok(promptMgmtSource.includes('ops-ai-badge'), '基础元件库左侧导航中 AI 生成板块应展示 AI 标签。');
+assert.ok(!cardPreviewSource.includes('ops-overall-style-meta') && !cardPreviewSource.includes('ops-overall-style-mock-card'), '整体风格预览应仅展示纯净背景图，不叠加假文字或重复说明文案。');
+assert.ok(
+  cardPreviewSource.includes('FiveEducationRadarSimple')
+  && cardPreviewSource.includes('GrowthRadianceChart')
+  && cardPreviewSource.includes('SubjectRadarChart')
+  && cardPreviewSource.includes('StarRatingRow'),
+  '五育发展画像与学科明细报告预览应直接复用教师手机端真实图表组件。',
+);
+assert.ok(promptMgmtSource.includes('主键Key') && promptMgmtSource.includes('全局唯一，建议使用英文') && promptMgmtSource.includes('A4尺寸') && promptMgmtSource.includes('固定占1/2页'), '板块表单文案应精简清晰。');
 assert.ok(!promptMgmtSource.includes('公共与板块库'), '不应再使用晦涩的「公共与板块库」文案。');
 assert.ok(!promptMgmtSource.includes('拼装预览'), '不应保留独立的第三个「拼装预览」一级 Tab。');
 assert.ok(!promptMgmtSource.includes('保存配置'), '采用预览态/编辑态单块保存后，不应再保留顶部全局「保存配置」按钮。');
 assert.ok(promptMgmtSource.includes('设为默认') && promptMgmtSource.includes("title: '使用学校'") && promptMgmtSource.includes("title: '板块数'"), '报告模版列表应支持设为默认并展示使用学校与板块数统计。');
 assert.ok(promptMgmtSource.indexOf("title: '板块数'") < promptMgmtSource.indexOf("title: '备注'"), '备注列应放在板块数后面。');
 assert.ok(promptMgmtSource.includes('ops-tpl-school-list') && !promptMgmtSource.includes('ChevronDown'), '使用学校列应直接点击打开简洁弹窗展示学校名称，不带下箭头与学校类型。');
-assert.equal((promptMgmtSource.match(/layout="vertical"/g) ?? []).length, 2, '新增板块与编辑板块均应采用纵向排列。');
 assert.ok(!tplDrawerSource.includes('放弃未保存的修改'), '模版内切换板块应直接切换，不弹窗打断。');
-assert.ok(promptMgmtSource.includes('ops-prompt-readonly-box') && promptMgmtSource.includes('renameSectionKeyAcrossTemplateAndProfiles'), '提示词与板块应默认预览态，点编辑进入编辑态且支持修改主键 Key。');
+assert.ok(promptMgmtSource.includes('ops-prompt-readonly-box') && promptMgmtSource.includes('renameSectionKeyAcrossTemplateAndProfiles'), '基础元件库应默认预览态，点编辑进入编辑态且支持修改主键 Key。');
 assert.ok(promptMgmtSource.includes('duplicatePromptProfile') && promptMgmtSource.includes('复制'), '报告模版列表应支持复制模版以复用校本侧重提示词。');
 const customizationDrawerSource = fs.readFileSync(new URL('./SchoolCustomizationDrawer.tsx', import.meta.url), 'utf8');
 const generateModalSource = fs.readFileSync(new URL('./TermReportGenerateModal.tsx', import.meta.url), 'utf8');
@@ -297,4 +377,4 @@ assert.ok(promptMgmtSource.includes('dualMode') && cardPreviewSource.includes('�
 assert.ok(!promptMgmtSource.includes('引用学校') && !promptMgmtSource.includes('通用默认'), '模版库应极简，不设引用学校配置列。');
 assert.ok(schoolConfigSource.includes("id: 'term_report'") && serviceDrawerSource.includes("item.id === 'term_report'") && serviceDrawerSource.includes('使用模版'), '学校功能开通的报告与工具中应包含默认开启的期末报告并支持选择使用模版。');
 
-console.log('✅ 运营后台期末报告（提示词与板块 / 设为默认与统计 / 4种卡片风格 / 纵向弹窗 / 直接切板块）断言全部通过');
+console.log('✅ 运营后台期末报告（基础元件库 / 整体风格卡片 / 原子化卡片样式 / 精简双列表单 / 直接切板块）断言全部通过');

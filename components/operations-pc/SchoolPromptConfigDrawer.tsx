@@ -6,12 +6,13 @@ import { Plus } from 'lucide-react';
 import { type SchoolCustomer } from './operationsCustomers';
 import { confirmDiscardOperationsDraft } from './operationsDialogs';
 import ReportCardMiniPreview from './ReportCardMiniPreview';
+import SectionVisualStyleFields from './SectionVisualStyleFields';
 import TermReportThemePhonePreview from './TermReportThemePhonePreview';
 import {
   compileTermReportPromptsForProfile,
   countProfileOverrides,
+  formatCardAppearanceSummary,
   GENERAL_PROMPT_PROFILE_ID,
-  getCardStyleMeta,
   getCoverStyleMeta,
   getOperationsSchoolTermReportConfig,
   getSchoolAssignedProfile,
@@ -19,13 +20,12 @@ import {
   isSectionEnabledInProfile,
   readOperationsPromptProfileStore,
   readOperationsPromptTemplate,
-  REPORT_CARD_STYLE_OPTIONS,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
   saveOperationsPromptProfileStore,
   setSchoolAssignedProfile,
   type OperationsPromptProfileStore,
-  type ReportCardStyleId,
+  type ReportCardAppearance,
   type ReportCoverStyleId,
   type ReportPromptProfile,
 } from './operationsTermReportPrompts';
@@ -114,7 +114,7 @@ export default function SchoolPromptConfigDrawer({ school, onClose }: SchoolProm
     });
   };
 
-  const updateTermSectionCardStyle = (sectionId: string, cardStyle?: ReportCardStyleId) => {
+  const updateTermSectionCardStyle = (sectionId: string, cardStyle?: ReportCardAppearance) => {
     updateActiveProfileOverrides(prev => {
       const nextStyles = { ...(prev.sectionCardStyles ?? {}) };
       if (!cardStyle) delete nextStyles[sectionId];
@@ -293,7 +293,7 @@ export default function SchoolPromptConfigDrawer({ school, onClose }: SchoolProm
                               ) : (
                                 <>
                                   {hasStyleOverride && (
-                                    <Tag size="small" color="gold">{getCardStyleMeta(effectiveCardStyle).label}</Tag>
+                                    <Tag size="small" color="gold">{formatCardAppearanceSummary(effectiveCardStyle, mod.contentMode)}</Tag>
                                   )}
                                   {hasTextOverride && <Tag size="small" color="arcoblue">定制提示词</Tag>}
                                 </>
@@ -326,20 +326,11 @@ export default function SchoolPromptConfigDrawer({ school, onClose }: SchoolProm
                           </div>
                           {isEditing && !isTermGeneral && enabledInProfile && (
                             <div className="ops-feature-subconfig" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                              <div className="ops-field-item" style={{ maxWidth: 360 }}>
-                                <span className="ops-field-label">卡片风格（留空继承默认）</span>
-                                <Select
-                                  size="small"
-                                  allowClear
-                                  placeholder={`继承默认（${getCardStyleMeta(mod.cardStyle).label}）`}
-                                  value={customStyle}
-                                  onChange={val => updateTermSectionCardStyle(mod.sectionId, val as ReportCardStyleId | undefined)}
-                                  options={REPORT_CARD_STYLE_OPTIONS.map(item => ({
-                                    label: item.label,
-                                    value: item.value,
-                                  }))}
-                                />
-                              </div>
+                              <SectionVisualStyleFields
+                                cardStyle={effectiveCardStyle}
+                                contentMode={mod.contentMode}
+                                onChangeCardStyle={val => updateTermSectionCardStyle(mod.sectionId, val)}
+                              />
 
                               <Input.TextArea
                                 value={customValue ?? mod.content}

@@ -16,13 +16,13 @@ export interface ReportBackgroundStyleMeta {
 export const REPORT_BACKGROUND_STYLE_OPTIONS: readonly ReportBackgroundStyleMeta[] = [
   {
     value: 'watercolor_mist',
-    label: '背景风格一：清雅水彩',
+    label: '样式一：清雅水彩（默认）',
     desc: '全学段通用（幼儿园至高中）淡彩远山流云底纸与清雅留白点缀，手机端与 A4 打印同步生效',
   },
   {
     value: 'plain',
-    label: '简约纯色（无背景图）',
-    desc: '手机端晴空冷灰底、A4 端纯白纸面，极简纯净无装饰图',
+    label: '样式二：简约纯色',
+    desc: '手机端晴空冷灰底、A4 端纯白纸面，极简纯净无背景图',
   },
 ] as const;
 

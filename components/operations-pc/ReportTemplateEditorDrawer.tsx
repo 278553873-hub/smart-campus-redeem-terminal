@@ -3,14 +3,20 @@ import {
   Alert, Button, Drawer, Input, Message, Modal, Radio, Select, Switch, Tag,
 } from '@arco-design/web-react';
 import { Eye, PencilLine, RotateCcw } from 'lucide-react';
-import ReportCardMiniPreview, { SubjectDetailMiniPreview } from './ReportCardMiniPreview';
+import ReportCardMiniPreview, {
+  ReportOverallStylePreview,
+  SubjectDetailMiniPreview,
+} from './ReportCardMiniPreview';
+import SectionVisualStyleFields from './SectionVisualStyleFields';
 import TermReportThemePhonePreview from './TermReportThemePhonePreview';
 import TermReportA4Preview from '../term-report/TermReportA4Preview';
 import {
+  areCardAppearancesEqual,
   compileTermReportPromptsForProfile,
   COVER_SECTION_KEY,
+  DEFAULT_CARD_APPEARANCE,
   FIVE_EDUCATION_STYLE_OPTIONS,
-  getCardStyleMeta,
+  formatCardAppearanceSummary,
   getContentModeLabel,
   getCoverStyleMeta,
   getFiveEducationStyleLabel,
@@ -19,13 +25,14 @@ import {
   isSectionDefaultEnabledForSchool,
   isSectionEnabledInProfile,
   NON_AI_RADAR_SECTION_KEY,
-  REPORT_CARD_STYLE_OPTIONS,
+  normalizeCardAppearance,
+  OVERALL_STYLE_SECTION_KEY,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
   SUBJECT_DETAIL_SECTION_KEY,
   SUBJECT_DETAIL_STYLE_OPTIONS,
   type PromptSectionModuleId,
-  type ReportCardStyleId,
+  type ReportCardAppearance,
   type ReportCoverStyleId,
   type ReportPromptProfile,
   type SubjectDetailStyleId,
@@ -52,6 +59,7 @@ import {
 } from '../../shared/termReportBackgroundStyles';
 
 type SelectedTemplateNode =
+  | { kind: 'overallStyle'; id: typeof OVERALL_STYLE_SECTION_KEY }
   | { kind: 'cover'; id: typeof COVER_SECTION_KEY }
   | { kind: 'section'; id: PromptSectionModuleId }
   | { kind: 'subjectDetail'; id: typeof SUBJECT_DETAIL_SECTION_KEY };
@@ -75,7 +83,7 @@ export default function ReportTemplateEditorDrawer({
   onUpdateProfile,
   onClose,
 }: ReportTemplateEditorDrawerProps) {
-  const [selected, setSelected] = useState<SelectedTemplateNode>({ kind: 'cover', id: COVER_SECTION_KEY });
+  const [selected, setSelected] = useState<SelectedTemplateNode>({ kind: 'overallStyle', id: OVERALL_STYLE_SECTION_KEY });
   const [isEditingNode, setIsEditingNode] = useState(false);
 
   // 编辑态局部草稿
@@ -83,7 +91,7 @@ export default function ReportTemplateEditorDrawer({
   const [editBackgroundStyle, setEditBackgroundStyle] = useState<ReportBackgroundStyleId>(
     profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
   );
-  const [editCardStyle, setEditCardStyle] = useState<ReportCardStyleId>('style1_white');
+  const [editCardStyle, setEditCardStyle] = useState<ReportCardAppearance>({ ...DEFAULT_CARD_APPEARANCE });
   const [editFiveEduStyle, setEditFiveEduStyle] = useState<FiveEducationChartStyle>(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
   const [editSubjectDetailStyle, setEditSubjectDetailStyle] = useState<SubjectDetailStyleId>(
     profile.overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle,
@@ -190,12 +198,13 @@ export default function ReportTemplateEditorDrawer({
   };
 
   const enterNodeEdit = () => {
-    if (selected.kind === 'cover') {
-      setEditCoverStyle(profile.overrides.coverStyle ?? template.coverStyle);
+    if (selected.kind === 'overallStyle') {
       setEditBackgroundStyle(profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE);
+    } else if (selected.kind === 'cover') {
+      setEditCoverStyle(profile.overrides.coverStyle ?? template.coverStyle);
     } else if (selected.kind === 'section' && selectedSection) {
       const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
-      setEditCardStyle(profile.overrides.sectionCardStyles?.[sectionKey] ?? selectedSection.cardStyle);
+      setEditCardStyle(normalizeCardAppearance(profile.overrides.sectionCardStyles?.[sectionKey] ?? selectedSection.cardStyle));
       setEditFiveEduStyle(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
       setEditSchoolDefaultEnabled(isSectionDefaultEnabledForSchool(selectedSection, profile.overrides));
       setEditA4SlotSize(resolveSectionA4SlotSize(
@@ -217,15 +226,26 @@ export default function ReportTemplateEditorDrawer({
   };
 
   const handleSaveNode = () => {
-    if (selected.kind === 'cover') {
+    if (selected.kind === 'overallStyle') {
       const baseBg = template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
       commitOverrides(
         prev => ({
           ...prev,
-          coverStyle: editCoverStyle === template.coverStyle ? undefined : editCoverStyle,
           backgroundStyle: editBackgroundStyle === baseBg ? undefined : editBackgroundStyle,
         }),
-        '已保存封面与背景风格',
+        '已保存整体风格',
+      );
+      setIsEditingNode(false);
+      return;
+    }
+
+    if (selected.kind === 'cover') {
+      commitOverrides(
+        prev => ({
+          ...prev,
+          coverStyle: editCoverStyle === template.coverStyle ? undefined : editCoverStyle,
+        }),
+        '已保存封面样式',
       );
       setIsEditingNode(false);
       return;
@@ -246,8 +266,8 @@ export default function ReportTemplateEditorDrawer({
       commitOverrides(
         prev => {
           const nextStyles = { ...(prev.sectionCardStyles ?? {}) };
-          if (editCardStyle === selectedSection.cardStyle) delete nextStyles[sectionKey];
-          else nextStyles[sectionKey] = editCardStyle;
+          if (areCardAppearancesEqual(editCardStyle, selectedSection.cardStyle)) delete nextStyles[sectionKey];
+          else nextStyles[sectionKey] = normalizeCardAppearance(editCardStyle);
 
           const nextSections = { ...(prev.sections ?? {}) };
           if (contentMode === 'userInput' || contentMode === 'systemData' || trimmedPrompt === selectedSection.content.trim()) {
@@ -314,10 +334,18 @@ export default function ReportTemplateEditorDrawer({
   };
 
   const handleRestoreNodeDefault = () => {
+    if (selected.kind === 'overallStyle') {
+      commitOverrides(
+        prev => ({ ...prev, backgroundStyle: undefined }),
+        '整体风格已恢复默认',
+      );
+      setIsEditingNode(false);
+      return;
+    }
     if (selected.kind === 'cover') {
       commitOverrides(
-        prev => ({ ...prev, coverStyle: undefined, backgroundStyle: undefined }),
-        '封面与背景风格已恢复默认',
+        prev => ({ ...prev, coverStyle: undefined }),
+        '封面样式已恢复默认',
       );
       setIsEditingNode(false);
       return;
@@ -374,9 +402,12 @@ export default function ReportTemplateEditorDrawer({
 
   const effectiveCoverStyle = profile.overrides.coverStyle ?? template.coverStyle;
   const effectiveBackgroundStyle = profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+  const isOverallStyleCustomized = Boolean(
+    profile.overrides.backgroundStyle
+    && profile.overrides.backgroundStyle !== (template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE),
+  );
   const isCoverCustomized = Boolean(
-    (profile.overrides.coverStyle && profile.overrides.coverStyle !== template.coverStyle)
-    || (profile.overrides.backgroundStyle && profile.overrides.backgroundStyle !== (template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE)),
+    profile.overrides.coverStyle && profile.overrides.coverStyle !== template.coverStyle,
   );
 
   const includedPreviewSections = previewCompiledPlan.sectionStatuses.filter(item => item.included);
@@ -477,6 +508,24 @@ export default function ReportTemplateEditorDrawer({
             <aside className="ops-prompt-sidebar" aria-label="模版板块导航">
               <div className="ops-prompt-nav-card">
                 <div className="ops-prompt-nav-card-head">
+                  <span className="ops-prompt-nav-card-title">整体风格</span>
+                </div>
+                <div className="ops-prompt-nav-card-body">
+                  <div className={`ops-tpl-nav-row${selected.kind === 'overallStyle' ? ' is-active' : ''}`}>
+                    <button
+                      type="button"
+                      className="ops-tpl-nav-btn"
+                      onClick={() => switchNode({ kind: 'overallStyle', id: OVERALL_STYLE_SECTION_KEY })}
+                    >
+                      <span className="ops-tpl-nav-label">{getReportBackgroundStyleLabel(effectiveBackgroundStyle)}</span>
+                      {isOverallStyleCustomized && <span className="ops-tpl-custom-dot" title="本模版已定制整体风格" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="ops-prompt-nav-card">
+                <div className="ops-prompt-nav-card-head">
                   <span className="ops-prompt-nav-card-title">模版板块</span>
                 </div>
                 <div className="ops-prompt-nav-card-body">
@@ -569,6 +618,58 @@ export default function ReportTemplateEditorDrawer({
             </aside>
 
             <section className="ops-prompt-editor" aria-label="模版板块预览与编辑">
+              {selected.kind === 'overallStyle' && (
+                <>
+                  <div className="ops-prompt-editor-head">
+                    <div className="ops-prompt-editor-title">
+                      <h2>整体风格</h2>
+                      <Tag size="small" color={isOverallStyleCustomized ? 'arcoblue' : 'gray'}>
+                        {getReportBackgroundStyleLabel(isEditingNode ? editBackgroundStyle : effectiveBackgroundStyle)}
+                      </Tag>
+                    </div>
+                    <div className="ops-actions">
+                      {isEditingNode ? (
+                        <>
+                          <Button size="small" onClick={() => setIsEditingNode(false)}>取消</Button>
+                          <Button size="small" type="primary" onClick={handleSaveNode}>保存</Button>
+                        </>
+                      ) : (
+                        <>
+                          {isOverallStyleCustomized && (
+                            <Button type="text" size="small" icon={<RotateCcw size={13} />} onClick={handleRestoreNodeDefault}>
+                              恢复默认
+                            </Button>
+                          )}
+                          <Button size="small" type="primary" icon={<PencilLine size={13} />} onClick={enterNodeEdit}>
+                            编辑
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditingNode && (
+                    <div className="ops-editable-form" style={{ maxWidth: 360 }}>
+                      <div className="ops-field-item">
+                        <span className="ops-field-label">报告整体风格</span>
+                        <Select
+                          value={editBackgroundStyle}
+                          onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
+                          options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
+                            label: item.label,
+                            value: item.value,
+                          }))}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <ReportOverallStylePreview
+                    backgroundStyle={isEditingNode ? editBackgroundStyle : effectiveBackgroundStyle}
+                  />
+                </>
+              )}
+
               {selected.kind === 'cover' && (
                 <>
                   <div className="ops-prompt-editor-head">
@@ -576,9 +677,6 @@ export default function ReportTemplateEditorDrawer({
                       <h2>{REPORT_COVER_MODULE.name}</h2>
                       <Tag size="small" color={isCoverCustomized ? 'arcoblue' : 'gray'}>
                         {getCoverStyleMeta(isEditingNode ? editCoverStyle : effectiveCoverStyle).label}
-                      </Tag>
-                      <Tag size="small" color="arcoblue">
-                        {getReportBackgroundStyleLabel(isEditingNode ? editBackgroundStyle : effectiveBackgroundStyle)}
                       </Tag>
                     </div>
                     <div className="ops-actions">
@@ -603,24 +701,13 @@ export default function ReportTemplateEditorDrawer({
                   </div>
 
                   {isEditingNode && (
-                    <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 420 }}>
+                    <div className="ops-editable-form" style={{ maxWidth: 360 }}>
                       <div className="ops-field-item">
                         <span className="ops-field-label">封面样式</span>
                         <Select
                           value={editCoverStyle}
                           onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
                           options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
-                            label: item.label,
-                            value: item.value,
-                          }))}
-                        />
-                      </div>
-                      <div className="ops-field-item">
-                        <span className="ops-field-label">内页背景风格（手机端与 A4 打印同步生效）</span>
-                        <Select
-                          value={editBackgroundStyle}
-                          onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
-                          options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
                             label: item.label,
                             value: item.value,
                           }))}
@@ -727,7 +814,7 @@ export default function ReportTemplateEditorDrawer({
                         </div>
 
                         <div className="ops-field-item" style={{ maxWidth: 420 }}>
-                          <span className="ops-field-label">本模版 A4 打印篇幅档位（调整提示词长度时可同步切换，保持统一 10.5pt 字号）</span>
+                          <span className="ops-field-label">A4尺寸</span>
                           {a4Spec.allowedSlotSizes.length > 1 ? (
                             <Select
                               value={editA4SlotSize}
@@ -740,8 +827,8 @@ export default function ReportTemplateEditorDrawer({
                                 }))}
                             />
                           ) : (
-                            <div className="ops-secondary" style={{ fontSize: 13 }}>
-                              {a4Spec.printRuleSummary}
+                            <div className="ops-readonly-inline-value">
+                              固定占{getA4SlotMeta(effectiveA4Slot).shortLabel.replace(/\s+/g, '')}
                             </div>
                           )}
                         </div>
@@ -759,17 +846,11 @@ export default function ReportTemplateEditorDrawer({
                             />
                           </div>
                         ) : contentMode !== 'systemData' ? (
-                          <div className="ops-field-item" style={{ maxWidth: 320 }}>
-                            <span className="ops-field-label">卡片风格</span>
-                            <Select
-                              value={editCardStyle}
-                              onChange={val => setEditCardStyle(val as ReportCardStyleId)}
-                              options={REPORT_CARD_STYLE_OPTIONS.map(item => ({
-                                label: item.label,
-                                value: item.value,
-                              }))}
-                            />
-                          </div>
+                          <SectionVisualStyleFields
+                            cardStyle={editCardStyle}
+                            contentMode={contentMode}
+                            onChangeCardStyle={setEditCardStyle}
+                          />
                         ) : null}
 
                         <div className="ops-section-preview-drawer">
@@ -834,7 +915,7 @@ export default function ReportTemplateEditorDrawer({
                             <strong>{getContentModeLabel(contentMode)}</strong>
                           </span>
                           <span className="ops-preview-meta-chip">
-                            <span className="ops-secondary">A4 篇幅档位：</span>
+                            <span className="ops-secondary">A4尺寸：</span>
                             <strong>{getA4SlotMeta(effectiveA4Slot).shortLabel}</strong>
                           </span>
                           {isFiveEducation ? (
@@ -844,8 +925,8 @@ export default function ReportTemplateEditorDrawer({
                             </span>
                           ) : contentMode !== 'systemData' ? (
                             <span className="ops-preview-meta-chip">
-                              <span className="ops-secondary">卡片风格：</span>
-                              <strong>{getCardStyleMeta(effectiveCardStyle).label}</strong>
+                              <span className="ops-secondary">卡片样式：</span>
+                              <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode)}</strong>
                             </span>
                           ) : null}
                         </div>
@@ -1066,7 +1147,7 @@ export default function ReportTemplateEditorDrawer({
                         key={status.id}
                         title={status.name}
                         category={status.category ?? 'guidance'}
-                        cardStyle={status.resolvedCardStyle ?? 'style1_white'}
+                        cardStyle={status.resolvedCardStyle ?? DEFAULT_CARD_APPEARANCE}
                         contentMode={status.contentMode ?? 'ai'}
                         fixedText={status.resolvedContent}
                         fiveEducationStyle={resolvedFiveEduStyle}

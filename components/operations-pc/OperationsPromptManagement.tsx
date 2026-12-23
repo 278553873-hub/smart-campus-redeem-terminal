@@ -5,17 +5,22 @@ import {
 } from '@arco-design/web-react';
 import { Copy, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { createOperationsCustomers } from './operationsCustomers';
-import ReportCardMiniPreview, { SubjectDetailMiniPreview } from './ReportCardMiniPreview';
+import ReportCardMiniPreview, {
+  ReportOverallStylePreview,
+  SubjectDetailMiniPreview,
+} from './ReportCardMiniPreview';
 import ReportTemplateEditorDrawer from './ReportTemplateEditorDrawer';
 import SectionVisualStyleFields from './SectionVisualStyleFields';
 import TermReportThemePhonePreview from './TermReportThemePhonePreview';
 import {
   countProfileEnabledSections,
   COVER_SECTION_KEY,
+  CREATABLE_SECTION_CONTENT_MODE_OPTIONS,
   createCustomSectionModule,
+  DEFAULT_CARD_APPEARANCE,
   duplicatePromptProfile,
   FIVE_EDUCATION_STYLE_OPTIONS,
-  getCardStyleMeta,
+  formatCardAppearanceSummary,
   getContentModeLabel,
   getCoverStyleMeta,
   getDefaultPromptProfileId,
@@ -25,13 +30,14 @@ import {
   isSectionKeyUnique,
   listSchoolsUsingProfile,
   NON_AI_RADAR_SECTION_KEY,
+  normalizeCardAppearance,
+  OVERALL_STYLE_SECTION_KEY,
   readOperationsPromptProfileStore,
   readOperationsPromptTemplate,
   renameSectionKeyAcrossTemplateAndProfiles,
   REPORT_CATEGORY_OPTIONS,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
-  REPORT_SECTION_CONTENT_MODE_OPTIONS,
   saveOperationsPromptProfileStore,
   saveOperationsPromptTemplate,
   setDefaultPromptProfile,
@@ -42,7 +48,7 @@ import {
   type PromptSectionCategoryId,
   type PromptSectionModule,
   type PromptSectionModuleId,
-  type ReportCardStyleId,
+  type ReportCardAppearance,
   type ReportCoverStyleId,
   type ReportPromptProfile,
   type ReportSectionContentMode,
@@ -66,6 +72,7 @@ import {
 
 type SelectedLibraryNode =
   | { kind: 'base'; id: PromptBaseModuleId }
+  | { kind: 'overallStyle'; id: typeof OVERALL_STYLE_SECTION_KEY }
   | { kind: 'cover'; id: typeof COVER_SECTION_KEY }
   | { kind: 'section'; id: PromptSectionModuleId }
   | { kind: 'subjectDetail'; id: typeof SUBJECT_DETAIL_SECTION_KEY };
@@ -75,7 +82,7 @@ interface SectionEditDraft {
   sectionKey: string;
   category: PromptSectionCategoryId;
   contentMode: ReportSectionContentMode;
-  cardStyle: ReportCardStyleId;
+  cardStyle: ReportCardAppearance;
   a4SlotSize: TermReportA4SlotSize;
   defaultSchoolEnabled: boolean;
   fiveEducationChartStyle: FiveEducationChartStyle;
@@ -87,7 +94,7 @@ const createEmptyNewSectionDraft = (): SectionEditDraft => ({
   sectionKey: '',
   category: 'guidance',
   contentMode: 'ai',
-  cardStyle: 'style1_white',
+  cardStyle: { ...DEFAULT_CARD_APPEARANCE },
   a4SlotSize: 'half',
   defaultSchoolEnabled: true,
   fiveEducationChartStyle: 'radar',
@@ -103,7 +110,7 @@ const formatNow = () => {
 export default function OperationsPromptManagement() {
   const allSchools = useMemo(() => createOperationsCustomers().schools, []);
 
-  // 仅保留 2 个一级 Tab：报告模版（首位，运营高频） + 提示词与板块（维护公共提示词和标准板块）
+  // 仅保留 2 个一级 Tab：报告模版（首位，运营高频） + 基础元件库（维护公共提示词、整体风格与标准板块）
   const [activeTab, setActiveTab] = useState<'templates' | 'library'>('templates');
 
   // 核心持久化数据（单块编辑保存即落库）
@@ -117,7 +124,7 @@ export default function OperationsPromptManagement() {
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileDesc, setNewProfileDesc] = useState('');
 
-  // Tab 2：提示词与板块状态（默认预览态，点「编辑」进入编辑态）
+  // Tab 2：基础元件库状态（默认预览态，点「编辑」进入编辑态）
   const [selected, setSelected] = useState<SelectedLibraryNode>({ kind: 'section', id: 'fiveAbilitiesAnalysis' });
   const [isEditingNode, setIsEditingNode] = useState(false);
   const [editBaseContent, setEditBaseContent] = useState('');
@@ -240,7 +247,7 @@ export default function OperationsPromptManagement() {
     });
   };
 
-  // --- Tab 2：提示词与板块（预览态 → 编辑态，切换板块直接切，未保存不保存） ---
+  // --- Tab 2：基础元件库（预览态 → 编辑态，切换节点直接切，未保存不保存） ---
   const switchLibraryNode = (nextNode: SelectedLibraryNode) => {
     setIsEditingNode(false);
     setSelected(nextNode);
@@ -255,16 +262,17 @@ export default function OperationsPromptManagement() {
     if (selected.kind === 'base') {
       const mod = template.baseModules.find(item => item.id === selected.id);
       setEditBaseContent(mod?.content ?? '');
+    } else if (selected.kind === 'overallStyle') {
+      setEditBackgroundStyle(template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE);
     } else if (selected.kind === 'cover') {
       setEditCoverStyle(template.coverStyle);
-      setEditBackgroundStyle(template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE);
     } else if (selected.kind === 'section' && selectedSectionModule) {
       setEditSectionDraft({
         name: selectedSectionModule.name,
         sectionKey: selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
         category: selectedSectionModule.category,
         contentMode: selectedSectionModule.contentMode ?? 'ai',
-        cardStyle: selectedSectionModule.cardStyle,
+        cardStyle: normalizeCardAppearance(selectedSectionModule.cardStyle),
         a4SlotSize: resolveSectionA4SlotSize(
           selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
           selectedSectionModule.a4SlotSize,
@@ -300,14 +308,23 @@ export default function OperationsPromptManagement() {
       return;
     }
 
+    if (selected.kind === 'overallStyle') {
+      commitTemplate({
+        ...template,
+        backgroundStyle: editBackgroundStyle,
+      });
+      setIsEditingNode(false);
+      Message.success('已保存默认整体风格');
+      return;
+    }
+
     if (selected.kind === 'cover') {
       commitTemplate({
         ...template,
         coverStyle: editCoverStyle,
-        backgroundStyle: editBackgroundStyle,
       });
       setIsEditingNode(false);
-      Message.success('已保存默认封面与背景风格');
+      Message.success('已保存默认封面样式');
       return;
     }
 
@@ -570,11 +587,11 @@ export default function OperationsPromptManagement() {
           </div>
         </Tabs.TabPane>
 
-        {/* Tab 2：提示词与板块（公共提示词与平台标准板块，默认预览态，点编辑进入编辑态并单块保存） */}
-        <Tabs.TabPane key="library" title="提示词与板块">
+        {/* Tab 2：基础元件库（公共提示词、整体风格与标准板块，默认预览态，点编辑进入编辑态并单块保存） */}
+        <Tabs.TabPane key="library" title="基础元件库">
           <div className="operations-pc-list-content">
             <div className="ops-prompt-workbench">
-              <aside className="ops-prompt-sidebar" aria-label="提示词与板块导航">
+              <aside className="ops-prompt-sidebar" aria-label="基础元件库导航">
                 {/* 卡片 1：公共提示词 */}
                 <div className="ops-prompt-nav-card">
                   <div className="ops-prompt-nav-card-head">
@@ -594,7 +611,23 @@ export default function OperationsPromptManagement() {
                   </div>
                 </div>
 
-                {/* 卡片 2：板块库 */}
+                {/* 卡片 2：整体风格 */}
+                <div className="ops-prompt-nav-card">
+                  <div className="ops-prompt-nav-card-head">
+                    <span className="ops-prompt-nav-card-title">整体风格</span>
+                  </div>
+                  <div className="ops-prompt-nav-card-body">
+                    <button
+                      type="button"
+                      className={`ops-prompt-item ops-prompt-item-root${selected.kind === 'overallStyle' ? ' is-active' : ''}`}
+                      onClick={() => switchLibraryNode({ kind: 'overallStyle', id: OVERALL_STYLE_SECTION_KEY })}
+                    >
+                      <span>{getReportBackgroundStyleLabel(template.backgroundStyle)}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 卡片 3：板块 */}
                 <div className="ops-prompt-nav-card">
                   <div className="ops-prompt-nav-card-head">
                     <span className="ops-prompt-nav-card-title">板块</span>
@@ -639,6 +672,9 @@ export default function OperationsPromptManagement() {
                                 onClick={() => switchLibraryNode({ kind: 'section', id: item.sectionId })}
                               >
                                 <span>{item.name}</span>
+                                {(item.contentMode ?? 'ai') === 'ai' && (
+                                  <span className="ops-ai-badge" aria-label="AI 生成板块">AI</span>
+                                )}
                               </button>
                             ))}
 
@@ -649,6 +685,7 @@ export default function OperationsPromptManagement() {
                                 onClick={() => switchLibraryNode({ kind: 'subjectDetail', id: SUBJECT_DETAIL_SECTION_KEY })}
                               >
                                 <span>{template.subjectDetailModule.name}</span>
+                                <span className="ops-ai-badge" aria-label="含 AI 生成学科评价">AI</span>
                               </button>
                             )}
                           </div>
@@ -701,16 +738,12 @@ export default function OperationsPromptManagement() {
                   );
                 })()}
 
-                {/* 2. 封面 */}
-                {selected.kind === 'cover' && (
+                {/* 2. 整体风格（全局报告视觉预设，手机端与 A4 打印同步生效） */}
+                {selected.kind === 'overallStyle' && (
                   <>
                     <div className="ops-prompt-editor-head">
                       <div className="ops-prompt-editor-title">
-                        <h2>{REPORT_COVER_MODULE.name}</h2>
-                        <code className="ops-code-pill">{REPORT_COVER_MODULE.sectionKey}</code>
-                        <Tag size="small" color="gray">
-                          {getCoverStyleMeta(isEditingNode ? editCoverStyle : template.coverStyle).label}
-                        </Tag>
+                        <h2>整体风格</h2>
                         <Tag size="small" color="arcoblue">
                           {getReportBackgroundStyleLabel(isEditingNode ? editBackgroundStyle : template.backgroundStyle)}
                         </Tag>
@@ -730,24 +763,60 @@ export default function OperationsPromptManagement() {
                     </div>
 
                     {isEditingNode && (
-                      <div className="ops-editable-form" style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 420 }}>
+                      <div className="ops-editable-form" style={{ maxWidth: 360 }}>
+                        <div className="ops-field-item">
+                          <span className="ops-field-label">报告整体风格</span>
+                          <Select
+                            value={editBackgroundStyle}
+                            onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
+                            options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
+                              label: item.label,
+                              value: item.value,
+                            }))}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <ReportOverallStylePreview
+                      backgroundStyle={isEditingNode ? editBackgroundStyle : template.backgroundStyle}
+                    />
+                  </>
+                )}
+
+                {/* 3. 封面 */}
+                {selected.kind === 'cover' && (
+                  <>
+                    <div className="ops-prompt-editor-head">
+                      <div className="ops-prompt-editor-title">
+                        <h2>{REPORT_COVER_MODULE.name}</h2>
+                        <code className="ops-code-pill">{REPORT_COVER_MODULE.sectionKey}</code>
+                        <Tag size="small" color="gray">
+                          {getCoverStyleMeta(isEditingNode ? editCoverStyle : template.coverStyle).label}
+                        </Tag>
+                      </div>
+                      <div className="ops-actions">
+                        {isEditingNode ? (
+                          <>
+                            <Button size="small" onClick={() => setIsEditingNode(false)}>取消</Button>
+                            <Button size="small" type="primary" onClick={handleSaveLibraryNode}>保存</Button>
+                          </>
+                        ) : (
+                          <Button size="small" type="primary" icon={<PencilLine size={13} />} onClick={enterLibraryEdit}>
+                            编辑
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditingNode && (
+                      <div className="ops-editable-form" style={{ maxWidth: 360 }}>
                         <div className="ops-field-item">
                           <span className="ops-field-label">默认封面样式</span>
                           <Select
                             value={editCoverStyle}
                             onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
                             options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
-                              label: item.label,
-                              value: item.value,
-                            }))}
-                          />
-                        </div>
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">默认内页背景风格（手机端与 A4 打印同步生效）</span>
-                          <Select
-                            value={editBackgroundStyle}
-                            onChange={val => setEditBackgroundStyle(val as ReportBackgroundStyleId)}
-                            options={REPORT_BACKGROUND_STYLE_OPTIONS.map(item => ({
                               label: item.label,
                               value: item.value,
                             }))}
@@ -806,42 +875,94 @@ export default function OperationsPromptManagement() {
 
                     {isEditingNode ? (
                       <div className="ops-section-edit-fields ops-editable-form">
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">板块名称（学校期末报告默认显示，学校可自行修改） *</span>
-                          <Input
-                            placeholder="请输入板块名称"
-                            maxLength={20}
-                            value={editSectionDraft.name}
-                            onChange={val => setEditSectionDraft(prev => ({ ...prev, name: val }))}
-                          />
+                        <div className="ops-form-row-2col">
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">
+                              板块名称<span className="ops-required-mark">*</span>
+                            </span>
+                            <Input
+                              placeholder="请输入"
+                              maxLength={20}
+                              value={editSectionDraft.name}
+                              onChange={val => setEditSectionDraft(prev => ({ ...prev, name: val }))}
+                            />
+                          </div>
+
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">
+                              主键Key<span className="ops-required-mark">*</span>
+                            </span>
+                            <Input
+                              placeholder="全局唯一，建议使用英文"
+                              value={editSectionDraft.sectionKey}
+                              onChange={val => setEditSectionDraft(prev => ({ ...prev, sectionKey: val }))}
+                            />
+                          </div>
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">板块主键 Key（全局唯一，修改将同步关联模版） *</span>
-                          <Input
-                            placeholder="请输入英文主键"
-                            value={editSectionDraft.sectionKey}
-                            onChange={val => setEditSectionDraft(prev => ({ ...prev, sectionKey: val }))}
-                          />
+                        <div className="ops-form-row-2col">
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">归属分类</span>
+                            <Select
+                              value={editSectionDraft.category}
+                              onChange={val => setEditSectionDraft(prev => ({
+                                ...prev,
+                                category: val as PromptSectionCategoryId,
+                              }))}
+                              options={REPORT_CATEGORY_OPTIONS.map(item => ({
+                                label: item.label,
+                                value: item.value,
+                              }))}
+                            />
+                          </div>
+
+                          {(() => {
+                            const a4Spec = getTermReportSectionA4Spec(
+                              selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
+                              editSectionDraft.contentMode,
+                            );
+                            const canSelectSlot = a4Spec.allowedSlotSizes.length > 1;
+                            const resolvedSlot = resolveSectionA4SlotSize(
+                              selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
+                              editSectionDraft.a4SlotSize,
+                              editSectionDraft.contentMode,
+                            );
+                            return (
+                              <div className="ops-field-item">
+                                <span className="ops-field-label">A4尺寸</span>
+                                {canSelectSlot ? (
+                                  <Select
+                                    value={resolvedSlot}
+                                    onChange={val => setEditSectionDraft(prev => ({
+                                      ...prev,
+                                      a4SlotSize: val as TermReportA4SlotSize,
+                                    }))}
+                                    options={TERM_REPORT_A4_SLOT_OPTIONS
+                                      .filter(opt => a4Spec.allowedSlotSizes.includes(opt.value))
+                                      .map(opt => ({
+                                        label: opt.label,
+                                        value: opt.value,
+                                      }))}
+                                  />
+                                ) : (
+                                  <div className="ops-readonly-inline-value">
+                                    固定占{getA4SlotMeta(resolvedSlot).shortLabel.replace(/\s+/g, '')}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         <div className="ops-field-item">
                           <span className="ops-field-label">内容方式</span>
-                          <Select
-                            value={editSectionDraft.contentMode}
-                            onChange={val => setEditSectionDraft(prev => ({
-                              ...prev,
-                              contentMode: val as ReportSectionContentMode,
-                            }))}
-                            options={REPORT_SECTION_CONTENT_MODE_OPTIONS.map(item => ({
-                              label: item.label,
-                              value: item.value,
-                            }))}
-                          />
+                          <div className="ops-readonly-inline-value">
+                            {getContentModeLabel(editSectionDraft.contentMode)}
+                          </div>
                         </div>
 
                         <div className="ops-field-item">
-                          <span className="ops-field-label">学校初始状态（开放给学校后的默认开关）</span>
+                          <span className="ops-field-label">学校初始状态</span>
                           <Radio.Group
                             type="button"
                             size="small"
@@ -852,42 +973,6 @@ export default function OperationsPromptManagement() {
                             <Radio value="off">默认关闭</Radio>
                           </Radio.Group>
                         </div>
-
-                        {(() => {
-                          const a4Spec = getTermReportSectionA4Spec(
-                            selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
-                            editSectionDraft.contentMode,
-                          );
-                          const canSelectSlot = a4Spec.allowedSlotSizes.length > 1;
-                          return (
-                            <div className="ops-field-item">
-                              <span className="ops-field-label">A4 打印默认篇幅档位（统一 10.5pt 字号，绝不跨页截断）</span>
-                              {canSelectSlot ? (
-                                <Select
-                                  value={resolveSectionA4SlotSize(
-                                    selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
-                                    editSectionDraft.a4SlotSize,
-                                    editSectionDraft.contentMode,
-                                  )}
-                                  onChange={val => setEditSectionDraft(prev => ({
-                                    ...prev,
-                                    a4SlotSize: val as TermReportA4SlotSize,
-                                  }))}
-                                  options={TERM_REPORT_A4_SLOT_OPTIONS
-                                    .filter(opt => a4Spec.allowedSlotSizes.includes(opt.value))
-                                    .map(opt => ({
-                                      label: opt.label,
-                                      value: opt.value,
-                                    }))}
-                                />
-                              ) : (
-                                <div className="ops-secondary" style={{ fontSize: 13 }}>
-                                  {a4Spec.printRuleSummary}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
 
                         {selectedSectionModule.sectionKey === NON_AI_RADAR_SECTION_KEY ? (
                           <div className="ops-field-item">
@@ -904,30 +989,13 @@ export default function OperationsPromptManagement() {
                               }))}
                             />
                           </div>
-                        ) : editSectionDraft.contentMode === 'systemData' ? (
-                          <div className="ops-field-item">
-                            <span className="ops-field-label">归属分类</span>
-                            <Select
-                              value={editSectionDraft.category}
-                              onChange={val => setEditSectionDraft(prev => ({
-                                ...prev,
-                                category: val as PromptSectionCategoryId,
-                              }))}
-                              options={REPORT_CATEGORY_OPTIONS.map(item => ({
-                                label: item.label,
-                                value: item.value,
-                              }))}
-                            />
-                          </div>
-                        ) : (
+                        ) : editSectionDraft.contentMode !== 'systemData' ? (
                           <SectionVisualStyleFields
-                            layout="vertical"
                             cardStyle={editSectionDraft.cardStyle}
-                            category={editSectionDraft.category}
-                            onChangeCategory={category => setEditSectionDraft(prev => ({ ...prev, category }))}
+                            contentMode={editSectionDraft.contentMode}
                             onChangeCardStyle={cardStyle => setEditSectionDraft(prev => ({ ...prev, cardStyle }))}
                           />
-                        )}
+                        ) : null}
 
                         <div className="ops-section-preview-drawer">
                           <ReportCardMiniPreview
@@ -947,6 +1015,7 @@ export default function OperationsPromptManagement() {
                           <div className="ops-field-item">
                             <span className="ops-field-label">默认板块提示词</span>
                             <Input.TextArea
+                              placeholder="请输入"
                               value={editSectionDraft.content}
                               onChange={val => setEditSectionDraft(prev => ({ ...prev, content: val }))}
                               autoSize={{ minRows: 9, maxRows: 20 }}
@@ -958,9 +1027,9 @@ export default function OperationsPromptManagement() {
 
                         {editSectionDraft.contentMode === 'fixedText' && (
                           <div className="ops-field-item">
-                            <span className="ops-field-label">默认固定文案（支持空行分段，不调用 AI）</span>
+                            <span className="ops-field-label">默认固定文案</span>
                             <Input.TextArea
-                              placeholder="请输入直接展示在报告中的固定文案，空行可分段"
+                              placeholder="请输入"
                               value={editSectionDraft.content}
                               onChange={val => setEditSectionDraft(prev => ({ ...prev, content: val }))}
                               autoSize={{ minRows: 6, maxRows: 16 }}
@@ -997,7 +1066,7 @@ export default function OperationsPromptManagement() {
                             <strong>{selectedSectionModule.defaultSchoolEnabled !== false ? '默认开启' : '默认关闭'}</strong>
                           </span>
                           <span className="ops-preview-meta-chip">
-                            <span className="ops-secondary">A4 篇幅档位：</span>
+                            <span className="ops-secondary">A4尺寸：</span>
                             <strong>
                               {getA4SlotMeta(resolveSectionA4SlotSize(
                                 selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
@@ -1013,8 +1082,10 @@ export default function OperationsPromptManagement() {
                             </span>
                           ) : selectedSectionModule.contentMode !== 'systemData' ? (
                             <span className="ops-preview-meta-chip">
-                              <span className="ops-secondary">默认卡片风格：</span>
-                              <strong>{getCardStyleMeta(selectedSectionModule.cardStyle).label}</strong>
+                              <span className="ops-secondary">卡片样式：</span>
+                              <strong>
+                                {formatCardAppearanceSummary(selectedSectionModule.cardStyle, selectedSectionModule.contentMode)}
+                              </strong>
                             </span>
                           ) : null}
                         </div>
@@ -1181,7 +1252,7 @@ export default function OperationsPromptManagement() {
         />
       )}
 
-      {/* 新增板块弹窗（全部配置项纵向排列） */}
+      {/* 新增板块弹窗 */}
       <Modal
         visible={newSectionOpen}
         title="新增板块"
@@ -1193,22 +1264,60 @@ export default function OperationsPromptManagement() {
         onCancel={() => setNewSectionOpen(false)}
       >
         <div className="ops-modal-form ops-editable-form">
-          <div className="ops-field-item">
-            <span className="ops-field-label">板块名称 *</span>
-            <Input
-              placeholder="请输入板块名称，如：寒假阅读推荐"
-              value={newSectionDraft.name}
-              onChange={val => setNewSectionDraft(prev => ({ ...prev, name: val }))}
-            />
+          <div className="ops-form-row-2col">
+            <div className="ops-field-item">
+              <span className="ops-field-label">
+                板块名称<span className="ops-required-mark">*</span>
+              </span>
+              <Input
+                placeholder="请输入"
+                value={newSectionDraft.name}
+                onChange={val => setNewSectionDraft(prev => ({ ...prev, name: val }))}
+              />
+            </div>
+
+            <div className="ops-field-item">
+              <span className="ops-field-label">
+                主键Key<span className="ops-required-mark">*</span>
+              </span>
+              <Input
+                placeholder="全局唯一，建议使用英文"
+                value={newSectionDraft.sectionKey}
+                onChange={val => setNewSectionDraft(prev => ({ ...prev, sectionKey: val }))}
+              />
+            </div>
           </div>
 
-          <div className="ops-field-item">
-            <span className="ops-field-label">板块主键 Key（全局唯一） *</span>
-            <Input
-              placeholder="请输入英文主键，如：winterReadingList"
-              value={newSectionDraft.sectionKey}
-              onChange={val => setNewSectionDraft(prev => ({ ...prev, sectionKey: val }))}
-            />
+          <div className="ops-form-row-2col">
+            <div className="ops-field-item">
+              <span className="ops-field-label">归属分类</span>
+              <Select
+                value={newSectionDraft.category}
+                onChange={val => setNewSectionDraft(prev => ({ ...prev, category: val as PromptSectionCategoryId }))}
+                options={REPORT_CATEGORY_OPTIONS.map(item => ({
+                  label: item.label,
+                  value: item.value,
+                }))}
+              />
+            </div>
+
+            <div className="ops-field-item">
+              <span className="ops-field-label">A4尺寸</span>
+              {newSectionDraft.contentMode === 'userInput' ? (
+                <div className="ops-readonly-inline-value">固定占1/2页</div>
+              ) : (
+                <Select
+                  value={newSectionDraft.a4SlotSize}
+                  onChange={val => setNewSectionDraft(prev => ({ ...prev, a4SlotSize: val as TermReportA4SlotSize }))}
+                  options={TERM_REPORT_A4_SLOT_OPTIONS
+                    .filter(opt => newSectionDraft.contentMode !== 'systemData' || opt.value !== 'third')
+                    .map(opt => ({
+                      label: opt.label,
+                      value: opt.value,
+                    }))}
+                />
+              )}
+            </div>
           </div>
 
           <div className="ops-field-item">
@@ -1216,38 +1325,16 @@ export default function OperationsPromptManagement() {
             <Select
               value={newSectionDraft.contentMode}
               onChange={val => setNewSectionDraft(prev => ({ ...prev, contentMode: val as ReportSectionContentMode }))}
-              options={REPORT_SECTION_CONTENT_MODE_OPTIONS.map(item => ({
+              options={CREATABLE_SECTION_CONTENT_MODE_OPTIONS.map(item => ({
                 label: item.label,
                 value: item.value,
               }))}
             />
           </div>
 
-          <div className="ops-field-item">
-            <span className="ops-field-label">A4 打印默认篇幅档位</span>
-            {newSectionDraft.contentMode === 'userInput' ? (
-              <div className="ops-secondary" style={{ fontSize: 13 }}>
-                用户填写板块固定占 1/2 页（未填写自动渲染手写横线，语音直接展示文字）
-              </div>
-            ) : (
-              <Select
-                value={newSectionDraft.a4SlotSize}
-                onChange={val => setNewSectionDraft(prev => ({ ...prev, a4SlotSize: val as TermReportA4SlotSize }))}
-                options={TERM_REPORT_A4_SLOT_OPTIONS
-                  .filter(opt => newSectionDraft.contentMode !== 'systemData' || opt.value !== 'third')
-                  .map(opt => ({
-                    label: opt.label,
-                    value: opt.value,
-                  }))}
-              />
-            )}
-          </div>
-
           <SectionVisualStyleFields
-            layout="vertical"
             cardStyle={newSectionDraft.cardStyle}
-            category={newSectionDraft.category}
-            onChangeCategory={category => setNewSectionDraft(prev => ({ ...prev, category }))}
+            contentMode={newSectionDraft.contentMode}
             onChangeCardStyle={cardStyle => setNewSectionDraft(prev => ({ ...prev, cardStyle }))}
           />
 
@@ -1266,7 +1353,7 @@ export default function OperationsPromptManagement() {
             <div className="ops-field-item">
               <span className="ops-field-label">默认板块提示词</span>
               <Input.TextArea
-                placeholder="例如：根据提供的阅读记录，为孩子推荐 2～3 本适龄书籍及亲子共读切入点。"
+                placeholder="请输入"
                 autoSize={{ minRows: 4, maxRows: 8 }}
                 value={newSectionDraft.content}
                 onChange={val => setNewSectionDraft(prev => ({ ...prev, content: val }))}
@@ -1276,9 +1363,9 @@ export default function OperationsPromptManagement() {
 
           {newSectionDraft.contentMode === 'fixedText' && (
             <div className="ops-field-item">
-              <span className="ops-field-label">默认固定文案（支持空行分段，不调用 AI）</span>
+              <span className="ops-field-label">默认固定文案</span>
               <Input.TextArea
-                placeholder="请输入直接展示在报告中的固定文案，空行可分段"
+                placeholder="请输入"
                 autoSize={{ minRows: 4, maxRows: 8 }}
                 value={newSectionDraft.content}
                 onChange={val => setNewSectionDraft(prev => ({ ...prev, content: val }))}
@@ -1300,9 +1387,11 @@ export default function OperationsPromptManagement() {
       >
         <div className="ops-modal-form ops-editable-form">
           <div className="ops-field-item">
-            <span className="ops-field-label">模版名称 *</span>
+            <span className="ops-field-label">
+              模版名称<span className="ops-required-mark">*</span>
+            </span>
             <Input
-              placeholder="例如：草堂小学模版 / 某教育集团模版"
+              placeholder="请输入"
               value={newProfileName}
               onChange={setNewProfileName}
             />

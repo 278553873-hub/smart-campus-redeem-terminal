@@ -28,6 +28,7 @@ export type PromptSectionCategoryId = 'cover' | TermReportCategoryId;
 export type PromptBaseModuleId = 'commonPrefix' | 'outputSelfCheck';
 
 export const COVER_SECTION_KEY = 'reportCover';
+export const OVERALL_STYLE_SECTION_KEY = 'reportOverallStyle';
 export const SUBJECT_DETAIL_SECTION_KEY = 'subjectDetailedReport';
 export const NON_AI_RADAR_SECTION_KEY = 'fiveEducationRadar';
 
@@ -60,6 +61,16 @@ export const REPORT_SECTION_CONTENT_MODE_OPTIONS: ReadonlyArray<{
   { value: 'systemData', label: '系统数据' },
 ];
 
+/** 新增板块允许选择的内容方式（系统数据类板块为平台固定内置板块，不允许新建） */
+export const CREATABLE_SECTION_CONTENT_MODE_OPTIONS: ReadonlyArray<{
+  value: Exclude<ReportSectionContentMode, 'systemData'>;
+  label: string;
+}> = [
+  { value: 'ai', label: 'AI 生成' },
+  { value: 'fixedText', label: '固定文案' },
+  { value: 'userInput', label: '用户填写' },
+];
+
 export const getContentModeLabel = (mode: ReportSectionContentMode = 'ai'): string =>
   REPORT_SECTION_CONTENT_MODE_OPTIONS.find(item => item.value === mode)?.label ?? 'AI 生成';
 
@@ -76,44 +87,272 @@ export const FIVE_EDUCATION_STYLE_OPTIONS: ReadonlyArray<{
 export const getFiveEducationStyleLabel = (style: FiveEducationChartStyle = 'radar'): string =>
   FIVE_EDUCATION_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：雷达图';
 
-/** 学科明细报告详情样式（对齐通用得分维度与草堂星级维度） */
+/** 学科明细报告详情样式（对齐教师手机端雷达图维度与草堂星级维度） */
 export type SubjectDetailStyleId = 'default_score' | 'caotang_stars';
 
 export const SUBJECT_DETAIL_STYLE_OPTIONS: ReadonlyArray<{
   value: SubjectDetailStyleId;
   label: string;
 }> = [
-  { value: 'default_score', label: '样式一：通用得分维度' },
+  { value: 'default_score', label: '样式一：雷达图维度' },
   { value: 'caotang_stars', label: '样式二：草堂星级维度' },
 ];
 
 export const getSubjectDetailStyleLabel = (style: SubjectDetailStyleId = 'default_score'): string =>
-  SUBJECT_DETAIL_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：通用得分维度';
+  SUBJECT_DETAIL_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：雷达图维度';
 
-/** 卡片风格单一预设（每种风格同时包含卡片外观与内部队列/列表样式，按输出 JSON 自动判断呈现） */
+/** 卡片边框装饰（互斥单选：纯线条，不与底纹耦合） */
+export type ReportCardDecoration = 'none' | 'topLine' | 'leftAccent';
+
+/** 卡片底纹装饰（独立于边框装饰，易于扩展） */
+export type ReportCardWatermark = 'none' | 'quote';
+
+/** 列表样式（仅 AI 生成板块含列表队列时生效） */
+export type ReportCardListStyle =
+  | 'none'
+  | 'gradientNumber'
+  | 'softTagNumber'
+  | 'underlineNumber'
+  | 'dot'
+  | 'multiColorDot';
+
+/** 卡片强调色（装饰线与列表标记共用，默认跟随整体风格主题色） */
+export type ReportCardAccentColor = 'theme' | 'gold' | 'teal' | 'sky' | 'apricot' | 'neutral';
+
+/** 卡片原子化样式配置：卡片装饰 + 底纹装饰 + 列表样式 + 共用强调色 + 固定文案首行缩进 */
+export interface ReportCardAppearance {
+  decoration: ReportCardDecoration;
+  watermark: ReportCardWatermark;
+  listStyle: ReportCardListStyle;
+  accentColor: ReportCardAccentColor;
+  /** 仅固定文案生效：是否自动首行空两格（text-indent: 2em），默认开启 */
+  firstLineIndent?: boolean;
+}
+
+/** 兼容旧版 4 档字符串预设 ID（用于历史数据平滑迁移） */
 export type ReportCardStyleId =
   | 'style1_white'
   | 'style2_quote'
   | 'style3_teal_accent'
   | 'style4_sky_underline';
 
-/** 内部渲染映射用原子类型（由单一 cardStyle 自动派生，不再直接暴露给运营多选） */
+export const REPORT_CARD_DECORATION_OPTIONS: ReadonlyArray<{
+  value: ReportCardDecoration;
+  label: string;
+}> = [
+  { value: 'none', label: '无装饰' },
+  { value: 'topLine', label: '顶部细线' },
+  { value: 'leftAccent', label: '左侧竖线' },
+];
+
+export const REPORT_CARD_WATERMARK_OPTIONS: ReadonlyArray<{
+  value: ReportCardWatermark;
+  label: string;
+}> = [
+  { value: 'none', label: '无底纹' },
+  { value: 'quote', label: '右下淡引号' },
+];
+
+export const REPORT_CARD_LIST_STYLE_OPTIONS: ReadonlyArray<{
+  value: ReportCardListStyle;
+  label: string;
+}> = [
+  { value: 'none', label: '无样式' },
+  { value: 'gradientNumber', label: '渐变数字' },
+  { value: 'softTagNumber', label: '软标签数字' },
+  { value: 'underlineNumber', label: '短横线数字' },
+  { value: 'dot', label: '单色圆点' },
+  { value: 'multiColorDot', label: '四色圆点' },
+];
+
+export const REPORT_CARD_ACCENT_COLOR_OPTIONS: ReadonlyArray<{
+  value: ReportCardAccentColor;
+  label: string;
+  hex: string;
+  softBg: string;
+  softBorder: string;
+  strongText: string;
+  gradStart: string;
+  gradEnd: string;
+}> = [
+  {
+    value: 'theme',
+    label: '跟随整体风格',
+    hex: '#FFCE26',
+    softBg: '#FFFDF2',
+    softBorder: '#FFF5C8',
+    strongText: '#9E5D00',
+    gradStart: '#FF9F0A',
+    gradEnd: '#FFCE26',
+  },
+  {
+    value: 'gold',
+    label: '晴金',
+    hex: '#F2B807',
+    softBg: '#FFFBEB',
+    softBorder: '#FDE68A',
+    strongText: '#92400E',
+    gradStart: '#F59E0B',
+    gradEnd: '#FACC15',
+  },
+  {
+    value: 'teal',
+    label: '青翠',
+    hex: '#189E85',
+    softBg: '#ECFDF5',
+    softBorder: '#A7F3D0',
+    strongText: '#0F766E',
+    gradStart: '#0D9488',
+    gradEnd: '#2DD4BF',
+  },
+  {
+    value: 'sky',
+    label: '晴空',
+    hex: '#2486E8',
+    softBg: '#EFF6FF',
+    softBorder: '#BFDBFE',
+    strongText: '#1D4ED8',
+    gradStart: '#2563EB',
+    gradEnd: '#60A5FA',
+  },
+  {
+    value: 'apricot',
+    label: '暖杏',
+    hex: '#EB7216',
+    softBg: '#FFF7ED',
+    softBorder: '#FED7AA',
+    strongText: '#C2410C',
+    gradStart: '#EA580C',
+    gradEnd: '#FB923C',
+  },
+  {
+    value: 'neutral',
+    label: '浅灰',
+    hex: '#94A3B8',
+    softBg: '#F8FAFC',
+    softBorder: '#E2E8F0',
+    strongText: '#475569',
+    gradStart: '#64748B',
+    gradEnd: '#94A3B8',
+  },
+];
+
+export const DEFAULT_CARD_APPEARANCE: ReportCardAppearance = {
+  decoration: 'none',
+  watermark: 'none',
+  listStyle: 'gradientNumber',
+  accentColor: 'theme',
+  firstLineIndent: true,
+};
+
+const LEGACY_CARD_STYLE_TO_APPEARANCE: Readonly<Record<string, ReportCardAppearance>> = {
+  style1_white: { decoration: 'none', watermark: 'none', listStyle: 'gradientNumber', accentColor: 'theme', firstLineIndent: true },
+  style2_quote: { decoration: 'topLine', watermark: 'quote', listStyle: 'softTagNumber', accentColor: 'theme', firstLineIndent: true },
+  style3_teal_accent: { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+  style4_sky_underline: { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true },
+  style5_sky_underline: { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true },
+};
+
+const VALID_DECORATIONS = new Set<string>(REPORT_CARD_DECORATION_OPTIONS.map(item => item.value));
+const VALID_WATERMARKS = new Set<string>(REPORT_CARD_WATERMARK_OPTIONS.map(item => item.value));
+const VALID_LIST_STYLES = new Set<string>(REPORT_CARD_LIST_STYLE_OPTIONS.map(item => item.value));
+const VALID_ACCENT_COLORS = new Set<string>(REPORT_CARD_ACCENT_COLOR_OPTIONS.map(item => item.value));
+
+/** 将任意新版原子对象或旧版字符串预设标准化为安全的 ReportCardAppearance */
+export const normalizeCardAppearance = (
+  input?: Partial<ReportCardAppearance> | ReportCardStyleId | string | null,
+): ReportCardAppearance => {
+  if (!input) return { ...DEFAULT_CARD_APPEARANCE };
+  if (typeof input === 'string') {
+    const legacy = LEGACY_CARD_STYLE_TO_APPEARANCE[input];
+    return legacy ? { ...legacy } : { ...DEFAULT_CARD_APPEARANCE };
+  }
+  const rawDecoration = input.decoration as string | undefined;
+  const decoration: ReportCardDecoration =
+    rawDecoration === 'topLineQuote'
+      ? 'topLine'
+      : rawDecoration && VALID_DECORATIONS.has(rawDecoration)
+        ? (rawDecoration as ReportCardDecoration)
+        : DEFAULT_CARD_APPEARANCE.decoration;
+  const watermark: ReportCardWatermark =
+    input.watermark && VALID_WATERMARKS.has(input.watermark)
+      ? input.watermark
+      : rawDecoration === 'topLineQuote'
+        ? 'quote'
+        : DEFAULT_CARD_APPEARANCE.watermark;
+  return {
+    decoration,
+    watermark,
+    listStyle: input.listStyle && VALID_LIST_STYLES.has(input.listStyle)
+      ? input.listStyle
+      : DEFAULT_CARD_APPEARANCE.listStyle,
+    accentColor: input.accentColor && VALID_ACCENT_COLORS.has(input.accentColor)
+      ? input.accentColor
+      : DEFAULT_CARD_APPEARANCE.accentColor,
+    firstLineIndent: input.firstLineIndent !== false,
+  };
+};
+
+export const areCardAppearancesEqual = (
+  a?: Partial<ReportCardAppearance> | ReportCardStyleId | null,
+  b?: Partial<ReportCardAppearance> | ReportCardStyleId | null,
+): boolean => {
+  const na = normalizeCardAppearance(a);
+  const nb = normalizeCardAppearance(b);
+  return (
+    na.decoration === nb.decoration
+    && na.watermark === nb.watermark
+    && na.listStyle === nb.listStyle
+    && na.accentColor === nb.accentColor
+    && (na.firstLineIndent !== false) === (nb.firstLineIndent !== false)
+  );
+};
+
+export const getCardAccentColorMeta = (color: ReportCardAccentColor = 'theme') =>
+  REPORT_CARD_ACCENT_COLOR_OPTIONS.find(item => item.value === color) ?? REPORT_CARD_ACCENT_COLOR_OPTIONS[0];
+
+export const formatCardAppearanceSummary = (
+  input?: Partial<ReportCardAppearance> | ReportCardStyleId | null,
+  contentMode: ReportSectionContentMode = 'ai',
+): string => {
+  const app = normalizeCardAppearance(input);
+  const decLabel = REPORT_CARD_DECORATION_OPTIONS.find(item => item.value === app.decoration)?.label ?? '无装饰';
+  const wmLabel = app.watermark !== 'none'
+    ? REPORT_CARD_WATERMARK_OPTIONS.find(item => item.value === app.watermark)?.label
+    : undefined;
+  const listLabel = REPORT_CARD_LIST_STYLE_OPTIONS.find(item => item.value === app.listStyle)?.label ?? '渐变数字';
+  const colorLabel = getCardAccentColorMeta(app.accentColor).label;
+
+  const parts: string[] = [decLabel];
+  if (wmLabel) parts.push(wmLabel);
+  if (contentMode === 'ai') parts.push(listLabel);
+  if (contentMode === 'fixedText' && app.firstLineIndent !== false) parts.push('首行空两格');
+  parts.push(colorLabel);
+  return parts.join(' · ');
+};
+
+/** 内部渲染映射用原子类型（由 ReportCardAppearance 自动派生） */
 export type ReportSectionCardSurface = 'standard' | 'highlight' | 'accent' | 'softTint';
 export type ReportSectionAccentTone = 'teal' | 'sky' | 'gold' | 'apricot' | 'neutral';
-export type ReportListMarkerStyle = 'gradient' | 'softTag' | 'timeline' | 'underline';
+export type ReportListMarkerStyle = 'none' | 'gradient' | 'softTag' | 'timeline' | 'underline';
 export type ReportSectionContentLayout =
   | 'prose'
   | 'numberedList'
   | 'dotList'
+  | 'multiColorDotList'
+  | 'plainList'
   | 'dimensionList'
   | 'highlightMedia'
   | 'scoreChart';
 
 export interface ReportSectionVisualStyle {
   cardSurface: ReportSectionCardSurface;
+  watermark: ReportCardWatermark;
   accentTone?: ReportSectionAccentTone;
+  accentColor: ReportCardAccentColor;
   contentLayout: ReportSectionContentLayout;
   listMarkerStyle?: ReportListMarkerStyle;
+  firstLineIndent: boolean;
 }
 
 export interface PromptCoverModule {
@@ -210,8 +449,8 @@ export interface PromptSectionModule {
   category: PromptSectionCategoryId;
   /** 内容来源方式：ai（AI 生成）/ fixedText（固定文案）/ userInput（家长/学生小程序录入） */
   contentMode: ReportSectionContentMode;
-  /** 单一卡片风格字段（同时定义卡片外观与队列样式） */
-  cardStyle: ReportCardStyleId;
+  /** 卡片原子化样式（卡片装饰 + 列表样式 + 强调色） */
+  cardStyle: ReportCardAppearance;
   /** 默认示意版式（预览用，运行时由大模型输出的 JSON 自动判断段落或队列） */
   previewLayout: ReportSectionContentLayout;
   /** A4 打印默认篇幅档位（third=1/3页 / half=1/2页 / full=1整页） */
@@ -267,7 +506,7 @@ export interface SchoolPromptOverrides {
   /** 开放给学校后的学校初始状态（true=学校默认开启 / false=学校默认关闭） */
   sectionDefaultEnabled?: Record<string, boolean | undefined>;
   sections?: Record<string, string | undefined>;
-  sectionCardStyles?: Record<string, ReportCardStyleId | undefined>;
+  sectionCardStyles?: Record<string, ReportCardAppearance | undefined>;
   /** 本模版对各板块 A4 打印篇幅档位的自定义覆写（按不同学校提示词长度灵活切换档位，不缩字号） */
   sectionA4Sizes?: Record<string, TermReportA4SlotSize | undefined>;
   subjectDetail?: string;
@@ -305,7 +544,7 @@ export interface CompiledModuleStatus {
   outputFields?: string[];
   isOverridden: boolean;
   isStyleOverridden?: boolean;
-  resolvedCardStyle?: ReportCardStyleId;
+  resolvedCardStyle?: ReportCardAppearance;
   resolvedA4SlotSize?: TermReportA4SlotSize;
   resolvedVisual?: ReportSectionVisualStyle;
   resolvedContent?: string;
@@ -346,21 +585,56 @@ export const getCardStyleMeta = (cardStyle: ReportCardStyleId | string = 'style1
   return REPORT_CARD_STYLE_OPTIONS.find(item => item.value === normalized) ?? REPORT_CARD_STYLE_OPTIONS[0];
 };
 
-/** 将单一「卡片风格」映射为卡片实时预览参数（同时决定外框和队列样式） */
+/** 将原子化卡片配置（或旧版预设 ID）映射为卡片实时预览参数 */
 export const resolveCardStyleVisual = (
-  cardStyle: ReportCardStyleId,
+  cardStyle: Partial<ReportCardAppearance> | ReportCardStyleId,
   previewLayout: ReportSectionContentLayout = 'numberedList',
 ): ReportSectionVisualStyle => {
-  const preset = getCardStyleMeta(cardStyle);
+  const appearance = normalizeCardAppearance(cardStyle);
+  const cardSurface: ReportSectionCardSurface =
+    appearance.decoration === 'topLine'
+      ? 'highlight'
+      : appearance.decoration === 'leftAccent'
+        ? 'accent'
+        : 'standard';
+
+  const queueLayout: ReportSectionContentLayout =
+    appearance.listStyle === 'none'
+      ? 'plainList'
+      : appearance.listStyle === 'dot'
+        ? 'dotList'
+        : appearance.listStyle === 'multiColorDot'
+          ? 'multiColorDotList'
+          : 'numberedList';
+
+  const listMarkerStyle: ReportListMarkerStyle =
+    appearance.listStyle === 'none'
+      ? 'none'
+      : appearance.listStyle === 'softTagNumber'
+        ? 'softTag'
+        : appearance.listStyle === 'underlineNumber'
+          ? 'underline'
+          : 'gradient';
+
   const resolvedLayout: ReportSectionContentLayout =
-    previewLayout === 'numberedList' || previewLayout === 'dotList'
-      ? preset.queueLayout
+    previewLayout === 'numberedList'
+    || previewLayout === 'dotList'
+    || previewLayout === 'multiColorDotList'
+    || previewLayout === 'plainList'
+      ? queueLayout
       : previewLayout;
+
+  const accentTone: ReportSectionAccentTone =
+    appearance.accentColor === 'theme' ? 'gold' : appearance.accentColor;
+
   return {
-    cardSurface: preset.cardSurface,
-    accentTone: preset.accentTone,
+    cardSurface,
+    watermark: appearance.watermark,
+    accentTone,
+    accentColor: appearance.accentColor,
     contentLayout: resolvedLayout,
-    listMarkerStyle: preset.listMarkerStyle,
+    listMarkerStyle,
+    firstLineIndent: appearance.firstLineIndent !== false,
   };
 };
 
@@ -590,7 +864,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '开篇导语',
       category: 'cover',
       contentMode: 'fixedText',
-      cardStyle: 'style2_quote',
+      cardStyle: { decoration: 'topLine', watermark: 'quote', listStyle: 'none', accentColor: 'theme', firstLineIndent: true },
       previewLayout: 'prose',
       a4SlotSize: 'full',
       defaultEnabled: false,
@@ -606,7 +880,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '五育发展画像',
       category: 'overview',
       contentMode: 'systemData',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'scoreChart',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -622,7 +896,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '学科学习',
       category: 'overview',
       contentMode: 'systemData',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'scoreChart',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -639,7 +913,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '高光时刻',
       category: 'imprints',
       contentMode: 'ai',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'highlightMedia',
       a4SlotSize: 'full',
       defaultEnabled: true,
@@ -667,7 +941,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '五力分析',
       category: 'guidance',
       contentMode: 'ai',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'numberedList',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -695,7 +969,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '老师眼中的你',
       category: 'guidance',
       contentMode: 'ai',
-      cardStyle: 'style2_quote',
+      cardStyle: { decoration: 'topLine', watermark: 'quote', listStyle: 'softTagNumber', accentColor: 'theme', firstLineIndent: true },
       previewLayout: 'prose',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -717,7 +991,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '成长建议',
       category: 'guidance',
       contentMode: 'ai',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'numberedList',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -743,7 +1017,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '家校共育',
       category: 'guidance',
       contentMode: 'ai',
-      cardStyle: 'style3_teal_accent',
+      cardStyle: { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
       previewLayout: 'dotList',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -768,7 +1042,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '家长留言',
       category: 'guidance',
       contentMode: 'userInput',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'prose',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -784,7 +1058,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '学生留言',
       category: 'guidance',
       contentMode: 'userInput',
-      cardStyle: 'style1_white',
+      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'prose',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -822,7 +1096,7 @@ export interface CreateCustomSectionInput {
   sectionKey: string;
   category: PromptSectionCategoryId;
   contentMode?: ReportSectionContentMode;
-  cardStyle: ReportCardStyleId;
+  cardStyle: ReportCardAppearance | ReportCardStyleId;
   a4SlotSize?: TermReportA4SlotSize;
   content: string;
 }
@@ -836,7 +1110,7 @@ export const createCustomSectionModule = (input: CreateCustomSectionInput): Prom
     name: input.name.trim(),
     category: input.category,
     contentMode,
-    cardStyle: input.cardStyle,
+    cardStyle: normalizeCardAppearance(input.cardStyle),
     previewLayout: contentMode === 'ai' ? 'numberedList' : 'prose',
     a4SlotSize: resolveSectionA4SlotSize(cleanKey, input.a4SlotSize, contentMode),
     defaultEnabled: true,
@@ -893,7 +1167,7 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
           ].join('\n'),
         },
         sectionCardStyles: {
-          growthSuggestions: 'style3_teal_accent',
+          growthSuggestions: { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
         },
         subjectDetail: [
           '### 板块：学科明细报告（草堂小学专属）',
@@ -927,7 +1201,7 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
           ].join('\n'),
         },
         sectionCardStyles: {
-          growthSuggestions: 'style4_sky_underline',
+          growthSuggestions: { decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky', firstLineIndent: true },
         },
       },
     },
@@ -1317,8 +1591,8 @@ export const getOperationsSchoolTermReportConfig = (schoolId: string): TermRepor
   };
 };
 
-const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v10';
-const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v8';
+const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v12';
+const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v10';
 
 /** 将当前模版库的上限与默认状态策略同步到学校端共享桥接存储 */
 export const syncSchoolPoliciesToSharedBridge = (
@@ -1383,12 +1657,8 @@ export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
     const parsed = JSON.parse(raw) as Partial<TermReportPromptTemplate>;
     if (!parsed || !Array.isArray(parsed.baseModules) || !Array.isArray(parsed.sectionModules)) return fallback;
 
-    const validStyleIds = new Set<string>(REPORT_CARD_STYLE_OPTIONS.map(item => item.value));
-    const sanitizeCardStyle = (style?: string): ReportCardStyleId => {
-      if (style === 'style5_sky_underline') return 'style4_sky_underline';
-      if (style && validStyleIds.has(style)) return style as ReportCardStyleId;
-      return 'style1_white';
-    };
+    const sanitizeCardStyle = (style?: unknown): ReportCardAppearance =>
+      normalizeCardAppearance(style as ReportCardAppearance | ReportCardStyleId | undefined);
 
     const builtinIds = new Set(fallback.sectionModules.filter(item => item.isBuiltin).map(item => item.sectionId));
     const mergedBuiltins = fallback.sectionModules
@@ -1475,9 +1745,9 @@ export const readOperationsPromptProfileStore = (): OperationsPromptProfileStore
     const profiles = parsed.profiles.map(profile => {
       const nextStyles = Object.fromEntries(
         Object.entries(profile.overrides?.sectionCardStyles ?? {})
-          .map(([k, v]) => [k, v === ('style5_sky_underline' as string) ? 'style4_sky_underline' : v === ('style4_soft_timeline' as string) ? undefined : v])
-          .filter(([, v]) => Boolean(v)),
-      ) as Record<string, ReportCardStyleId | undefined>;
+          .filter(([, v]) => Boolean(v) && v !== ('style4_soft_timeline' as unknown))
+          .map(([k, v]) => [k, normalizeCardAppearance(v as ReportCardAppearance | ReportCardStyleId)]),
+      ) as Record<string, ReportCardAppearance | undefined>;
       return {
         ...profile,
         overrides: {
