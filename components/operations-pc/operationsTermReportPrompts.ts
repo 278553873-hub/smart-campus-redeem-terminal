@@ -87,6 +87,99 @@ export const FIVE_EDUCATION_STYLE_OPTIONS: ReadonlyArray<{
 export const getFiveEducationStyleLabel = (style: FiveEducationChartStyle = 'radar'): string =>
   FIVE_EDUCATION_STYLE_OPTIONS.find(item => item.value === style)?.label ?? '样式一：雷达图';
 
+/** AI 生成板块的内容结构：纯文本（整段正文） / 列表（小标题 + 正文分条，便于精准编辑） */
+export type ReportSectionContentFormat = 'text' | 'list';
+
+export const REPORT_SECTION_CONTENT_FORMAT_OPTIONS: ReadonlyArray<{
+  value: ReportSectionContentFormat;
+  label: string;
+}> = [
+  { value: 'text', label: '纯文本' },
+  { value: 'list', label: '列表' },
+];
+
+export const getContentFormatLabel = (format: ReportSectionContentFormat = 'list'): string =>
+  format === 'text' ? '纯文本' : '列表';
+
+/** 归一化板块内容结构（默认：老师眼中的你为纯文本，其余 AI 板块为列表） */
+export const resolveSectionContentFormat = (
+  section: Pick<PromptSectionModule, 'sectionId' | 'contentMode' | 'contentFormat' | 'previewLayout'>,
+  overrideFormat?: ReportSectionContentFormat,
+): ReportSectionContentFormat => {
+  if (overrideFormat === 'text' || overrideFormat === 'list') return overrideFormat;
+  if (section.contentFormat === 'text' || section.contentFormat === 'list') return section.contentFormat;
+  if (section.sectionId === 'overallEvaluation' || section.previewLayout === 'prose') return 'text';
+  return 'list';
+};
+
+/** 根据板块主键与内容结构（纯文本 / 列表）动态生成标准化的 AI JSON 输出契约 */
+export const buildAiSectionSchemaFragment = (
+  section: Pick<PromptSectionModule, 'sectionId' | 'sectionKey' | 'schemaFragment'>,
+  contentFormat: ReportSectionContentFormat,
+): Record<string, unknown> => {
+  const key = section.sectionKey || section.sectionId;
+  if (section.sectionId === 'overallEvaluation') {
+    if (contentFormat === 'list') {
+      return {
+        studentTags: ['成长关键词1', '成长关键词2', '成长关键词3'],
+        overallAssessment: {
+          intro: '可选开头总起语（不需要时可省略）',
+          items: [
+            { title: '小标题1', content: '对应具体表现与评价正文' },
+            { title: '小标题2', content: '对应具体表现与评价正文' },
+          ],
+        },
+      };
+    }
+    return {
+      studentTags: ['成长关键词1', '成长关键词2', '成长关键词3'],
+      overallAssessment: {
+        text: '本学期综合素养定性评价正文（纯文本段落）',
+      },
+    };
+  }
+
+  const primaryField =
+    section.sectionId === 'growthSuggestions'
+      ? 'growthAdvice'
+      : section.sectionId === 'parentChildActivityGuide'
+        ? 'parentActivityGuide'
+        : key;
+
+  if (contentFormat === 'text') {
+    return {
+      [primaryField]: {
+        text: '本板块生成的纯文本段落正文',
+      },
+    };
+  }
+
+  if (section.sectionId === 'highlightMoments') {
+    return {
+      highlightMoments: {
+        items: [
+          {
+            title: '高光主题小标题',
+            content: '代表性成长亮点描述',
+            date: '可选记录日期',
+            imageUrl: '可选照片地址',
+          },
+        ],
+      },
+    };
+  }
+
+  return {
+    [primaryField]: {
+      intro: '可选开头总起语（不需要时可省略）',
+      items: [
+        { title: '小标题1', content: '该条目下的具体正文内容' },
+        { title: '小标题2', content: '该条目下的具体正文内容' },
+      ],
+    },
+  };
+};
+
 /** 学科明细报告详情样式（对齐教师手机端雷达图维度与草堂星级维度） */
 export type SubjectDetailStyleId = 'default_score' | 'caotang_stars';
 
@@ -314,6 +407,7 @@ export const getCardAccentColorMeta = (color: ReportCardAccentColor = 'theme') =
 export const formatCardAppearanceSummary = (
   input?: Partial<ReportCardAppearance> | ReportCardStyleId | null,
   contentMode: ReportSectionContentMode = 'ai',
+  contentFormat: ReportSectionContentFormat = 'list',
 ): string => {
   const app = normalizeCardAppearance(input);
   const decLabel = REPORT_CARD_DECORATION_OPTIONS.find(item => item.value === app.decoration)?.label ?? '无装饰';
@@ -325,7 +419,7 @@ export const formatCardAppearanceSummary = (
 
   const parts: string[] = [decLabel];
   if (wmLabel) parts.push(wmLabel);
-  if (contentMode === 'ai') parts.push(listLabel);
+  if (contentMode === 'ai' && contentFormat === 'list') parts.push(listLabel);
   if (contentMode === 'fixedText' && app.firstLineIndent !== false) parts.push('首行空两格');
   parts.push(colorLabel);
   return parts.join(' · ');
@@ -447,9 +541,11 @@ export interface PromptSectionModule {
   sectionId: PromptSectionModuleId;
   name: string;
   category: PromptSectionCategoryId;
-  /** 内容来源方式：ai（AI 生成）/ fixedText（固定文案）/ userInput（家长/学生小程序录入） */
+  /** 内容来源方式：ai（AI 生成）/ fixedText（固定文案）/ userInput（用户填写）/ systemData（系统数据） */
   contentMode: ReportSectionContentMode;
-  /** 卡片原子化样式（卡片装饰 + 列表样式 + 强调色） */
+  /** AI 生成板块的内容结构：text（纯文本）/ list（列表，输出小标题+正文 JSON） */
+  contentFormat?: ReportSectionContentFormat;
+  /** 卡片原子化样式（卡片装饰 + 底纹装饰 + 列表样式 + 强调色） */
   cardStyle: ReportCardAppearance;
   /** 默认示意版式（预览用，运行时由大模型输出的 JSON 自动判断段落或队列） */
   previewLayout: ReportSectionContentLayout;
@@ -507,6 +603,8 @@ export interface SchoolPromptOverrides {
   sectionDefaultEnabled?: Record<string, boolean | undefined>;
   sections?: Record<string, string | undefined>;
   sectionCardStyles?: Record<string, ReportCardAppearance | undefined>;
+  /** 本模版对各 AI 板块内容结构（纯文本 / 列表）的自定义覆写 */
+  sectionContentFormats?: Record<string, ReportSectionContentFormat | undefined>;
   /** 本模版对各板块 A4 打印篇幅档位的自定义覆写（按不同学校提示词长度灵活切换档位，不缩字号） */
   sectionA4Sizes?: Record<string, TermReportA4SlotSize | undefined>;
   subjectDetail?: string;
@@ -544,6 +642,7 @@ export interface CompiledModuleStatus {
   outputFields?: string[];
   isOverridden: boolean;
   isStyleOverridden?: boolean;
+  resolvedContentFormat?: ReportSectionContentFormat;
   resolvedCardStyle?: ReportCardAppearance;
   resolvedA4SlotSize?: TermReportA4SlotSize;
   resolvedVisual?: ReportSectionVisualStyle;
@@ -712,6 +811,7 @@ export const renameSectionKeyAcrossTemplateAndProfiles = (
       sectionDefaultEnabled: migrateRecordKey(profile.overrides.sectionDefaultEnabled),
       sections: migrateRecordKey(profile.overrides.sections),
       sectionCardStyles: migrateRecordKey(profile.overrides.sectionCardStyles),
+      sectionContentFormats: migrateRecordKey(profile.overrides.sectionContentFormats),
       sectionA4Sizes: migrateRecordKey(profile.overrides.sectionA4Sizes),
     },
   }));
@@ -913,6 +1013,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '高光时刻',
       category: 'imprints',
       contentMode: 'ai',
+      contentFormat: 'list',
       cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'highlightMedia',
       a4SlotSize: 'full',
@@ -941,6 +1042,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '五力分析',
       category: 'guidance',
       contentMode: 'ai',
+      contentFormat: 'list',
       cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'numberedList',
       a4SlotSize: 'half',
@@ -969,6 +1071,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '老师眼中的你',
       category: 'guidance',
       contentMode: 'ai',
+      contentFormat: 'text',
       cardStyle: { decoration: 'topLine', watermark: 'quote', listStyle: 'softTagNumber', accentColor: 'theme', firstLineIndent: true },
       previewLayout: 'prose',
       a4SlotSize: 'half',
@@ -991,6 +1094,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '成长建议',
       category: 'guidance',
       contentMode: 'ai',
+      contentFormat: 'list',
       cardStyle: { ...DEFAULT_CARD_APPEARANCE },
       previewLayout: 'numberedList',
       a4SlotSize: 'half',
@@ -1017,6 +1121,7 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '家校共育',
       category: 'guidance',
       contentMode: 'ai',
+      contentFormat: 'list',
       cardStyle: { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
       previewLayout: 'dotList',
       a4SlotSize: 'half',
@@ -1108,6 +1213,7 @@ export interface CreateCustomSectionInput {
   sectionKey: string;
   category: PromptSectionCategoryId;
   contentMode?: ReportSectionContentMode;
+  contentFormat?: ReportSectionContentFormat;
   cardStyle: ReportCardAppearance | ReportCardStyleId;
   a4SlotSize?: TermReportA4SlotSize;
   content: string;
@@ -1116,19 +1222,24 @@ export interface CreateCustomSectionInput {
 export const createCustomSectionModule = (input: CreateCustomSectionInput): PromptSectionModule => {
   const cleanKey = input.sectionKey.trim().replace(/[^a-zA-Z0-9_]/g, '') || `customSection_${Date.now()}`;
   const contentMode: ReportSectionContentMode = input.contentMode ?? 'ai';
+  const contentFormat: ReportSectionContentFormat | undefined =
+    contentMode === 'ai' ? (input.contentFormat ?? 'text') : undefined;
   return {
     sectionKey: cleanKey,
     sectionId: cleanKey,
     name: input.name.trim(),
     category: input.category,
     contentMode,
+    contentFormat,
     cardStyle: normalizeCardAppearance(input.cardStyle),
-    previewLayout: contentMode === 'ai' ? 'numberedList' : 'prose',
+    previewLayout: contentMode === 'ai' && contentFormat === 'list' ? 'numberedList' : 'prose',
     a4SlotSize: resolveSectionA4SlotSize(cleanKey, input.a4SlotSize, contentMode),
     defaultEnabled: true,
     isBuiltin: false,
     outputFieldKeys: contentMode === 'ai' ? [cleanKey] : [],
-    schemaFragment: contentMode === 'ai' ? buildFlexibleSectionSchema(cleanKey) : {},
+    schemaFragment: contentMode === 'ai'
+      ? buildAiSectionSchemaFragment({ sectionId: cleanKey, sectionKey: cleanKey, schemaFragment: {} }, contentFormat ?? 'text')
+      : {},
     content: contentMode === 'userInput' || contentMode === 'systemData'
       ? ''
       : input.content.trim() || (contentMode === 'fixedText'
@@ -1355,14 +1466,25 @@ export const compileTermReportPrompts = (
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
     const overrideCardStyle = overrides.sectionCardStyles?.[promptSection.sectionId];
     const resolvedCardStyle = overrideCardStyle ?? promptSection.cardStyle;
+    const contentMode = promptSection.contentMode ?? 'ai';
+    const isAiSection = contentMode === 'ai';
+    const overrideContentFormat = overrides.sectionContentFormats?.[promptSection.sectionId];
+    const resolvedContentFormat = isAiSection
+      ? resolveSectionContentFormat(promptSection, overrideContentFormat)
+      : undefined;
+    const effectivePreviewLayout: ReportSectionContentLayout = isAiSection
+      ? (resolvedContentFormat === 'text'
+        ? 'prose'
+        : promptSection.sectionId === 'highlightMoments'
+          ? 'highlightMedia'
+          : 'numberedList')
+      : promptSection.previewLayout;
     const resolvedA4SlotSize = resolveSectionA4SlotSize(
       promptSection.sectionId,
       overrides.sectionA4Sizes?.[promptSection.sectionId] ?? promptSection.a4SlotSize,
       promptSection.contentMode,
     );
-    const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, promptSection.previewLayout);
-    const contentMode = promptSection.contentMode ?? 'ai';
-    const isAiSection = contentMode === 'ai';
+    const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, effectivePreviewLayout);
     const resolvedContent = customText || promptSection.content;
 
     sectionStatuses.push({
@@ -1387,7 +1509,8 @@ export const compileTermReportPrompts = (
             : '学校未开启此板块',
       outputFields: isAiSection ? promptSection.outputFieldKeys : [],
       isOverridden: Boolean(included && customText),
-      isStyleOverridden: Boolean(included && overrideCardStyle),
+      isStyleOverridden: Boolean(included && (overrideCardStyle || overrideContentFormat)),
+      resolvedContentFormat,
       resolvedCardStyle,
       resolvedA4SlotSize,
       resolvedVisual,
@@ -1397,7 +1520,10 @@ export const compileTermReportPrompts = (
 
     if (included && isAiSection) {
       includedSectionBlocks.push(resolvedContent);
-      Object.assign(overallOutputSchema, promptSection.schemaFragment);
+      Object.assign(
+        overallOutputSchema,
+        buildAiSectionSchemaFragment(promptSection, resolvedContentFormat ?? 'list'),
+      );
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
   }
@@ -1413,14 +1539,25 @@ export const compileTermReportPrompts = (
     const customText = overrides.sections?.[promptSection.sectionId]?.trim();
     const overrideCardStyle = overrides.sectionCardStyles?.[promptSection.sectionId];
     const resolvedCardStyle = overrideCardStyle ?? promptSection.cardStyle;
+    const contentMode = promptSection.contentMode ?? 'ai';
+    const isAiSection = contentMode === 'ai';
+    const overrideContentFormat = overrides.sectionContentFormats?.[promptSection.sectionId];
+    const resolvedContentFormat = isAiSection
+      ? resolveSectionContentFormat(promptSection, overrideContentFormat)
+      : undefined;
+    const effectivePreviewLayout: ReportSectionContentLayout = isAiSection
+      ? (resolvedContentFormat === 'text'
+        ? 'prose'
+        : promptSection.sectionId === 'highlightMoments'
+          ? 'highlightMedia'
+          : 'numberedList')
+      : promptSection.previewLayout;
     const resolvedA4SlotSize = resolveSectionA4SlotSize(
       promptSection.sectionId,
       overrides.sectionA4Sizes?.[promptSection.sectionId] ?? promptSection.a4SlotSize,
       promptSection.contentMode,
     );
-    const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, promptSection.previewLayout);
-    const contentMode = promptSection.contentMode ?? 'ai';
-    const isAiSection = contentMode === 'ai';
+    const resolvedVisual = resolveCardStyleVisual(resolvedCardStyle, effectivePreviewLayout);
     const resolvedContent = customText || promptSection.content;
 
     sectionStatuses.push({
@@ -1443,7 +1580,8 @@ export const compileTermReportPrompts = (
           : '缺少关联数据，跳过此板块',
       outputFields: isAiSection ? promptSection.outputFieldKeys : [],
       isOverridden: Boolean(included && customText),
-      isStyleOverridden: Boolean(included && overrideCardStyle),
+      isStyleOverridden: Boolean(included && (overrideCardStyle || overrideContentFormat)),
+      resolvedContentFormat,
       resolvedCardStyle,
       resolvedA4SlotSize,
       resolvedVisual,
@@ -1453,7 +1591,10 @@ export const compileTermReportPrompts = (
 
     if (included && isAiSection) {
       includedSectionBlocks.push(resolvedContent);
-      Object.assign(overallOutputSchema, promptSection.schemaFragment);
+      Object.assign(
+        overallOutputSchema,
+        buildAiSectionSchemaFragment(promptSection, resolvedContentFormat ?? 'list'),
+      );
       overallOutputFieldKeys.push(...promptSection.outputFieldKeys);
     }
   }
@@ -1603,7 +1744,7 @@ export const getOperationsSchoolTermReportConfig = (schoolId: string): TermRepor
   };
 };
 
-const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v13';
+const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v14';
 const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v10';
 
 /** 将当前模版库的上限与默认状态策略同步到学校端共享桥接存储 */
@@ -1682,6 +1823,9 @@ export const readOperationsPromptTemplate = (): TermReportPromptTemplate => {
             ...sec,
             ...stored,
             contentMode: stored.contentMode ?? sec.contentMode,
+            contentFormat: (stored.contentMode ?? sec.contentMode) === 'ai'
+              ? resolveSectionContentFormat({ ...sec, ...stored })
+              : undefined,
             cardStyle: sanitizeCardStyle(stored.cardStyle),
             a4SlotSize: resolveSectionA4SlotSize(sec.sectionKey, stored.a4SlotSize ?? sec.a4SlotSize, stored.contentMode ?? sec.contentMode),
             sectionKey: sec.sectionKey,

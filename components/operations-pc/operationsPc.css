@@ -3219,7 +3219,7 @@
   border-radius: 6px;
 }
 
-/* --- 基础元件库：板块手机端与 A4 打印同屏左右对比预览 --- */
+/* --- 基础元件库：板块手机端（真实 350px 手机比例）与 A4 打印（284px）同屏左右对比预览 --- */
 .ops-dual-channel-grid {
   display: grid;
   grid-template-columns: 350px 284px;
@@ -3232,84 +3232,9 @@
   gap: 20px;
 }
 
-/* AI 生成类板块：以「手机端效果」与「A4 打印效果」为两大类并排，每大类内横排「无列表时」与「有列表时」 */
-.ops-dual-ai-row {
-  display: grid;
-  grid-template-columns: minmax(0, 620px) auto;
-  align-items: start;
-  justify-content: start;
-  gap: 20px;
-}
-
-.ops-dual-ai-row.is-compact {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
-}
-
-.ops-dual-ai-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.ops-dual-ai-group + .ops-dual-ai-group {
-  padding-left: 20px;
-  border-left: 1px solid #EAEFF5;
-}
-
-.ops-dual-ai-row.is-compact .ops-dual-ai-group + .ops-dual-ai-group {
-  padding-left: 14px;
-}
-
-.ops-dual-ai-subpair--mobile {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 12px;
-}
-
-.ops-dual-ai-subpair--a4 {
-  display: grid;
-  grid-template-columns: repeat(2, 204px);
-  align-items: start;
-  gap: 12px;
-}
-
-.ops-dual-ai-row.is-compact .ops-dual-ai-subpair--mobile {
-  gap: 10px;
-}
-
-.ops-dual-ai-row.is-compact .ops-dual-ai-subpair--a4 {
-  grid-template-columns: repeat(2, 172px);
-  gap: 10px;
-}
-
-.ops-dual-ai-subcol {
-  min-width: 0;
-}
-
-@media (max-width: 1160px) {
-  .ops-dual-ai-row,
-  .ops-dual-ai-row.is-compact {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-  .ops-dual-ai-group + .ops-dual-ai-group,
-  .ops-dual-ai-row.is-compact .ops-dual-ai-group + .ops-dual-ai-group {
-    padding-left: 0;
-    border-left: 0;
-    padding-top: 14px;
-    border-top: 1px dashed #E5E8EF;
-  }
-}
-
 @media (max-width: 900px) {
   .ops-dual-channel-grid,
-  .ops-dual-channel-grid.is-compact,
-  .ops-dual-ai-subpair--mobile,
-  .ops-dual-ai-subpair--a4,
-  .ops-dual-ai-row.is-compact .ops-dual-ai-subpair--a4 {
+  .ops-dual-channel-grid.is-compact {
     grid-template-columns: 1fr;
   }
 }

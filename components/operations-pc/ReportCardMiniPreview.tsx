@@ -7,6 +7,7 @@ import {
   type PromptSectionCategoryId,
   type ReportCardAppearance,
   type ReportCardStyleId,
+  type ReportSectionContentFormat,
   type ReportSectionContentLayout,
   type ReportSectionContentMode,
   type SubjectDetailStyleId,
@@ -400,20 +401,20 @@ export function ReportOverallStylePreview({
   );
 }
 
-/** 板块双端并排对比预览（基础元件库所有板块统一同屏左右对比「手机端效果」与「A4 打印效果」，与封面一致） */
+/** 板块双端并排对比预览（全站统一：左 1 张真实 350px 手机端 + 右 1 张 284px A4 打印，按纯文本/列表明确呈现） */
 export function SectionDualChannelPreview({
   sectionId,
   title,
   category,
   cardStyle,
   contentMode = 'ai',
+  contentFormat = 'list',
   fixedText,
   a4SlotSize = 'half',
   backgroundStyle = DEFAULT_REPORT_BACKGROUND_STYLE,
   fiveEducationStyle = 'radar',
   systemPreviewKind = 'fiveEducation',
   previewLayout = 'numberedList',
-  dualMode = true,
   compact = false,
 }: {
   sectionId: string;
@@ -421,6 +422,7 @@ export function SectionDualChannelPreview({
   category: PromptSectionCategoryId;
   cardStyle: ReportCardAppearance | ReportCardStyleId;
   contentMode?: ReportSectionContentMode;
+  contentFormat?: ReportSectionContentFormat;
   fixedText?: string;
   a4SlotSize?: TermReportA4SlotSize;
   backgroundStyle?: ReportBackgroundStyleId;
@@ -430,119 +432,20 @@ export function SectionDualChannelPreview({
   dualMode?: boolean;
   compact?: boolean;
 }) {
-  const isDualAiMobile = contentMode === 'ai' && dualMode;
   const a4Width = compact ? 256 : 284;
   const resolvedSectionId = sectionId || 'customPreviewSection';
   const resolvedTitle = title.trim() || '未命名板块';
   const resolvedCategory = category === 'cover' ? 'overview' : category;
-  const listMobileLayout: ReportSectionContentLayout =
-    sectionId === 'highlightMoments' ? 'highlightMedia' : 'numberedList';
-
-  // AI 生成类板块：以「手机端效果」与「A4 打印效果」为两大类并排展示，每大类内同排展示「无列表时」与「有列表时」
-  if (isDualAiMobile) {
-    const inlineA4Width = compact ? 172 : 204;
-
-    return (
-      <div
-        className={`ops-dual-ai-row${compact ? ' is-compact' : ''}`}
-        aria-label="手机端与 A4 打印双端对比预览（含无列表与有列表）"
-      >
-        <div className="ops-dual-ai-group ops-dual-ai-group--mobile">
-          <div className="ops-dual-preview-head">手机端效果</div>
-          <div className="ops-dual-ai-subpair ops-dual-ai-subpair--mobile">
-            <div className="ops-dual-preview-col ops-dual-ai-subcol">
-              <div className="ops-rcp-state-label">无列表时</div>
-              <ReportCardMiniPreview
-                sectionId={sectionId}
-                title={title}
-                category={category}
-                cardStyle={cardStyle}
-                contentMode="ai"
-                fixedText={fixedText}
-                fiveEducationStyle={fiveEducationStyle}
-                systemPreviewKind={systemPreviewKind}
-                previewLayout="prose"
-                hideCategoryHead
-                dualMode={false}
-              />
-            </div>
-
-            <div className="ops-dual-preview-col ops-dual-ai-subcol">
-              <div className="ops-rcp-state-label">有列表时</div>
-              <ReportCardMiniPreview
-                sectionId={sectionId}
-                title={title}
-                category={category}
-                cardStyle={cardStyle}
-                contentMode="ai"
-                fixedText={fixedText}
-                fiveEducationStyle={fiveEducationStyle}
-                systemPreviewKind={systemPreviewKind}
-                previewLayout={listMobileLayout}
-                hideCategoryHead
-                dualMode={false}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="ops-dual-ai-group ops-dual-ai-group--a4">
-          <div className="ops-dual-preview-head">A4 打印效果</div>
-          <div className="ops-dual-ai-subpair ops-dual-ai-subpair--a4">
-            <div className="ops-dual-preview-col ops-dual-ai-subcol">
-              <div className="ops-rcp-state-label">无列表时</div>
-              <TermReportA4Preview
-                sections={[
-                  {
-                    id: resolvedSectionId,
-                    name: resolvedTitle,
-                    category: resolvedCategory,
-                    enabled: true,
-                    a4SlotSize,
-                    contentMode: 'ai',
-                    cardStyle,
-                    fixedText,
-                    previewLayout: 'prose',
-                  },
-                ]}
-                backgroundStyleId={backgroundStyle}
-                fiveEducationChartStyle={fiveEducationStyle}
-                onlyPageKinds={['preface', 'content']}
-                maxPages={1}
-                hideToolbar
-                displayWidthOverride={inlineA4Width}
-              />
-            </div>
-
-            <div className="ops-dual-preview-col ops-dual-ai-subcol">
-              <div className="ops-rcp-state-label">有列表时</div>
-              <TermReportA4Preview
-                sections={[
-                  {
-                    id: resolvedSectionId,
-                    name: resolvedTitle,
-                    category: resolvedCategory,
-                    enabled: true,
-                    a4SlotSize,
-                    contentMode: 'ai',
-                    cardStyle,
-                    fixedText,
-                    previewLayout: 'list',
-                  },
-                ]}
-                backgroundStyleId={backgroundStyle}
-                fiveEducationChartStyle={fiveEducationStyle}
-                onlyPageKinds={['preface', 'content']}
-                maxPages={1}
-                hideToolbar
-                displayWidthOverride={inlineA4Width}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const effectiveMobileLayout: ReportSectionContentLayout = contentMode === 'ai'
+    ? (contentFormat === 'text'
+      ? 'prose'
+      : sectionId === 'highlightMoments'
+        ? 'highlightMedia'
+        : 'numberedList')
+    : previewLayout;
+  const effectiveA4PreviewLayout: 'prose' | 'list' | undefined = contentMode === 'ai'
+    ? (contentFormat === 'text' ? 'prose' : 'list')
+    : undefined;
 
   return (
     <div
@@ -560,8 +463,9 @@ export function SectionDualChannelPreview({
           fixedText={fixedText}
           fiveEducationStyle={fiveEducationStyle}
           systemPreviewKind={systemPreviewKind}
-          previewLayout={previewLayout}
-          dualMode={dualMode}
+          previewLayout={effectiveMobileLayout}
+          hideCategoryHead
+          dualMode={false}
         />
       </div>
 
@@ -578,6 +482,7 @@ export function SectionDualChannelPreview({
               contentMode,
               cardStyle,
               fixedText,
+              previewLayout: effectiveA4PreviewLayout,
             },
           ]}
           backgroundStyleId={backgroundStyle}

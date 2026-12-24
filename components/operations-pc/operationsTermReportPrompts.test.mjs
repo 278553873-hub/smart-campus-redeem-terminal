@@ -396,7 +396,37 @@ assert.ok(!customizationDrawerSource.includes('ops-custom-term-report'), '「定
 assert.ok(generateModalSource.includes('使用模版：'), '运营后台「生成期末报告」弹窗右侧配置核查区应展示当前使用的模版。');
 assert.ok(tplDrawerSource.includes('学校初始状态'), '模版配置工作台应支持为每个开放板块设置学校初始状态（默认开启 / 默认关闭）。');
 assert.ok(promptMgmtSource.includes('板块上限') && tplDrawerSource.includes('可用上限'), '运营后台报告模版列表与配置工作台均应写明“模版为学校可用板块上限”规则。');
-assert.ok(promptMgmtSource.includes('dualMode') && cardPreviewSource.includes('无列表时') && cardPreviewSource.includes('有列表时'), '卡片预览应常驻提供无列表时与有列表时双态预览。');
+assert.ok(
+  promptMgmtSource.includes('resolveSectionContentFormat')
+  && tplDrawerSource.includes('sectionContentFormats')
+  && fs.readFileSync(new URL('./SectionVisualStyleFields.tsx', import.meta.url), 'utf8').includes('内容结构'),
+  'AI 生成板块应在基础元件库与报告模版中均支持配置「纯文本 / 列表」内容结构，并按所选结构驱动预览与 JSON 契约。',
+);
+{
+  const defaultTpl = createDefaultTermReportPromptTemplate();
+  const overallSec = defaultTpl.sectionModules.find(item => item.sectionId === 'overallEvaluation');
+  const fiveAbilitiesSec = defaultTpl.sectionModules.find(item => item.sectionId === 'fiveAbilitiesAnalysis');
+  assert.equal(overallSec?.contentFormat, 'text', '老师眼中的你默认应为纯文本结构。');
+  assert.equal(fiveAbilitiesSec?.contentFormat, 'list', '五力分析默认应为列表结构。');
+
+  const cfg = createDefaultTermReportConfig();
+  cfg.sections = cfg.sections.map(s => ({ ...s, enabled: true }));
+  const customProfile = {
+    id: 'tpl-format-test',
+    name: '结构覆盖测试模版',
+    description: '',
+    updatedAt: '2026-12-24 14:20',
+    overrides: {
+      sectionContentFormats: {
+        overallEvaluation: 'list',
+        fiveAbilitiesAnalysis: 'text',
+      },
+    },
+  };
+  const compiled = compileTermReportPromptsForProfile(defaultTpl, customProfile, cfg);
+  assert.ok(Array.isArray(compiled.overallOutputSchema.overallAssessment?.items), '模版将老师眼中的你切为列表时，JSON 输出契约应自动切换为 items 结构。');
+  assert.equal(typeof compiled.overallOutputSchema.fiveAbilitiesAnalysis?.text, 'string', '模版将五力分析切为纯文本时，JSON 输出契约应自动切换为 text 结构。');
+}
 assert.ok(!promptMgmtSource.includes('引用学校') && !promptMgmtSource.includes('通用默认'), '模版库应极简，不设引用学校配置列。');
 assert.ok(schoolConfigSource.includes("id: 'term_report'") && serviceDrawerSource.includes("item.id === 'term_report'") && serviceDrawerSource.includes('使用模版'), '学校功能开通的报告与工具中应包含默认开启的期末报告并支持选择使用模版。');
 

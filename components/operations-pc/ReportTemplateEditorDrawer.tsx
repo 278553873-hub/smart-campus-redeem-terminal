@@ -17,6 +17,7 @@ import {
   DEFAULT_CARD_APPEARANCE,
   FIVE_EDUCATION_STYLE_OPTIONS,
   formatCardAppearanceSummary,
+  getContentFormatLabel,
   getContentModeLabel,
   getCoverStyleMeta,
   getFiveEducationStyleLabel,
@@ -29,12 +30,14 @@ import {
   OVERALL_STYLE_SECTION_KEY,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
+  resolveSectionContentFormat,
   SUBJECT_DETAIL_SECTION_KEY,
   SUBJECT_DETAIL_STYLE_OPTIONS,
   type PromptSectionModuleId,
   type ReportCardAppearance,
   type ReportCoverStyleId,
   type ReportPromptProfile,
+  type ReportSectionContentFormat,
   type SubjectDetailStyleId,
   type TermReportPromptTemplate,
 } from './operationsTermReportPrompts';
@@ -102,6 +105,7 @@ export default function ReportTemplateEditorDrawer({
       : template.subjectDetailModule.includePhysicalFitness,
   );
   const [editSchoolDefaultEnabled, setEditSchoolDefaultEnabled] = useState<boolean>(true);
+  const [editContentFormat, setEditContentFormat] = useState<ReportSectionContentFormat>('list');
   const [editA4SlotSize, setEditA4SlotSize] = useState<TermReportA4SlotSize>('half');
   const [editPromptText, setEditPromptText] = useState<string>('');
 
@@ -162,6 +166,10 @@ export default function ReportTemplateEditorDrawer({
             ...(baseOverrides.sectionCardStyles ?? {}),
             [sectionKey]: normalizeCardAppearance(editCardStyle),
           },
+          sectionContentFormats: {
+            ...(baseOverrides.sectionContentFormats ?? {}),
+            ...(selectedSection.contentMode === 'ai' ? { [sectionKey]: editContentFormat } : {}),
+          },
           sectionA4Sizes: {
             ...(baseOverrides.sectionA4Sizes ?? {}),
             [sectionKey]: editA4SlotSize,
@@ -198,6 +206,7 @@ export default function ReportTemplateEditorDrawer({
     editCoverStyle,
     editFiveEduStyle,
     editCardStyle,
+    editContentFormat,
     editA4SlotSize,
     editPromptText,
     editSubjectDetailStyle,
@@ -224,6 +233,9 @@ export default function ReportTemplateEditorDrawer({
     const cleanedStyles = Object.fromEntries(
       Object.entries(nextOverrides.sectionCardStyles ?? {}).filter(([, style]) => Boolean(style)),
     );
+    const cleanedContentFormats = Object.fromEntries(
+      Object.entries(nextOverrides.sectionContentFormats ?? {}).filter(([, val]) => val === 'text' || val === 'list'),
+    ) as Record<string, ReportSectionContentFormat>;
     const cleanedEnabled = Object.fromEntries(
       Object.entries(nextOverrides.sectionEnabled ?? {}).filter(([, val]) => typeof val === 'boolean'),
     );
@@ -242,6 +254,7 @@ export default function ReportTemplateEditorDrawer({
         sectionDefaultEnabled: cleanedDefaultEnabled,
         sections: cleanedSections,
         sectionCardStyles: cleanedStyles,
+        sectionContentFormats: cleanedContentFormats,
         sectionA4Sizes: cleanedA4Sizes,
         subjectDetail: nextOverrides.subjectDetail?.trim() || undefined,
       },
@@ -284,6 +297,7 @@ export default function ReportTemplateEditorDrawer({
     } else if (selected.kind === 'section' && selectedSection) {
       const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
       setEditCardStyle(normalizeCardAppearance(profile.overrides.sectionCardStyles?.[sectionKey] ?? selectedSection.cardStyle));
+      setEditContentFormat(resolveSectionContentFormat(selectedSection, profile.overrides.sectionContentFormats?.[sectionKey]));
       setEditFiveEduStyle(profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle);
       setEditSchoolDefaultEnabled(isSectionDefaultEnabledForSchool(selectedSection, profile.overrides));
       setEditA4SlotSize(resolveSectionA4SlotSize(
@@ -348,6 +362,14 @@ export default function ReportTemplateEditorDrawer({
           if (areCardAppearancesEqual(editCardStyle, selectedSection.cardStyle)) delete nextStyles[sectionKey];
           else nextStyles[sectionKey] = normalizeCardAppearance(editCardStyle);
 
+          const nextContentFormats = { ...(prev.sectionContentFormats ?? {}) };
+          const baseContentFormat = resolveSectionContentFormat(selectedSection);
+          if (contentMode !== 'ai' || editContentFormat === baseContentFormat) {
+            delete nextContentFormats[sectionKey];
+          } else {
+            nextContentFormats[sectionKey] = editContentFormat;
+          }
+
           const nextSections = { ...(prev.sections ?? {}) };
           if (contentMode === 'userInput' || contentMode === 'systemData' || trimmedPrompt === selectedSection.content.trim()) {
             delete nextSections[sectionKey];
@@ -378,6 +400,7 @@ export default function ReportTemplateEditorDrawer({
               ? (editFiveEduStyle === template.fiveEducationChartStyle ? undefined : editFiveEduStyle)
               : prev.fiveEducationChartStyle,
             sectionCardStyles: nextStyles,
+            sectionContentFormats: nextContentFormats,
             sectionDefaultEnabled: nextDefaultEnabled,
             sectionA4Sizes: nextA4Sizes,
             sections: nextSections,
@@ -434,10 +457,12 @@ export default function ReportTemplateEditorDrawer({
       commitOverrides(prev => {
         const nextSections = { ...(prev.sections ?? {}) };
         const nextStyles = { ...(prev.sectionCardStyles ?? {}) };
+        const nextContentFormats = { ...(prev.sectionContentFormats ?? {}) };
         const nextDefaultEnabled = { ...(prev.sectionDefaultEnabled ?? {}) };
         const nextA4Sizes = { ...(prev.sectionA4Sizes ?? {}) };
         delete nextSections[sectionKey];
         delete nextStyles[sectionKey];
+        delete nextContentFormats[sectionKey];
         delete nextDefaultEnabled[sectionKey];
         delete nextA4Sizes[sectionKey];
         return {
@@ -445,6 +470,7 @@ export default function ReportTemplateEditorDrawer({
           fiveEducationChartStyle: sectionKey === NON_AI_RADAR_SECTION_KEY ? undefined : prev.fiveEducationChartStyle,
           sections: nextSections,
           sectionCardStyles: nextStyles,
+          sectionContentFormats: nextContentFormats,
           sectionDefaultEnabled: nextDefaultEnabled,
           sectionA4Sizes: nextA4Sizes,
         };
@@ -666,6 +692,8 @@ export default function ReportTemplateEditorDrawer({
                             const customized = Boolean(
                               profile.overrides.sections?.[sectionKey]?.trim()
                               || profile.overrides.sectionCardStyles?.[sectionKey]
+                              || profile.overrides.sectionContentFormats?.[sectionKey]
+                              || profile.overrides.sectionA4Sizes?.[sectionKey]
                               || typeof profile.overrides.sectionDefaultEnabled?.[sectionKey] === 'boolean'
                               || (sectionKey === NON_AI_RADAR_SECTION_KEY && profile.overrides.fiveEducationChartStyle),
                             );
@@ -770,6 +798,13 @@ export default function ReportTemplateEditorDrawer({
                     >
                       {includedPreviewSections.map(status => {
                         const sectionDef = template.sectionModules.find(item => item.sectionId === status.id);
+                        const mobilePreviewLayout = status.contentMode === 'ai'
+                          ? (status.resolvedContentFormat === 'text'
+                            ? 'prose'
+                            : status.id === 'highlightMoments'
+                              ? 'highlightMedia'
+                              : 'numberedList')
+                          : (sectionDef?.previewLayout ?? 'numberedList');
                         return (
                           <div
                             key={status.id}
@@ -795,7 +830,7 @@ export default function ReportTemplateEditorDrawer({
                               fixedText={status.resolvedContent}
                               fiveEducationStyle={liveFiveEduStyle}
                               systemPreviewKind={status.id === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
-                              previewLayout={sectionDef?.previewLayout ?? 'numberedList'}
+                              previewLayout={mobilePreviewLayout}
                               hideCategoryHead
                               bare
                             />
@@ -842,6 +877,9 @@ export default function ReportTemplateEditorDrawer({
                       contentMode: status.contentMode,
                       cardStyle: status.resolvedCardStyle,
                       fixedText: status.resolvedContent,
+                      previewLayout: status.contentMode === 'ai'
+                        ? (status.resolvedContentFormat === 'text' ? 'prose' : 'list')
+                        : undefined,
                     }))}
                     schoolName={profile.id === 'tpl-caotang' ? '草堂小学' : `${profile.name}示例学校`}
                     coverStyleId={previewCompiledPlan.resolvedCoverStyle}
@@ -985,9 +1023,11 @@ export default function ReportTemplateEditorDrawer({
                 const isFiveEducation = sectionKey === NON_AI_RADAR_SECTION_KEY;
                 const isSubjectScores = sectionKey === SUBJECT_SCORES_SECTION_ID;
                 const customStyle = profile.overrides.sectionCardStyles?.[sectionKey];
+                const customContentFormat = profile.overrides.sectionContentFormats?.[sectionKey];
                 const customPrompt = profile.overrides.sections?.[sectionKey];
                 const customA4Size = profile.overrides.sectionA4Sizes?.[sectionKey];
                 const effectiveCardStyle = customStyle ?? selectedSection.cardStyle;
+                const effectiveContentFormat = resolveSectionContentFormat(selectedSection, customContentFormat);
                 const effectivePrompt = customPrompt ?? selectedSection.content;
                 const effectiveA4Slot = resolveSectionA4SlotSize(
                   sectionKey,
@@ -997,6 +1037,7 @@ export default function ReportTemplateEditorDrawer({
                 const a4Spec = getTermReportSectionA4Spec(sectionKey, contentMode);
                 const isCustomized = Boolean(
                   customStyle
+                  || customContentFormat
                   || customA4Size
                   || (contentMode !== 'userInput' && contentMode !== 'systemData' && customPrompt?.trim())
                   || typeof profile.overrides.sectionDefaultEnabled?.[sectionKey] === 'boolean'
@@ -1101,6 +1142,8 @@ export default function ReportTemplateEditorDrawer({
                           <SectionVisualStyleFields
                             cardStyle={editCardStyle}
                             contentMode={contentMode}
+                            contentFormat={editContentFormat}
+                            onChangeContentFormat={setEditContentFormat}
                             onChangeCardStyle={setEditCardStyle}
                           />
                         ) : null}
@@ -1152,6 +1195,12 @@ export default function ReportTemplateEditorDrawer({
                             <span className="ops-secondary">内容方式：</span>
                             <strong>{getContentModeLabel(contentMode)}</strong>
                           </span>
+                          {contentMode === 'ai' && (
+                            <span className="ops-preview-meta-chip">
+                              <span className="ops-secondary">内容结构：</span>
+                              <strong>{getContentFormatLabel(effectiveContentFormat)}</strong>
+                            </span>
+                          )}
                           <span className="ops-preview-meta-chip">
                             <span className="ops-secondary">A4尺寸：</span>
                             <strong>{getA4SlotMeta(effectiveA4Slot).shortLabel}</strong>
@@ -1164,7 +1213,7 @@ export default function ReportTemplateEditorDrawer({
                           ) : contentMode !== 'systemData' ? (
                             <span className="ops-preview-meta-chip">
                               <span className="ops-secondary">卡片样式：</span>
-                              <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode)}</strong>
+                              <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode, effectiveContentFormat)}</strong>
                             </span>
                           ) : null}
                         </div>

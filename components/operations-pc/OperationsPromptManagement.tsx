@@ -15,6 +15,7 @@ import SectionVisualStyleFields from './SectionVisualStyleFields';
 import TermReportThemePhonePreview, { PREVIEW_GRADE_OPTIONS } from './TermReportThemePhonePreview';
 import TermReportA4Preview from '../term-report/TermReportA4Preview';
 import {
+  buildAiSectionSchemaFragment,
   countProfileEnabledSections,
   COVER_SECTION_KEY,
   CREATABLE_SECTION_CONTENT_MODE_OPTIONS,
@@ -23,6 +24,7 @@ import {
   duplicatePromptProfile,
   FIVE_EDUCATION_STYLE_OPTIONS,
   formatCardAppearanceSummary,
+  getContentFormatLabel,
   getContentModeLabel,
   getCoverStyleMeta,
   getDefaultPromptProfileId,
@@ -40,6 +42,7 @@ import {
   REPORT_CATEGORY_OPTIONS,
   REPORT_COVER_MODULE,
   REPORT_COVER_STYLE_OPTIONS,
+  resolveSectionContentFormat,
   saveOperationsPromptProfileStore,
   saveOperationsPromptTemplate,
   setDefaultPromptProfile,
@@ -53,6 +56,7 @@ import {
   type ReportCardAppearance,
   type ReportCoverStyleId,
   type ReportPromptProfile,
+  type ReportSectionContentFormat,
   type ReportSectionContentMode,
   type SubjectDetailStyleId,
   type TermReportPromptTemplate,
@@ -84,6 +88,7 @@ interface SectionEditDraft {
   sectionKey: string;
   category: PromptSectionCategoryId;
   contentMode: ReportSectionContentMode;
+  contentFormat: ReportSectionContentFormat;
   cardStyle: ReportCardAppearance;
   a4SlotSize: TermReportA4SlotSize;
   defaultSchoolEnabled: boolean;
@@ -96,6 +101,7 @@ const createEmptyNewSectionDraft = (): SectionEditDraft => ({
   sectionKey: '',
   category: 'guidance',
   contentMode: 'ai',
+  contentFormat: 'text',
   cardStyle: { ...DEFAULT_CARD_APPEARANCE },
   a4SlotSize: 'half',
   defaultSchoolEnabled: true,
@@ -276,6 +282,7 @@ export default function OperationsPromptManagement() {
         sectionKey: selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
         category: selectedSectionModule.category,
         contentMode: selectedSectionModule.contentMode ?? 'ai',
+        contentFormat: resolveSectionContentFormat(selectedSectionModule),
         cardStyle: normalizeCardAppearance(selectedSectionModule.cardStyle),
         a4SlotSize: resolveSectionA4SlotSize(
           selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
@@ -371,9 +378,26 @@ export default function OperationsPromptManagement() {
               name: cleanName,
               category: editSectionDraft.category,
               contentMode: editSectionDraft.contentMode,
+              contentFormat: editSectionDraft.contentMode === 'ai' ? editSectionDraft.contentFormat : undefined,
+              previewLayout: editSectionDraft.contentMode === 'ai'
+                ? (editSectionDraft.contentFormat === 'text'
+                  ? 'prose'
+                  : item.sectionId === 'highlightMoments'
+                    ? 'highlightMedia'
+                    : 'numberedList')
+                : (editSectionDraft.contentMode === 'systemData' ? item.previewLayout : 'prose'),
               cardStyle: editSectionDraft.cardStyle,
               a4SlotSize: resolveSectionA4SlotSize(cleanKey, editSectionDraft.a4SlotSize, editSectionDraft.contentMode),
               defaultSchoolEnabled: editSectionDraft.defaultSchoolEnabled,
+              outputFieldKeys: editSectionDraft.contentMode === 'ai'
+                ? (item.outputFieldKeys.length > 0 ? item.outputFieldKeys : [cleanKey])
+                : [],
+              schemaFragment: editSectionDraft.contentMode === 'ai'
+                ? buildAiSectionSchemaFragment(
+                  { sectionId: item.sectionId, sectionKey: cleanKey, schemaFragment: item.schemaFragment },
+                  editSectionDraft.contentFormat,
+                )
+                : {},
               content: editSectionDraft.contentMode === 'userInput' || editSectionDraft.contentMode === 'systemData'
                 ? ''
                 : cleanContent,
@@ -440,6 +464,7 @@ export default function OperationsPromptManagement() {
       sectionKey: rawKey,
       category: newSectionDraft.category,
       contentMode: newSectionDraft.contentMode,
+      contentFormat: newSectionDraft.contentFormat,
       cardStyle: newSectionDraft.cardStyle,
       a4SlotSize: newSectionDraft.a4SlotSize,
       content: newSectionDraft.content,
@@ -1020,9 +1045,31 @@ export default function OperationsPromptManagement() {
 
                         <div className="ops-field-item">
                           <span className="ops-field-label">内容方式</span>
-                          <div className="ops-readonly-inline-value">
-                            {getContentModeLabel(editSectionDraft.contentMode)}
-                          </div>
+                          {selectedSectionModule.contentMode === 'systemData' ? (
+                            <div className="ops-readonly-inline-value">
+                              {getContentModeLabel(editSectionDraft.contentMode)}
+                            </div>
+                          ) : (
+                            <Select
+                              value={editSectionDraft.contentMode}
+                              onChange={val => {
+                                const nextMode = val as ReportSectionContentMode;
+                                setEditSectionDraft(prev => ({
+                                  ...prev,
+                                  contentMode: nextMode,
+                                  a4SlotSize: resolveSectionA4SlotSize(
+                                    selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
+                                    nextMode === 'userInput' ? 'half' : prev.a4SlotSize,
+                                    nextMode,
+                                  ),
+                                }));
+                              }}
+                              options={CREATABLE_SECTION_CONTENT_MODE_OPTIONS.map(item => ({
+                                label: item.label,
+                                value: item.value,
+                              }))}
+                            />
+                          )}
                         </div>
 
                         <div className="ops-field-item">
@@ -1057,6 +1104,8 @@ export default function OperationsPromptManagement() {
                           <SectionVisualStyleFields
                             cardStyle={editSectionDraft.cardStyle}
                             contentMode={editSectionDraft.contentMode}
+                            contentFormat={editSectionDraft.contentFormat}
+                            onChangeContentFormat={contentFormat => setEditSectionDraft(prev => ({ ...prev, contentFormat }))}
                             onChangeCardStyle={cardStyle => setEditSectionDraft(prev => ({ ...prev, cardStyle }))}
                           />
                         ) : null}
@@ -1068,6 +1117,7 @@ export default function OperationsPromptManagement() {
                             category={editSectionDraft.category}
                             cardStyle={editSectionDraft.cardStyle}
                             contentMode={editSectionDraft.contentMode}
+                            contentFormat={editSectionDraft.contentFormat}
                             fixedText={editSectionDraft.content}
                             a4SlotSize={resolveSectionA4SlotSize(
                               selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
@@ -1078,7 +1128,6 @@ export default function OperationsPromptManagement() {
                             fiveEducationStyle={editSectionDraft.fiveEducationChartStyle}
                             systemPreviewKind={selectedSectionModule.sectionKey === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
                             previewLayout={selectedSectionModule.previewLayout}
-                            dualMode
                           />
                         </div>
 
@@ -1132,6 +1181,12 @@ export default function OperationsPromptManagement() {
                             <span className="ops-secondary">内容方式：</span>
                             <strong>{getContentModeLabel(selectedSectionModule.contentMode)}</strong>
                           </span>
+                          {selectedSectionModule.contentMode === 'ai' && (
+                            <span className="ops-preview-meta-chip">
+                              <span className="ops-secondary">内容结构：</span>
+                              <strong>{getContentFormatLabel(resolveSectionContentFormat(selectedSectionModule))}</strong>
+                            </span>
+                          )}
                           <span className="ops-preview-meta-chip">
                             <span className="ops-secondary">学校初始状态：</span>
                             <strong>{selectedSectionModule.defaultSchoolEnabled !== false ? '默认开启' : '默认关闭'}</strong>
@@ -1155,7 +1210,11 @@ export default function OperationsPromptManagement() {
                             <span className="ops-preview-meta-chip">
                               <span className="ops-secondary">卡片样式：</span>
                               <strong>
-                                {formatCardAppearanceSummary(selectedSectionModule.cardStyle, selectedSectionModule.contentMode)}
+                                {formatCardAppearanceSummary(
+                                  selectedSectionModule.cardStyle,
+                                  selectedSectionModule.contentMode,
+                                  resolveSectionContentFormat(selectedSectionModule),
+                                )}
                               </strong>
                             </span>
                           ) : null}
@@ -1168,6 +1227,7 @@ export default function OperationsPromptManagement() {
                             category={selectedSectionModule.category}
                             cardStyle={selectedSectionModule.cardStyle}
                             contentMode={selectedSectionModule.contentMode}
+                            contentFormat={resolveSectionContentFormat(selectedSectionModule)}
                             fixedText={selectedSectionModule.content}
                             a4SlotSize={resolveSectionA4SlotSize(
                               selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
@@ -1178,7 +1238,6 @@ export default function OperationsPromptManagement() {
                             fiveEducationStyle={template.fiveEducationChartStyle}
                             systemPreviewKind={selectedSectionModule.sectionKey === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
                             previewLayout={selectedSectionModule.previewLayout}
-                            dualMode
                           />
                         </div>
 
@@ -1415,6 +1474,8 @@ export default function OperationsPromptManagement() {
           <SectionVisualStyleFields
             cardStyle={newSectionDraft.cardStyle}
             contentMode={newSectionDraft.contentMode}
+            contentFormat={newSectionDraft.contentFormat}
+            onChangeContentFormat={contentFormat => setNewSectionDraft(prev => ({ ...prev, contentFormat }))}
             onChangeCardStyle={cardStyle => setNewSectionDraft(prev => ({ ...prev, cardStyle }))}
           />
 
@@ -1425,10 +1486,10 @@ export default function OperationsPromptManagement() {
               category={newSectionDraft.category}
               cardStyle={newSectionDraft.cardStyle}
               contentMode={newSectionDraft.contentMode}
+              contentFormat={newSectionDraft.contentFormat}
               fixedText={newSectionDraft.content}
               a4SlotSize={newSectionDraft.contentMode === 'userInput' ? 'half' : newSectionDraft.a4SlotSize}
               backgroundStyle={template.backgroundStyle}
-              dualMode
               compact
             />
           </div>

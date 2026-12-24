@@ -1,35 +1,42 @@
 import React from 'react';
-import { Select, Switch } from '@arco-design/web-react';
+import { Radio, Select, Switch } from '@arco-design/web-react';
 import {
   normalizeCardAppearance,
   REPORT_CARD_ACCENT_COLOR_OPTIONS,
   REPORT_CARD_DECORATION_OPTIONS,
   REPORT_CARD_LIST_STYLE_OPTIONS,
   REPORT_CARD_WATERMARK_OPTIONS,
+  REPORT_SECTION_CONTENT_FORMAT_OPTIONS,
   type ReportCardAccentColor,
   type ReportCardAppearance,
   type ReportCardDecoration,
   type ReportCardListStyle,
   type ReportCardWatermark,
+  type ReportSectionContentFormat,
   type ReportSectionContentMode,
 } from './operationsTermReportPrompts';
 
 interface SectionVisualStyleFieldsProps {
   cardStyle: ReportCardAppearance;
   contentMode?: ReportSectionContentMode;
+  /** AI 板块内容结构（纯文本 / 列表），控制输出 JSON 结构、编辑方式与是否展示列表样式 */
+  contentFormat?: ReportSectionContentFormat;
+  onChangeContentFormat?: (next: ReportSectionContentFormat) => void;
   onChangeCardStyle: (next: ReportCardAppearance) => void;
 }
 
 /**
  * 原子化卡片样式配置：
+ * - AI 生成板块先选择内容结构（纯文本 / 列表）：纯文本隐藏列表样式，列表才展示列表样式
  * - 边框装饰（无装饰 / 顶部细线 / 左侧竖线）与底纹装饰（无底纹 / 右下淡引号）解耦
- * - 列表样式仅在 AI 生成板块下展示（固定文案与用户填写不配置列表样式）
  * - 固定文案提供「首行缩进两格」排版开关（通过 text-indent: 2em 自动缩进，无需手敲空格）
  * - 1 行共用强调色色点（默认跟随整体风格）
  */
 export default function SectionVisualStyleFields({
   cardStyle,
   contentMode = 'ai',
+  contentFormat = 'list',
+  onChangeContentFormat,
   onChangeCardStyle,
 }: SectionVisualStyleFieldsProps) {
   const value = normalizeCardAppearance(cardStyle);
@@ -40,6 +47,24 @@ export default function SectionVisualStyleFields({
 
   return (
     <div className="ops-card-style-atoms">
+      {contentMode === 'ai' && onChangeContentFormat && (
+        <div className="ops-field-item">
+          <span className="ops-field-label">内容结构</span>
+          <Radio.Group
+            type="button"
+            size="small"
+            value={contentFormat}
+            onChange={val => onChangeContentFormat(val as ReportSectionContentFormat)}
+          >
+            {REPORT_SECTION_CONTENT_FORMAT_OPTIONS.map(option => (
+              <Radio key={option.value} value={option.value}>
+                {option.label}
+              </Radio>
+            ))}
+          </Radio.Group>
+        </div>
+      )}
+
       <div className="ops-form-row-2col">
         <div className="ops-field-item">
           <span className="ops-field-label">卡片装饰</span>
@@ -66,7 +91,7 @@ export default function SectionVisualStyleFields({
         </div>
       </div>
 
-      {contentMode === 'ai' && (
+      {contentMode === 'ai' && contentFormat === 'list' && (
         <div className="ops-field-item">
           <span className="ops-field-label">列表样式</span>
           <Select
