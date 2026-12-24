@@ -5,13 +5,15 @@ import {
 } from '@arco-design/web-react';
 import { Copy, PencilLine, Plus, Trash2 } from 'lucide-react';
 import { createOperationsCustomers } from './operationsCustomers';
-import ReportCardMiniPreview, {
+import {
   ReportOverallStylePreview,
-  SubjectDetailMiniPreview,
+  SectionDualChannelPreview,
+  SubjectDetailDualChannelPreview,
 } from './ReportCardMiniPreview';
 import ReportTemplateEditorDrawer from './ReportTemplateEditorDrawer';
 import SectionVisualStyleFields from './SectionVisualStyleFields';
-import TermReportThemePhonePreview from './TermReportThemePhonePreview';
+import TermReportThemePhonePreview, { PREVIEW_GRADE_OPTIONS } from './TermReportThemePhonePreview';
+import TermReportA4Preview from '../term-report/TermReportA4Preview';
 import {
   countProfileEnabledSections,
   COVER_SECTION_KEY,
@@ -129,6 +131,8 @@ export default function OperationsPromptManagement() {
   const [isEditingNode, setIsEditingNode] = useState(false);
   const [editBaseContent, setEditBaseContent] = useState('');
   const [editCoverStyle, setEditCoverStyle] = useState<ReportCoverStyleId>(template.coverStyle);
+  const [coverPreviewGender, setCoverPreviewGender] = useState<'male' | 'female'>('female');
+  const [coverPreviewGrade, setCoverPreviewGrade] = useState<string>('一年级');
   const [editBackgroundStyle, setEditBackgroundStyle] = useState<ReportBackgroundStyleId>(
     template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
   );
@@ -785,54 +789,114 @@ export default function OperationsPromptManagement() {
                 )}
 
                 {/* 3. 封面 */}
-                {selected.kind === 'cover' && (
-                  <>
-                    <div className="ops-prompt-editor-head">
-                      <div className="ops-prompt-editor-title">
-                        <h2>{REPORT_COVER_MODULE.name}</h2>
-                        <code className="ops-code-pill">{REPORT_COVER_MODULE.sectionKey}</code>
-                        <Tag size="small" color="gray">
-                          {getCoverStyleMeta(isEditingNode ? editCoverStyle : template.coverStyle).label}
-                        </Tag>
+                {selected.kind === 'cover' && (() => {
+                  const activeCoverStyle = isEditingNode ? editCoverStyle : template.coverStyle;
+                  const isDefaultCover = activeCoverStyle !== 'caotang';
+                  // 手机端与 A4 封面严格等高（381px）：A4 269×381 与手机端 218×381/230×381 上下边缘完全齐平
+                  const COVER_A4_DISPLAY_WIDTH = 269;
+                  const COVER_SHARED_HEIGHT = Math.round(842 * (COVER_A4_DISPLAY_WIDTH / 595));
+                  return (
+                    <>
+                      <div className="ops-prompt-editor-head">
+                        <div className="ops-prompt-editor-title">
+                          <h2>{REPORT_COVER_MODULE.name}</h2>
+                          <code className="ops-code-pill">{REPORT_COVER_MODULE.sectionKey}</code>
+                          <Tag size="small" color="gray">
+                            {getCoverStyleMeta(activeCoverStyle).label}
+                          </Tag>
+                        </div>
+                        <div className="ops-actions">
+                          {isEditingNode ? (
+                            <>
+                              <Button size="small" onClick={() => setIsEditingNode(false)}>取消</Button>
+                              <Button size="small" type="primary" onClick={handleSaveLibraryNode}>保存</Button>
+                            </>
+                          ) : (
+                            <Button size="small" type="primary" icon={<PencilLine size={13} />} onClick={enterLibraryEdit}>
+                              编辑
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                      <div className="ops-actions">
-                        {isEditingNode ? (
-                          <>
-                            <Button size="small" onClick={() => setIsEditingNode(false)}>取消</Button>
-                            <Button size="small" type="primary" onClick={handleSaveLibraryNode}>保存</Button>
-                          </>
-                        ) : (
-                          <Button size="small" type="primary" icon={<PencilLine size={13} />} onClick={enterLibraryEdit}>
-                            编辑
-                          </Button>
-                        )}
-                      </div>
-                    </div>
 
-                    {isEditingNode && (
-                      <div className="ops-editable-form" style={{ maxWidth: 360 }}>
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">默认封面样式</span>
-                          <Select
-                            value={editCoverStyle}
-                            onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
-                            options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
-                              label: item.label,
-                              value: item.value,
-                            }))}
+                      {isEditingNode && (
+                        <div className="ops-editable-form" style={{ maxWidth: 360 }}>
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">默认封面样式</span>
+                            <Select
+                              value={editCoverStyle}
+                              onChange={val => setEditCoverStyle(val as ReportCoverStyleId)}
+                              options={REPORT_COVER_STYLE_OPTIONS.map(item => ({
+                                label: item.label,
+                                value: item.value,
+                              }))}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {isDefaultCover && (
+                        <div className="ops-cover-toolbar-row" aria-label="双端封面示例切换">
+                          <span className="ops-cover-toolbar-label">示例学生</span>
+                          <div className="ops-phone-mini-tabs" role="group" aria-label="预览性别">
+                            {(['male', 'female'] as const).map(item => (
+                              <button
+                                key={item}
+                                type="button"
+                                className={`ops-phone-mini-btn${coverPreviewGender === item ? ' is-active' : ''}`}
+                                onClick={() => setCoverPreviewGender(item)}
+                              >
+                                {item === 'male' ? '男' : '女'}
+                              </button>
+                            ))}
+                          </div>
+                          <select
+                            className="ops-phone-grade-select"
+                            aria-label="预览年级"
+                            value={coverPreviewGrade}
+                            onChange={event => setCoverPreviewGrade(event.target.value)}
+                          >
+                            {PREVIEW_GRADE_OPTIONS.map(item => (
+                              <option key={item} value={item}>{item}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <div className="ops-dual-preview-row">
+                        <div className="ops-dual-preview-col">
+                          <div className="ops-dual-preview-head">手机端效果</div>
+                          <TermReportThemePhonePreview
+                            coverStyleId={activeCoverStyle}
+                            targetHeightOverride={COVER_SHARED_HEIGHT}
+                            hideControls
+                            clickToExpand
+                            gender={coverPreviewGender}
+                            onGenderChange={setCoverPreviewGender}
+                            grade={coverPreviewGrade}
+                            onGradeChange={setCoverPreviewGrade}
+                          />
+                        </div>
+                        <div className="ops-dual-preview-col">
+                          <div className="ops-dual-preview-head">A4 打印效果</div>
+                          <TermReportA4Preview
+                            sections={[]}
+                            studentName={coverPreviewGender === 'male' ? '陈子涵' : '林小满'}
+                            studentGender={coverPreviewGender}
+                            studentGrade={coverPreviewGrade}
+                            classLabel={`${coverPreviewGrade}2班`}
+                            coverStyleId={activeCoverStyle}
+                            backgroundStyleId={template.backgroundStyle}
+                            onlyPageKinds={['cover']}
+                            maxPages={1}
+                            hideToolbar
+                            displayWidthOverride={COVER_A4_DISPLAY_WIDTH}
                           />
                         </div>
                       </div>
-                    )}
-
-                    <div className="ops-cover-preview-stage">
-                      <TermReportThemePhonePreview
-                        coverStyleId={isEditingNode ? editCoverStyle : template.coverStyle}
-                        compact
-                      />
-                    </div>
-                  </>
-                )}
+                    </>
+                  );
+                })()}
 
                 {/* 3. 正文板块（预览态 → 点击编辑进入编辑态，含主键 Key 可编辑） */}
                 {selected.kind === 'section' && selectedSectionModule && (
@@ -998,12 +1062,19 @@ export default function OperationsPromptManagement() {
                         ) : null}
 
                         <div className="ops-section-preview-drawer">
-                          <ReportCardMiniPreview
+                          <SectionDualChannelPreview
+                            sectionId={selectedSectionModule.sectionKey || selectedSectionModule.sectionId}
                             title={editSectionDraft.name}
                             category={editSectionDraft.category}
                             cardStyle={editSectionDraft.cardStyle}
                             contentMode={editSectionDraft.contentMode}
                             fixedText={editSectionDraft.content}
+                            a4SlotSize={resolveSectionA4SlotSize(
+                              selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
+                              editSectionDraft.a4SlotSize,
+                              editSectionDraft.contentMode,
+                            )}
+                            backgroundStyle={template.backgroundStyle}
                             fiveEducationStyle={editSectionDraft.fiveEducationChartStyle}
                             systemPreviewKind={selectedSectionModule.sectionKey === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
                             previewLayout={selectedSectionModule.previewLayout}
@@ -1091,12 +1162,19 @@ export default function OperationsPromptManagement() {
                         </div>
 
                         <div className="ops-section-preview-drawer">
-                          <ReportCardMiniPreview
+                          <SectionDualChannelPreview
+                            sectionId={selectedSectionModule.sectionKey || selectedSectionModule.sectionId}
                             title={selectedSectionModule.name}
                             category={selectedSectionModule.category}
                             cardStyle={selectedSectionModule.cardStyle}
                             contentMode={selectedSectionModule.contentMode}
                             fixedText={selectedSectionModule.content}
+                            a4SlotSize={resolveSectionA4SlotSize(
+                              selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
+                              selectedSectionModule.a4SlotSize,
+                              selectedSectionModule.contentMode,
+                            )}
+                            backgroundStyle={template.backgroundStyle}
                             fiveEducationStyle={template.fiveEducationChartStyle}
                             systemPreviewKind={selectedSectionModule.sectionKey === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
                             previewLayout={selectedSectionModule.previewLayout}
@@ -1187,9 +1265,10 @@ export default function OperationsPromptManagement() {
                         </div>
 
                         <div className="ops-section-preview-drawer">
-                          <SubjectDetailMiniPreview
+                          <SubjectDetailDualChannelPreview
                             detailStyle={editSubjectDetailStyle}
                             includePhysicalFitness={editSubjectPhysicalFitness}
+                            backgroundStyle={template.backgroundStyle}
                           />
                         </div>
 
@@ -1221,9 +1300,10 @@ export default function OperationsPromptManagement() {
                         </div>
 
                         <div className="ops-section-preview-drawer">
-                          <SubjectDetailMiniPreview
+                          <SubjectDetailDualChannelPreview
                             detailStyle={template.subjectDetailModule.detailStyle}
                             includePhysicalFitness={template.subjectDetailModule.includePhysicalFitness}
+                            backgroundStyle={template.backgroundStyle}
                           />
                         </div>
 
@@ -1257,7 +1337,7 @@ export default function OperationsPromptManagement() {
         visible={newSectionOpen}
         title="新增板块"
         className="operations-pc-overlay"
-        style={{ width: 680, maxWidth: '94vw' }}
+        style={{ width: 840, maxWidth: '94vw' }}
         okText="添加到板块库"
         cancelText="取消"
         onOk={handleCreateSection}
@@ -1339,13 +1419,17 @@ export default function OperationsPromptManagement() {
           />
 
           <div className="ops-section-preview-drawer">
-            <ReportCardMiniPreview
+            <SectionDualChannelPreview
+              sectionId={newSectionDraft.sectionKey || 'newCustomSection'}
               title={newSectionDraft.name || '新板块预览'}
               category={newSectionDraft.category}
               cardStyle={newSectionDraft.cardStyle}
               contentMode={newSectionDraft.contentMode}
               fixedText={newSectionDraft.content}
+              a4SlotSize={newSectionDraft.contentMode === 'userInput' ? 'half' : newSectionDraft.a4SlotSize}
+              backgroundStyle={template.backgroundStyle}
               dualMode
+              compact
             />
           </div>
 

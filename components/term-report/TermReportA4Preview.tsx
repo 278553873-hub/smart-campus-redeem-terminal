@@ -15,6 +15,8 @@ import type { TermReportCategoryId } from '../../shared/termReportStructure';
 import TermReportCover from '../../mobile-app/components/term-report/TermReportCover';
 import FiveEducationRadarSimple from '../../mobile-app/components/FiveEducationRadarSimple';
 import GrowthRadianceChart from '../../mobile-app/components/GrowthRadianceChart';
+import SubjectRadarChart from '../../mobile-app/components/SubjectRadarChart';
+import StarRatingRow from '../../mobile-app/components/term-report/custom-footprint/StarRatingRow';
 import { buildChuandaFiveForces } from '../../mobile-app/components/term-report/chuandaTermReportData';
 import {
   MOCK_GRADE_SUBJECT_REPORT_TEMPLATES,
@@ -29,12 +31,33 @@ import { DEFAULT_COVER_STYLE, type ReportAppearance } from '../../mobile-app/dom
 import { getReportBackgroundStyleAssets } from '../../mobile-app/assets/termReportBackgroundAssets';
 import { teacherBrandCssVariables } from '../../mobile-app/styles/teacherMobileTokens';
 import type { Student } from '../../mobile-app/types';
+import {
+  getPreviewAccentToken,
+  PREVIEW_FIVE_ABILITIES,
+  PREVIEW_FIVE_EDUCATION_DIMENSIONS,
+  PREVIEW_FOUR_DOT_COLORS,
+  PREVIEW_GENERIC_LIST_ITEMS,
+  PREVIEW_GENERIC_PROSE,
+  PREVIEW_GROWTH_SUGGESTIONS,
+  PREVIEW_HIGHLIGHTS,
+  PREVIEW_OVERALL_ASSESSMENT,
+  PREVIEW_PARENT_ACTIVITY_GUIDE,
+  PREVIEW_SUBJECT_DETAIL_CHINESE,
+  PREVIEW_SUBJECT_DETAIL_PE,
+  PREVIEW_SUBJECT_SCORES,
+} from '../../shared/termReportPreviewSamples';
 import customFootprintCoverBg from '../../mobile-app/assets/resources/term-report-covers/custom-footprint-cover-bg.jpg';
 import customFootprintMascot from '../../mobile-app/assets/resources/term-report-covers/custom-footprint-mascot.png';
 import '../../mobile-app/components/term-report/custom-footprint/customFootprint.css';
 
 export interface TermReportA4PreviewSection extends A4PlanInputSection {
-  cardStyle?: string | { decoration?: string; listStyle?: string; accentColor?: string };
+  cardStyle?: string | {
+    decoration?: string;
+    watermark?: string;
+    listStyle?: string;
+    accentColor?: string;
+    firstLineIndent?: boolean;
+  };
   fixedText?: string;
 }
 
@@ -105,11 +128,103 @@ export interface TermReportA4PreviewProps {
   supportsSubjectDetail?: boolean;
   /** 默认是否勾选包含学科明细报告 */
   defaultIncludeSubjectDetail?: boolean;
+  /** 学科明细报告详情样式（雷达图维度 / 草堂星级维度） */
+  subjectDetailStyle?: 'default_score' | 'caotang_stars';
+  /** 体育学科是否附带体质健康体测数据 */
+  includePhysicalFitness?: boolean;
+  /** 仅渲染指定类型的页（如 ['cover'] / ['preface', 'content'] / ['subjectDetail']，供基础元件库单板块 A4 预览） */
+  onlyPageKinds?: ReadonlyArray<'cover' | 'preface' | 'content' | 'subjectDetail'>;
+  /** 最多渲染前 N 页（供单板块预览聚焦展示） */
+  maxPages?: number;
+  /** 隐藏外层工具条（嵌入单卡或侧栏预览时更清爽） */
+  hideToolbar?: boolean;
+  /** 自定义单页缩放显示宽度（像素） */
+  displayWidthOverride?: number;
   /** 紧凑模式（用于较窄预览容器） */
   compact?: boolean;
 }
 
-const DOT_COLORS = ['#3B9EF5', '#FFCE26', '#2EC2A4', '#FF9240', '#8B7CF6'] as const;
+const DOT_COLORS = PREVIEW_FOUR_DOT_COLORS;
+
+interface ResolvedA4CardAppearance {
+  decoration: 'none' | 'topLine' | 'leftAccent';
+  watermark: 'none' | 'quote';
+  listStyle: 'none' | 'gradientNumber' | 'softTagNumber' | 'underlineNumber' | 'dot' | 'multiColorDot';
+  accentColor: string;
+  firstLineIndent: boolean;
+}
+
+const resolveA4CardAppearance = (
+  raw?: TermReportA4PreviewSection['cardStyle'],
+  fallbackListStyle: ResolvedA4CardAppearance['listStyle'] = 'gradientNumber',
+): ResolvedA4CardAppearance => {
+  if (!raw || typeof raw === 'string') {
+    return {
+      decoration: 'none',
+      watermark: 'none',
+      listStyle: fallbackListStyle,
+      accentColor: 'theme',
+      firstLineIndent: true,
+    };
+  }
+  const decoration =
+    raw.decoration === 'topLine' || raw.decoration === 'topLineQuote'
+      ? 'topLine'
+      : raw.decoration === 'leftAccent'
+        ? 'leftAccent'
+        : 'none';
+  const watermark = raw.watermark === 'quote' || raw.decoration === 'topLineQuote' ? 'quote' : 'none';
+  const listStyle = (raw.listStyle as ResolvedA4CardAppearance['listStyle']) || fallbackListStyle;
+  return {
+    decoration,
+    watermark,
+    listStyle,
+    accentColor: raw.accentColor || 'theme',
+    firstLineIndent: raw.firstLineIndent !== false,
+  };
+};
+
+const renderA4ListMarker = (
+  index: number,
+  listStyle: ResolvedA4CardAppearance['listStyle'],
+  accentColor: string,
+) => {
+  if (listStyle === 'none') return null;
+  const token = getPreviewAccentToken(accentColor);
+  const label = String(index + 1).padStart(2, '0');
+  if (listStyle === 'dot' || listStyle === 'multiColorDot') {
+    const bg = listStyle === 'multiColorDot' ? DOT_COLORS[index % DOT_COLORS.length] : token.hex;
+    return <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: bg }} />;
+  }
+  if (listStyle === 'softTagNumber') {
+    return (
+      <span
+        className="mt-0.5 inline-flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded text-[10px] font-bold tabular-nums"
+        style={{ background: token.softBg, border: `1px solid ${token.softBorder}`, color: token.strongText }}
+      >
+        {label}
+      </span>
+    );
+  }
+  if (listStyle === 'underlineNumber') {
+    return (
+      <span
+        className="mt-0.5 inline-flex shrink-0 flex-col items-center text-[11px] font-bold leading-none tabular-nums text-[#1D2129]"
+      >
+        <span>{label}</span>
+        <span className="mt-0.5 h-[2px] w-3.5 rounded-full" style={{ background: token.hex }} />
+      </span>
+    );
+  }
+  return (
+    <span
+      className="mt-0.5 inline-flex shrink-0 text-[12px] font-extrabold leading-none tabular-nums"
+      style={{ color: token.gradStart }}
+    >
+      {label}
+    </span>
+  );
+};
 
 const stripHtml = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -143,6 +258,7 @@ const resolveDefaultSubjectEval = (subject: string, grade: string, studentName: 
 const A4BasePageCanvas: React.FC<{
   page: A4PlannedPage;
   totalPages: number;
+  hidePageNumber?: boolean;
   schoolName: string;
   student: Student;
   classLabel: string;
@@ -150,12 +266,15 @@ const A4BasePageCanvas: React.FC<{
   backgroundStyleId: ReportBackgroundStyleId;
   appearance?: ReportAppearance;
   fiveEducationChartStyle: FiveEducationChartStyle;
+  subjectDetailStyle?: 'default_score' | 'caotang_stars';
+  includePhysicalFitness?: boolean;
   sectionMap: Map<string, TermReportA4PreviewSection>;
   data: Required<TermReportA4RealData>;
   subjectDetailMap: Map<string, TermReportA4SubjectDetailData>;
 }> = ({
   page,
   totalPages,
+  hidePageNumber = false,
   schoolName,
   student,
   classLabel,
@@ -163,6 +282,8 @@ const A4BasePageCanvas: React.FC<{
   backgroundStyleId,
   appearance,
   fiveEducationChartStyle,
+  subjectDetailStyle = 'default_score',
+  includePhysicalFitness = false,
   sectionMap,
   data,
   subjectDetailMap,
@@ -171,29 +292,29 @@ const A4BasePageCanvas: React.FC<{
   const BASE_H = 842;
 
   if (page.kind === 'cover') {
-    const coverBaseW = 375;
-    const coverBaseH = Math.round((coverBaseW * BASE_H) / BASE_W);
-    const coverScale = BASE_W / coverBaseW;
-    return (
-      <div style={{ width: BASE_W, height: BASE_H }} className="relative overflow-hidden bg-white">
-        <div
-          style={{
-            ...(teacherBrandCssVariables as React.CSSProperties),
-            width: coverBaseW,
-            height: coverBaseH,
-            transform: `scale(${coverScale})`,
-            transformOrigin: 'top left',
-          }}
-        >
-          {coverStyleId === 'caotang' ? (
-            <div className="tm-cf-report" style={{ height: coverBaseH, minHeight: coverBaseH }}>
+    if (coverStyleId === 'caotang') {
+      const caotangBaseW = 420;
+      const caotangBaseH = Math.round((caotangBaseW * BASE_H) / BASE_W);
+      const caotangScale = BASE_W / caotangBaseW;
+      return (
+        <div style={{ width: BASE_W, height: BASE_H }} className="relative overflow-hidden bg-white">
+          <div
+            style={{
+              ...(teacherBrandCssVariables as React.CSSProperties),
+              width: caotangBaseW,
+              height: caotangBaseH,
+              transform: `scale(${caotangScale})`,
+              transformOrigin: 'top left',
+            }}
+          >
+            <div className="tm-cf-report" style={{ height: caotangBaseH, minHeight: caotangBaseH }}>
               <section
                 className="tm-cf-cover"
                 aria-label="A4 草堂小学定制封面"
                 style={{
                   backgroundImage: `url(${customFootprintCoverBg})`,
-                  height: coverBaseH,
-                  minHeight: coverBaseH,
+                  height: caotangBaseH,
+                  minHeight: caotangBaseH,
                   paddingTop: 28,
                   paddingBottom: 24,
                 }}
@@ -241,108 +362,158 @@ const A4BasePageCanvas: React.FC<{
                 </footer>
               </section>
             </div>
-          ) : (
-            <div
-              style={{
-                height: coverBaseH,
-                display: 'flex',
-                // A4 打印封面采用纯净亮白纸底 + 极轻柔局部水彩光晕，避免满页铺色发重
-                '--tm-term-cover-bg': '#FFFFFF',
-                '--tm-term-cover-girl-bg': '#FFFFFF',
-                '--tm-term-cover-sage-bg': '#FFFFFF',
-                '--tm-term-cover-sand-bg': '#FFFFFF',
-                '--tm-term-cover-wash-standard': '0.28',
-                '--tm-term-cover-wash-primary-lower': '0.28',
-                '--tm-term-cover-wash-primary-middle': '0.28',
-                '--tm-term-cover-wash-primary-upper': '0.28',
-                '--tm-term-cover-wash-middle': '0.28',
-              } as React.CSSProperties}
-            >
-              <TermReportCover
-                student={student}
-                classLabel={classLabel}
-                tags={data.tags}
-                appearance={appearance}
-                coverStyle={appearance ? undefined : DEFAULT_COVER_STYLE}
-              />
-            </div>
-          )}
+          </div>
         </div>
+      );
+    }
+
+    // 默认 A4 封面按原生 595 × 842 纸面直接排布，完整展示标题、插画、姓名、班级与 3 个素养标签，绝不截断
+    return (
+      <div
+        style={{
+          ...(teacherBrandCssVariables as React.CSSProperties),
+          width: BASE_W,
+          height: BASE_H,
+          display: 'flex',
+          '--tm-term-cover-bg': '#FFFFFF',
+          '--tm-term-cover-girl-bg': '#FFFFFF',
+          '--tm-term-cover-sage-bg': '#FFFFFF',
+          '--tm-term-cover-sand-bg': '#FFFFFF',
+          '--tm-term-cover-wash-standard': '0.28',
+          '--tm-term-cover-wash-primary-lower': '0.28',
+          '--tm-term-cover-wash-primary-middle': '0.28',
+          '--tm-term-cover-wash-primary-upper': '0.28',
+          '--tm-term-cover-wash-middle': '0.28',
+        } as React.CSSProperties}
+        className="ops-a4-cover-fit relative overflow-hidden bg-white"
+      >
+        <TermReportCover
+          student={student}
+          classLabel={classLabel}
+          tags={data.tags}
+          appearance={appearance}
+          coverStyle={appearance ? undefined : DEFAULT_COVER_STYLE}
+        />
       </div>
     );
   }
 
   const renderRealBlockBody = (block: A4PlannedBlock) => {
     const secMeta = sectionMap.get(block.id);
+    const cardApp = resolveA4CardAppearance(
+      secMeta?.cardStyle,
+      block.id === 'parentChildActivityGuide' ? 'multiColorDot' : 'gradientNumber',
+    );
 
-    // 1. 学科明细卡（每页最多 2 科，纯净排版）
+    // 1. 学科明细卡（每页最多 2 科，支持雷达图维度 / 草堂星级维度，以及体育附带体测数据，确保零截断）
     if (block.kind === 'subjectDetail' && block.subjectName) {
+      const isPeSubject = block.subjectName.includes('体育');
+      const sampleFallback = isPeSubject ? PREVIEW_SUBJECT_DETAIL_PE : PREVIEW_SUBJECT_DETAIL_CHINESE;
       const detail = subjectDetailMap.get(block.subjectName) ?? {
         subject: block.subjectName,
-        grade: '优',
+        grade: sampleFallback.grade,
         dimensions: resolveDefaultSubjectDimensions(block.subjectName),
-        evaluation: resolveDefaultSubjectEval(block.subjectName, student.grade, student.name),
+        evaluation: sampleFallback.evaluation,
       };
+      const isStarStyle = subjectDetailStyle === 'caotang_stars';
       return (
-        <div className="flex flex-col gap-3 text-[12px] leading-[1.68] text-[#262D34]">
-          <div className="flex items-center justify-between border-b border-[#EEF2F6] pb-2">
-            <span className="text-[12.5px] font-medium text-[#646E7A]">学期综合等级</span>
-            <span className="rounded-full bg-[#FFF5C8] px-3 py-0.5 text-[12px] font-bold text-[#4A2B04]">
+        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.58] text-[#262D34]">
+          <div className="flex items-center justify-between border-b border-[#EEF2F6] pb-1">
+            <span className="text-[11.5px] font-medium text-[#646E7A]">学期综合等级</span>
+            <span className="rounded-full bg-[#FFF5C8] px-2.5 py-0.5 text-[11px] font-bold text-[#4A2B04]">
               {detail.grade}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-x-4 gap-y-2">
-            {detail.dimensions.slice(0, 6).map(dim => {
-              const pct = Math.max(12, Math.min(100, Math.round((dim.score / Math.max(1, dim.fullScore)) * 100)));
-              return (
-                <div key={dim.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
+          {isStarStyle ? (
+            <div className="flex flex-col gap-1">
+              {sampleFallback.starDimensions.map(dim => (
+                <div
+                  key={dim.label}
+                  className="flex items-center justify-between rounded-md bg-[#F7F9FB] px-2.5 py-1"
+                >
+                  <span className="text-[11px] font-medium text-[#262D34]">
+                    {dim.label}
+                    {dim.bonus && (
+                      <span className="ml-1.5 rounded-full bg-[#E6F6EE] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1B6F4B]">
+                        家长助力 +1★
+                      </span>
+                    )}
+                  </span>
+                  <StarRatingRow value={dim.stars} max={5} size="sm" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <div className="w-[144px] h-[144px] shrink-0 overflow-hidden flex items-center justify-center">
+                <div style={{ transform: 'scale(0.51)', transformOrigin: 'center center', width: 280, height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <SubjectRadarChart dimensions={[...detail.dimensions.slice(0, 6)]} scale="score" />
+                </div>
+              </div>
+              <div className="grid flex-1 grid-cols-2 gap-x-3 gap-y-1">
+                {detail.dimensions.slice(0, 6).map(dim => (
+                  <div key={dim.label} className="flex items-center justify-between border-b border-[#F1F5F9] pb-1 text-[10.5px]">
                     <span className="truncate text-[#646E7A]">{dim.label}</span>
                     <span className="ml-1 shrink-0 font-semibold tabular-nums text-[#262D34]">{dim.score}/{dim.fullScore}</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[#EDF2F7]">
-                    <div className="h-full rounded-full bg-[#FFCE26]" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-          <p className="m-0 pt-1 text-[12px] leading-[1.72] text-[#262D34] line-clamp-5 whitespace-pre-line">
+          {includePhysicalFitness && isPeSubject && (
+            <div className="rounded-md border border-[#DCF0E6] bg-[#F4FBF7] px-2.5 py-1.5">
+              <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#1B6F4B]">
+                <span>体质健康记录</span>
+                <span className="font-normal text-[#5E7D6E]">国家学生体质健康标准</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1 text-[10px]">
+                {[
+                  ['BMI', '16.2'],
+                  ['肺活量', '1410ml'],
+                  ['50米跑', '10.5秒'],
+                  ['跳绳', '108个'],
+                  ['体前屈', '12.6cm'],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded bg-white px-1 py-0.5 text-center border border-[#E5F1EB]">
+                    <div className="text-[9px] text-[#646E7A]">{k}</div>
+                    <div className="font-semibold tabular-nums text-[#1D2129]">{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="m-0 text-[11px] leading-[1.6] text-[#262D34] whitespace-pre-line">
             {detail.evaluation}
           </p>
         </div>
       );
     }
 
-    // 2. 开篇导语（独立整页扉页，纯净典雅散文风）
+    // 2. 开篇导语（独立整页扉页，纯净散文排版，不展示学校署名与学期落款）
     if (block.id === 'openingPreface') {
       const rawText = secMeta?.fixedText?.trim()
         || '一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。\n\n每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！';
       const paragraphs = rawText.split(/\n+/).map(s => s.trim()).filter(Boolean);
       return (
-        <div className="flex flex-1 flex-col justify-center px-10 py-8">
-          <div className="mb-8 flex flex-col items-center gap-2 text-center">
-            <h4 className="m-0 text-[20px] font-bold tracking-[0.16em] text-[#262D34]">{block.title}</h4>
-            <span className="h-[2px] w-10 rounded-full bg-[#FFCE26]" />
+        <div className="flex flex-1 flex-col justify-center px-8 py-6">
+          <div className="mb-6 flex flex-col items-center gap-2 text-center">
+            <h4 className="m-0 text-[19px] font-bold tracking-[0.16em] text-[#262D34]">{block.title}</h4>
+            <span className="h-[2px] w-10 rounded-full" style={{ background: getPreviewAccentToken(cardApp.accentColor).hex }} />
           </div>
 
-          <div className="space-y-4 text-[13.5px] leading-[1.95] text-[#2D3640]">
+          <div className="space-y-3.5 text-[13px] leading-[1.9] text-[#2D3640]">
             {paragraphs.map((p, idx) => (
-              <p key={idx} className="m-0 indent-[2em]">{p}</p>
+              <p key={idx} className={`m-0 ${cardApp.firstLineIndent ? 'indent-[2em]' : ''}`}>{p}</p>
             ))}
-          </div>
-
-          <div className="mt-10 flex flex-col items-end gap-1 text-right text-[12px] text-[#646E7A]">
-            <span className="font-semibold text-[#262D34]">{schoolName}</span>
-            <span>2026-2027 学年第一学期</span>
           </div>
         </div>
       );
     }
 
-    // 3. 五育发展画像（直接复用真实的 FiveEducationRadarSimple / GrowthRadianceChart：有学期结束 vs 学期开始 vs 班级平均对比，绝不显示具体分值）
+    // 3. 五育发展画像（直接复用真实的 FiveEducationRadarSimple / GrowthRadianceChart，精准缩放确保底部标尺 100% 完整展示）
     if (block.id === 'fiveEducationRadar') {
       const endDims = data.fiveEducationDimensions.map(dim => ({
         label: dim.label,
@@ -363,23 +534,26 @@ const A4BasePageCanvas: React.FC<{
 
       if (fiveEducationChartStyle === 'nebula' || fiveEducationChartStyle === 'rays') {
         return (
-          <div className="flex flex-1 items-center justify-center overflow-hidden">
-            <div style={{ transform: 'scale(0.84)', transformOrigin: 'center center', width: 360 }}>
-              <GrowthRadianceChart
-                dimensions={endDims}
-                startDimensions={startDims}
-                studentName={student.name}
-                title={block.title}
-                armShape={fiveEducationChartStyle === 'rays' ? 'radial' : 'spiral'}
-              />
+          <div className="flex flex-1 items-center justify-center" style={{ minHeight: 248 }}>
+            <div style={{ width: 216, height: 248, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ transform: 'scale(0.56)', transformOrigin: 'center center', width: 360, flexShrink: 0 }}>
+                <GrowthRadianceChart
+                  dimensions={endDims}
+                  startDimensions={startDims}
+                  studentName={student.name}
+                  title={block.title}
+                  interactive={false}
+                  armShape={fiveEducationChartStyle === 'rays' ? 'radial' : 'spiral'}
+                />
+              </div>
             </div>
           </div>
         );
       }
 
       return (
-        <div className="flex flex-1 items-center justify-center overflow-hidden">
-          <div style={{ width: 286 }}>
+        <div className="flex flex-1 items-center justify-center">
+          <div style={{ width: 242 }}>
             <FiveEducationRadarSimple
               dimensions={endDims}
               startDimensions={startDims}
@@ -395,7 +569,7 @@ const A4BasePageCanvas: React.FC<{
     if (block.id === 'subjectGradeDistribution') {
       const scores = data.subjectScores;
       return (
-        <div className="grid grid-cols-3 gap-x-4 gap-y-2.5 pt-1 text-[12.5px]">
+        <div className="grid grid-cols-3 gap-x-4 gap-y-2.5 pt-1 text-[12px]">
           {scores.map(item => {
             const isGood = item.grade.includes('良');
             return (
@@ -405,7 +579,7 @@ const A4BasePageCanvas: React.FC<{
               >
                 <span className="truncate font-medium text-[#262D34]">{item.subject}</span>
                 <span
-                  className={`ml-2 shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
+                  className={`ml-2 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                     isGood ? 'bg-[#EAF4FF] text-[#145AB0]' : 'bg-[#FFF5C8] text-[#6B3E00]'
                   }`}
                 >
@@ -418,60 +592,52 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 5. 高光时刻（纯净画报排版，紧密自然向上排布）
+    // 5. 高光时刻（与手机端示例文本、列表样式完全同步）
     if (block.id === 'highlightMoments') {
       const items = data.highlights.slice(0, block.slotSize === 'full' ? 6 : 3);
-      const total = data.highlights.length;
       if (items.length === 0) {
-        return <p className="m-0 text-[12px] text-[#646E7A]">本学期暂未录入高光时刻记录。</p>;
+        return <p className="m-0 text-[11.5px] text-[#646E7A]">本学期暂未录入高光时刻记录。</p>;
       }
       return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5">
           {items.map((item, idx) => (
             <div
               key={idx}
-              className={`flex items-start gap-3.5 ${idx > 0 ? 'border-t border-[#EEF2F6] pt-3.5' : ''}`}
+              className={`flex items-start gap-2.5 ${idx > 0 ? 'border-t border-[#EEF2F6] pt-2.5' : ''}`}
             >
-              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF5C8] text-[10.5px] font-bold text-[#6B3E00]">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <div className="min-w-0 flex-1 space-y-1">
+              {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
+              <div className="min-w-0 flex-1 space-y-0.5">
                 {(item.tag || item.date) && (
                   <div className="flex items-center gap-2 text-[11px]">
                     {item.tag && <span className="font-semibold text-[#262D34]">{item.tag}</span>}
                     {item.date && <span className="text-[#86909C]">{item.date}</span>}
                   </div>
                 )}
-                <p className="m-0 text-[12px] leading-[1.7] text-[#262D34]">{item.description}</p>
+                <p className="m-0 text-[11.5px] leading-[1.6] text-[#262D34]">{item.description}</p>
               </div>
               {item.imageUrl && (
-                <div className="h-[74px] w-[100px] shrink-0 overflow-hidden rounded-lg border border-[#EAEFF5] bg-[#F7F9FB]">
+                <div className="h-[64px] w-[88px] shrink-0 overflow-hidden rounded-lg border border-[#EAEFF5] bg-[#F7F9FB]">
                   <img src={item.imageUrl} alt={item.tag || `高光${idx + 1}`} className="h-full w-full object-cover" />
                 </div>
               )}
             </div>
           ))}
-          {total > items.length && (
-            <div className="text-[11px] text-[#86909C]">
-              本学期共记录 {total} 个高光瞬间，更多内容请于电子报告查看
-            </div>
-          )}
         </div>
       );
     }
 
-    // 6. 家长留言 / 学生留言（干净清爽的书信/手写区，有内容直出文字、未填仅展示宽松手写横线，不加多余签名日期）
+    // 6. 家长留言 / 学生留言（有内容直出文字、未填展示手写横线）
     if (block.id === 'parentMessage' || block.id === 'studentMessage') {
       const isParent = block.id === 'parentMessage';
       const msgText = (isParent ? data.parentMessage : data.studentMessage).trim();
       return (
         <div className="flex flex-1 flex-col pt-1">
           {msgText ? (
-            <p className="m-0 whitespace-pre-line text-[12.5px] leading-[1.8] text-[#262D34]">{msgText}</p>
+            <p className="m-0 whitespace-pre-line text-[12px] leading-[1.72] text-[#262D34]">{msgText}</p>
           ) : (
-            <div className="flex flex-1 flex-col justify-between pb-2">
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="h-8 border-b border-dashed border-[#D8E1EB]" />
+            <div className="flex flex-1 flex-col justify-between pb-1">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="h-7 border-b border-dashed border-[#D8E1EB]" />
               ))}
             </div>
           )}
@@ -479,16 +645,13 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 7. 五力分析（去掉多余灰底色块，列表紧密排布、下方自然留白）
+    // 7. 五力分析（与手机端文本与列表样式完全同步，5 项在 1/2 页完整展示）
     if (block.id === 'fiveAbilitiesAnalysis') {
       return (
-        <div className="flex flex-col gap-2.5 text-[12px] leading-[1.65]">
+        <div className="flex flex-col gap-1.5 text-[11.5px] leading-[1.55]">
           {data.fiveAbilities.map((item, idx) => (
-            <div key={item.label} className="flex items-start gap-2.5">
-              <span
-                className="mt-2 h-2 w-2 shrink-0 rounded-full"
-                style={{ background: DOT_COLORS[idx % DOT_COLORS.length] }}
-              />
+            <div key={item.label} className="flex items-start gap-2">
+              {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
               <div className="min-w-0 flex-1">
                 <span className="font-bold text-[#1D2129]">{item.label}：</span>
                 <span className="text-[#374151]">{item.analysis}</span>
@@ -502,36 +665,26 @@ const A4BasePageCanvas: React.FC<{
     // 8. 老师眼中的你
     if (block.id === 'overallEvaluation') {
       return (
-        <div className="flex flex-col gap-2.5 text-[12.5px] leading-[1.78] text-[#262D34]">
+        <div className="flex flex-col gap-2 text-[12px] leading-[1.72] text-[#262D34]">
           <p className="m-0 whitespace-pre-line">{data.overallAssessment}</p>
         </div>
       );
     }
 
-    // 9. 成长建议 / 家校共育（去掉每条项多余底色块，列表紧密排布在上方，下方自然留白）
+    // 9. 成长建议 / 家校共育（与手机端示例文案、列表样式完全一致）
     if (block.id === 'growthSuggestions' || block.id === 'parentChildActivityGuide') {
       const structured = block.id === 'growthSuggestions' ? data.growthSuggestions : data.parentChildActivityGuide;
-      const isGuide = block.id === 'parentChildActivityGuide';
       return (
-        <div className="flex flex-col gap-2.5 text-[12px] leading-[1.68] text-[#262D34]">
-          {structured.intro && <p className="m-0 text-[12px] text-[#646E7A]">{structured.intro}</p>}
+        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
+          {structured.intro && <p className="m-0 text-[11.5px] text-[#646E7A]">{structured.intro}</p>}
           {structured.items.length > 0 ? (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {structured.items.map((item, idx) => (
-                <div key={`${idx}-${item.title}`} className="flex items-start gap-2.5">
-                  {isGuide ? (
-                    <span
-                      className="mt-2 h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: DOT_COLORS[idx % DOT_COLORS.length] }}
-                    />
-                  ) : (
-                    <span className="mt-0.5 inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[#FFF5C8] text-[10px] font-bold text-[#6B3E00]">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                  )}
+                <div key={`${idx}-${item.title}`} className="flex items-start gap-2">
+                  {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-[#1D2129]">{item.title}</div>
-                    <div className="mt-0.5 text-[12px] leading-[1.68] text-[#374151]">{item.text}</div>
+                    <div className="mt-0.5 text-[11.5px] leading-[1.58] text-[#374151]">{item.text}</div>
                   </div>
                 </div>
               ))}
@@ -543,11 +696,42 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 10. 自定义板块
+    // 10. 自定义板块（固定文案支持首行缩进两格；用户填写支持手写横线；AI 生成同步共享文案）
+    if (secMeta?.contentMode === 'userInput') {
+      return (
+        <div className="flex flex-1 flex-col justify-between pb-1 pt-1">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="h-7 border-b border-dashed border-[#D8E1EB]" />
+          ))}
+        </div>
+      );
+    }
+    if (secMeta?.contentMode === 'fixedText') {
+      const rawFixed = secMeta.fixedText?.trim() || '固定文案将原样展示在此处。';
+      const paragraphs = rawFixed.split(/\n+/).map(s => s.trim()).filter(Boolean);
+      return (
+        <div className="space-y-2 text-[12px] leading-[1.75] text-[#262D34]">
+          {paragraphs.map((p, idx) => (
+            <p key={idx} className={`m-0 ${cardApp.firstLineIndent ? 'indent-[2em]' : ''}`}>{p}</p>
+          ))}
+        </div>
+      );
+    }
     return (
-      <p className="m-0 whitespace-pre-line text-[12.5px] leading-[1.75] text-[#262D34]">
-        {secMeta?.fixedText?.trim() || `${student.name}本学期在「${block.title}」维度表现稳健，持续在真实校园与家庭实践中稳步成长。`}
-      </p>
+      <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
+        <p className="m-0 whitespace-pre-line">{secMeta?.fixedText?.trim() || PREVIEW_GENERIC_PROSE}</p>
+        <div className="flex flex-col gap-1.5">
+          {PREVIEW_GENERIC_LIST_ITEMS.map((item, idx) => (
+            <div key={item.title} className="flex items-start gap-2">
+              {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
+              <div className="min-w-0 flex-1">
+                <span className="font-bold text-[#1D2129]">{item.title}：</span>
+                <span className="text-[#374151]">{item.text}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     );
   };
 
@@ -569,40 +753,37 @@ const A4BasePageCanvas: React.FC<{
       }}
       className="relative flex flex-col overflow-hidden bg-white text-left"
     >
-      {/* 极简纯净页眉（命名统一为「期末报告」） */}
-      <div className="relative z-10 flex h-[44px] shrink-0 items-center justify-between border-b border-[#EEF2F6] px-11 text-[11px] text-[#86909C]">
-        <span className="truncate font-medium text-[#646E7A]">{schoolName} · 期末报告</span>
-        <span className="shrink-0">{student.name} · {classLabel}</span>
-      </div>
-
-      {/* A4 方案 A 纯净杂志版心：彻底去掉板块间通栏横线，以大号醒目标题 + 宽留白自然分组 */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-8 px-11 py-7">
+      {/* A4 纯净无框杂志版心：对齐教师手机端已认可的 A4 PDF，无顶部废话页眉，严禁套外框、顶线或侧面竖线 */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-6 px-11 pt-10 pb-12">
         {page.blocks.map(block => {
+          const secMeta = sectionMap.get(block.id);
+          const cardApp = resolveA4CardAppearance(
+            secMeta?.cardStyle,
+            block.id === 'parentChildActivityGuide' ? 'multiColorDot' : 'gradientNumber',
+          );
+          const accentToken = getPreviewAccentToken(cardApp.accentColor);
           const isOpeningPreface = block.id === 'openingPreface';
           if (isOpeningPreface) {
             return (
-              <div key={block.id} style={{ flex: `${block.gridUnits} 0 0%` }} className="flex min-h-0 flex-col">
+              <div
+                key={block.id}
+                style={{ flex: `${block.gridUnits} 0 0%` }}
+                className="flex min-h-0 flex-col"
+              >
                 {renderRealBlockBody(block)}
               </div>
             );
           }
 
-          const accentBarColor =
-            block.id === 'parentChildActivityGuide'
-              ? '#2EC2A4'
-              : block.id === 'studentMessage' || block.id === 'growthSuggestions'
-                ? '#3B9EF5'
-                : '#FFCE26';
-
           return (
             <section
               key={block.id}
               style={{ flex: `${block.gridUnits} 0 0%` }}
-              className="flex min-h-0 flex-col overflow-hidden"
+              className="flex min-h-0 flex-col"
             >
-              <div className="mb-4 flex items-center gap-2.5">
-                <span className="h-[18px] w-[4.5px] shrink-0 rounded-full" style={{ background: accentBarColor }} />
-                <span className="truncate text-[18.5px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
+              <div className="mb-3 flex items-center gap-2.5">
+                <span className="h-[17px] w-[4px] shrink-0 rounded-full" style={{ background: accentToken.hex }} />
+                <span className="truncate text-[17px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
               </div>
               {renderRealBlockBody(block)}
             </section>
@@ -626,10 +807,12 @@ const A4BasePageCanvas: React.FC<{
         )}
       </div>
 
-      {/* 极简纯净页脚（仅页码） */}
-      <div className="relative z-10 flex h-[36px] shrink-0 items-center justify-center px-11 text-[10.5px] font-medium tabular-nums text-[#86909C]">
-        {String(page.pageNumber).padStart(2, '0')} / {String(totalPages).padStart(2, '0')}
-      </div>
+      {/* 极简右下角页码（对齐教师手机端标准 A4 PDF；单板块单页局部预览时隐藏页码） */}
+      {!hidePageNumber && (
+        <div className="pointer-events-none absolute bottom-5 right-11 z-10 text-[10.5px] font-medium leading-none tabular-nums text-[#86909C]">
+          {String(page.pageNumber).padStart(2, '0')} / {String(totalPages).padStart(2, '0')}
+        </div>
+      )}
     </div>
   );
 };
@@ -654,6 +837,12 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
   reportData,
   supportsSubjectDetail = false,
   defaultIncludeSubjectDetail = false,
+  subjectDetailStyle = 'default_score',
+  includePhysicalFitness = false,
+  onlyPageKinds,
+  maxPages,
+  hideToolbar = false,
+  displayWidthOverride,
   compact = false,
 }) => {
   const [includeSubjectDetail, setIncludeSubjectDetail] = useState(
@@ -677,71 +866,58 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
   );
 
   const resolvedData = useMemo<Required<TermReportA4RealData>>(() => {
-    const shortName = studentName.length > 2 ? studentName.slice(-2) : studentName;
-    const defaultSuggestions = parseStructuredReportHtml(MOCK_TERM_REPORT_AI_DATA_FEMALE.growthAdvice);
-    const defaultActivities = parseStructuredReportHtml(MOCK_TERM_REPORT_AI_DATA_FEMALE.parentActivityGuide);
-    const defaultSubjects = MOCK_SUBJECTS.slice(0, 6).map(item => ({ subject: item.subject, grade: item.grade }));
     const effectiveScores = reportData?.subjectScores && reportData.subjectScores.length > 0
       ? reportData.subjectScores
-      : defaultSubjects;
+      : PREVIEW_SUBJECT_SCORES.map(item => ({ ...item }));
 
     return {
       tags: reportData?.tags && reportData.tags.length > 0
         ? reportData.tags
-        : ['乐于助人', '专注思考', '阳光运动'],
+        : ['好奇善问', '认真专注', '乐于分享'],
       fiveEducationDimensions: reportData?.fiveEducationDimensions && reportData.fiveEducationDimensions.length > 0
         ? reportData.fiveEducationDimensions
-        : [
-            { label: '德育', score: 96, startScore: 78, classAverageScore: 84 },
-            { label: '智育', score: 84, startScore: 72, classAverageScore: 82 },
-            { label: '体育', score: 66, startScore: 62, classAverageScore: 80 },
-            { label: '美育', score: 76, startScore: 68, classAverageScore: 81 },
-            { label: '劳育', score: 93, startScore: 76, classAverageScore: 83 },
-          ],
+        : PREVIEW_FIVE_EDUCATION_DIMENSIONS.map(item => ({ ...item })),
       subjectScores: effectiveScores,
       highlights: reportData?.highlights && reportData.highlights.length > 0
         ? reportData.highlights
-        : [
-            {
-              tag: '课堂之星',
-              date: '11月18日',
-              description: '科学实验课上主动协助小组完成观察记录与汇报，条理清晰，赢得全班掌声。',
-            },
-            {
-              tag: '阅读达人',
-              date: '12月04日',
-              description: '在班级读书分享会上声情并茂地讲述绘本故事，带动多位同学爱上阅读。',
-            },
-          ],
-      overallAssessment: reportData?.overallAssessment?.trim()
-        || stripHtml(MOCK_TERM_REPORT_AI_DATA_FEMALE.overallAssessment.replace(/{name}/g, shortName)),
+        : PREVIEW_HIGHLIGHTS.map(item => ({ ...item })),
+      overallAssessment: reportData?.overallAssessment?.trim() || PREVIEW_OVERALL_ASSESSMENT,
       growthSuggestions: reportData?.growthSuggestions ?? {
-        intro: defaultSuggestions.intro,
-        items: defaultSuggestions.items,
-        fallbackText: stripHtml(MOCK_TERM_REPORT_AI_DATA_FEMALE.growthAdvice),
+        intro: PREVIEW_GROWTH_SUGGESTIONS.intro,
+        items: PREVIEW_GROWTH_SUGGESTIONS.items.map(item => ({ ...item })),
       },
       parentChildActivityGuide: reportData?.parentChildActivityGuide ?? {
-        intro: defaultActivities.intro,
-        items: defaultActivities.items,
-        fallbackText: stripHtml(MOCK_TERM_REPORT_AI_DATA_FEMALE.parentActivityGuide),
+        intro: PREVIEW_PARENT_ACTIVITY_GUIDE.intro,
+        items: PREVIEW_PARENT_ACTIVITY_GUIDE.items.map(item => ({ ...item })),
       },
       fiveAbilities: reportData?.fiveAbilities && reportData.fiveAbilities.length > 0
         ? reportData.fiveAbilities
-        : buildChuandaFiveForces(previewStudent).map(item => ({ label: item.label, analysis: item.analysis })),
+        : PREVIEW_FIVE_ABILITIES.map(item => ({ ...item })),
       parentMessage: reportData?.parentMessage ?? '',
       studentMessage: reportData?.studentMessage ?? '',
       subjectDetails: reportData?.subjectDetails && reportData.subjectDetails.length > 0
         ? reportData.subjectDetails
-        : effectiveScores.map(item => ({
-            subject: item.subject,
-            grade: item.grade,
-            dimensions: resolveDefaultSubjectDimensions(item.subject),
-            evaluation: resolveDefaultSubjectEval(item.subject, studentGrade, studentName),
-          })),
+        : effectiveScores.map(item => {
+            const isPe = item.subject.includes('体育');
+            const sample = isPe ? PREVIEW_SUBJECT_DETAIL_PE : PREVIEW_SUBJECT_DETAIL_CHINESE;
+            return {
+              subject: item.subject,
+              grade: item.grade,
+              dimensions: isPe
+                ? PREVIEW_SUBJECT_DETAIL_PE.dimensions.map(d => ({ ...d }))
+                : item.subject === '语文'
+                  ? PREVIEW_SUBJECT_DETAIL_CHINESE.dimensions.map(d => ({ ...d }))
+                  : resolveDefaultSubjectDimensions(item.subject),
+              evaluation: sample.evaluation,
+            };
+          }),
     };
-  }, [reportData, previewStudent, studentName, studentGrade]);
+  }, [reportData]);
 
-  const effectiveIncludeDetail = supportsSubjectDetail && includeSubjectDetail;
+  const effectiveIncludeDetail = Boolean(
+    (supportsSubjectDetail && includeSubjectDetail)
+    || onlyPageKinds?.includes('subjectDetail'),
+  );
   const subjectDetailMap = useMemo(
     () => new Map(resolvedData.subjectDetails.map(item => [item.subject, item])),
     [resolvedData.subjectDetails],
@@ -751,56 +927,73 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
     [sections],
   );
 
-  const plan = useMemo(
-    () =>
-      planTermReportA4Pages({
-        sections,
-        categoryOrder,
-        categoryTitles,
-        includeSubjectDetail: effectiveIncludeDetail,
-        subjectNames: resolvedData.subjectDetails.map(item => item.subject),
-      }),
-    [sections, categoryOrder, categoryTitles, effectiveIncludeDetail, resolvedData.subjectDetails],
-  );
+  const plan = useMemo(() => {
+    const orderedSubjects = includePhysicalFitness
+      ? [
+        ...resolvedData.subjectDetails.filter(item => item.subject.includes('体育')).map(item => item.subject),
+        ...resolvedData.subjectDetails.filter(item => !item.subject.includes('体育')).map(item => item.subject),
+      ]
+      : resolvedData.subjectDetails.map(item => item.subject);
+    return planTermReportA4Pages({
+      sections,
+      categoryOrder,
+      categoryTitles,
+      includeSubjectDetail: effectiveIncludeDetail,
+      subjectNames: orderedSubjects,
+    });
+  }, [sections, categoryOrder, categoryTitles, effectiveIncludeDetail, resolvedData.subjectDetails, includePhysicalFitness]);
+
+  const visiblePages = useMemo(() => {
+    let list = onlyPageKinds && onlyPageKinds.length > 0
+      ? plan.pages.filter(page => onlyPageKinds.includes(page.kind))
+      : plan.pages;
+    if (typeof maxPages === 'number' && maxPages > 0) {
+      list = list.slice(0, maxPages);
+    }
+    return list;
+  }, [plan.pages, onlyPageKinds, maxPages]);
 
   const BASE_W = 595;
   const BASE_H = 842;
-  const displayWidth = compact ? 352 : 420;
+  const displayWidth = displayWidthOverride ?? (compact ? 352 : 420);
   const scale = displayWidth / BASE_W;
   const displayHeight = Math.round(BASE_H * scale);
+  const isSinglePartialPreview = Boolean(onlyPageKinds && onlyPageKinds.length > 0 && visiblePages.length === 1);
 
   return (
     <div className="flex flex-col gap-3">
       {/* 纸面外部工具栏（仅在配置台辅助查看页数与学科明细开关，绝不印入 A4 纸面内） */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E6EB] bg-[#F7F8FA] px-3 py-2 text-[12px] text-[#4E5969]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-[#1D2129]">A4 共 {plan.totalPageCount} 页</span>
-          {effectiveIncludeDetail && (
-            <span className="text-[#86909C]">
-              （主报告 {plan.basePageCount} 页 + 学科明细 {plan.subjectDetailPageCount} 页）
-            </span>
-          )}
-        </div>
+      {!hideToolbar && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E6EB] bg-[#F7F8FA] px-3 py-2 text-[12px] text-[#4E5969]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-[#1D2129]">A4 共 {plan.totalPageCount} 页</span>
+            {effectiveIncludeDetail && (
+              <span className="text-[#86909C]">
+                （主报告 {plan.basePageCount} 页 + 学科明细 {plan.subjectDetailPageCount} 页）
+              </span>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {supportsSubjectDetail && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-medium text-[#1D2129] select-none">
-              <input
-                type="checkbox"
-                checked={includeSubjectDetail}
-                onChange={e => setIncludeSubjectDetail(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#165DFF]"
-              />
-              含学科明细
-            </label>
-          )}
-          <span className="text-[11px] text-[#86909C]">点击单页可放大</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {supportsSubjectDetail && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-medium text-[#1D2129] select-none">
+                <input
+                  type="checkbox"
+                  checked={includeSubjectDetail}
+                  onChange={e => setIncludeSubjectDetail(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#165DFF]"
+                />
+                含学科明细
+              </label>
+            )}
+            <span className="text-[11px] text-[#86909C]">点击单页可放大</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* A4 画册书页预览 */}
       <div className="flex flex-wrap justify-center gap-4">
-        {plan.pages.map((page, pageIdx) => (
+        {visiblePages.map((page, pageIdx) => (
           <div
             key={page.pageNumber}
             style={{ width: displayWidth, height: displayHeight }}
@@ -828,6 +1021,7 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
               <A4BasePageCanvas
                 page={page}
                 totalPages={plan.totalPageCount}
+                hidePageNumber={isSinglePartialPreview}
                 schoolName={schoolName}
                 student={previewStudent}
                 classLabel={classLabel}
@@ -835,6 +1029,8 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
                 backgroundStyleId={backgroundStyleId}
                 appearance={appearance}
                 fiveEducationChartStyle={fiveEducationChartStyle}
+                subjectDetailStyle={subjectDetailStyle}
+                includePhysicalFitness={includePhysicalFitness}
                 sectionMap={sectionMap}
                 data={resolvedData}
                 subjectDetailMap={subjectDetailMap}
@@ -850,7 +1046,7 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
       </div>
 
       {/* 高清大图审阅弹窗 */}
-      {expandedPageIdx !== null && plan.pages[expandedPageIdx] && (
+      {expandedPageIdx !== null && visiblePages[expandedPageIdx] && (
         <div
           className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-[2px]"
           role="dialog"
@@ -864,7 +1060,7 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
           >
             <div className="flex w-full items-center justify-between gap-4 rounded-full bg-white/95 px-4 py-1.5 text-[12px] text-[#1D2129] shadow-lg">
               <span className="font-semibold">
-                第 {expandedPageIdx + 1} / {plan.totalPageCount} 页
+                第 {expandedPageIdx + 1} / {visiblePages.length} 页
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -878,8 +1074,8 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={expandedPageIdx >= plan.pages.length - 1}
-                  onClick={() => setExpandedPageIdx(i => (i !== null && i < plan.pages.length - 1 ? i + 1 : i))}
+                  disabled={expandedPageIdx >= visiblePages.length - 1}
+                  onClick={() => setExpandedPageIdx(i => (i !== null && i < visiblePages.length - 1 ? i + 1 : i))}
                   className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E6EB] bg-white text-[#4E5969] disabled:opacity-40"
                   aria-label="下一页"
                 >
@@ -898,8 +1094,9 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
 
             <div className="overflow-auto rounded-lg shadow-2xl" style={{ maxHeight: 'calc(94vh - 54px)' }}>
               <A4BasePageCanvas
-                page={plan.pages[expandedPageIdx]}
+                page={visiblePages[expandedPageIdx]}
                 totalPages={plan.totalPageCount}
+                hidePageNumber={isSinglePartialPreview}
                 schoolName={schoolName}
                 student={previewStudent}
                 classLabel={classLabel}
@@ -907,6 +1104,8 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
                 backgroundStyleId={backgroundStyleId}
                 appearance={appearance}
                 fiveEducationChartStyle={fiveEducationChartStyle}
+                subjectDetailStyle={subjectDetailStyle}
+                includePhysicalFitness={includePhysicalFitness}
                 sectionMap={sectionMap}
                 data={resolvedData}
                 subjectDetailMap={subjectDetailMap}

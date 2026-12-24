@@ -96,11 +96,10 @@ const PAGE_W = 794;
 const PAGE_H = 1123;
 const RENDER_SCALE = 2;
 const MARGIN_X = 54;
-const HEADER_H = 56;
 const FOOTER_H = 44;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
-const CONTENT_TOP = HEADER_H + 22;
-const CONTENT_H = PAGE_H - HEADER_H - FOOTER_H - 42;
+const CONTENT_TOP = 60;
+const CONTENT_H = PAGE_H - CONTENT_TOP - FOOTER_H - 22;
 const BLOCK_GAP = 34;
 
 // 统一正文基准字号（对应 10.5pt ≈ 14px，绝不乱缩字号）
@@ -384,10 +383,10 @@ async function drawCoverPage(
   });
 }
 
-/** 绘制纯净画册内页基底：铺设全学段通用清雅水彩底图 + 极简页眉页脚（命名统一为「期末报告」） */
+/** 绘制纯净画册内页基底：铺设全学段通用清雅水彩底图 + 仅右下角极简页码（无多余页眉废话） */
 function drawPageChrome(
   ctx: CanvasRenderingContext2D,
-  payload: StudentReportA4PdfPayload,
+  _payload: StudentReportA4PdfPayload,
   pageNumber: number,
   totalPages: number,
   innerBgImg: HTMLImageElement | null,
@@ -399,32 +398,15 @@ function drawPageChrome(
     ctx.drawImage(innerBgImg, 0, 0, PAGE_W, PAGE_H);
   }
 
-  // 极简页眉（命名统一为「期末报告」）
-  ctx.font = `500 12px ${SANS_FONT}`;
-  ctx.fillStyle = "#646E7A";
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillText(`${payload.schoolName} · 期末报告`, MARGIN_X, 32);
-
-  ctx.fillStyle = "#86909C";
+  // 极简右下角页码（对齐教师手机端已认可的 A4 PDF 规范，无顶部页眉与工程标注）
   ctx.textAlign = "right";
-  ctx.fillText(`${payload.studentName} · ${payload.className}`, PAGE_W - MARGIN_X, 32);
-
-  ctx.strokeStyle = "#EEF2F6";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(MARGIN_X, HEADER_H);
-  ctx.lineTo(PAGE_W - MARGIN_X, HEADER_H);
-  ctx.stroke();
-
-  // 极简页脚（仅干净页码，绝无工程标注文案）
-  ctx.textAlign = "center";
-  ctx.font = `500 11.5px ${SANS_FONT}`;
+  ctx.textBaseline = "middle";
+  ctx.font = `500 12px ${SANS_FONT}`;
   ctx.fillStyle = "#86909C";
   ctx.fillText(
     `${String(pageNumber).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`,
-    PAGE_W / 2,
-    PAGE_H - FOOTER_H / 2,
+    PAGE_W - MARGIN_X,
+    PAGE_H - 26,
   );
   ctx.textAlign = "left";
 }
@@ -686,7 +668,7 @@ async function drawBlockCard(
 ) {
   const content = payload.sectionContents?.[block.id];
 
-  // 0. 开篇导语（独立整页扉页，纯净典雅散文排版）
+  // 0. 开篇导语（独立整页扉页，纯净散文排版，不展示学校署名与学期落款）
   if (block.id === "openingPreface") {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
@@ -703,16 +685,7 @@ async function drawBlockCard(
       "一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。",
       "每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！",
     ];
-    drawUniformBodyText(ctx, paragraphs, x + 52, y + 196, w - 104, h - 320);
-
-    ctx.textAlign = "right";
-    ctx.font = `600 14px ${SANS_FONT}`;
-    ctx.fillStyle = "#262D34";
-    ctx.fillText(payload.schoolName, x + w - 52, y + h - 110);
-    ctx.font = `500 12.5px ${SANS_FONT}`;
-    ctx.fillStyle = "#646E7A";
-    ctx.fillText(payload.subtitle || "2026-2027 学年第一学期", x + w - 52, y + h - 84);
-    ctx.textAlign = "left";
+    drawUniformBodyText(ctx, paragraphs, x + 52, y + 196, w - 104, h - 240);
     return;
   }
 

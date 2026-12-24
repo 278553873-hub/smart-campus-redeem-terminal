@@ -845,6 +845,52 @@
   line-height: 1.5;
   text-align: center;
 }
+
+/* 1:1 复刻真实手机端家长/学生留言未填写态（虚线引导区 + 3 颗真实操作胶囊） */
+.ops-rcp-real-msg-empty {
+  padding: 12px;
+  border: 1px dashed #DCE3EC;
+  border-radius: 8px;
+  background: #F7F9FB;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ops-rcp-real-msg-prompt {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #646E7A;
+}
+
+.ops-rcp-real-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.ops-rcp-real-msg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #C3CCD6;
+  background: #FFFFFF;
+  color: #262D34;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ops-rcp-real-msg-pill--primary {
+  border-color: #FFCE26;
+  background: #FFCE26;
+  color: #4A2B04;
+}
 .ops-rcp-system-chart {
   display: flex;
   align-items: center;
@@ -3143,4 +3189,283 @@
   font-style: normal;
   font-weight: 700;
   margin-right: 3px;
+}
+
+/* --- 整体风格与封面：手机端 + A4 双端并排预览 --- */
+.ops-dual-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.ops-dual-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ops-overall-style-stage--mobile {
+  width: 186px;
+  min-height: 310px;
+  padding: 0;
+  border-radius: 18px;
+}
+
+.ops-overall-style-stage--a4 {
+  width: 220px;
+  min-height: 310px;
+  padding: 0;
+  border-radius: 6px;
+}
+
+/* --- 基础元件库：板块手机端（真实 350px 手机比例）与 A4 打印（284px）同屏左右对比预览 --- */
+.ops-dual-channel-grid {
+  display: grid;
+  grid-template-columns: 350px 284px;
+  align-items: start;
+  gap: 24px;
+}
+
+.ops-dual-channel-grid.is-compact {
+  grid-template-columns: 340px 256px;
+  gap: 20px;
+}
+
+.ops-dual-mobile-group-box {
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid #DCE3EE;
+  background: #F4F7FB;
+}
+
+/* AI 双态（无列表时 / 有列表时）在真实手机宽度内上下纵向排布，保证手机卡片宽度比例真实、绝不挤压右侧 A4 */
+.ops-dual-mobile-group-box .ops-rcp-dual-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .ops-dual-channel-grid,
+  .ops-dual-channel-grid.is-compact {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- 报告模版配置抽屉：三栏实时工作台（左导航 → 中预览 → 右配置） --- */
+.ops-tpl-workbench.ops-tpl-workbench-3col {
+  display: grid;
+  grid-template-columns: 216px 406px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ops-tpl-live-preview-pane {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 210px);
+  border: 1px solid var(--ops-color-border);
+  border-radius: var(--ops-radius-lg);
+  background: #F7F8FA;
+  overflow: hidden;
+}
+
+.ops-tpl-live-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ops-color-border);
+  background: #FFFFFF;
+}
+
+.ops-tpl-live-preview-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ops-color-text);
+}
+
+.ops-tpl-live-preview-scroll {
+  flex: 1;
+  min-height: 460px;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.ops-tpl-live-mobile-canvas {
+  width: 366px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid #E5E8EF;
+  background: #FFFFFF;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.ops-tpl-live-cover-slot {
+  width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.ops-tpl-live-cover-slot:hover:not(.is-focused) {
+  box-shadow: inset 0 0 0 2px rgba(22, 93, 255, 0.35);
+}
+
+.ops-tpl-live-cover-slot.is-focused {
+  box-shadow: inset 0 0 0 2px #165DFF;
+}
+
+.ops-tpl-live-mobile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background-color: #F4F7FB;
+  background-size: cover;
+  background-position: center top;
+}
+
+.ops-tpl-live-block {
+  border-radius: 12px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.ops-tpl-live-block:hover:not(.is-focused) {
+  box-shadow: 0 0 0 1.5px rgba(22, 93, 255, 0.35);
+}
+
+.ops-tpl-live-block.is-focused {
+  box-shadow: 0 0 0 2px #165DFF;
+}
+
+.ops-rcp-canvas.ops-rcp-canvas--bare {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ops-rcp-real-nebula-stage.ops-rcp-real-nebula-stage--bare {
+  border: 0;
+  box-shadow: none;
+}
+
+.ops-phone-viewport.ops-phone-viewport--embedded {
+  border-radius: 0;
+}
+
+@media (max-width: 1180px) {
+  .ops-tpl-workbench.ops-tpl-workbench-3col {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .ops-tpl-workbench.ops-tpl-workbench-3col .ops-prompt-editor {
+    grid-column: 1 / -1;
+  }
+  .ops-tpl-live-preview-pane {
+    position: static;
+    max-height: 620px;
+  }
+}
+
+/* --- 无手机壳纯净封面画布 --- */
+.ops-cover-toolbar-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ops-color-border);
+  background: var(--ops-color-fill);
+}
+
+.ops-cover-toolbar-label {
+  font-size: 12px;
+  color: var(--ops-color-text-secondary);
+}
+
+.ops-dual-preview-head {
+  height: 20px;
+  line-height: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ops-color-text-secondary);
+}
+
+.ops-cover-frameless-card {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid #DCE3EE;
+  overflow: hidden;
+  background: #FFFFFF;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  transition: box-shadow 0.16s ease;
+}
+
+.ops-cover-frameless-card--clickable {
+  cursor: pointer;
+}
+
+.ops-cover-frameless-card--clickable:hover {
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+}
+
+.ops-cover-zoom-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  transition: opacity 0.16s ease;
+}
+
+.ops-cover-frameless-card--clickable:hover .ops-cover-zoom-pill,
+.ops-cover-frameless-card--clickable:focus-visible .ops-cover-zoom-pill {
+  opacity: 1;
+}
+
+/* --- 手机端封面一屏完整展示：禁止内部出现幽灵空白滚动区 --- */
+.ops-phone-viewport.ops-phone-viewport--static {
+  overflow: hidden !important;
+  border-radius: 7px;
+}
+
+/* --- A4 满幅封面在 595×842 原生纸面内垂直均衡撑满，底部姓名/班级/标签绝不截断 --- */
+.ops-a4-cover-fit .term-report-cover {
+  height: 100%;
+  min-height: 100%;
+  padding: 40px 38px 36px;
+}
+
+.ops-a4-cover-fit .term-report-cover__art {
+  max-width: 340px;
+  margin: auto;
+}
+
+.ops-a4-cover-fit .term-report-cover__identity {
+  margin-top: auto;
 }

@@ -354,8 +354,31 @@ assert.ok(
   cardPreviewSource.includes('FiveEducationRadarSimple')
   && cardPreviewSource.includes('GrowthRadianceChart')
   && cardPreviewSource.includes('SubjectRadarChart')
-  && cardPreviewSource.includes('StarRatingRow'),
-  '五育发展画像与学科明细报告预览应直接复用教师手机端真实图表组件。',
+  && cardPreviewSource.includes('StarRatingRow')
+  && cardPreviewSource.includes('SectionDualChannelPreview')
+  && cardPreviewSource.includes('SubjectDetailDualChannelPreview'),
+  '五育发展画像与学科明细报告预览应直接复用教师手机端真实图表组件，且基础元件库全部板块均支持手机端与 A4 双效果预览。',
+);
+assert.ok(
+  tplDrawerSource.includes('ops-tpl-workbench-3col')
+  && tplDrawerSource.includes('ops-tpl-live-preview-pane')
+  && tplDrawerSource.includes('livePreviewProfile'),
+  '报告模版配置抽屉应直接常驻右侧实时预览面板（手机端与 A4），所改即所得。',
+);
+assert.ok(
+  promptMgmtSource.includes('SectionDualChannelPreview')
+  && promptMgmtSource.includes('SubjectDetailDualChannelPreview')
+  && promptMgmtSource.includes('TermReportA4Preview'),
+  '基础元件库中的整体风格、封面、正文板块与学科明细报告均应提供手机端与 A4 预览效果。',
+);
+const phonePreviewSource = fs.readFileSync(new URL('./TermReportThemePhonePreview.tsx', import.meta.url), 'utf8');
+const a4PreviewSource = fs.readFileSync(new URL('../term-report/TermReportA4Preview.tsx', import.meta.url), 'utf8');
+assert.ok(!cardPreviewSource.includes('ops-rcp-card-edit'), '预览卡片代表最终学生/家长呈现，不应展示教师态「编辑」按钮。');
+assert.ok(!phonePreviewSource.includes('ops-phone-shell') && phonePreviewSource.includes('ops-phone-viewport--static'), '封面预览应取消手机外壳与内部滚动空白，一屏完整展示。');
+assert.ok(a4PreviewSource.includes('ops-a4-cover-fit') && !a4PreviewSource.includes("borderTop: cardApp.decoration === 'topLine'"), 'A4 封面应按原生 595×842 完整排布不截断，且 A4 正文保持纯净无框杂志排版（不加手机端卡片外框、顶线与侧面竖线）。');
+assert.ok(
+  cardPreviewSource.includes('termReportPreviewSamples') && a4PreviewSource.includes('termReportPreviewSamples'),
+  '手机端与 A4 预览应共用同一份示例文案与强调色数据源，保证文本与卡片样式一致。',
 );
 assert.ok(promptMgmtSource.includes('主键Key') && promptMgmtSource.includes('全局唯一，建议使用英文') && promptMgmtSource.includes('A4尺寸') && promptMgmtSource.includes('固定占1/2页'), '板块表单文案应精简清晰。');
 assert.ok(!promptMgmtSource.includes('公共与板块库'), '不应再使用晦涩的「公共与板块库」文案。');

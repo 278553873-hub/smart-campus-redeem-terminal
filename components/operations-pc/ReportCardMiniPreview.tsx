@@ -1,4 +1,5 @@
 import React from 'react';
+import { ImagePlus, Mic, PencilLine } from 'lucide-react';
 import {
   getCardAccentColorMeta,
   REPORT_CATEGORY_OPTIONS,
@@ -11,7 +12,9 @@ import {
   type SubjectDetailStyleId,
 } from './operationsTermReportPrompts';
 import type { FiveEducationChartStyle } from '../../shared/termReportConfig';
+import type { TermReportA4SlotSize } from '../../shared/termReportA4Layout';
 import {
+  DEFAULT_REPORT_BACKGROUND_STYLE,
   getReportBackgroundStyleMeta,
   type ReportBackgroundStyleId,
 } from '../../shared/termReportBackgroundStyles';
@@ -21,51 +24,39 @@ import GrowthRadianceChart from '../../mobile-app/components/GrowthRadianceChart
 import SubjectGradesChart from '../../mobile-app/components/SubjectGradesChart';
 import SubjectRadarChart from '../../mobile-app/components/SubjectRadarChart';
 import StarRatingRow from '../../mobile-app/components/term-report/custom-footprint/StarRatingRow';
+import TermReportA4Preview from '../term-report/TermReportA4Preview';
+import {
+  PREVIEW_FIVE_ABILITIES,
+  PREVIEW_FIVE_EDUCATION_DIMENSIONS,
+  PREVIEW_FOUR_DOT_COLORS,
+  PREVIEW_GENERIC_LIST_ITEMS,
+  PREVIEW_GENERIC_PROSE,
+  PREVIEW_GROWTH_SUGGESTIONS,
+  PREVIEW_HIGHLIGHTS,
+  PREVIEW_OVERALL_ASSESSMENT,
+  PREVIEW_PARENT_ACTIVITY_GUIDE,
+  PREVIEW_SUBJECT_DETAIL_CHINESE,
+  PREVIEW_SUBJECT_DETAIL_PE,
+  PREVIEW_SUBJECT_SCORES,
+} from '../../shared/termReportPreviewSamples';
 import '../../mobile-app/components/student-report/studentReport.css';
 import '../../mobile-app/components/term-report/custom-footprint/customFootprint.css';
 
-const SAMPLE_FIVE_EDUCATION_CURRENT = [
-  { label: '德行合一', score: 90, description: '德育' },
-  { label: '勤学乐创', score: 92, description: '智育' },
-  { label: '健体润心', score: 86, description: '体育' },
-  { label: '诗情雅趣', score: 94, description: '美育' },
-  { label: '博观笃行', score: 88, description: '劳育' },
-];
+const SAMPLE_FIVE_EDUCATION_CURRENT = PREVIEW_FIVE_EDUCATION_DIMENSIONS.map(item => ({
+  label: item.label,
+  score: item.score,
+  description: item.description,
+}));
 
-const SAMPLE_FIVE_EDUCATION_START = [
-  { label: '德行合一', score: 76 },
-  { label: '勤学乐创', score: 80 },
-  { label: '健体润心', score: 74 },
-  { label: '诗情雅趣', score: 82 },
-  { label: '博观笃行', score: 75 },
-];
+const SAMPLE_FIVE_EDUCATION_START = PREVIEW_FIVE_EDUCATION_DIMENSIONS.map(item => ({
+  label: item.label,
+  score: item.startScore,
+}));
 
-const SAMPLE_SUBJECT_GRADES = [
-  { subject: '语文', grade: '优' },
-  { subject: '数学', grade: '优' },
-  { subject: '英语', grade: '良' },
-  { subject: '科学', grade: '优' },
-  { subject: '音乐', grade: '优' },
-  { subject: '体育与健康', grade: '优' },
-];
-
-const SAMPLE_CHINESE_RADAR_DIMS = [
-  { label: '认字写字', score: 4, fullScore: 4 },
-  { label: '背诵默写', score: 6, fullScore: 6 },
-  { label: '课外阅读', score: 4, fullScore: 6 },
-  { label: '口语交际', score: 4, fullScore: 4 },
-  { label: '习作表达', score: 6.5, fullScore: 10 },
-  { label: '期末检测', score: 52.5, fullScore: 70 },
-];
-
-const SAMPLE_PE_RADAR_DIMS = [
-  { label: '课堂表现', score: 9, fullScore: 10 },
-  { label: '运动技能', score: 18, fullScore: 20 },
-  { label: '体能测试', score: 26, fullScore: 30 },
-  { label: '团队协作', score: 9, fullScore: 10 },
-];
+const SAMPLE_SUBJECT_GRADES = PREVIEW_SUBJECT_SCORES.map(item => ({ ...item }));
 
 interface ReportCardMiniPreviewProps {
+  sectionId?: string;
   title: string;
   category: PromptSectionCategoryId;
   cardStyle: ReportCardAppearance | ReportCardStyleId;
@@ -76,13 +67,39 @@ interface ReportCardMiniPreviewProps {
   systemPreviewKind?: 'fiveEducation' | 'subjectScores';
   previewLayout?: ReportSectionContentLayout;
   hideCategoryHead?: boolean;
+  /** 嵌入完整报告流时去掉外层灰底预览壳，仅渲染纯净报告卡片本体，消除双重边框 */
+  bare?: boolean;
   /** 开启双态预览：AI 生成类板块同时展示「无列表时」与「有列表时」两种卡片效果 */
   dualMode?: boolean;
 }
 
-const DOT_COLORS = ['#2486E8', '#FFCE26', '#189E85', '#EB7216'];
+const DOT_COLORS = PREVIEW_FOUR_DOT_COLORS;
+
+const resolvePreviewProseText = (sectionId?: string): string => {
+  if (sectionId === 'overallEvaluation') return PREVIEW_OVERALL_ASSESSMENT;
+  if (sectionId === 'growthSuggestions') {
+    return `${PREVIEW_GROWTH_SUGGESTIONS.intro}${PREVIEW_GROWTH_SUGGESTIONS.items.map(item => `${item.title}：${item.text}`).join('')}`;
+  }
+  if (sectionId === 'parentChildActivityGuide') {
+    return `${PREVIEW_PARENT_ACTIVITY_GUIDE.intro}${PREVIEW_PARENT_ACTIVITY_GUIDE.items.map(item => `${item.title}：${item.text}`).join('')}`;
+  }
+  if (sectionId === 'fiveAbilitiesAnalysis') {
+    return PREVIEW_FIVE_ABILITIES.map(item => `${item.label}：${item.analysis}`).join('');
+  }
+  return PREVIEW_GENERIC_PROSE;
+};
+
+const resolvePreviewListItems = (sectionId?: string): ReadonlyArray<{ title: string; text: string }> => {
+  if (sectionId === 'growthSuggestions') return PREVIEW_GROWTH_SUGGESTIONS.items;
+  if (sectionId === 'parentChildActivityGuide') return PREVIEW_PARENT_ACTIVITY_GUIDE.items;
+  if (sectionId === 'fiveAbilitiesAnalysis') {
+    return PREVIEW_FIVE_ABILITIES.map(item => ({ title: item.label, text: item.analysis }));
+  }
+  return PREVIEW_GENERIC_LIST_ITEMS;
+};
 
 function SingleCardPreview({
+  sectionId,
   title,
   category,
   cardStyle,
@@ -92,8 +109,10 @@ function SingleCardPreview({
   systemPreviewKind = 'fiveEducation',
   previewLayout = 'numberedList',
   hideCategoryHead = false,
+  bare = false,
   stateLabel,
 }: {
+  sectionId?: string;
   title: string;
   category: PromptSectionCategoryId;
   cardStyle: ReportCardAppearance | ReportCardStyleId;
@@ -103,6 +122,7 @@ function SingleCardPreview({
   systemPreviewKind?: 'fiveEducation' | 'subjectScores';
   previewLayout: ReportSectionContentLayout;
   hideCategoryHead?: boolean;
+  bare?: boolean;
   stateLabel?: string;
 }) {
   const visual = resolveCardStyleVisual(cardStyle, previewLayout);
@@ -154,9 +174,28 @@ function SingleCardPreview({
     }
 
     if (contentMode === 'userInput') {
+      const emptyPrompt = sectionId === 'parentMessage'
+        ? '暂未留言，支持打字、语音或上传图片记录对孩子本学期的反馈与寄语。'
+        : sectionId === 'studentMessage'
+          ? '暂未留言，支持打字、语音或上传图片记录这学期的收获与想法。'
+          : '暂未填写，支持打字、语音或上传图片记录本学期的成长内容。';
       return (
-        <div className="ops-rcp-user-input-box">
-          支持用户录入文字、语音或上传图片
+        <div className="ops-rcp-real-msg-empty">
+          <p className="ops-rcp-real-msg-prompt">{emptyPrompt}</p>
+          <div className="ops-rcp-real-msg-actions" aria-hidden="true">
+            <span className="ops-rcp-real-msg-pill">
+              <PencilLine size={12} />
+              <span>打字留言</span>
+            </span>
+            <span className="ops-rcp-real-msg-pill ops-rcp-real-msg-pill--primary">
+              <Mic size={12} />
+              <span>语音留言</span>
+            </span>
+            <span className="ops-rcp-real-msg-pill">
+              <ImagePlus size={12} />
+              <span>上传图片</span>
+            </span>
+          </div>
         </div>
       );
     }
@@ -185,10 +224,7 @@ function SingleCardPreview({
     }
 
     if (contentLayout === 'numberedList') {
-      const items = [
-        { title: '巩固优势习惯', text: '每天保持 10 分钟自主阅读与口述复盘。' },
-        { title: '延展表达信心', text: '结合日常微记录练习把想法写得更具体。' },
-      ];
+      const items = resolvePreviewListItems(sectionId);
       return (
         <div className="ops-rcp-list">
           {items.map((item, idx) => (
@@ -205,10 +241,7 @@ function SingleCardPreview({
     }
 
     if (contentLayout === 'plainList') {
-      const items = [
-        { title: '巩固优势习惯', text: '每天保持 10 分钟自主阅读与口述复盘。' },
-        { title: '延展表达信心', text: '结合日常微记录练习把想法写得更具体。' },
-      ];
+      const items = resolvePreviewListItems(sectionId);
       return (
         <div className="ops-rcp-list">
           {items.map(item => (
@@ -225,17 +258,18 @@ function SingleCardPreview({
 
     if (contentLayout === 'dotList' || contentLayout === 'multiColorDotList') {
       const isMulti = contentLayout === 'multiColorDotList';
+      const items = resolvePreviewListItems(sectionId);
       return (
         <div className="ops-rcp-list">
-          {['周末共读分享会', '家庭小小值日官'].map((label, idx) => (
-            <div key={label} className="ops-rcp-list-item">
+          {items.map((item, idx) => (
+            <div key={item.title} className="ops-rcp-list-item">
               <span
                 className="ops-rcp-dot"
                 style={{ background: isMulti ? DOT_COLORS[idx % DOT_COLORS.length] : colorMeta.hex }}
               />
               <div>
-                <div className="ops-rcp-item-title">{label}</div>
-                <div className="ops-rcp-item-text">注重过程倾听与正向鼓励，留存成长小片段。</div>
+                <div className="ops-rcp-item-title">{item.title}</div>
+                <div className="ops-rcp-item-text">{item.text}</div>
               </div>
             </div>
           ))}
@@ -244,21 +278,20 @@ function SingleCardPreview({
     }
 
     if (contentLayout === 'highlightMedia') {
+      const showMarker = listMarkerStyle !== 'none';
       return (
         <div className="ops-rcp-list">
-          <div className="ops-rcp-list-item">
-            {renderListMarker(0)}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="ops-rcp-media-demo">
-                <div className="ops-rcp-media-thumb">真实照片 / 奖状</div>
-                <div className="ops-rcp-prose">在校运会接力赛中坚持冲刺，主动照顾同组同学。</div>
+          {PREVIEW_HIGHLIGHTS.map((item, idx) => (
+            <div key={item.tag} className="ops-rcp-list-item">
+              {showMarker && renderListMarker(idx)}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="ops-rcp-item-title">
+                  {item.tag} <span className="ops-secondary" style={{ fontWeight: 400, fontSize: 11 }}>{item.date}</span>
+                </div>
+                <div className="ops-rcp-item-text">{item.description}</div>
               </div>
             </div>
-          </div>
-          <div className="ops-rcp-list-item">
-            {renderListMarker(1)}
-            <div className="ops-rcp-prose">无真实图片时直接展示纯文字高光。</div>
-          </div>
+          ))}
         </div>
       );
     }
@@ -266,10 +299,10 @@ function SingleCardPreview({
     if (contentLayout === 'scoreChart') {
       return (
         <div className="ops-rcp-subject-grid">
-          {[['语文', '优'], ['数学', '优'], ['英语', '良']].map(([subj, level]) => (
-            <div key={subj} className="ops-rcp-subject-cell ops-rcp-subject-cell--excellent">
-              <span className="ops-rcp-subject-cell-name">{subj}</span>
-              <strong className="ops-rcp-subject-cell-grade">{level}</strong>
+          {SAMPLE_SUBJECT_GRADES.map(({ subject, grade }) => (
+            <div key={subject} className="ops-rcp-subject-cell ops-rcp-subject-cell--excellent">
+              <span className="ops-rcp-subject-cell-name">{subject}</span>
+              <strong className="ops-rcp-subject-cell-grade">{grade}</strong>
             </div>
           ))}
         </div>
@@ -278,7 +311,7 @@ function SingleCardPreview({
 
     return (
       <p className="ops-rcp-prose">
-        本学期你在日常自律与课堂专注上表现尤为稳健，总能温和地带动身边同学共同进步。愿你在新学期继续保持这份笃定与好奇！
+        {resolvePreviewProseText(sectionId)}
       </p>
     );
   };
@@ -286,7 +319,11 @@ function SingleCardPreview({
   return (
     <div className="ops-rcp-item-wrap">
       {stateLabel && <div className="ops-rcp-state-label">{stateLabel}</div>}
-      <div className="ops-rcp-canvas" style={canvasVars} aria-label={stateLabel ? `手机端卡片预览（${stateLabel}）` : '手机端卡片预览'}>
+      <div
+        className={`ops-rcp-canvas${bare ? ' ops-rcp-canvas--bare' : ''}`}
+        style={canvasVars}
+        aria-label={stateLabel ? `手机端卡片预览（${stateLabel}）` : '手机端卡片预览'}
+      >
         {!hideCategoryHead && (
           <div className="ops-rcp-cat-head">
             <span className="ops-rcp-cat-bar" aria-hidden="true" />
@@ -303,7 +340,6 @@ function SingleCardPreview({
             <div className="ops-rcp-card-title-group">
               <span className="ops-rcp-card-title">{displayTitle}</span>
             </div>
-            {contentMode !== 'userInput' && contentMode !== 'systemData' && <span className="ops-rcp-card-edit">编辑</span>}
           </div>
           <div className="ops-rcp-card-body">{renderBody()}</div>
         </div>
@@ -312,7 +348,7 @@ function SingleCardPreview({
   );
 }
 
-/** 报告整体风格纯净背景预览（仅展示背景底纸与留白点缀，不叠加文字或重复文案） */
+/** 报告整体风格纯净背景预览（并排展示手机端与 A4 纸面纯净背景，不叠加文字或重复文案） */
 export function ReportOverallStylePreview({
   backgroundStyle = 'watercolor_mist',
 }: {
@@ -323,19 +359,187 @@ export function ReportOverallStylePreview({
   const hasBg = Boolean(assets.pageBgSrc);
 
   return (
-    <div className="ops-overall-style-preview" aria-label={`报告整体风格背景预览：${meta.label}`}>
-      <div
-        className={`ops-overall-style-stage ops-overall-style-stage--pure${hasBg ? ' has-bg' : ''}`}
-        style={hasBg ? { backgroundImage: `url(${assets.pageBgSrc})` } : undefined}
-      >
-        {assets.ornamentSrc && (
-          <img
-            src={assets.ornamentSrc}
-            alt=""
-            aria-hidden="true"
-            className="ops-overall-style-ornament"
+    <div className="ops-dual-preview-row" aria-label={`报告整体风格背景预览：${meta.label}`}>
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">手机端效果</div>
+        <div
+          className={`ops-overall-style-stage ops-overall-style-stage--mobile${hasBg ? ' has-bg' : ''}`}
+          style={hasBg ? { backgroundImage: `url(${assets.pageBgSrc})` } : undefined}
+        >
+          {assets.ornamentSrc && (
+            <img
+              src={assets.ornamentSrc}
+              alt=""
+              aria-hidden="true"
+              className="ops-overall-style-ornament"
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">A4 打印效果</div>
+        <div
+          className={`ops-overall-style-stage ops-overall-style-stage--a4${hasBg ? ' has-bg' : ''}`}
+          style={hasBg ? { backgroundImage: `url(${assets.pageBgSrc})` } : undefined}
+        >
+          {assets.ornamentSrc && (
+            <img
+              src={assets.ornamentSrc}
+              alt=""
+              aria-hidden="true"
+              className="ops-overall-style-ornament"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 板块双端并排对比预览（基础元件库所有板块统一同屏左右对比「手机端效果」与「A4 打印效果」，与封面一致） */
+export function SectionDualChannelPreview({
+  sectionId,
+  title,
+  category,
+  cardStyle,
+  contentMode = 'ai',
+  fixedText,
+  a4SlotSize = 'half',
+  backgroundStyle = DEFAULT_REPORT_BACKGROUND_STYLE,
+  fiveEducationStyle = 'radar',
+  systemPreviewKind = 'fiveEducation',
+  previewLayout = 'numberedList',
+  dualMode = true,
+  compact = false,
+}: {
+  sectionId: string;
+  title: string;
+  category: PromptSectionCategoryId;
+  cardStyle: ReportCardAppearance | ReportCardStyleId;
+  contentMode?: ReportSectionContentMode;
+  fixedText?: string;
+  a4SlotSize?: TermReportA4SlotSize;
+  backgroundStyle?: ReportBackgroundStyleId;
+  fiveEducationStyle?: FiveEducationChartStyle;
+  systemPreviewKind?: 'fiveEducation' | 'subjectScores';
+  previewLayout?: ReportSectionContentLayout;
+  dualMode?: boolean;
+  compact?: boolean;
+}) {
+  const isDualAiMobile = contentMode === 'ai' && dualMode;
+  const a4Width = compact ? 256 : 284;
+
+  return (
+    <div
+      className={`ops-dual-channel-grid${compact ? ' is-compact' : ''}`}
+      aria-label="手机端与 A4 打印双端对比预览"
+    >
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">手机端效果</div>
+        {isDualAiMobile ? (
+          <div className="ops-dual-mobile-group-box">
+            <ReportCardMiniPreview
+              sectionId={sectionId}
+              title={title}
+              category={category}
+              cardStyle={cardStyle}
+              contentMode={contentMode}
+              fixedText={fixedText}
+              fiveEducationStyle={fiveEducationStyle}
+              systemPreviewKind={systemPreviewKind}
+              previewLayout={previewLayout}
+              dualMode
+              bare
+            />
+          </div>
+        ) : (
+          <ReportCardMiniPreview
+            sectionId={sectionId}
+            title={title}
+            category={category}
+            cardStyle={cardStyle}
+            contentMode={contentMode}
+            fixedText={fixedText}
+            fiveEducationStyle={fiveEducationStyle}
+            systemPreviewKind={systemPreviewKind}
+            previewLayout={previewLayout}
+            dualMode={dualMode}
           />
         )}
+      </div>
+
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">A4 打印效果</div>
+        <TermReportA4Preview
+          sections={[
+            {
+              id: sectionId || 'customPreviewSection',
+              name: title.trim() || '未命名板块',
+              category: category === 'cover' ? 'overview' : category,
+              enabled: true,
+              a4SlotSize,
+              contentMode,
+              cardStyle,
+              fixedText,
+            },
+          ]}
+          backgroundStyleId={backgroundStyle}
+          fiveEducationChartStyle={fiveEducationStyle}
+          onlyPageKinds={['preface', 'content']}
+          maxPages={1}
+          hideToolbar
+          displayWidthOverride={a4Width}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** 学科明细报告双端并排对比预览（左：手机端真实雷达图/五星；右：A4 打印真实学科明细页） */
+export function SubjectDetailDualChannelPreview({
+  detailStyle = 'default_score',
+  includePhysicalFitness = false,
+  backgroundStyle = DEFAULT_REPORT_BACKGROUND_STYLE,
+}: {
+  detailStyle?: SubjectDetailStyleId;
+  includePhysicalFitness?: boolean;
+  backgroundStyle?: ReportBackgroundStyleId;
+}) {
+  return (
+    <div
+      className="ops-dual-channel-grid"
+      aria-label="学科明细报告手机端与 A4 双端对比预览"
+    >
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">手机端效果</div>
+        <SubjectDetailMiniPreview
+          detailStyle={detailStyle}
+          includePhysicalFitness={includePhysicalFitness}
+        />
+      </div>
+
+      <div className="ops-dual-preview-col">
+        <div className="ops-dual-preview-head">A4 打印效果</div>
+        <TermReportA4Preview
+          sections={[
+            {
+              id: 'subjectGradeDistribution',
+              name: '学科学习',
+              category: 'overview',
+              enabled: true,
+            },
+          ]}
+          backgroundStyleId={backgroundStyle}
+          supportsSubjectDetail
+          defaultIncludeSubjectDetail
+          subjectDetailStyle={detailStyle}
+          includePhysicalFitness={includePhysicalFitness}
+          onlyPageKinds={['subjectDetail']}
+          maxPages={1}
+          hideToolbar
+          displayWidthOverride={284}
+        />
       </div>
     </div>
   );
@@ -345,43 +549,32 @@ export function ReportOverallStylePreview({
 export function SubjectDetailMiniPreview({
   detailStyle = 'default_score',
   includePhysicalFitness = false,
+  bare = false,
 }: {
   detailStyle?: SubjectDetailStyleId;
   includePhysicalFitness?: boolean;
+  bare?: boolean;
 }) {
   const isStars = detailStyle === 'caotang_stars';
-  const radarDimensions = includePhysicalFitness ? SAMPLE_PE_RADAR_DIMS : SAMPLE_CHINESE_RADAR_DIMS;
+  const subjectSample = includePhysicalFitness ? PREVIEW_SUBJECT_DETAIL_PE : PREVIEW_SUBJECT_DETAIL_CHINESE;
 
   return (
-    <div className="ops-rcp-canvas ops-rcp-detail-canvas" aria-label="学科明细报告手机端预览">
+    <div
+      className={`ops-rcp-canvas ops-rcp-detail-canvas${bare ? ' ops-rcp-canvas--bare' : ''}`}
+      aria-label="学科明细报告手机端预览"
+    >
       <div className="ops-rcp-card ops-rcp-card--standard">
         <div className="ops-rcp-card-head">
           <div className="ops-rcp-card-title-group">
-            <span className="ops-rcp-card-title">
-              {includePhysicalFitness ? '体育与健康' : '语文'}
-            </span>
-            <span className="ops-rcp-detail-grade-pill">优</span>
+            <span className="ops-rcp-card-title">{subjectSample.subject}</span>
+            <span className="ops-rcp-detail-grade-pill">{subjectSample.grade}</span>
           </div>
-          <span className="ops-rcp-card-edit">
-            {isStars ? '草堂星级维度' : '雷达图维度'}
-          </span>
         </div>
 
         <div className="ops-rcp-card-body">
           {isStars ? (
             <div className="ops-rcp-dim-rows">
-              {(includePhysicalFitness
-                ? [
-                  { label: '课程学习', stars: 5, bonus: false },
-                  { label: '体质健康', stars: 4, bonus: false },
-                  { label: '体锻活动', stars: 4, bonus: true },
-                ]
-                : [
-                  { label: '阅读与朗读', stars: 5, bonus: false },
-                  { label: '书写与表达', stars: 4, bonus: false },
-                  { label: '课堂参与', stars: 4, bonus: false },
-                ]
-              ).map(row => (
+              {subjectSample.starDimensions.map(row => (
                 <div key={row.label} className="ops-rcp-dim-row">
                   <span className="ops-rcp-dim-name">
                     {row.label}
@@ -393,7 +586,7 @@ export function SubjectDetailMiniPreview({
             </div>
           ) : (
             <div className="ops-rcp-real-subject-radar">
-              <SubjectRadarChart dimensions={radarDimensions} scale="score" />
+              <SubjectRadarChart dimensions={[...subjectSample.dimensions]} scale="score" />
               <div className="ops-rcp-radar-legend" aria-label="学科维度等级图例">
                 <span><i style={{ color: '#16984A' }}>●</i> 优秀</span>
                 <span><i style={{ color: '#145AB0' }}>●</i> 良好</span>
@@ -427,12 +620,8 @@ export function SubjectDetailMiniPreview({
           )}
 
           <div className="ops-rcp-detail-eval">
-            <span className="ops-rcp-detail-eval-label">学科评价（AI 生成）</span>
-            <p className="ops-rcp-prose">
-              {includePhysicalFitness
-                ? '本学期你在体育课堂上动作标准、乐于合作，日常体锻打卡坚持得很好，继续保持每天户外运动习惯！'
-                : '本学期你在课堂上专注投入、表达自然流畅，平时积累扎实，继续保持每天阅读与思考的好习惯！'}
-            </p>
+            <span className="ops-rcp-detail-eval-label">学科评价</span>
+            <p className="ops-rcp-prose">{subjectSample.evaluation}</p>
           </div>
         </div>
       </div>
@@ -442,6 +631,7 @@ export function SubjectDetailMiniPreview({
 
 /** 运营后台内嵌的手机端报告卡片实时预览（系统数据直出真实手机端图表组件，AI 板块双态对比） */
 export default function ReportCardMiniPreview({
+  sectionId,
   title,
   category,
   cardStyle,
@@ -451,6 +641,7 @@ export default function ReportCardMiniPreview({
   systemPreviewKind = 'fiveEducation',
   previewLayout = 'numberedList',
   hideCategoryHead = false,
+  bare = false,
   dualMode = false,
 }: ReportCardMiniPreviewProps) {
   if (contentMode === 'systemData') {
@@ -458,7 +649,7 @@ export default function ReportCardMiniPreview({
       const isRays = fiveEducationStyle === 'rays';
       return (
         <div
-          className="ops-rcp-real-nebula-stage report-page-container tm-sr-nebula-host"
+          className={`ops-rcp-real-nebula-stage report-page-container tm-sr-nebula-host${bare ? ' ops-rcp-real-nebula-stage--bare' : ''}`}
           aria-label={`五育发展画像真实手机端预览：${isRays ? '光芒图' : '星云图'}`}
         >
           <GrowthRadianceChart
@@ -474,8 +665,9 @@ export default function ReportCardMiniPreview({
     }
 
     return (
-      <div className="ops-rcp-real-card-stage">
+      <div className={bare ? undefined : 'ops-rcp-real-card-stage'}>
         <SingleCardPreview
+          sectionId={sectionId}
           title={title}
           category={category}
           cardStyle={cardStyle}
@@ -484,6 +676,7 @@ export default function ReportCardMiniPreview({
           systemPreviewKind={systemPreviewKind}
           previewLayout="scoreChart"
           hideCategoryHead
+          bare={bare}
         />
       </div>
     );
@@ -492,6 +685,7 @@ export default function ReportCardMiniPreview({
   if (contentMode === 'fixedText') {
     return (
       <SingleCardPreview
+        sectionId={sectionId}
         title={title}
         category={category}
         cardStyle={cardStyle}
@@ -499,6 +693,7 @@ export default function ReportCardMiniPreview({
         fixedText={fixedText}
         previewLayout="prose"
         hideCategoryHead
+        bare={bare}
       />
     );
   }
@@ -506,12 +701,14 @@ export default function ReportCardMiniPreview({
   if (contentMode === 'userInput') {
     return (
       <SingleCardPreview
+        sectionId={sectionId}
         title={title}
         category={category}
         cardStyle={cardStyle}
         contentMode="userInput"
         previewLayout="prose"
         hideCategoryHead
+        bare={bare}
       />
     );
   }
@@ -520,21 +717,25 @@ export default function ReportCardMiniPreview({
     return (
       <div className="ops-rcp-dual-grid" aria-label="无列表与有列表双态卡片预览">
         <SingleCardPreview
+          sectionId={sectionId}
           title={title}
           category={category}
           cardStyle={cardStyle}
           contentMode="ai"
           previewLayout="prose"
           hideCategoryHead
+          bare={bare}
           stateLabel="无列表时"
         />
         <SingleCardPreview
+          sectionId={sectionId}
           title={title}
           category={category}
           cardStyle={cardStyle}
           contentMode="ai"
           previewLayout="numberedList"
           hideCategoryHead
+          bare={bare}
           stateLabel="有列表时"
         />
       </div>
@@ -543,12 +744,14 @@ export default function ReportCardMiniPreview({
 
   return (
     <SingleCardPreview
+      sectionId={sectionId}
       title={title}
       category={category}
       cardStyle={cardStyle}
       contentMode="ai"
       previewLayout={previewLayout}
       hideCategoryHead={hideCategoryHead}
+      bare={bare}
     />
   );
 }

@@ -1,15 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Button, Drawer, Input, Message, Modal, Radio, Select, Switch, Tag,
 } from '@arco-design/web-react';
-import { Eye, PencilLine, RotateCcw } from 'lucide-react';
+import { Eye, FileCode2, PencilLine, RotateCcw } from 'lucide-react';
 import ReportCardMiniPreview, {
-  ReportOverallStylePreview,
   SubjectDetailMiniPreview,
 } from './ReportCardMiniPreview';
 import SectionVisualStyleFields from './SectionVisualStyleFields';
 import TermReportThemePhonePreview from './TermReportThemePhonePreview';
 import TermReportA4Preview from '../term-report/TermReportA4Preview';
+import { getReportBackgroundStyleAssets } from '../../mobile-app/assets/termReportBackgroundAssets';
 import {
   areCardAppearancesEqual,
   compileTermReportPromptsForProfile,
@@ -110,10 +110,11 @@ export default function ReportTemplateEditorDrawer({
   const [metaName, setMetaName] = useState(profile.name);
   const [metaDesc, setMetaDesc] = useState(profile.description);
 
-  // 模版内嵌「预览完整效果」弹窗
-  const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
-  const [fullPreviewTab, setFullPreviewTab] = useState<'visual' | 'a4' | 'overall' | 'subjectDetail'>('visual');
-  const [previewSubjectMode, setPreviewSubjectMode] = useState<SubjectGradeDisplayMode>('score_only');
+  // 右侧常驻实时预览通道切换（手机端 / A4 打印），以及独立「查看拼接提示词」弹窗
+  const [livePreviewChannel, setLivePreviewChannel] = useState<'mobile' | 'a4'>('mobile');
+  const [promptModalOpen, setPromptModalOpen] = useState(false);
+  const [promptModalTab, setPromptModalTab] = useState<'overall' | 'subjectDetail'>('overall');
+  const [previewSubjectMode, setPreviewSubjectMode] = useState<SubjectGradeDisplayMode>('detailed_report');
 
   const groupedSections = useMemo(
     () => groupPromptSectionsByCategory(template.sectionModules),
@@ -125,14 +126,92 @@ export default function ReportTemplateEditorDrawer({
     [template.sectionModules, selected],
   );
 
-  // 为「预览完整效果」构造与本模版完全一致的全开学校配置快照
+  // 将正在编辑态的草稿实时合入预览配置，确保右侧常驻预览“所改即所得”
+  const livePreviewProfile = useMemo<ReportPromptProfile>(() => {
+    if (!isEditingNode) return profile;
+    const baseOverrides = profile.overrides ?? {};
+    if (selected.kind === 'overallStyle') {
+      const baseBg = template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
+      return {
+        ...profile,
+        overrides: {
+          ...baseOverrides,
+          backgroundStyle: editBackgroundStyle === baseBg ? undefined : editBackgroundStyle,
+        },
+      };
+    }
+    if (selected.kind === 'cover') {
+      return {
+        ...profile,
+        overrides: {
+          ...baseOverrides,
+          coverStyle: editCoverStyle === template.coverStyle ? undefined : editCoverStyle,
+        },
+      };
+    }
+    if (selected.kind === 'section' && selectedSection) {
+      const sectionKey = selectedSection.sectionKey || selectedSection.sectionId;
+      return {
+        ...profile,
+        overrides: {
+          ...baseOverrides,
+          fiveEducationChartStyle: sectionKey === NON_AI_RADAR_SECTION_KEY
+            ? editFiveEduStyle
+            : baseOverrides.fiveEducationChartStyle,
+          sectionCardStyles: {
+            ...(baseOverrides.sectionCardStyles ?? {}),
+            [sectionKey]: normalizeCardAppearance(editCardStyle),
+          },
+          sectionA4Sizes: {
+            ...(baseOverrides.sectionA4Sizes ?? {}),
+            [sectionKey]: editA4SlotSize,
+          },
+          sections: {
+            ...(baseOverrides.sections ?? {}),
+            ...(selectedSection.contentMode === 'fixedText' || selectedSection.contentMode === 'ai'
+              ? { [sectionKey]: editPromptText }
+              : {}),
+          },
+        },
+      };
+    }
+    if (selected.kind === 'subjectDetail') {
+      return {
+        ...profile,
+        overrides: {
+          ...baseOverrides,
+          subjectDetailStyle: editSubjectDetailStyle,
+          subjectDetailPhysicalFitness: editSubjectPhysicalFitness,
+          subjectDetail: editPromptText,
+        },
+      };
+    }
+    return profile;
+  }, [
+    isEditingNode,
+    profile,
+    selected,
+    selectedSection,
+    template.backgroundStyle,
+    template.coverStyle,
+    editBackgroundStyle,
+    editCoverStyle,
+    editFiveEduStyle,
+    editCardStyle,
+    editA4SlotSize,
+    editPromptText,
+    editSubjectDetailStyle,
+    editSubjectPhysicalFitness,
+  ]);
+
+  // 为常驻实时预览构造与当前模版及编辑草稿完全同步的配置快照
   const previewCompiledPlan = useMemo(() => {
     const config = createDefaultTermReportConfig();
     config.dataSources = config.dataSources.map(item => ({ ...item, enabled: true }));
     config.sections = config.sections.map(section => ({ ...section, enabled: true }));
     config.subjectDisplayMode = previewSubjectMode;
-    return compileTermReportPromptsForProfile(template, profile, config);
-  }, [template, profile, previewSubjectMode]);
+    return compileTermReportPromptsForProfile(template, livePreviewProfile, config);
+  }, [template, livePreviewProfile, previewSubjectMode]);
 
   const commitOverrides = (
     updater: (prev: ReportPromptProfile['overrides']) => ReportPromptProfile['overrides'],
@@ -417,11 +496,37 @@ export default function ReportTemplateEditorDrawer({
     ? profile.overrides.subjectDetailPhysicalFitness
     : Boolean(template.subjectDetailModule.includePhysicalFitness);
 
+  const liveFiveEduStyle = livePreviewProfile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar';
+  const liveSubjectDetailStyle = livePreviewProfile.overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle ?? 'default_score';
+  const liveSubjectPhysicalFitness = typeof livePreviewProfile.overrides.subjectDetailPhysicalFitness === 'boolean'
+    ? livePreviewProfile.overrides.subjectDetailPhysicalFitness
+    : Boolean(template.subjectDetailModule.includePhysicalFitness);
+  const liveBgAssets = getReportBackgroundStyleAssets(previewCompiledPlan.resolvedBackgroundStyle);
+  const livePreviewScrollRef = useRef<HTMLDivElement | null>(null);
+
+  // 左侧切换节点时，右侧唯一实时预览自动平滑定位到对应板块
+  useEffect(() => {
+    if (livePreviewChannel !== 'mobile') return;
+    const container = livePreviewScrollRef.current;
+    if (!container) return;
+    const targetKey = selected.kind === 'overallStyle'
+      ? 'cover'
+      : selected.kind === 'cover'
+        ? 'cover'
+        : selected.kind === 'subjectDetail'
+          ? 'subjectDetail'
+          : selected.id;
+    const el = container.querySelector<HTMLElement>(`[data-live-preview-key="${targetKey}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [selected, livePreviewChannel]);
+
   return (
     <>
       <Drawer
         visible
-        width="min(1060px, 94vw)"
+        width="min(1440px, 96vw)"
         className="operations-pc-overlay"
         title={(
           <div className="ops-tpl-drawer-title">
@@ -486,12 +591,11 @@ export default function ReportTemplateEditorDrawer({
                   </Button>
                 </div>
                 <Button
-                  type="primary"
                   size="small"
-                  icon={<Eye size={14} />}
-                  onClick={() => setFullPreviewOpen(true)}
+                  icon={<FileCode2 size={14} />}
+                  onClick={() => setPromptModalOpen(true)}
                 >
-                  预览完整效果
+                  查看拼接提示词
                 </Button>
               </>
             )}
@@ -503,8 +607,8 @@ export default function ReportTemplateEditorDrawer({
             content="此处配置的启用板块为学校的可用上限：仅开启的板块会对使用该模版的学校可见；学校端可在已开放范围内自行开关、排序及修改校本名称。"
           />
 
-          {/* 左右双栏：左选板块（带启用开关）+ 右看预览态/点编辑进编辑态 */}
-          <div className="ops-tpl-workbench">
+          {/* 三栏实时工作台：左选板块（带启用开关）→ 中紧邻实时预览（支持直接点选卡片）→ 右配参数与提示词 */}
+          <div className="ops-tpl-workbench ops-tpl-workbench-3col">
             <aside className="ops-prompt-sidebar" aria-label="模版板块导航">
               <div className="ops-prompt-nav-card">
                 <div className="ops-prompt-nav-card-head">
@@ -617,7 +721,145 @@ export default function ReportTemplateEditorDrawer({
               </div>
             </aside>
 
-            <section className="ops-prompt-editor" aria-label="模版板块预览与编辑">
+            {/* 第二栏：紧邻左侧导航的常驻实时预览（手机端 / A4 切换，点选任意板块直接联动右侧配置） */}
+            <aside className="ops-tpl-live-preview-pane" aria-label="模版实时预览">
+              <div className="ops-tpl-live-preview-head">
+                <span className="ops-tpl-live-preview-title">
+                  <Eye size={14} />
+                  <span>实时预览</span>
+                </span>
+                <Radio.Group
+                  type="button"
+                  size="mini"
+                  value={livePreviewChannel}
+                  onChange={val => setLivePreviewChannel(val as 'mobile' | 'a4')}
+                >
+                  <Radio value="mobile">手机端</Radio>
+                  <Radio value="a4">A4 打印</Radio>
+                </Radio.Group>
+              </div>
+
+              <div ref={livePreviewScrollRef} className="ops-tpl-live-preview-scroll">
+                {livePreviewChannel === 'mobile' ? (
+                  <div className="ops-tpl-live-mobile-canvas">
+                    <div
+                      data-live-preview-key="cover"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="选中封面配置"
+                      className={`ops-tpl-live-cover-slot${selected.kind === 'cover' ? ' is-focused' : ''}`}
+                      onClick={() => switchNode({ kind: 'cover', id: COVER_SECTION_KEY })}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          switchNode({ kind: 'cover', id: COVER_SECTION_KEY });
+                        }
+                      }}
+                    >
+                      <TermReportThemePhonePreview
+                        coverStyleId={previewCompiledPlan.resolvedCoverStyle}
+                        widthOverride={364}
+                        hideControls
+                        embedded
+                      />
+                    </div>
+
+                    <div
+                      className={`ops-tpl-live-mobile-body${liveBgAssets.pageBgSrc ? ' has-bg' : ''}`}
+                      style={liveBgAssets.pageBgSrc ? { backgroundImage: `url(${liveBgAssets.pageBgSrc})` } : undefined}
+                    >
+                      {includedPreviewSections.map(status => {
+                        const sectionDef = template.sectionModules.find(item => item.sectionId === status.id);
+                        const isFocused = selected.kind === 'section' && selected.id === status.id;
+                        return (
+                          <div
+                            key={status.id}
+                            data-live-preview-key={status.id}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`选中「${status.name}」配置`}
+                            className={`ops-tpl-live-block${isFocused ? ' is-focused' : ''}`}
+                            onClick={() => switchNode({ kind: 'section', id: status.id })}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                switchNode({ kind: 'section', id: status.id });
+                              }
+                            }}
+                          >
+                            <ReportCardMiniPreview
+                              sectionId={status.id}
+                              title={status.name}
+                              category={status.category ?? 'guidance'}
+                              cardStyle={status.resolvedCardStyle ?? DEFAULT_CARD_APPEARANCE}
+                              contentMode={status.contentMode ?? 'ai'}
+                              fixedText={status.resolvedContent}
+                              fiveEducationStyle={liveFiveEduStyle}
+                              systemPreviewKind={status.id === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
+                              previewLayout={sectionDef?.previewLayout ?? 'numberedList'}
+                              hideCategoryHead
+                              bare
+                            />
+                          </div>
+                        );
+                      })}
+
+                      {includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID) && (
+                        <div data-live-preview-key="subjectDetail">
+                          <div className="ops-rcp-state-label" style={{ paddingLeft: 2, marginBottom: 6 }}>
+                            学科明细报告（点选单科进入）
+                          </div>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label="选中学科明细报告配置"
+                            className={`ops-tpl-live-block${selected.kind === 'subjectDetail' ? ' is-focused' : ''}`}
+                            onClick={() => switchNode({ kind: 'subjectDetail', id: SUBJECT_DETAIL_SECTION_KEY })}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                switchNode({ kind: 'subjectDetail', id: SUBJECT_DETAIL_SECTION_KEY });
+                              }
+                            }}
+                          >
+                            <SubjectDetailMiniPreview
+                              detailStyle={liveSubjectDetailStyle}
+                              includePhysicalFitness={liveSubjectPhysicalFitness}
+                              bare
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <TermReportA4Preview
+                    sections={includedPreviewSections.map(status => ({
+                      id: status.id,
+                      name: status.name,
+                      category: status.category ?? 'guidance',
+                      enabled: true,
+                      a4SlotSize: status.resolvedA4SlotSize,
+                      contentMode: status.contentMode,
+                      cardStyle: status.resolvedCardStyle,
+                      fixedText: status.resolvedContent,
+                    }))}
+                    schoolName={profile.id === 'tpl-caotang' ? '草堂小学' : `${profile.name}示例学校`}
+                    coverStyleId={previewCompiledPlan.resolvedCoverStyle}
+                    backgroundStyleId={previewCompiledPlan.resolvedBackgroundStyle}
+                    fiveEducationChartStyle={liveFiveEduStyle}
+                    supportsSubjectDetail={includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID)}
+                    subjectDetailStyle={liveSubjectDetailStyle}
+                    includePhysicalFitness={liveSubjectPhysicalFitness}
+                    displayWidthOverride={356}
+                    compact
+                  />
+                )}
+              </div>
+            </aside>
+
+            {/* 第三栏：当前选中板块的规则配置与提示词编辑 */}
+            <section className="ops-prompt-editor" aria-label="模版板块配置与编辑">
               {selected.kind === 'overallStyle' && (
                 <>
                   <div className="ops-prompt-editor-head">
@@ -648,7 +890,7 @@ export default function ReportTemplateEditorDrawer({
                     </div>
                   </div>
 
-                  {isEditingNode && (
+                  {isEditingNode ? (
                     <div className="ops-editable-form" style={{ maxWidth: 360 }}>
                       <div className="ops-field-item">
                         <span className="ops-field-label">报告整体风格</span>
@@ -662,11 +904,18 @@ export default function ReportTemplateEditorDrawer({
                         />
                       </div>
                     </div>
+                  ) : (
+                    <div className="ops-preview-meta-row">
+                      <span className="ops-preview-meta-chip">
+                        <span className="ops-secondary">当前风格：</span>
+                        <strong>{getReportBackgroundStyleLabel(effectiveBackgroundStyle)}</strong>
+                      </span>
+                      <span className="ops-preview-meta-chip">
+                        <span className="ops-secondary">生效范围：</span>
+                        <strong>手机端报告底色与 A4 打印内页底图同步生效</strong>
+                      </span>
+                    </div>
                   )}
-
-                  <ReportOverallStylePreview
-                    backgroundStyle={isEditingNode ? editBackgroundStyle : effectiveBackgroundStyle}
-                  />
                 </>
               )}
 
@@ -700,7 +949,7 @@ export default function ReportTemplateEditorDrawer({
                     </div>
                   </div>
 
-                  {isEditingNode && (
+                  {isEditingNode ? (
                     <div className="ops-editable-form" style={{ maxWidth: 360 }}>
                       <div className="ops-field-item">
                         <span className="ops-field-label">封面样式</span>
@@ -714,14 +963,18 @@ export default function ReportTemplateEditorDrawer({
                         />
                       </div>
                     </div>
+                  ) : (
+                    <div className="ops-preview-meta-row">
+                      <span className="ops-preview-meta-chip">
+                        <span className="ops-secondary">封面样式：</span>
+                        <strong>{getCoverStyleMeta(effectiveCoverStyle).label}</strong>
+                      </span>
+                      <span className="ops-preview-meta-chip">
+                        <span className="ops-secondary">配置方式：</span>
+                        <strong>{isCoverCustomized ? '本模版已定制' : '跟随基础元件库默认'}</strong>
+                      </span>
+                    </div>
                   )}
-
-                  <div className="ops-cover-preview-stage">
-                    <TermReportThemePhonePreview
-                      coverStyleId={isEditingNode ? editCoverStyle : effectiveCoverStyle}
-                      compact
-                    />
-                  </div>
                 </>
               )}
 
@@ -853,20 +1106,6 @@ export default function ReportTemplateEditorDrawer({
                           />
                         ) : null}
 
-                        <div className="ops-section-preview-drawer">
-                          <ReportCardMiniPreview
-                            title={selectedSection.name}
-                            category={selectedSection.category}
-                            cardStyle={editCardStyle}
-                            contentMode={contentMode}
-                            fixedText={editPromptText}
-                            fiveEducationStyle={editFiveEduStyle}
-                            systemPreviewKind={isSubjectScores ? 'subjectScores' : 'fiveEducation'}
-                            previewLayout={selectedSection.previewLayout}
-                            dualMode
-                          />
-                        </div>
-
                         {contentMode === 'ai' && (
                           <div className="ops-field-item">
                             <span className="ops-field-label">本模版板块提示词</span>
@@ -929,20 +1168,6 @@ export default function ReportTemplateEditorDrawer({
                               <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode)}</strong>
                             </span>
                           ) : null}
-                        </div>
-
-                        <div className="ops-section-preview-drawer">
-                          <ReportCardMiniPreview
-                            title={selectedSection.name}
-                            category={selectedSection.category}
-                            cardStyle={effectiveCardStyle}
-                            contentMode={contentMode}
-                            fixedText={effectivePrompt}
-                            fiveEducationStyle={resolvedFiveEduStyle}
-                            systemPreviewKind={isSubjectScores ? 'subjectScores' : 'fiveEducation'}
-                            previewLayout={selectedSection.previewLayout}
-                            dualMode
-                          />
                         </div>
 
                         {contentMode === 'ai' && (
@@ -1042,13 +1267,6 @@ export default function ReportTemplateEditorDrawer({
                           </div>
                         </div>
 
-                        <div className="ops-section-preview-drawer">
-                          <SubjectDetailMiniPreview
-                            detailStyle={editSubjectDetailStyle}
-                            includePhysicalFitness={editSubjectPhysicalFitness}
-                          />
-                        </div>
-
                         <div className="ops-field-item">
                           <span className="ops-field-label">本模版学科评价提示词</span>
                           <Input.TextArea
@@ -1076,13 +1294,6 @@ export default function ReportTemplateEditorDrawer({
                           </span>
                         </div>
 
-                        <div className="ops-section-preview-drawer">
-                          <SubjectDetailMiniPreview
-                            detailStyle={resolvedSubjectDetailStyle}
-                            includePhysicalFitness={resolvedSubjectPhysicalFitness}
-                          />
-                        </div>
-
                         <div className="ops-field-item">
                           <span className="ops-field-label">当前生效学科评价提示词</span>
                           <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
@@ -1097,30 +1308,28 @@ export default function ReportTemplateEditorDrawer({
         </div>
       </Drawer>
 
-      {/* 模版内嵌「预览完整效果」弹窗（闭环验收手机端封面+卡片与最终拼装提示词） */}
+      {/* 查看完整拼接提示词弹窗 */}
       <Modal
-        visible={fullPreviewOpen}
-        title={`预览完整效果 · ${profile.name}`}
+        visible={promptModalOpen}
+        title={`拼接提示词 · ${profile.name}`}
         className="operations-pc-overlay"
-        style={{ width: 960, maxWidth: '94vw' }}
+        style={{ width: 820, maxWidth: '94vw' }}
         footer={null}
-        onCancel={() => setFullPreviewOpen(false)}
+        onCancel={() => setPromptModalOpen(false)}
       >
         <div className="ops-prompt-compiled-tabs">
           <div className="ops-tpl-preview-toolbar">
             <Radio.Group
               type="button"
               size="small"
-              value={fullPreviewTab}
-              onChange={value => setFullPreviewTab(String(value) as 'visual' | 'a4' | 'overall' | 'subjectDetail')}
+              value={promptModalTab}
+              onChange={value => setPromptModalTab(String(value) as 'overall' | 'subjectDetail')}
             >
-              <Radio value="visual">手机端样式（封面 + {includedPreviewSections.length} 板块）</Radio>
-              <Radio value="a4">A4 打印分页预览</Radio>
               <Radio value="overall">完整拼接提示词</Radio>
               <Radio value="subjectDetail">学科明细子提示词</Radio>
             </Radio.Group>
 
-            {fullPreviewTab === 'subjectDetail' && (
+            {promptModalTab === 'subjectDetail' && (
               <Radio.Group
                 type="button"
                 size="small"
@@ -1133,54 +1342,7 @@ export default function ReportTemplateEditorDrawer({
             )}
           </div>
 
-          {fullPreviewTab === 'visual' ? (
-            <div className="ops-preview-stage-split">
-              <TermReportThemePhonePreview
-                coverStyleId={previewCompiledPlan.resolvedCoverStyle}
-              />
-              {includedPreviewSections.length > 0 ? (
-                <div className="ops-prompt-visual-gallery">
-                  {includedPreviewSections.map(status => {
-                    const sectionDef = template.sectionModules.find(item => item.sectionId === status.id);
-                    return (
-                      <ReportCardMiniPreview
-                        key={status.id}
-                        title={status.name}
-                        category={status.category ?? 'guidance'}
-                        cardStyle={status.resolvedCardStyle ?? DEFAULT_CARD_APPEARANCE}
-                        contentMode={status.contentMode ?? 'ai'}
-                        fixedText={status.resolvedContent}
-                        fiveEducationStyle={resolvedFiveEduStyle}
-                        systemPreviewKind={status.id === SUBJECT_SCORES_SECTION_ID ? 'subjectScores' : 'fiveEducation'}
-                        previewLayout={sectionDef?.previewLayout ?? 'numberedList'}
-                      />
-                    );
-                  })}
-                </div>
-              ) : (
-                <Alert type="info" content="本模版暂未启用任何报告板块。" />
-              )}
-            </div>
-          ) : fullPreviewTab === 'a4' ? (
-            <TermReportA4Preview
-              sections={includedPreviewSections.map(status => ({
-                id: status.id,
-                name: status.name,
-                category: status.category ?? 'guidance',
-                enabled: true,
-                a4SlotSize: status.resolvedA4SlotSize,
-                contentMode: status.contentMode,
-                cardStyle: status.resolvedCardStyle,
-                fixedText: status.resolvedContent,
-              }))}
-              schoolName={profile.id === 'tpl-caotang' ? '草堂小学' : `${profile.name}示例学校`}
-              coverStyleId={previewCompiledPlan.resolvedCoverStyle}
-              backgroundStyleId={previewCompiledPlan.resolvedBackgroundStyle}
-              fiveEducationChartStyle={resolvedFiveEduStyle}
-              supportsSubjectDetail={includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID)}
-              compact
-            />
-          ) : fullPreviewTab === 'overall' ? (
+          {promptModalTab === 'overall' ? (
             previewCompiledPlan.overallPrompt ? (
               <pre className="ops-code-block ops-code-block-tall">{previewCompiledPlan.overallPrompt}</pre>
             ) : (

@@ -1042,7 +1042,13 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '家长留言',
       category: 'guidance',
       contentMode: 'userInput',
-      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
+      cardStyle: {
+        decoration: 'leftAccent',
+        watermark: 'none',
+        listStyle: 'none',
+        accentColor: 'gold',
+        firstLineIndent: false,
+      },
       previewLayout: 'prose',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -1058,7 +1064,13 @@ export const createDefaultTermReportPromptTemplate = (): TermReportPromptTemplat
       name: '学生留言',
       category: 'guidance',
       contentMode: 'userInput',
-      cardStyle: { ...DEFAULT_CARD_APPEARANCE },
+      cardStyle: {
+        decoration: 'leftAccent',
+        watermark: 'none',
+        listStyle: 'none',
+        accentColor: 'sky',
+        firstLineIndent: false,
+      },
       previewLayout: 'prose',
       a4SlotSize: 'half',
       defaultEnabled: true,
@@ -1591,7 +1603,7 @@ export const getOperationsSchoolTermReportConfig = (schoolId: string): TermRepor
   };
 };
 
-const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v12';
+const TEMPLATE_STORAGE_KEY = 'ops_term_report_prompt_template_v13';
 const PROFILE_STORE_STORAGE_KEY = 'ops_term_report_prompt_profiles_v10';
 
 /** 将当前模版库的上限与默认状态策略同步到学校端共享桥接存储 */
