@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import {
   planTermReportA4Pages,
@@ -59,6 +59,8 @@ export interface TermReportA4PreviewSection extends A4PlanInputSection {
     firstLineIndent?: boolean;
   };
   fixedText?: string;
+  /** 基础元件库双态预览专用：强制按「无列表时（prose）」或「有列表时（list）」渲染，与手机端逐字同步 */
+  previewLayout?: 'prose' | 'list';
 }
 
 export interface TermReportA4StructuredItem {
@@ -492,14 +494,14 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 2. 开篇导语（独立整页扉页，纯净散文排版，不展示学校署名与学期落款）
+    // 2. 开篇导语（独立整页扉页，标题位于版心最上方，纯净散文排版，不展示学校署名与学期落款）
     if (block.id === 'openingPreface') {
       const rawText = secMeta?.fixedText?.trim()
         || '一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。\n\n每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！';
       const paragraphs = rawText.split(/\n+/).map(s => s.trim()).filter(Boolean);
       return (
-        <div className="flex flex-1 flex-col justify-center px-8 py-6">
-          <div className="mb-6 flex flex-col items-center gap-2 text-center">
+        <div className="flex flex-1 flex-col justify-start px-6 pt-1">
+          <div className="mb-7 flex flex-col items-center gap-2 text-center">
             <h4 className="m-0 text-[19px] font-bold tracking-[0.16em] text-[#262D34]">{block.title}</h4>
             <span className="h-[2px] w-10 rounded-full" style={{ background: getPreviewAccentToken(cardApp.accentColor).hex }} />
           </div>
@@ -588,6 +590,48 @@ const A4BasePageCanvas: React.FC<{
               </div>
             );
           })}
+        </div>
+      );
+    }
+
+    // 4.5 基础元件库 AI 板块双态对比（强制按「无列表时 prose」或「有列表时 list」渲染，与手机端 100% 同源文本与列表样式）
+    if (secMeta?.previewLayout === 'prose') {
+      let proseText = PREVIEW_GENERIC_PROSE;
+      if (block.id === 'overallEvaluation') {
+        proseText = data.overallAssessment;
+      } else if (block.id === 'growthSuggestions') {
+        proseText = `${data.growthSuggestions.intro ?? ''}${data.growthSuggestions.items.map(item => `${item.title}：${item.text}`).join('')}`;
+      } else if (block.id === 'parentChildActivityGuide') {
+        proseText = `${data.parentChildActivityGuide.intro ?? ''}${data.parentChildActivityGuide.items.map(item => `${item.title}：${item.text}`).join('')}`;
+      } else if (block.id === 'fiveAbilitiesAnalysis') {
+        proseText = data.fiveAbilities.map(item => `${item.label}：${item.analysis}`).join('');
+      } else if (block.id === 'highlightMoments') {
+        proseText = data.highlights.map(item => `${item.tag ? `${item.tag}：` : ''}${item.description}`).join('');
+      }
+      return (
+        <div className="flex flex-col gap-2 text-[12px] leading-[1.72] text-[#262D34]">
+          <p className="m-0 whitespace-pre-line">{proseText}</p>
+        </div>
+      );
+    }
+
+    if (secMeta?.previewLayout === 'list' && (block.id === 'overallEvaluation' || (
+      block.id !== 'highlightMoments'
+      && block.id !== 'fiveAbilitiesAnalysis'
+      && block.id !== 'growthSuggestions'
+      && block.id !== 'parentChildActivityGuide'
+    ))) {
+      return (
+        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
+          {PREVIEW_GENERIC_LIST_ITEMS.map((item, idx) => (
+            <div key={item.title} className="flex items-start gap-2">
+              {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-[#1D2129]">{item.title}</div>
+                <div className="mt-0.5 text-[11.5px] leading-[1.58] text-[#374151]">{item.text}</div>
+              </div>
+            </div>
+          ))}
         </div>
       );
     }
@@ -849,6 +893,29 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
     Boolean(supportsSubjectDetail && defaultIncludeSubjectDetail),
   );
   const [expandedPageIdx, setExpandedPageIdx] = useState<number | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    h: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
+
+  useEffect(() => {
+    if (expandedPageIdx === null || typeof window === 'undefined') return;
+    const syncViewport = () => {
+      setViewportSize({ w: window.innerWidth, h: window.innerHeight });
+    };
+    syncViewport();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExpandedPageIdx(null);
+      }
+    };
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [expandedPageIdx]);
 
   const previewStudent: Student = useMemo(
     () => ({
@@ -959,6 +1026,13 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
   const scale = displayWidth / BASE_W;
   const displayHeight = Math.round(BASE_H * scale);
   const isSinglePartialPreview = Boolean(onlyPageKinds && onlyPageKinds.length > 0 && visiblePages.length === 1);
+  // 放大审阅弹窗按视口尺寸自动等比缩放，保证整张 A4 纸一屏全量展示，无需上下滚动
+  const modalScale = Math.max(
+    0.45,
+    Math.min((viewportSize.h - 104) / BASE_H, (viewportSize.w - 64) / BASE_W, 1.15),
+  );
+  const modalWidth = Math.round(BASE_W * modalScale);
+  const modalHeight = Math.round(BASE_H * modalScale);
 
   return (
     <div className="flex flex-col gap-3">
@@ -1045,7 +1119,7 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
         ))}
       </div>
 
-      {/* 高清大图审阅弹窗 */}
+      {/* 高清大图审阅弹窗（一屏全量等比展示整张 A4 纸，无上下滚动条） */}
       {expandedPageIdx !== null && visiblePages[expandedPageIdx] && (
         <div
           className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-[2px]"
@@ -1055,32 +1129,41 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
           onClick={() => setExpandedPageIdx(null)}
         >
           <div
-            className="relative flex max-h-[94vh] flex-col items-center gap-3"
+            className="relative flex flex-col items-center gap-2.5"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex w-full items-center justify-between gap-4 rounded-full bg-white/95 px-4 py-1.5 text-[12px] text-[#1D2129] shadow-lg">
+            <div
+              className="flex items-center justify-between gap-4 rounded-full bg-white/95 px-4 py-1.5 text-[12px] text-[#1D2129] shadow-lg"
+              style={{ width: modalWidth }}
+            >
               <span className="font-semibold">
-                第 {expandedPageIdx + 1} / {visiblePages.length} 页
+                {visiblePages.length > 1
+                  ? `第 ${expandedPageIdx + 1} / ${visiblePages.length} 页`
+                  : 'A4 打印全页预览'}
               </span>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={expandedPageIdx === 0}
-                  onClick={() => setExpandedPageIdx(i => (i !== null && i > 0 ? i - 1 : i))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E6EB] bg-white text-[#4E5969] disabled:opacity-40"
-                  aria-label="上一页"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={expandedPageIdx >= visiblePages.length - 1}
-                  onClick={() => setExpandedPageIdx(i => (i !== null && i < visiblePages.length - 1 ? i + 1 : i))}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E6EB] bg-white text-[#4E5969] disabled:opacity-40"
-                  aria-label="下一页"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                {visiblePages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={expandedPageIdx === 0}
+                      onClick={() => setExpandedPageIdx(i => (i !== null && i > 0 ? i - 1 : i))}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E6EB] bg-white text-[#4E5969] disabled:opacity-40"
+                      aria-label="上一页"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={expandedPageIdx >= visiblePages.length - 1}
+                      onClick={() => setExpandedPageIdx(i => (i !== null && i < visiblePages.length - 1 ? i + 1 : i))}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E6EB] bg-white text-[#4E5969] disabled:opacity-40"
+                      aria-label="下一页"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => setExpandedPageIdx(null)}
@@ -1092,24 +1175,36 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
               </div>
             </div>
 
-            <div className="overflow-auto rounded-lg shadow-2xl" style={{ maxHeight: 'calc(94vh - 54px)' }}>
-              <A4BasePageCanvas
-                page={visiblePages[expandedPageIdx]}
-                totalPages={plan.totalPageCount}
-                hidePageNumber={isSinglePartialPreview}
-                schoolName={schoolName}
-                student={previewStudent}
-                classLabel={classLabel}
-                coverStyleId={coverStyleId}
-                backgroundStyleId={backgroundStyleId}
-                appearance={appearance}
-                fiveEducationChartStyle={fiveEducationChartStyle}
-                subjectDetailStyle={subjectDetailStyle}
-                includePhysicalFitness={includePhysicalFitness}
-                sectionMap={sectionMap}
-                data={resolvedData}
-                subjectDetailMap={subjectDetailMap}
-              />
+            <div
+              className="overflow-hidden rounded-lg bg-white shadow-2xl"
+              style={{ width: modalWidth, height: modalHeight }}
+            >
+              <div
+                style={{
+                  width: BASE_W,
+                  height: BASE_H,
+                  transform: `scale(${modalScale})`,
+                  transformOrigin: 'top left',
+                }}
+              >
+                <A4BasePageCanvas
+                  page={visiblePages[expandedPageIdx]}
+                  totalPages={plan.totalPageCount}
+                  hidePageNumber={isSinglePartialPreview}
+                  schoolName={schoolName}
+                  student={previewStudent}
+                  classLabel={classLabel}
+                  coverStyleId={coverStyleId}
+                  backgroundStyleId={backgroundStyleId}
+                  appearance={appearance}
+                  fiveEducationChartStyle={fiveEducationChartStyle}
+                  subjectDetailStyle={subjectDetailStyle}
+                  includePhysicalFitness={includePhysicalFitness}
+                  sectionMap={sectionMap}
+                  data={resolvedData}
+                  subjectDetailMap={subjectDetailMap}
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -747,7 +747,7 @@ export default function ReportTemplateEditorDrawer({
                       role="button"
                       tabIndex={0}
                       aria-label="选中封面配置"
-                      className={`ops-tpl-live-cover-slot${selected.kind === 'cover' ? ' is-focused' : ''}`}
+                      className="ops-tpl-live-cover-slot"
                       onClick={() => switchNode({ kind: 'cover', id: COVER_SECTION_KEY })}
                       onKeyDown={e => {
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -758,7 +758,7 @@ export default function ReportTemplateEditorDrawer({
                     >
                       <TermReportThemePhonePreview
                         coverStyleId={previewCompiledPlan.resolvedCoverStyle}
-                        widthOverride={364}
+                        widthOverride={354}
                         hideControls
                         embedded
                       />
@@ -770,7 +770,6 @@ export default function ReportTemplateEditorDrawer({
                     >
                       {includedPreviewSections.map(status => {
                         const sectionDef = template.sectionModules.find(item => item.sectionId === status.id);
-                        const isFocused = selected.kind === 'section' && selected.id === status.id;
                         return (
                           <div
                             key={status.id}
@@ -778,7 +777,7 @@ export default function ReportTemplateEditorDrawer({
                             role="button"
                             tabIndex={0}
                             aria-label={`选中「${status.name}」配置`}
-                            className={`ops-tpl-live-block${isFocused ? ' is-focused' : ''}`}
+                            className="ops-tpl-live-block"
                             onClick={() => switchNode({ kind: 'section', id: status.id })}
                             onKeyDown={e => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -813,7 +812,7 @@ export default function ReportTemplateEditorDrawer({
                             role="button"
                             tabIndex={0}
                             aria-label="选中学科明细报告配置"
-                            className={`ops-tpl-live-block${selected.kind === 'subjectDetail' ? ' is-focused' : ''}`}
+                            className="ops-tpl-live-block"
                             onClick={() => switchNode({ kind: 'subjectDetail', id: SUBJECT_DETAIL_SECTION_KEY })}
                             onKeyDown={e => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -851,7 +850,7 @@ export default function ReportTemplateEditorDrawer({
                     supportsSubjectDetail={includedPreviewSections.some(item => item.id === SUBJECT_SCORES_SECTION_ID)}
                     subjectDetailStyle={liveSubjectDetailStyle}
                     includePhysicalFitness={liveSubjectPhysicalFitness}
-                    displayWidthOverride={356}
+                    displayWidthOverride={350}
                     compact
                   />
                 )}

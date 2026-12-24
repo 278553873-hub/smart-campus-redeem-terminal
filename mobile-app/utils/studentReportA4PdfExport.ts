@@ -668,15 +668,15 @@ async function drawBlockCard(
 ) {
   const content = payload.sectionContents?.[block.id];
 
-  // 0. 开篇导语（独立整页扉页，纯净散文排版，不展示学校署名与学期落款）
+  // 0. 开篇导语（独立整页扉页，标题位于版心最上方，纯净散文排版，不展示学校署名与学期落款）
   if (block.id === "openingPreface") {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.font = `700 24px ${SANS_FONT}`;
     ctx.fillStyle = "#262D34";
-    ctx.fillText(block.title, x + w / 2, y + 110);
+    ctx.fillText(block.title, x + w / 2, y);
 
-    drawRoundedRect(ctx, x + w / 2 - 26, y + 148, 52, 3, 2);
+    drawRoundedRect(ctx, x + w / 2 - 26, y + 38, 52, 3, 2);
     ctx.fillStyle = "#FFCE26";
     ctx.fill();
     ctx.textAlign = "left";
@@ -685,7 +685,7 @@ async function drawBlockCard(
       "一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。",
       "每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！",
     ];
-    drawUniformBodyText(ctx, paragraphs, x + 52, y + 196, w - 104, h - 240);
+    drawUniformBodyText(ctx, paragraphs, x + 36, y + 76, w - 72, h - 100);
     return;
   }
 
