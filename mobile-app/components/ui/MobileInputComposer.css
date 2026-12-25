@@ -278,7 +278,7 @@
     font-weight: 500;
     line-height: 22px;
     color: var(--tm-text-primary);
-    caret-color: var(--tm-composer-caret, var(--tm-brand-primary-strong));
+    caret-color: var(--tm-composer-caret, var(--tm-text-primary));
     padding: 11px 8px;
     min-height: 44px;
     max-height: 110px;

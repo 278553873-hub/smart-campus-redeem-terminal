@@ -789,7 +789,7 @@ export const teacherBrandCssVariables = {
   '--tm-composer-glass-brightness': '1.03',
   '--tm-composer-send-bg': sunlitGold[400],
   '--tm-composer-send-fg': sunlitGold[900],
-  '--tm-composer-caret': sunlitGold[700],
+  '--tm-composer-caret': sunlitNeutral[900],
   '--tm-composer-thumb-size': '74px',
   '--tm-composer-thumb-radius': '12px',
 

@@ -106,7 +106,7 @@ export default function SchoolMedalEditorSheet({ open, medal, onClose, onSave, o
             <label htmlFor={`${formId}-name`} className={labelClass}>奖章名称</label>
             <input id={`${formId}-name`} value={name} maxLength={SCHOOL_MEDAL_NAME_MAX_LENGTH} required placeholder="请输入奖章名称"
               onChange={event => { setName(event.target.value); setError(''); }}
-              className="min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-form-control-radius)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-body)] text-[var(--tm-input-text)] caret-[var(--tm-brand-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]" />
+              className="min-h-[var(--tm-size-touch)] w-full rounded-[var(--tm-form-control-radius)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-[var(--tm-space-3)] text-[length:var(--tm-font-size-body)] text-[var(--tm-input-text)] caret-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)]" />
           </div>
           <div role="group" aria-labelledby={`${formId}-image-label`} className="space-y-[var(--tm-space-2)]" aria-busy={uploading}>
             <div id={`${formId}-image-label`} className={labelClass}>奖章图片</div>

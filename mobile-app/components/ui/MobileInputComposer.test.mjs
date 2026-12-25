@@ -16,7 +16,9 @@ assert.match(tokens, /'--tm-composer-expanded-radius': '24px'/);
 assert.match(tokens, /'--tm-composer-glass-bg': 'rgba\(255, 255, 255, 0\.74\)'/);
 assert.match(tokens, /'--tm-composer-glass-bg-expanded': 'rgba\(255, 255, 255, 0\.82\)'/);
 assert.match(tokens, /'--tm-composer-glass-rim': 'linear-gradient\(180deg,/);
-assert.match(tokens, /'--tm-composer-send-bg': teacherMobileSunlitGoldPalette\.gold\[400\]/, '全端与两个助理页的发送按钮颜色必须统一');
+assert.match(tokens, /'--tm-composer-send-bg': sunlitGold\[400\]/, '全端与两个助理页的发送按钮颜色必须统一');
+assert.match(tokens, /'--tm-composer-caret': sunlitNeutral\[900\]/, '悬浮录入控件闪烁光标统一采用深墨黑，禁用暗褐琥珀色');
+assert.match(composerCss, /caret-color: var\(--tm-composer-caret, var\(--tm-text-primary\)\);/, '录入框光标回退色同步收敛为主文字深墨黑');
 assert.match(composerCss, /\.mobile-input-composer__textarea--aligned\s*\{\s*padding-left: 16px;/, '无拍照入口时文字左侧应留足 16px 内距避免贴近圆弧');
 assert.doesNotMatch(composerCss, /mobile-input-composer__icon--soft/, '有图态下的相机和键盘图标应与默认态一致，不得额外增加浅灰圆底');
 assert.doesNotMatch(composerCss, /conic-gradient/, '扁长胶囊不得使用圆锥渐变画高光边，防止顶边中部产生弯曲凹陷错觉');
@@ -55,7 +57,7 @@ const parentAppTsx = fs.readFileSync(new URL('../../../components/ParentApp.tsx'
 const publicDemoTsx = fs.readFileSync(new URL('../../../components/PublicInputComposerDemo.tsx', import.meta.url), 'utf8');
 const campaignPreviewTsx = fs.readFileSync(new URL('../TeacherCampaignPreview.tsx', import.meta.url), 'utf8');
 
-assert.match(appTsx, /currentView === 'class_detail'\s*\?\s*\(classDetailYellowVariables as React\.CSSProperties\)/, '班级详情悬浮录入条应同步晨光晴金变量');
+assert.match(appTsx, /currentView === 'home_log'\s*\?\s*\(recordHomePageVariables as React\.CSSProperties\)/, '记录首页悬浮录入条应同步晨光晴金变量，其余页面直接继承全局单源底座');
 assert.match(padWorkspaceTsx, /useTeacherRecordPhotos/, '教师平板端应同步接入公共多图草稿');
 assert.match(padWorkspaceTsx, /<MobilePhotoCapture/, '教师平板端应同步接入公共拍照采集');
 assert.match(padCss, /\.pad-shared-input>\[data-placement='floating'\]/, '教师平板端样式应精准定位悬浮容器，避免影响防粘连底雾');
@@ -63,6 +65,6 @@ assert.match(parentComposerTsx, /data-placement="floating"/, '家长端记录输
 assert.match(parentComposerTsx, /attachmentLayout="panel"/, '家长端应显式使用一体化液态玻璃多图面板');
 assert.match(parentAppTsx, /pb-\[calc\(232px\+var\(--mini-program-bottom-safe-area,0px\)\)\]/, '家长端有图时应动态补足滚动留白');
 assert.match(publicDemoTsx, /attachmentLayout="panel"/, '公共组件预览页应同步展示一体化多图面板');
-assert.match(campaignPreviewTsx, /themeStyle=\{recordHomeYellowVariables as React\.CSSProperties\}/, '活动预览悬浮条应同步记录首页晨光晴金变量');
+assert.match(campaignPreviewTsx, /themeStyle=\{recordHomePageVariables as React\.CSSProperties\}/, '活动预览悬浮条应同步记录首页晨光晴金变量');
 
 console.log('MobileInputComposer Apple Liquid Glass & multi-photo interaction assertions passed');
