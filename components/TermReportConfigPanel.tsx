@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Input, Switch, Tag } from '@arco-design/web-react';
-import { ArrowDown, ArrowUp, Link2, Move, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowUp, Info, Link2, Move, Pencil } from 'lucide-react';
 import {
   groupTermReportModulesByCategory,
   type TermReportCategoryId,
@@ -191,7 +191,15 @@ const TermReportConfigPanel: React.FC<TermReportConfigPanelProps> = ({
           <h2 className="m-0 text-base font-semibold leading-[24px] text-[#1D2129]">期末报告配置</h2>
         </div>
 
-        <div className="mt-6 w-full max-w-[1320px]">
+        <div
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded bg-[#E8F3FF] px-3.5 py-2.5 text-[13px] leading-5 text-[#165DFF]"
+        >
+          <Info size={15} className="shrink-0" aria-hidden="true" />
+          <span>“板块与顺序”的调整实时生效；“数据输入源”的调整仅在新生成报告时生效。</span>
+        </div>
+
+        <div className="mt-5 w-full max-w-[1320px]">
           {/* 一、报告生成引用的数据源（按三类归组） */}
           <div className="mb-3 flex items-center justify-between">
             <h3 className="m-0 text-sm font-semibold text-[#1D2129]">报告生成引用的数据源</h3>

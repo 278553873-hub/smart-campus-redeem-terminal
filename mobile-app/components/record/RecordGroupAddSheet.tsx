@@ -179,7 +179,7 @@ export const useGroupAddViewModel = ({
                 onClick={() => !alreadyInEvent && toggleCandidate(candidate)}
                 aria-label={
                     alreadyInEvent
-                        ? `${candidate.name}，已在本事件名单中`
+                        ? `${candidate.name}，已添加`
                         : selected
                             ? `取消勾选 ${candidate.name}`
                             : `勾选追加 ${candidate.name}`
@@ -212,7 +212,7 @@ export const useGroupAddViewModel = ({
 
                 {alreadyInEvent ? (
                     <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
-                        已在名单
+                        已添加
                     </span>
                 ) : (
                     <span
@@ -256,7 +256,7 @@ export const useGroupAddViewModel = ({
                     ) : (
                         <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                             <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                未找到匹配小组
+                                无匹配结果
                             </p>
                         </div>
                     )}
@@ -336,7 +336,7 @@ export const useGroupAddViewModel = ({
                             ) : (
                                 <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                                     <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                        该班级暂无可用分组方案
+                                        暂无可选小组
                                     </p>
                                 </div>
                             )}
@@ -410,9 +410,9 @@ export const useGroupAddViewModel = ({
                 type="button"
                 disabled={selectedGroups.length === 0}
                 onClick={() => selectedGroups.length > 0 && onConfirm(selectedGroups)}
-                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] [font-variant-numeric:tabular-nums] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
             >
-                {selectedGroups.length > 0 ? `确认追加（${selectedGroups.length}）` : '确认追加'}
+                {selectedGroups.length > 0 ? `确定（${selectedGroups.length}个小组）` : '确定'}
             </button>
         </div>
     );

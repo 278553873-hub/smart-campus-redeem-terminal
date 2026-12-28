@@ -11,14 +11,14 @@ import {
  */
 export type TermReportA4SlotSize = 'third' | 'half' | 'full';
 
-/** A4 统一排版标准常量（全本锁定标准正文字号，严禁为塞字乱缩字号） */
+/** A4 统一排版标准常量（全本锁定标准正文字号 13pt，严禁为塞字乱缩字号） */
 export const TERM_REPORT_A4_TYPOGRAPHY = {
-  /** 正文统一基准字号（磅） */
-  bodyFontSizePt: 10.5,
+  /** 正文统一基准字号（磅，小四偏大 13pt，兼顾纸质阅读舒适度与版面容量） */
+  bodyFontSizePt: 13,
   /** 舒适默认行距 */
-  comfortableLineHeight: 1.65,
+  comfortableLineHeight: 1.68,
   /** 轻微溢出时允许收敛的最小行距（不动字号，仅微收行距与内边距） */
-  compactLineHeight: 1.45,
+  compactLineHeight: 1.46,
   /** 学科明细报告每页最多学科数（每科固定占 0.5 页，留足安全冗余，不做 2×2 四科网格） */
   subjectDetailPerPage: 2,
 } as const;
@@ -42,30 +42,30 @@ export const TERM_REPORT_A4_GRID_UNITS_PER_PAGE = 6;
 export const TERM_REPORT_A4_SLOT_OPTIONS: readonly TermReportA4SlotMeta[] = [
   {
     value: 'third',
-    label: '精简档（占 1/3 页 · 建议 120～180 字）',
+    label: '精简档（占 1/3 页 · 建议 90～140 字）',
     shortLabel: '1/3 页',
     gridUnits: 2,
     pageRatio: 1 / 3,
-    recommendedChars: '120～180 字',
-    safeMaxChars: 230,
+    recommendedChars: '90～140 字',
+    safeMaxChars: 180,
   },
   {
     value: 'half',
-    label: '标准档（占 1/2 页 · 建议 200～320 字）',
+    label: '标准档（占 1/2 页 · 建议 150～240 字）',
     shortLabel: '1/2 页',
     gridUnits: 3,
     pageRatio: 0.5,
-    recommendedChars: '200～320 字',
-    safeMaxChars: 450,
+    recommendedChars: '150～240 字',
+    safeMaxChars: 320,
   },
   {
     value: 'full',
-    label: '深度档（占 1 整页 · 建议 400～650 字）',
+    label: '深度档（占 1 整页 · 建议 320～500 字）',
     shortLabel: '1 整页',
     gridUnits: 6,
     pageRatio: 1,
-    recommendedChars: '400～650 字',
-    safeMaxChars: 850,
+    recommendedChars: '320～500 字',
+    safeMaxChars: 650,
   },
 ] as const;
 
@@ -86,12 +86,12 @@ export interface TermReportSectionA4Spec {
 }
 
 /**
- * 期末报告全模块 A4 打印占位与内容约束总表（V3 规范唯一真相源）：
+ * 期末报告全模块 A4 打印占位与内容约束总表：
  * - 封面：独立占第 1 页
- * - 学科汇总表：固定 1/2 页（多列横排兼容至 10 科）
+ * - 开篇导语：固定占 1 整页扉页
+ * - 五育发展画像、学科汇总、家长/学生留言及文字类板块均支持运营自行调整篇幅档位
+ * - 家长留言与学生留言按顺序自然排页，可落在不同页，不做强制同页处理
  * - 学科明细报告：独立起页、每页最多 2 科（每科 1/2 页，不做 2×2 四科网格），导出时用户自选
- * - 高光时刻：默认 1 整页大画幅，兼容绝大多数情况，条数少自动放大卡片，极少数超量再截断
- * - 家长/学生留言：各固定占 1/2 页（双开合拼独立整页），未填印手写横线，语音直出文字
  */
 export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSectionA4Spec>> = {
   reportCover: {
@@ -113,16 +113,16 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
   fiveEducationRadar: {
     sectionId: 'fiveEducationRadar',
     defaultSlotSize: 'half',
-    allowedSlotSizes: ['half'],
-    printRuleSummary: '固定占 1/2 页（内部左图右文双栏：左侧五育图表 + 右侧维度解读）',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页（仅展示学期结束与学期开始对比，不展示班级对比与具体分值），可自行调整篇幅',
     overflowRule: '定高图表容器，不溢出',
     emptyStateRule: '展示默认五育基准维度',
   },
   subjectGradeDistribution: {
     sectionId: 'subjectGradeDistribution',
     defaultSlotSize: 'half',
-    allowedSlotSizes: ['half'],
-    printRuleSummary: '成绩汇总表固定占 1/2 页（多列横排表格，稳妥兼容至 10 科）',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '成绩汇总表默认占 1/2 页（多列横排表格，稳妥兼容至 10 科），可自行调整篇幅',
     overflowRule: '按年级学科数定容表格，同年级一致',
     emptyStateRule: '未录入成绩时不展示',
   },
@@ -146,7 +146,7 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
     sectionId: 'overallEvaluation',
     defaultSlotSize: 'half',
     allowedSlotSizes: ['third', 'half', 'full'],
-    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    printRuleSummary: '默认占 1/2 页（建议 150～240 字），可随学校提示词切至 1/3 页或 1 整页',
     overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略并提示查看电子版',
     emptyStateRule: '由 AI 结合成长记录生成正向寄语',
   },
@@ -154,7 +154,7 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
     sectionId: 'growthSuggestions',
     defaultSlotSize: 'half',
     allowedSlotSizes: ['third', 'half', 'full'],
-    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    printRuleSummary: '默认占 1/2 页（建议 150～240 字），可随学校提示词切至 1/3 页或 1 整页',
     overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略',
     emptyStateRule: '由 AI 结合成长记录生成阶段建议',
   },
@@ -162,25 +162,25 @@ export const BUILTIN_TERM_REPORT_A4_SPECS: Readonly<Record<string, TermReportSec
     sectionId: 'parentChildActivityGuide',
     defaultSlotSize: 'half',
     allowedSlotSizes: ['third', 'half', 'full'],
-    printRuleSummary: '默认占 1/2 页（建议 200～320 字），可随学校提示词切至 1/3 页或 1 整页',
+    printRuleSummary: '默认占 1/2 页（建议 150～240 字），可随学校提示词切至 1/3 页或 1 整页',
     overflowRule: '同页微借留白 + 微收行距；极端超长（<1%）句末省略',
     emptyStateRule: '由 AI 结合成长记录生成共育活动建议',
   },
   parentMessage: {
     sectionId: 'parentMessage',
     defaultSlotSize: 'half',
-    allowedSlotSizes: ['half'],
-    printRuleSummary: '固定占 1/2 页（与学生留言双开合拼独立 1 整页）；语音直接展示文字',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页，可自行调整篇幅；按顺序自然排页，可与学生留言跨页，语音直接展示文字',
     overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
-    emptyStateRule: '未填写时自动渲染 6 行宽松手写横线',
+    emptyStateRule: '未填写时自动渲染宽松手写横线',
   },
   studentMessage: {
     sectionId: 'studentMessage',
     defaultSlotSize: 'half',
-    allowedSlotSizes: ['half'],
-    printRuleSummary: '固定占 1/2 页（与家长留言双开合拼独立 1 整页）；语音直接展示文字',
+    allowedSlotSizes: ['third', 'half', 'full'],
+    printRuleSummary: '默认占 1/2 页，可自行调整篇幅；按顺序自然排页，可与家长留言跨页，语音直接展示文字',
     overflowRule: '半页可从容容纳 250～350 字；极端超长句末省略并提示查看电子版',
-    emptyStateRule: '未填写时自动渲染 6 行宽松手写横线',
+    emptyStateRule: '未填写时自动渲染宽松手写横线',
   },
   subjectDetailedReport: {
     sectionId: 'subjectDetailedReport',
@@ -202,8 +202,8 @@ export const getTermReportSectionA4Spec = (
     return {
       sectionId,
       defaultSlotSize: 'half',
-      allowedSlotSizes: ['half'],
-      printRuleSummary: '固定占 1/2 页；未填展示手写横线，语音直接展示文字',
+      allowedSlotSizes: ['third', 'half', 'full'],
+      printRuleSummary: '默认占 1/2 页，可自行调整篇幅；未填展示手写横线，语音直接展示文字',
       overflowRule: '极端超长句末省略',
       emptyStateRule: '渲染宽松手写横线区',
     };
@@ -212,8 +212,8 @@ export const getTermReportSectionA4Spec = (
     return {
       sectionId,
       defaultSlotSize: 'half',
-      allowedSlotSizes: ['half', 'full'],
-      printRuleSummary: '系统数据板块，默认占 1/2 页，数据量大时可设为 1 整页',
+      allowedSlotSizes: ['third', 'half', 'full'],
+      printRuleSummary: '系统数据板块，默认占 1/2 页，可自行调整为 1/3 页、1/2 页或 1 整页',
       overflowRule: '条数过多时按权重精选并提示电子版查看全部',
       emptyStateRule: '无数据时展示引导占位',
     };

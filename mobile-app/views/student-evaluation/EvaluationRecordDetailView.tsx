@@ -1,8 +1,9 @@
 import { ImageGallery, ImagePreview } from '../../../components/media/ImageGallery';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Volume2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, X } from 'lucide-react';
 import { resolveRecordTags, type SchoolRecordTag } from '../../../shared/recordTags';
 import { RecordTagBadge } from '../../components/record/RecordTagBadge';
+import RecordVoiceWaveIcon from '../../components/record/RecordVoiceWaveIcon';
 import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import { teacherIndicatorCatalogs } from '../../data/teacherIndicatorCatalog';
 import {
@@ -126,7 +127,7 @@ export const EvaluationOriginalRecordSection: React.FC<EvaluationOriginalRecordS
         </div>
       )}
 
-      {/* 语音播放胶囊（直接复用记录页 .tm-rec-voice-btn 样式与进度动效） */}
+      {/* 语音播放胶囊（复用记录页 .tm-rec-voice-btn 无边框轻雾与三弧声波呼吸动效） */}
       {isVoice && (
         <div className={authorLabel || recordedTimeLabel ? 'mt-2' : ''}>
           <button
@@ -134,15 +135,13 @@ export const EvaluationOriginalRecordSection: React.FC<EvaluationOriginalRecordS
             onClick={togglePlayback}
             aria-pressed={isPlaying}
             aria-label={isPlaying ? `暂停原始录音，时长${durationSeconds}秒` : `播放原始录音，时长${durationSeconds}秒`}
-            style={isPlaying ? ({ '--tm-voice-duration': `${playbackDurationMs}ms` } as React.CSSProperties) : undefined}
             className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
               isPlaying ? 'tm-rec-voice-btn--playing' : ''
             }`}
           >
-            {isPlaying && <span className="tm-rec-voice-progress" aria-hidden="true" />}
             <span className="tm-rec-voice-btn-content">
               <span className="tm-rec-voice-icon" aria-hidden="true">
-                <Volume2 className="h-[10px] w-[10px]" />
+                <RecordVoiceWaveIcon />
               </span>
               <span>{voiceSecondsLabel}</span>
             </span>

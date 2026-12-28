@@ -6,7 +6,7 @@ import type { ClassInfo } from '../types';
 import { resolveGroupMemberSubset } from '../../shared/groupEvaluationTargets';
 
 export type LogStatus = 'processing' | 'done' | 'failed';
-export type RecordFailureKind = 'incomplete' | 'network';
+export type RecordFailureKind = 'incomplete' | 'unmatched' | 'network';
 export type LogType = 'file' | 'voice' | 'camera' | 'text';
 
 export interface RecordTarget {
@@ -565,7 +565,11 @@ export const syncLogWithEvents = (
     log: TeacherRecordLog,
     events: TeacherRecordEvent[],
 ): TeacherRecordLog => {
-    const normalizedEvents = events.map(event => ({
+    const hasMatchedEvents = events.some(event => event.targets.length > 0);
+    const effectiveEvents = hasMatchedEvents
+        ? events.filter(event => event.targets.length > 0)
+        : events;
+    const normalizedEvents = effectiveEvents.map(event => ({
         ...event,
         theme: resolveEventTone(event),
     }));
@@ -1092,7 +1096,7 @@ export const buildDemoRecordEvents = ({
             status: 'failed',
             failureKind: 'incomplete',
             events: [],
-            errorMessage: '未识别到具体评价表现，补充经过后即可生成记录',
+            errorMessage: '缺少评价对象或具体表现，请核对后重试',
         };
     }
 
@@ -1115,17 +1119,34 @@ export const buildDemoRecordEvents = ({
                     aiSummary: analysis.aiSummary,
                     theme: analysis.theme,
                 } satisfies TeacherRecordEvent;
-            });
+            }).filter(event => event.targets.length > 0);
+            if (!events.length) {
+                return {
+                    status: 'failed',
+                    failureKind: 'unmatched',
+                    events: [],
+                    errorMessage: '未找到对应班级，请核对后重试',
+                };
+            }
             return { status: 'done', events };
         }
         const single = buildClassRecordDemoAnalysis(cleaned, classes);
+        const classTargets = preferredTargets?.length ? preferredTargets : single.students;
+        if (!classTargets.length) {
+            return {
+                status: 'failed',
+                failureKind: 'unmatched',
+                events: [],
+                errorMessage: '未找到对应班级，请核对后重试',
+            };
+        }
         return {
             status: 'done',
             events: [{
                 id: `${logId}_evt_0`,
                 occurredDate: dateStr,
                 eventDescription: cleaned,
-                targets: preferredTargets?.length ? preferredTargets : single.students,
+                targets: classTargets,
                 scores: [{
                     id: `${logId}_cls_0`,
                     label: single.score.label,
@@ -1170,52 +1191,59 @@ export const buildDemoRecordEvents = ({
         const positiveDesc = refineCampusEventDescription(positiveRaw);
         const negTarget = resolveTargets(negativeDesc) ?? [];
         const posTarget = resolveTargets(positiveDesc) ?? [];
-        const posResult = inferStudentScoresAndSummary(`${logId}_pos`, positiveDesc, false);
+
+        // 业务铁律：只要有 ≥1 个事件识别成功，整条录入即视为成功并仅保留成功事件；绝不出现同卡半成功半报错
+        const validEvents: TeacherRecordEvent[] = [];
+        if (negTarget.length > 0) {
+            validEvents.push({
+                id: `${logId}_evt_0`,
+                occurredDate: dateStr,
+                eventDescription: negativeDesc,
+                targets: negTarget,
+                scores: [{ id: `${logId}_s_0`, label: '崇德-文明守纪-遵守纪律', value: -2 }],
+                aiSummary: `在「${negativeRaw}」中违反了校园纪律，需及时反思并改正行为。`,
+                theme: 'negative',
+            });
+        }
+        if (posTarget.length > 0) {
+            const posResult = inferStudentScoresAndSummary(`${logId}_pos`, positiveDesc, false);
+            validEvents.push({
+                id: `${logId}_evt_${validEvents.length}`,
+                occurredDate: dateStr,
+                eventDescription: positiveDesc,
+                targets: posTarget,
+                scores: posResult.scores.length > 1
+                    ? posResult.scores
+                    : [{ id: `${logId}_s_1`, label: '崇德-品格涵养-友善交往', value: 2 }],
+                aiSummary: `在「${positiveRaw}」中主动关怀同伴、传递正向能量，值得表扬。`,
+                theme: 'positive',
+            });
+        }
+
+        if (!validEvents.length) {
+            return {
+                status: 'failed',
+                failureKind: 'unmatched',
+                events: [],
+                errorMessage: '未在花名册中找到对应学生，请核对后重试',
+            };
+        }
+
         return {
             status: 'done',
-            events: [
-                {
-                    id: `${logId}_evt_0`,
-                    occurredDate: dateStr,
-                    eventDescription: negativeDesc,
-                    targets: negTarget,
-                    // 找不到对象时立即中止，不生成指标与评语以节省 Token
-                    scores: negTarget.length ? [{ id: `${logId}_s_0`, label: '崇德-文明守纪-遵守纪律', value: -2 }] : [],
-                    aiSummary: negTarget.length ? `在「${negativeRaw}」中违反了校园纪律，需及时反思并改正行为。` : '',
-                    theme: negTarget.length ? 'negative' : 'neutral',
-                },
-                {
-                    id: `${logId}_evt_1`,
-                    occurredDate: dateStr,
-                    eventDescription: positiveDesc,
-                    targets: posTarget,
-                    scores: posTarget.length
-                        ? (posResult.scores.length > 1
-                            ? posResult.scores
-                            : [{ id: `${logId}_s_1`, label: '崇德-品格涵养-友善交往', value: 2 }])
-                        : [],
-                    aiSummary: posTarget.length ? `在「${positiveRaw}」中主动关怀同伴、传递正向能量，值得表扬。` : '',
-                    theme: posTarget.length ? 'positive' : 'neutral',
-                },
-            ],
+            events: validEvents,
         };
     }
 
     const isNegative = NEGATIVE_KEYWORDS.test(cleaned) && !POSITIVE_KEYWORDS.test(cleaned);
     const targets = resolveTargets(cleaned) ?? (/全班|全体/.test(cleaned) ? studentPool.slice(0, 12) : []);
     if (!targets.length) {
-        // 找不到学生/对象：立即中止后续指标匹配与评语生成（省 Token）
+        // 整条录入未识别出任何有效对象：立即中止后续指标匹配与评语生成（省 Token），归入整卡级未匹配失败态
         return {
-            status: 'done',
-            events: [{
-                id: `${logId}_evt_0`,
-                occurredDate: dateStr,
-                eventDescription: cleaned,
-                targets: [],
-                scores: [],
-                aiSummary: '',
-                theme: 'neutral',
-            }],
+            status: 'failed',
+            failureKind: 'unmatched',
+            events: [],
+            errorMessage: '未在花名册中找到对应学生，请核对后重试',
         };
     }
     const { scores, aiSummary } = inferStudentScoresAndSummary(logId, cleaned, isNegative);

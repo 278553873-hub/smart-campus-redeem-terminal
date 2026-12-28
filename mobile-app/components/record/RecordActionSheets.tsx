@@ -5,7 +5,7 @@ import {
     Check,
     ChevronRight,
     Copy,
-    ImagePlus,
+    Image as ImageIcon,
     ListPlus,
     Minus,
     Plus,
@@ -535,10 +535,17 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
         );
     };
 
+    const sheetTitle = isSwapMode
+        ? '替换学生'
+        : isMultiSelect
+            ? (targets.length === 0 ? `选择${entityLabel}` : `追加${entityLabel}`)
+            : (targets.length === 0 ? `选择${entityLabel}` : `替换${entityLabel}`);
+    const countNoun = scope === 'class' ? '班级' : scope === 'group' ? '小组' : '';
+
     return (
         <MobileBottomSheet
             open={open}
-            title={`修改记录${entityLabel}`}
+            title={sheetTitle}
             size="tall"
             showHandle={false}
             contentInset="none"
@@ -546,13 +553,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
             themeVariables={sunlitSheetTheme}
             header={(
                 <MobileSunlitSheetHeader
-                    title={
-                        isSwapMode
-                            ? '快速替换学生'
-                            : isMultiSelect
-                                ? `涉及${entityLabel}（${draftTargets.length}${unit}）`
-                                : `修改记录${entityLabel}`
-                    }
+                    title={sheetTitle}
                     subtitle={subtitle}
                     rightAction={!isSwapMode && scope === 'student' && !allowEmpty ? (
                         <button
@@ -579,9 +580,9 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                         type="button"
                         disabled={!groupMode && !allowEmpty && draftTargets.length === 0}
                         onClick={() => onSave(draftTargets)}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] [font-variant-numeric:tabular-nums] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        保存（{draftTargets.length}{unit}）
+                        {draftTargets.length > 0 ? `确定（${draftTargets.length}${unit}${countNoun}）` : '确定'}
                     </button>
                 </div>
             ) : undefined}
@@ -635,7 +636,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                         </div>
                     ) : (
                         <p className="py-8 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">
-                            未找到匹配的{entityLabel}
+                            无匹配结果
                         </p>
                     )}
                 </section>
@@ -901,7 +902,7 @@ const useRecordScoreEditorModel = ({
                 onClick={handleSaveClick}
                 className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
             >
-                {mode === 'add' ? '确认追加' : '保存'}
+                确定
             </button>
         </div>
     );
@@ -1034,7 +1035,7 @@ export const RecordCommentEditSheet: React.FC<RecordCommentEditSheetProps> = ({
                         onClick={() => onSave(draft.trim())}
                         className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        保存
+                        确定
                     </button>
                 </div>
             )}
@@ -1154,7 +1155,7 @@ export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
                         onClick={() => albumInputRef.current?.click()}
                         className="tm-rec-action-row disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                     >
-                        <ImagePlus
+                        <ImageIcon
                             aria-hidden="true"
                             className="h-[17px] w-[17px] shrink-0 text-[var(--tm-action-icon-neutral)]"
                             strokeWidth={1.9}
@@ -1214,7 +1215,7 @@ export const RecordEventActionContent: React.FC<Omit<RecordEventActionSheetProps
         ...(scope === 'student' && onEditTags
             ? [{
                 id: 'edit-tags',
-                label: selectedTagCount > 0 ? `管理标签（已选 ${selectedTagCount}）` : '打标签',
+                label: '打标签',
                 icon: Tag,
                 onSelect: onEditTags,
             }]

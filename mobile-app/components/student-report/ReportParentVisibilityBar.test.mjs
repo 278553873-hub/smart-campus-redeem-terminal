@@ -272,4 +272,16 @@ assert.ok(afterText.includes('导出'), '已推送后底栏应保留导出按钮
 assert.equal(afterText.includes('确认并推送给家长'), false);
 assert.equal(afterText.includes('已推送'), false, '已推送后底栏不应再展示已推送标签');
 
+// 6. 校领导只读权限（canConfirmPush=false）：即使是未推送学生，也绝不展示「确认并推送给家长」按钮，仅保留导出
+const readOnlyTree = renderBar({
+  ...baseProps,
+  studentId: 's3-leader-readonly',
+  studentName: '林诗涵',
+  canConfirmPush: false,
+});
+const readOnlyText = collectText(readOnlyTree);
+assert.ok(readOnlyText.includes('导出'), '校领导只读模式应保留导出按钮');
+assert.equal(readOnlyText.includes('确认并推送给家长'), false, '校领导只读模式禁止出现确认推送按钮');
+assert.equal(findAll(readOnlyTree, n => n.type === 'section' && n.props?.role === 'dialog').length, 0);
+
 console.log('ReportParentVisibilityBar secondary confirm assertions passed');

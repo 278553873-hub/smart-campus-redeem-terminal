@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Check, ChevronDown, Minus, Plus } from 'lucide-react';
 import {
   getEnabledRecordTags,
-  getRecordTagColorStyle,
   normalizeRecordTagIds,
   sortSchoolRecordTags,
   toggleRecordTagId,
@@ -370,7 +369,6 @@ const EvaluationRecordEditForm: React.FC<EvaluationRecordEditFormProps> = ({
           <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="选择记录标签">
             {selectableTags.map(tag => {
               const active = draft.tagIds.includes(tag.id);
-              const palette = getRecordTagColorStyle(tag.color);
               return (
                 <button
                   key={tag.id}
@@ -378,23 +376,14 @@ const EvaluationRecordEditForm: React.FC<EvaluationRecordEditFormProps> = ({
                   role="checkbox"
                   aria-checked={active}
                   onClick={() => draft.toggleTagId(tag.id)}
-                  style={active
-                    ? {
-                      backgroundColor: palette.activeBg,
-                      color: palette.activeText,
-                      borderColor: 'transparent',
-                    }
-                    : {
-                      backgroundColor: 'var(--tm-bg-surface-soft)',
-                      color: 'var(--tm-text-primary)',
-                      borderColor: 'transparent',
-                    }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors active:opacity-80 ${focusClass}`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] transition-colors active:opacity-80 ${
+                    active
+                      ? 'bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)]'
+                      : 'bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)]'
+                  } ${focusClass}`}
                 >
-                  {active ? (
+                  {active && (
                     <Check className="h-3 w-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                  ) : (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: palette.dot }} aria-hidden="true" />
                   )}
                   <span>{tag.name}</span>
                   {tag.status === 'disabled' && (

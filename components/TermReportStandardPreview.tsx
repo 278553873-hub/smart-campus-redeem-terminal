@@ -72,14 +72,6 @@ const PREVIEW_RADAR_START = [
   { label: '劳育', score: 76 },
 ];
 
-const PREVIEW_RADAR_AVG = [
-  { label: '德育', score: 84 },
-  { label: '智育', score: 82 },
-  { label: '体育', score: 80 },
-  { label: '美育', score: 81 },
-  { label: '劳育', score: 83 },
-];
-
 const PREVIEW_SUBJECT_LIST = MOCK_SUBJECTS.slice(0, 6);
 
 const resolveSubjectEvaluationText = (subject: string, studentName: string) => {
@@ -184,7 +176,6 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
       label: dim.label,
       score: dim.score,
       startScore: PREVIEW_RADAR_START[idx]?.score,
-      classAverageScore: PREVIEW_RADAR_AVG[idx]?.score,
     })),
     subjectScores: PREVIEW_SUBJECT_LIST.map(item => ({
       subject: item.subject,
@@ -253,7 +244,6 @@ const TermReportStandardPreview: React.FC<TermReportStandardPreviewProps> = ({
             <FiveEducationRadarSimple
               dimensions={PREVIEW_RADAR_END}
               startDimensions={PREVIEW_RADAR_START}
-              classAverageDimensions={PREVIEW_RADAR_AVG}
             />
           </ReportSectionCard>
         );

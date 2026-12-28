@@ -19,8 +19,8 @@ const StudentTeamManagementActions: React.FC<StudentTeamManagementActionsProps> 
         const Icon = item.icon;
         return (
           <button key={item.label} type="button" onClick={item.onClick} className={gridItemClass}>
-            <span className="relative flex h-[var(--tm-action-grid-icon-bg-size)] w-[var(--tm-action-grid-icon-bg-size)] shrink-0 items-center justify-center rounded-[var(--tm-action-grid-icon-radius)] bg-[var(--tm-class-action-collaboration-bg)]">
-              <Icon className={`h-[var(--tm-action-grid-icon-size)] w-[var(--tm-action-grid-icon-size)] text-[var(--tm-class-action-collaboration-icon)]`} />
+            <span className="relative flex h-[var(--tm-action-grid-icon-bg-size)] w-[var(--tm-action-grid-icon-bg-size)] shrink-0 items-center justify-center rounded-[var(--tm-action-grid-icon-radius)] [background:var(--tm-class-action-collaboration-bg)] [box-shadow:var(--tm-class-action-collaboration-shadow)] transition-transform duration-150 group-active:scale-95">
+              <Icon className={`h-[var(--tm-action-grid-icon-size)] w-[var(--tm-action-grid-icon-size)] [stroke-width:1.85] text-[var(--tm-class-action-collaboration-icon)]`} />
             </span>
             <span className="h-[var(--tm-action-grid-label-height)] max-w-full truncate whitespace-nowrap text-[length:var(--tm-font-size-meta)] font-medium leading-[18px] text-[var(--tm-text-primary)]">{item.label}</span>
           </button>

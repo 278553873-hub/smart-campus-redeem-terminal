@@ -1,0 +1,2369 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>记录页卡片与弹窗样式对照清单（开发 / 测试核对版）</title>
+  <style>
+    /* ============================================================
+       1. 教师手机端「晨光晴金 + 晴空冷灰」真实样式变量
+       ============================================================ */
+    :root {
+      --tm-gold-50: #FFFDF2;
+      --tm-gold-100: #FFF6CC;
+      --tm-gold-300: #FFDB4D;
+      --tm-gold-400: #FFCE26;
+      --tm-gold-500: #F2B807;
+      --tm-gold-700: #9E5D00;
+      --tm-gold-900: #4A2B04;
+
+      --tm-bg-page: #F4F6F9;
+      --tm-bg-surface: #FFFFFF;
+      --tm-bg-surface-soft: #F3F6FA;
+      --tm-bg-surface-muted: #EAEFF5;
+      --tm-border-subtle: #E6ECF2;
+      --tm-border-control: #DCE3EC;
+      --tm-text-primary: #262D34;
+      --tm-text-secondary: #646E7A;
+      --tm-text-tertiary: #8792A0;
+
+      --tm-record-card-shadow: 0 4px 18px -8px rgba(31, 45, 65, 0.08);
+      --tm-record-event-shadow: 0 2px 10px -4px rgba(31, 45, 65, 0.08);
+
+      --tm-record-raw-text: #4A5460;
+      --tm-record-raw-meta: #646E7A;
+      --tm-record-raw-expand-text: #5A6572;
+      --tm-record-audio-bg: linear-gradient(180deg, #F2F5F9 0%, #F7F9FC 100%);
+      --tm-record-audio-active-bg: linear-gradient(180deg, #EAEFF5 0%, #F2F5FA 100%);
+      --tm-record-audio-text: #5E6875;
+      --tm-record-audio-active-text: #36404C;
+
+      --tm-record-body-text: #1A2027;
+      --tm-record-micro-op-bg: rgba(255, 255, 255, 0.82);
+      --tm-record-micro-op-text: #55606D;
+      --tm-record-micro-op-shadow: 0 1px 2px rgba(31, 45, 65, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+
+      /* 正向 */
+      --pos-surface: linear-gradient(180deg, #E5FAED 0%, #F1FCF5 48%, #F8FEFA 100%);
+      --pos-label: #617B6D;
+      --pos-quote: linear-gradient(180deg, #34BF6E 0%, #86DFAA 100%);
+      --pos-tag-bg: rgba(255, 255, 255, 0.42);
+      --pos-tag-border: rgba(54, 114, 80, 0.25);
+      --pos-tag-text: #2B4A38;
+      --pos-bar: #DFF7E7;
+      --pos-more-bg: #DFF6E7;
+      --pos-more-text: #137D3E;
+      --pos-score: #11823C;
+      --pos-core: linear-gradient(128deg, #43CA7A 0%, #27B260 68%, #1FA356 100%);
+      --pos-bloom: radial-gradient(ellipse 68% 68% at 24% 22%, rgba(55, 194, 112, 0.34) 0%, rgba(55, 194, 112, 0.12) 45%, transparent 78%);
+
+      /* 负向 */
+      --neg-surface: linear-gradient(180deg, #FFEAE7 0%, #FFF4F2 48%, #FFF9F8 100%);
+      --neg-label: #886D6B;
+      --neg-quote: linear-gradient(180deg, #EE635E 0%, #F7A5A1 100%);
+      --neg-tag-bg: rgba(255, 255, 255, 0.46);
+      --neg-tag-border: rgba(158, 92, 88, 0.26);
+      --neg-tag-text: #593635;
+      --neg-bar: #FFE5E2;
+      --neg-more-bg: #FFE4E1;
+      --neg-more-text: #C9312E;
+      --neg-score: #D62D2A;
+      --neg-core: linear-gradient(128deg, #F87B75 0%, #E75550 68%, #DF4843 100%);
+      --neg-bloom: radial-gradient(ellipse 68% 68% at 24% 22%, rgba(242, 99, 93, 0.30) 0%, rgba(242, 99, 93, 0.10) 45%, transparent 78%);
+
+      /* 中性 */
+      --neu-surface: linear-gradient(180deg, #EAF0F6 0%, #F3F6FA 48%, #F9FBFD 100%);
+      --neu-label: #6E7A88;
+      --neu-quote: linear-gradient(180deg, #8B97A6 0%, #B8C2CE 100%);
+      --neu-tag-bg: rgba(255, 255, 255, 0.52);
+      --neu-tag-border: rgba(74, 88, 104, 0.22);
+      --neu-tag-text: #333E4A;
+      --neu-bar: #E5ECF3;
+      --neu-core: linear-gradient(128deg, #94A1B2 0%, #768496 68%, #677587 100%);
+      --neu-bloom: radial-gradient(ellipse 68% 68% at 24% 22%, rgba(124, 138, 156, 0.28) 0%, rgba(124, 138, 156, 0.09) 45%, transparent 78%);
+
+      /* 异常 */
+      --err-surface: linear-gradient(180deg, #FFEFE0 0%, #FFF7F0 48%, #FFFCFA 100%);
+      --err-bloom: radial-gradient(ellipse 68% 72% at 14% 16%, rgba(250, 140, 42, 0.16) 0%, rgba(250, 140, 42, 0.05) 48%, transparent 78%);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--tm-bg-page);
+      color: var(--tm-text-primary);
+      font-size: 13.5px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+    .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+    /* ============================================================
+       2. 极简吸顶导航 + 左侧分组目录 + 右侧「左图右说明」对照流
+       ============================================================ */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--tm-border-subtle);
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 11px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-bar { width: 4px; height: 18px; border-radius: 99px; background: var(--tm-gold-400); }
+    .brand-title { font-size: 15px; font-weight: 700; color: var(--tm-text-primary); }
+    .brand-tip { font-size: 12px; color: var(--tm-text-secondary); }
+
+    .layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 72px;
+      display: grid;
+      grid-template-columns: 196px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .toc {
+      position: sticky;
+      top: 64px;
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 12px;
+      padding: 12px 10px;
+    }
+    .toc-head {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--tm-text-tertiary);
+      padding: 0 8px 7px;
+      border-bottom: 1px solid var(--tm-border-subtle);
+      margin-bottom: 6px;
+    }
+    .toc nav { display: flex; flex-direction: column; gap: 2px; }
+    .toc a {
+      text-decoration: none;
+      color: var(--tm-text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 8px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .toc a:hover { background: var(--tm-bg-surface-soft); color: var(--tm-text-primary); }
+    .toc a.is-active { background: var(--tm-gold-50); color: var(--tm-gold-900); font-weight: 700; }
+    .toc-cnt { font-size: 11px; color: var(--tm-text-tertiary); font-variant-numeric: tabular-nums; }
+    .toc a.is-active .toc-cnt { color: var(--tm-gold-700); }
+
+    main { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+
+    .group-block { scroll-margin-top: 64px; display: flex; flex-direction: column; gap: 12px; }
+    .group-header {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 2px 4px;
+    }
+    .group-badge {
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: var(--tm-gold-400);
+      color: var(--tm-gold-900);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+    .group-header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+    .group-header span.sub { font-size: 12px; color: var(--tm-text-secondary); }
+
+    /* 核心：左图形 + 右说明对照行 */
+    .spec-row {
+      background: #FFFFFF;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 392px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .spec-visual {
+      border-radius: 12px;
+      padding: 14px;
+      background:
+        radial-gradient(ellipse 65% 45% at 15% 0%, rgba(255, 214, 77, 0.16), transparent 72%),
+        radial-gradient(ellipse 65% 50% at 88% 8%, rgba(180, 220, 255, 0.18), transparent 72%),
+        #F4F7FB;
+      border: 1px solid #E9EEF5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .v-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #556170;
+      padding: 0 2px;
+    }
+    .v-tag em { font-style: normal; font-weight: 500; color: var(--tm-text-tertiary); }
+
+    .spec-info { padding: 2px 2px 2px 0; }
+    .spec-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid #F0F3F8;
+      flex-wrap: wrap;
+    }
+    .spec-no {
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 99px;
+      background: var(--tm-bg-surface-soft);
+      color: var(--tm-text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+    .spec-title { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--tm-text-primary); }
+    .spec-trigger {
+      margin-left: auto;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--tm-gold-700);
+      background: var(--tm-gold-50);
+      border: 1px solid var(--tm-gold-100);
+      padding: 1px 8px;
+      border-radius: 99px;
+    }
+
+    .spec-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #36404B;
+    }
+    .spec-list li strong { color: #1A2027; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #F2F5F9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #1F2730;
+    }
+    .sw {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      vertical-align: -1px;
+      margin-right: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 8px;
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .mini-table th, .mini-table td {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--tm-border-subtle);
+      text-align: left;
+      vertical-align: middle;
+    }
+    .mini-table th { background: var(--tm-bg-surface-soft); font-weight: 700; white-space: nowrap; }
+    .mini-table tr:last-child td { border-bottom: 0; }
+
+    /* ============================================================
+       3. 1:1 真实卡片样式（严格对齐线上代码）
+       ============================================================ */
+    .tm-rec-card {
+      position: relative;
+      border-radius: 20px;
+      background: #FFFFFF;
+      box-shadow: var(--tm-record-card-shadow);
+      overflow: hidden;
+    }
+    .tm-rec-raw-box { padding: 12px 16px 10px; }
+    .tm-rec-raw-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      min-height: 20px;
+    }
+    .tm-rec-raw-head-meta { display: inline-flex; align-items: center; gap: 7px; }
+    .tm-rec-raw-time {
+      font-size: 11px;
+      line-height: 18px;
+      color: var(--tm-record-raw-meta);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .tm-rec-voice-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      height: 18px;
+      padding: 0 7.5px 0 6.5px;
+      border-radius: 999px;
+      background: var(--tm-record-audio-bg);
+      color: var(--tm-record-audio-text);
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .tm-rec-voice-btn--playing {
+      background: var(--tm-record-audio-active-bg);
+      color: var(--tm-record-audio-active-text);
+    }
+    @keyframes arc2 { 0%, 24% { opacity: 0.24; } 38%, 100% { opacity: 1; } }
+    @keyframes arc3 { 0%, 54% { opacity: 0.22; } 68%, 100% { opacity: 1; } }
+    .tm-rec-voice-btn--playing .arc-2 { animation: arc2 1.2s ease-in-out infinite; }
+    .tm-rec-voice-btn--playing .arc-3 { animation: arc3 1.2s ease-in-out infinite; }
+
+    .tm-rec-raw-more {
+      width: 24px;
+      height: 22px;
+      margin-right: -4px;
+      color: var(--tm-record-raw-meta);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tm-rec-raw-text {
+      margin: 0;
+      font-size: 12px;
+      line-height: 19px;
+      color: var(--tm-record-raw-text);
+      font-weight: 500;
+    }
+    .tm-rec-raw-text.is-collapsed {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tm-rec-raw-foot { margin-top: 6px; display: flex; justify-content: flex-end; }
+    .tm-rec-expand-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--tm-record-raw-expand-text);
+    }
+
+    .tm-rec-events { display: flex; flex-direction: column; padding: 0 8px 8px; gap: 8px; }
+    .tm-rec-evt-card {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      overflow: hidden;
+      isolation: isolate;
+      box-shadow: var(--tm-record-event-shadow);
+    }
+    .tm-rec-evt-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 6;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0px, transparent 74px, #000 84px, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0px, transparent 74px, #000 84px, #000 100%);
+    }
+    .tm-rec-evt-card[data-tone="positive"] {
+      background: var(--pos-surface);
+      --row-label: var(--pos-label);
+      --quote-bar: var(--pos-quote);
+      --tag-bg: var(--pos-tag-bg);
+      --tag-border: var(--pos-tag-border);
+      --tag-text: var(--pos-tag-text);
+      --bar-bg: var(--pos-bar);
+      --more-bg: var(--pos-more-bg);
+      --more-text: var(--pos-more-text);
+      --glass-core: var(--pos-core);
+      --glass-bloom: var(--pos-bloom);
+    }
+    .tm-rec-evt-card[data-tone="negative"] {
+      background: var(--neg-surface);
+      --row-label: var(--neg-label);
+      --quote-bar: var(--neg-quote);
+      --tag-bg: var(--neg-tag-bg);
+      --tag-border: var(--neg-tag-border);
+      --tag-text: var(--neg-tag-text);
+      --bar-bg: var(--neg-bar);
+      --more-bg: var(--neg-more-bg);
+      --more-text: var(--neg-more-text);
+      --glass-core: var(--neg-core);
+      --glass-bloom: var(--neg-bloom);
+    }
+    .tm-rec-evt-card[data-tone="neutral"] {
+      background: var(--neu-surface);
+      --row-label: var(--neu-label);
+      --quote-bar: var(--neu-quote);
+      --tag-bg: var(--neu-tag-bg);
+      --tag-border: var(--neu-tag-border);
+      --tag-text: var(--neu-tag-text);
+      --bar-bg: var(--neu-bar);
+      --more-bg: transparent;
+      --more-text: var(--tm-text-secondary);
+      --glass-core: var(--neu-core);
+      --glass-bloom: var(--neu-bloom);
+    }
+
+    .tm-rec-glass-bloom {
+      position: absolute;
+      top: -12px;
+      left: -12px;
+      width: 196px;
+      height: 88px;
+      z-index: 1;
+      border-radius: 999px;
+      filter: blur(10px);
+      opacity: 0.72;
+      background: var(--glass-bloom);
+      pointer-events: none;
+    }
+    .tm-rec-glass-core {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 80px;
+      height: 28px;
+      z-index: 2;
+      background: var(--glass-core);
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='28' viewBox='0 0 80 28'%3E%3Cpath d='M0 0H80C66 0 64 21 50 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+      -webkit-mask-size: 80px 28px;
+      mask-size: 80px 28px;
+    }
+    .tm-rec-evt-card[data-single="true"] .tm-rec-glass-core {
+      width: 70px;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='28' viewBox='0 0 70 28'%3E%3Cpath d='M0 0H70C56 0 54 21 40 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='28' viewBox='0 0 70 28'%3E%3Cpath d='M0 0H70C56 0 54 21 40 21H8C3.2 21 0 23.8 0 28Z' fill='black'/%3E%3C/svg%3E");
+      -webkit-mask-size: 70px 28px;
+      mask-size: 70px 28px;
+    }
+    .tm-rec-glass-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 4;
+      height: 21px;
+      padding: 0 10px 0 12px;
+      display: inline-flex;
+      align-items: center;
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .tm-rec-evt-top-ops {
+      position: absolute;
+      top: 9px;
+      right: 14px;
+      z-index: 5;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tm-rec-evt-icon-btn {
+      width: 22px;
+      height: 22px;
+      color: var(--row-label);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tm-rec-evt-body { position: relative; z-index: 4; padding: 35px 14px 14px; }
+    .tm-rec-top-header { width: 100%; margin-bottom: 12px; display: flex; align-items: stretch; gap: 8px; }
+    .tm-rec-top-comment-bar { width: 3px; border-radius: 999px; flex-shrink: 0; margin: 2px 0; background: var(--quote-bar); }
+    .tm-rec-top-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+    .tm-rec-top-comment { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .tm-rec-top-comment-txt { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 21px; color: var(--tm-record-body-text); }
+    .tm-rec-top-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .tm-rec-tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      height: 20px;
+      padding: 0 6.5px 0 5.5px;
+      border-radius: 4px;
+      background: var(--tag-bg);
+      border: 1px solid var(--tag-border);
+      color: var(--tag-text);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+    }
+    .tm-rec-tag-chip--disabled { border-style: dashed; opacity: 0.76; }
+
+    .tm-rec-kv-list { display: flex; flex-direction: column; gap: 8px; }
+    .tm-rec-kv-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+    .tm-rec-kv-label { display: flex; align-items: center; width: 30px; height: 22px; font-size: 12px; font-weight: 500; color: var(--row-label); }
+    .tm-rec-kv-row--score .tm-rec-kv-label { height: 32px; }
+    .tm-rec-kv-val {
+      width: 100%;
+      min-height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 20px;
+      color: var(--tm-record-body-text);
+    }
+    .tm-rec-kv-val--muted { color: var(--row-label); }
+    .tm-rec-row-chev { color: var(--row-label); flex-shrink: 0; margin-right: 5.5px; }
+
+    .tm-rec-stu-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .tm-rec-stu-item { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 22px; }
+    .tm-rec-stu-item--group { align-items: flex-start; }
+    .tm-rec-stu-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--tm-record-body-text); }
+    .tm-rec-grp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 1px; }
+    .tm-rec-grp-title { font-size: 12px; font-weight: 500; line-height: 20px; color: var(--tm-record-body-text); }
+    .tm-rec-grp-plan { font-size: 11px; font-weight: 500; line-height: 16px; color: var(--row-label); }
+    .tm-rec-stu-ops { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .tm-rec-micro-op {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--tm-record-micro-op-text);
+      background: var(--tm-record-micro-op-bg);
+      box-shadow: var(--tm-record-micro-op-shadow);
+    }
+    .tm-rec-more-bar {
+      min-height: 26px;
+      width: calc(100% + 10px);
+      margin: 0 -5px;
+      padding: 4px 10.5px 4px 5px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--more-bg);
+      color: var(--more-text);
+    }
+    .tm-rec-ind-stack { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+    .tm-rec-ind-bar {
+      min-height: 32px;
+      width: calc(100% + 10px);
+      margin: 0 -5px;
+      padding: 6px 10.5px 6px 5px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--bar-bg);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--tm-record-body-text);
+    }
+    .tm-rec-ind-bar--removable { padding: 5px; }
+    .tm-rec-ind-path { flex: 1; min-width: 0; line-height: 18px; }
+    .tm-rec-ind-sep { color: var(--tm-text-tertiary); margin: 0 2px; }
+    .tm-rec-ind-right { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .tm-rec-ind-val { font-size: 14px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .tm-rec-ind-val--pos { color: var(--pos-score); }
+    .tm-rec-ind-val--neg { color: var(--neg-score); }
+    .tm-rec-ind-val--zero { color: var(--tm-text-secondary); }
+
+    .tm-rec-proof-grid { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+    .tm-rec-proof-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #485A6C;
+      background: linear-gradient(135deg, #E2F0FF 0%, #F3F9FF 100%);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+    }
+
+    /* 异常卡 */
+    .tm-rec-error-card {
+      position: relative;
+      width: 100%;
+      border-radius: 14px;
+      background: var(--err-surface);
+      box-shadow: var(--tm-record-event-shadow);
+      overflow: hidden;
+    }
+    .tm-rec-error-card::before { content: ""; position: absolute; inset: 0; background: var(--err-bloom); pointer-events: none; }
+    .tm-rec-error-body { position: relative; z-index: 2; padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 5px; }
+    .tm-rec-error-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+    .tm-rec-error-title-group { display: flex; align-items: center; gap: 7px; }
+    .tm-rec-error-title { margin: 0; font-size: 13px; font-weight: 600; color: #1F242A; }
+    .tm-rec-error-desc { margin: 0; padding-left: 23px; font-size: 12px; font-weight: 500; color: #76675B; }
+    .tm-rec-error-retry {
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      height: 24px;
+      padding: 0 10.5px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: #B84F04;
+      box-shadow: 0 1px 2px rgba(140, 70, 10, 0.045), 0 4px 10px -2px rgba(38, 45, 52, 0.075);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       4. 1:1 底部弹窗样式
+       ============================================================ */
+    .sheet-mock {
+      width: 100%;
+      border-radius: 22px 22px 14px 14px;
+      background: #FFFFFF;
+      border: 1px solid #E6ECF3;
+      box-shadow: 0 10px 24px -16px rgba(23, 33, 58, 0.2);
+      overflow: hidden;
+    }
+    .sheet-head {
+      padding: 14px 16px 10px;
+      background: linear-gradient(180deg, #FFFDF4 0%, #FFFFFF 100%);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sheet-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 22px; color: var(--tm-text-primary); }
+    .sheet-sub { margin: 2px 0 0; font-size: 12px; font-weight: 500; color: var(--tm-text-secondary); }
+    .sheet-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--tm-bg-surface-soft);
+      color: var(--tm-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .sheet-body { padding: 4px 16px 13px; display: flex; flex-direction: column; gap: 8px; }
+    .sheet-foot {
+      padding: 9px 16px 14px;
+      border-top: 1px solid #F1F4F8;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .sheet-foot--single { grid-template-columns: 1fr; }
+    .sheet-btn {
+      height: 40px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .sheet-btn--cancel { background: var(--tm-bg-surface-soft); color: var(--tm-text-primary); font-weight: 500; }
+    .sheet-btn--primary { background: var(--tm-gold-400); color: var(--tm-gold-900); }
+    .sheet-btn--danger { background: #FEECEC; color: #D93026; }
+
+    .sheet-action-row {
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 5px 2px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--tm-text-primary);
+    }
+    .sheet-action-row--danger { color: #D62D2A; }
+    .sheet-textarea {
+      border-radius: 8px;
+      border: 1px solid var(--tm-border-control);
+      padding: 9px 11px;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.55;
+      color: var(--tm-text-primary);
+    }
+    .sheet-search {
+      height: 36px;
+      border-radius: 8px;
+      background: var(--tm-bg-surface-soft);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--tm-text-tertiary);
+    }
+    .sheet-seg {
+      height: 30px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--tm-bg-surface-soft);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+    }
+    .sheet-seg span {
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--tm-text-secondary);
+    }
+    .sheet-seg span.on { background: #FFFFFF; color: var(--tm-text-primary); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+    .pill-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .f-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--tm-bg-surface-soft);
+      color: var(--tm-text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .f-pill--on { background: var(--tm-gold-400); color: var(--tm-gold-900); }
+    .opt-row {
+      min-height: 42px;
+      border-radius: 10px;
+      padding: 7px 11px;
+      background: var(--tm-bg-surface-soft);
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .opt-row--on { background: #FFFDF2; border-color: #F2B807; }
+    .opt-row--dis { opacity: 0.56; }
+    .opt-main { min-width: 0; flex: 1; }
+    .opt-title { font-size: 13px; font-weight: 600; color: var(--tm-text-primary); }
+    .opt-sub { font-size: 11px; font-weight: 500; color: var(--tm-text-secondary); }
+    .chk {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--tm-border-control);
+      background: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .chk--on { border-color: var(--tm-gold-400); background: var(--tm-gold-400); color: var(--tm-gold-900); }
+    .match-tag {
+      height: 19px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .match-tag--hi { background: #E7F8EE; color: #11823C; }
+    .match-tag--md { background: #FFF5D6; color: #9E5D00; }
+    .match-tag--lo { background: #EEF2F7; color: #5E6A78; }
+
+    .cascade-3 {
+      display: grid;
+      grid-template-columns: 64px 96px minmax(0, 1fr);
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 9px;
+      overflow: hidden;
+      font-size: 11.5px;
+    }
+    .cascade-col { padding: 4px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--tm-border-subtle); background: #FAFCFE; }
+    .cascade-col:last-child { border-right: 0; background: #FFFFFF; }
+    .cascade-it { padding: 5px 6px; border-radius: 5px; color: var(--tm-text-secondary); }
+    .cascade-it.on { background: var(--tm-gold-50); color: var(--tm-gold-900); font-weight: 700; }
+
+    .cascade-2 {
+      display: grid;
+      grid-template-columns: 88px minmax(0, 1fr);
+      border: 1px solid var(--tm-border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 12px;
+      box-shadow: 0 6px 16px -10px rgba(23, 33, 58, 0.16);
+    }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 12px; }
+    .cal-wd { font-size: 11px; color: var(--tm-text-tertiary); padding-bottom: 2px; }
+    .cal-d { height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 500; }
+    .cal-d.sel { background: var(--tm-gold-400); color: var(--tm-gold-900); font-weight: 700; }
+    .cal-d.tod { background: var(--tm-gold-50); color: var(--tm-gold-700); font-weight: 700; }
+
+    .tag-pill {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--tm-bg-surface-soft);
+      color: var(--tm-text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tag-pill--on { background: var(--tm-gold-400); color: var(--tm-gold-900); font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; }
+      .spec-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 公共矢量图标 -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="ic-wave" viewBox="0 0 12 12">
+        <path d="M2.35 4.75a2.1 2.1 0 0 1 0 2.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+        <path class="arc-2" d="M4.8 3.25a4.1 4.1 0 0 1 0 5.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+        <path class="arc-3" d="M7.35 1.8a6.2 6.2 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ic-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/><circle cx="5" cy="12" r="1.6" fill="currentColor"/></symbol>
+      <symbol id="ic-img-plus" viewBox="0 0 24 24"><path d="M16 5h6M19 2v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="ic-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="9" cy="9" r="1.6" fill="currentColor"/><path d="m21 15-3.5-3.5a2 2 0 0 0-2.8 0L6 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
+      <symbol id="ic-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-chev-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="ic-tag" viewBox="0 0 24 24"><path d="M12.6 2.6a2 2 0 0 0-1.4-.6H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="ic-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-edit" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1.5 1.5 0 0 1 1.5-1.5h5A1.5 1.5 0 0 1 16 4v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2 20a7 7 0 0 1 14 0M19 8v6M16 11h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.2a3.3 3.3 0 0 1 0 5.6M21.5 19.5a5.5 5.5 0 0 0-4.2-5.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-list-plus" viewBox="0 0 24 24"><path d="M11 12H3M16 6H3M16 18H3M19 10v6M16 13h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="ic-warn-ring" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.1" fill="none" stroke="currentColor" stroke-width="1.65"/><path d="M10 5.5c.55 0 .96.44.9.98l-.3 4.17c-.04.39-.29.67-.6.67s-.56-.28-.6-.67L9.1 6.48c-.06-.54.35-.98.9-.98Z" fill="currentColor"/><circle cx="10" cy="13.75" r="1.05" fill="currentColor"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-bar"></span>
+        <span class="brand-title">教师手机端 · 记录页卡片与弹窗样式核对清单</span>
+      </div>
+      <span class="brand-tip">左列 1:1 界面图形 ｜ 右列开发与测试验收要点（共 31 项）</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="toc">
+      <div class="toc-head">样式分组导航</div>
+      <nav id="tocNav">
+        <a href="#g-mother" class="is-active"><span>一、母卡与识别状态</span><span class="toc-cnt">01-05</span></a>
+        <a href="#g-event"><span>二、子卡色调与字段</span><span class="toc-cnt">06-09</span></a>
+        <a href="#g-target"><span>三、三大评价对象</span><span class="toc-cnt">10-12</span></a>
+        <a href="#g-sheet-menu"><span>四、菜单与重分析弹窗</span><span class="toc-cnt">13-16</span></a>
+        <a href="#g-sheet-field"><span>五、字段编辑弹窗</span><span class="toc-cnt">17-21</span></a>
+        <a href="#g-sheet-target"><span>六、对象选择弹窗</span><span class="toc-cnt">22-29</span></a>
+        <a href="#g-sheet-confirm"><span>七、确认弹窗与轻提示</span><span class="toc-cnt">30-31</span></a>
+      </nav>
+    </aside>
+
+    <main>
+      <!-- ============================================================
+           一、母卡与识别状态（01 - 05）
+           ============================================================ -->
+      <section id="g-mother" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">一</span>
+          <h2>母卡与录入识别状态</h2>
+          <span class="sub">外层母卡容器、语音条、原文折叠、多事件拆分与整卡异常态</span>
+        </div>
+
+        <!-- 01 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>文字录入 · 单事件母卡</span><em>角标显示「事件」</em></div>
+            <div class="tm-rec-card">
+              <div class="tm-rec-raw-box">
+                <div class="tm-rec-raw-head">
+                  <time class="tm-rec-raw-time">09:15</time>
+                  <span class="tm-rec-raw-more"><svg width="15" height="15"><use href="#ic-more"/></svg></span>
+                </div>
+                <p class="tm-rec-raw-text">表扬张子轩早读课主动领读古诗，声音洪亮。</p>
+              </div>
+              <div class="tm-rec-events">
+                <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+                  <div class="tm-rec-glass-bloom"></div>
+                  <div class="tm-rec-glass-core"></div>
+                  <span class="tm-rec-glass-label">事件</span>
+                  <div class="tm-rec-evt-top-ops">
+                    <span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span>
+                    <span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span>
+                  </div>
+                  <div class="tm-rec-evt-body">
+                    <div class="tm-rec-top-header">
+                      <span class="tm-rec-top-comment-bar"></span>
+                      <div class="tm-rec-top-col">
+                        <div class="tm-rec-top-comment">
+                          <span class="tm-rec-top-comment-txt">早读课主动领读古诗，声音洪亮，带动了班级晨读氛围。</span>
+                          <svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="tm-rec-kv-list">
+                      <div class="tm-rec-kv-row"><span class="tm-rec-kv-label">时间</span><div class="tm-rec-kv-val"><span class="tnum">2026-11-27</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div>
+                      <div class="tm-rec-kv-row"><span class="tm-rec-kv-label">学生</span><div class="tm-rec-stu-item" style="width:100%"><span class="tm-rec-stu-name">张子轩(2025级1班)</span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span></div></div>
+                      <div class="tm-rec-kv-row tm-rec-kv-row--score"><span class="tm-rec-kv-label">得分</span><div class="tm-rec-ind-bar"><span class="tm-rec-ind-path">求知<span class="tm-rec-ind-sep">›</span>学习习惯<span class="tm-rec-ind-sep">›</span>课前诵读</span><span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--pos">+2</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">01</span>
+              <h3 class="spec-title">母卡基础容器与单事件角标</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>母卡外框</strong>：纯白底 <code>#FFFFFF</code>，圆角 <code>20px</code>，内层子卡距母卡左、右、下边缘固定缩进 <code>8px</code>。</li>
+              <li><strong>母卡头部</strong>：左为录入时间（<code>11px / 500</code> 等宽数字，<span class="sw" style="background:#646E7A"></span><code>#646E7A</code>），右为 <code>···</code> 更多按钮。</li>
+              <li><strong>原始文本</strong>：<code>12px / 500</code>，行高 <code>19px</code>，冷炭灰 <span class="sw" style="background:#4A5460"></span><code>#4A5460</code>；2 行以内直接完整显示。</li>
+              <li><strong>单事件角标</strong>：母卡下只有 1 条有效子事件时，子卡左上角磨砂玻璃 S 角标文字显示为 <code>事件</code>（紧凑宽度 <code>70px</code>）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 02 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>语音胶囊双状态 + 多事件母卡</span><em>可点击语音与展开按钮</em></div>
+            <div style="display:flex;align-items:center;gap:10px;background:#FFFFFF;padding:8px 12px;border-radius:10px">
+              <span style="font-size:11px;color:#646E7A">静止态：</span>
+              <button type="button" class="tm-rec-voice-btn" data-toggle-voice><svg width="11" height="11"><use href="#ic-wave"/></svg><span>9"</span></button>
+              <span style="font-size:11px;color:#646E7A;margin-left:6px">播放中：</span>
+              <button type="button" class="tm-rec-voice-btn tm-rec-voice-btn--playing" data-toggle-voice><svg width="11" height="11"><use href="#ic-wave"/></svg><span>9"</span></button>
+            </div>
+            <div class="tm-rec-card">
+              <div class="tm-rec-raw-box">
+                <div class="tm-rec-raw-head">
+                  <div class="tm-rec-raw-head-meta">
+                    <time class="tm-rec-raw-time">09:42</time>
+                    <button type="button" class="tm-rec-voice-btn tm-rec-voice-btn--playing" data-toggle-voice><svg width="11" height="11"><use href="#ic-wave"/></svg><span>11"</span></button>
+                  </div>
+                  <span class="tm-rec-raw-more"><svg width="15" height="15"><use href="#ic-more"/></svg></span>
+                </div>
+                <p class="tm-rec-raw-text is-collapsed" id="rawFoldDemo">早读课张子轩主动带领全班朗读古诗，声音洪亮节奏稳；另外第三排陈宇航在早读期间低头翻看课外漫画书，提醒后才收起。</p>
+                <div class="tm-rec-raw-foot">
+                  <button type="button" class="tm-rec-expand-btn" data-toggle-raw="rawFoldDemo"><span>展开</span><svg width="11" height="11"><use href="#ic-chev-d"/></svg></button>
+                </div>
+              </div>
+              <div class="tm-rec-events">
+                <div class="tm-rec-evt-card" data-tone="positive">
+                  <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div>
+                  <span class="tm-rec-glass-label">事件 1</span>
+                  <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+                  <div class="tm-rec-evt-body" style="padding-bottom:11px">
+                    <div class="tm-rec-top-header" style="margin-bottom:0"><span class="tm-rec-top-comment-bar"></span><div class="tm-rec-top-col"><div class="tm-rec-top-comment"><span class="tm-rec-top-comment-txt">主动带领全班朗读古诗，声音洪亮。</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div></div>
+                  </div>
+                </div>
+                <div class="tm-rec-evt-card" data-tone="negative">
+                  <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div>
+                  <span class="tm-rec-glass-label">事件 2</span>
+                  <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+                  <div class="tm-rec-evt-body" style="padding-bottom:11px">
+                    <div class="tm-rec-top-header" style="margin-bottom:0"><span class="tm-rec-top-comment-bar"></span><div class="tm-rec-top-col"><div class="tm-rec-top-comment"><span class="tm-rec-top-comment-txt">早读翻看课外读物，提醒后及时收起。</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">02</span>
+              <h3 class="spec-title">语音播放胶囊、原文折叠与多事件拆分</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>语音胶囊外观</strong>：紧邻时间右侧水平居中对齐，高 <code>18px</code> 圆角胶囊；内部为 <code>11×11px</code> 三弧声波图标 + 秒数（<code>10.5px / 500</code>）。</li>
+              <li><strong>语音静止与播放态</strong>：静止态浅冷雾渐变 <code>#F2F5F9 → #F7F9FC</code> 配文字 <code>#5E6875</code>；播放态底色微深为 <code>#EAEFF5 → #F2F5FA</code> 配文字 <code>#36404C</code>，外侧两道声波圆弧按 <code>1.2s</code> 周期依次呼吸亮起。</li>
+              <li><strong>超 2 行折叠</strong>：原始文本超过 2 行时自动省略截断，右下角展示 <code>11px / 500</code> <code>展开 ⌄</code>（点击展开全文并切换为 <code>收起 ⌃</code>）。</li>
+              <li><strong>多事件排列与识别规则</strong>：相邻子卡间距 <code>8px</code>，左上角依次标 <code>事件 1</code>、<code>事件 2</code>（宽 <code>80px</code>）；多句录入只要识别出 ≥1 条有效事件即作为成功卡片展示有效事件。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 03 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>纯图片录入母卡 &amp; 表格导入母卡</span></div>
+            <div class="tm-rec-card">
+              <div class="tm-rec-raw-box">
+                <div class="tm-rec-proof-grid" style="margin-bottom:8px">
+                  <div class="tm-rec-proof-thumb">照片1</div>
+                  <div class="tm-rec-proof-thumb">照片2</div>
+                </div>
+                <div class="tm-rec-raw-head">
+                  <time class="tm-rec-raw-time">10:02</time>
+                  <span class="tm-rec-raw-more"><svg width="15" height="15"><use href="#ic-more"/></svg></span>
+                </div>
+                <span style="font-size:12px;font-weight:500;color:#646E7A">图片录入</span>
+              </div>
+              <div style="padding:0 16px 12px;font-size:12px;font-weight:500;color:#646E7A;display:flex;gap:10px">
+                <span>学生</span><span style="color:#262D34">林嘉禾(2025级1班)</span>
+              </div>
+            </div>
+
+            <div class="tm-rec-card">
+              <div class="tm-rec-raw-box" style="padding-bottom:8px">
+                <div class="tm-rec-raw-head" style="margin-bottom:0">
+                  <time class="tm-rec-raw-time">10:25</time>
+                  <span class="tm-rec-raw-more"><svg width="15" height="15"><use href="#ic-more"/></svg></span>
+                </div>
+              </div>
+              <div class="tm-rec-events">
+                <div style="border-radius:14px;background:#FFFFFF;padding:12px;box-shadow:var(--tm-record-event-shadow)">
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div style="width:36px;height:36px;border-radius:8px;background:var(--tm-gold-100);color:var(--tm-gold-700);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">XLSX</div>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-size:13px;font-weight:600;color:#262D34;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">2025级1班第13周表现导入.xlsx</div>
+                      <div style="font-size:11px;font-weight:500;color:#646E7A">文件记录</div>
+                    </div>
+                  </div>
+                  <p style="margin:8px 0 0;font-size:12px;font-weight:500;line-height:20px;color:#262D34">已批量导入 18 条学生成长记录。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">03</span>
+              <h3 class="spec-title">纯图片录入卡与表格文件记录卡</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>纯图片录入</strong>：顶部先渲染原始照片缩略图网格，时间行下方显示 <code>图片录入</code>（<code>12px / #646E7A</code>），底部列出关联学生或班级。</li>
+              <li><strong>表格文件记录（<code>.xlsx</code>）</strong>：母卡顶行仅保留时间与 <code>···</code>（更多操作内仅展示 <code>删除记录</code>）；内层白卡展示 <code>36×36px</code> 暖金文件图标、<code>13px/600</code> 文件名、<code>11px</code> <code>文件记录</code> 标签及 <code>12px</code> 导入摘要。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 04 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>AI 识别中加载态母卡</span><em>右上角显示「取消」</em></div>
+            <div class="tm-rec-card">
+              <div class="tm-rec-raw-box">
+                <div class="tm-rec-raw-head">
+                  <div class="tm-rec-raw-head-meta">
+                    <time class="tm-rec-raw-time">10:05</time>
+                    <span class="tm-rec-voice-btn"><svg width="11" height="11"><use href="#ic-wave"/></svg><span>6"</span></span>
+                  </div>
+                  <span style="font-size:11px;font-weight:500;color:#646E7A">取消</span>
+                </div>
+                <p class="tm-rec-raw-text">科学实验课林嘉禾主动帮同桌调试电路并整理器材</p>
+              </div>
+              <div class="tm-rec-events">
+                <div style="border-radius:14px;background:#FFFFFF;padding:12px 14px;box-shadow:var(--tm-record-event-shadow)">
+                  <div style="display:flex;align-items:center;gap:7px;color:var(--tm-gold-700);font-size:12px;font-weight:600;margin-bottom:8px">
+                    <span style="width:13px;height:13px;border-radius:99px;border:2px solid #FFE885;border-top-color:#9E5D00;display:inline-block"></span>
+                    <span>AI 正在识别并拆分事件…</span>
+                  </div>
+                  <div style="height:9px;width:75%;border-radius:99px;background:#EAEFF5;margin-bottom:6px"></div>
+                  <div style="height:9px;width:50%;border-radius:99px;background:#EAEFF5"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">04</span>
+              <h3 class="spec-title">AI（人工智能）识别进行中状态</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>右上角操作切换</strong>：识别期间母卡右上角显示 <code>11px / 500</code> <code>取消</code> 文字按钮，点击可中止本次识别。</li>
+              <li><strong>内嵌加载白卡</strong>：<code>14px</code> 圆角白底卡，首行展示旋转加载图标 + <code>12px / 600</code> 暖棕字 <code>AI 正在识别并拆分事件…</code>，下方配 <code>75%</code> 与 <code>50%</code> 两行脉冲灰条（<code>#EAEFF5</code>）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 05 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>3 类整卡异常提示卡对照</span><em>整条录入 0 有效事件时展示</em></div>
+            <div class="tm-rec-error-card">
+              <div class="tm-rec-error-body">
+                <div class="tm-rec-error-head">
+                  <div class="tm-rec-error-title-group"><svg width="16" height="16" style="color:#D65D0E"><use href="#ic-warn-ring"/></svg><p class="tm-rec-error-title">未识别到具体表现</p></div>
+                  <span class="tm-rec-error-retry"><svg width="10.5" height="10.5"><use href="#ic-refresh"/></svg><span>重试</span></span>
+                </div>
+                <p class="tm-rec-error-desc">缺少评价对象或具体表现，请核对后重试</p>
+              </div>
+            </div>
+            <div class="tm-rec-error-card">
+              <div class="tm-rec-error-body">
+                <div class="tm-rec-error-head">
+                  <div class="tm-rec-error-title-group"><svg width="16" height="16" style="color:#D65D0E"><use href="#ic-warn-ring"/></svg><p class="tm-rec-error-title">未匹配到学生</p></div>
+                  <span class="tm-rec-error-retry"><svg width="10.5" height="10.5"><use href="#ic-refresh"/></svg><span>重试</span></span>
+                </div>
+                <p class="tm-rec-error-desc">未在花名册中找到对应学生，请核对后重试</p>
+              </div>
+            </div>
+            <div class="tm-rec-error-card">
+              <div class="tm-rec-error-body">
+                <div class="tm-rec-error-head">
+                  <div class="tm-rec-error-title-group"><svg width="16" height="16" style="color:#D65D0E"><use href="#ic-warn-ring"/></svg><p class="tm-rec-error-title">识别未完成</p></div>
+                  <span class="tm-rec-error-retry"><svg width="10.5" height="10.5"><use href="#ic-refresh"/></svg><span>重试</span></span>
+                </div>
+                <p class="tm-rec-error-desc">网络波动导致识别中断，请稍后重试</p>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">05</span>
+              <h3 class="spec-title">整卡异常与未匹配提示卡（3 种文案）</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>出现条件</strong>：仅当整条录入未识别出任何有效事件（有效事件数 = 0）时，在母卡内展示 1 张异常提示卡。</li>
+              <li><strong>统一视觉结构</strong>：暖珀三段渐变底（<code>#FFEFE0 → #FFF7F0 → #FFFCFA</code>，<code>14px</code> 圆角）；顶行左为 <code>16px</code> 琥珀色圆环感叹号（<code>#D65D0E</code>）+ <code>13px/600</code> 标题（<code>#1F242A</code>），右为 <code>24px</code> 高纯白胶囊 <code>↻ 重试</code>（<code>#B84F04</code>）；第二行左缩进 <code>23px</code> 与标题首字对齐，展示 <code>12px/500</code> 说明（<code>#76675B</code>）。</li>
+              <li><strong>对象动态标题</strong>：未匹配对象场景按业务模式分别显示 <code>未匹配到学生</code>、<code>未匹配到小组</code>（说明：<code>未找到对应小组，请核对后重试</code>）或 <code>未匹配到班级</code>（说明：<code>未找到对应班级，请核对后重试</code>）。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           二、子卡色调与字段样式（06 - 09）
+           ============================================================ -->
+      <section id="g-event" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">二</span>
+          <h2>子事件卡片色调与内部字段样式</h2>
+          <span class="sub">绿 / 粉 / 灰三套极光配色、置顶评语与标签、指标条、配图网格</span>
+        </div>
+
+        <!-- 06 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>正向绿 / 负向粉 / 中性零分灰 三色调对照</span></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div><span class="tm-rec-glass-label">事件</span>
+              <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+              <div class="tm-rec-evt-body" style="padding-bottom:10px">
+                <div class="tm-rec-top-header" style="margin-bottom:8px"><span class="tm-rec-top-comment-bar"></span><div class="tm-rec-top-col"><div class="tm-rec-top-comment"><span class="tm-rec-top-comment-txt">正向表扬（事件合计总分 &gt; 0）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div></div>
+                <div class="tm-rec-kv-row tm-rec-kv-row--score"><span class="tm-rec-kv-label">得分</span><div class="tm-rec-ind-bar"><span class="tm-rec-ind-path">求知<span class="tm-rec-ind-sep">›</span>学习习惯<span class="tm-rec-ind-sep">›</span>课前诵读</span><span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--pos">+2</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span></div></div>
+              </div>
+            </div>
+            <div class="tm-rec-evt-card" data-tone="negative" data-single="true">
+              <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div><span class="tm-rec-glass-label">事件</span>
+              <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+              <div class="tm-rec-evt-body" style="padding-bottom:10px">
+                <div class="tm-rec-top-header" style="margin-bottom:8px"><span class="tm-rec-top-comment-bar"></span><div class="tm-rec-top-col"><div class="tm-rec-top-comment"><span class="tm-rec-top-comment-txt">负向待改进（事件合计总分 &lt; 0）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div></div>
+                <div class="tm-rec-kv-row tm-rec-kv-row--score"><span class="tm-rec-kv-label">得分</span><div class="tm-rec-ind-bar"><span class="tm-rec-ind-path">崇德<span class="tm-rec-ind-sep">›</span>课堂纪律<span class="tm-rec-ind-sep">›</span>专心听讲</span><span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--neg">-1</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span></div></div>
+              </div>
+            </div>
+            <div class="tm-rec-evt-card" data-tone="neutral" data-single="true">
+              <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div><span class="tm-rec-glass-label">事件</span>
+              <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+              <div class="tm-rec-evt-body" style="padding-bottom:10px">
+                <div class="tm-rec-top-header" style="margin-bottom:8px"><span class="tm-rec-top-comment-bar"></span><div class="tm-rec-top-col"><div class="tm-rec-top-comment"><span class="tm-rec-top-comment-txt">中性事实记录（事件合计总分 = 0）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div></div>
+                <div class="tm-rec-kv-row tm-rec-kv-row--score"><span class="tm-rec-kv-label">得分</span><div class="tm-rec-ind-bar"><span class="tm-rec-ind-path">尚劳<span class="tm-rec-ind-sep">›</span>岗位服务<span class="tm-rec-ind-sep">›</span>图书管理</span><span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--zero">0</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">06</span>
+              <h3 class="spec-title">子事件卡片三套情绪配色表</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>判定口径</strong>：取当前子事件内所有指标分值之和，<code>&gt; 0</code> 用正向绿，<code>&lt; 0</code> 用负向粉，<code>= 0</code> 用中性冷灰。</li>
+              <li><strong>同色联动</strong>：左列字段名（<code>时间/学生/小组/班级/得分</code>）、右上两个轻图标及全卡所有右箭头 <code>›</code> 共用同一同色系中灰，保持整洁克制。</li>
+            </ul>
+            <table class="mini-table">
+              <thead><tr><th>部位</th><th>正向表扬 (&gt;0)</th><th>负向待改进 (&lt;0)</th><th>中性记录 (=0)</th></tr></thead>
+              <tbody>
+                <tr><td>卡片渐变底</td><td><code>#E5FAED→#F8FEFA</code></td><td><code>#FFEAE7→#FFF9F8</code></td><td><code>#EAF0F6→#F9FBFD</code></td></tr>
+                <tr><td>左上 S 角标</td><td><span class="sw" style="background:#27B260"></span><code>#43CA7A→#1FA356</code></td><td><span class="sw" style="background:#E75550"></span><code>#F87B75→#DF4843</code></td><td><span class="sw" style="background:#768496"></span><code>#94A1B2→#677587</code></td></tr>
+                <tr><td>评语左竖标</td><td><code>#34BF6E→#86DFAA</code></td><td><code>#EE635E→#F7A5A1</code></td><td><code>#8B97A6→#B8C2CE</code></td></tr>
+                <tr><td>字段名 / 箭头</td><td><span class="sw" style="background:#617B6D"></span><code>#617B6D</code></td><td><span class="sw" style="background:#886D6B"></span><code>#886D6B</code></td><td><span class="sw" style="background:#6E7A88"></span><code>#6E7A88</code></td></tr>
+                <tr><td>指标条底 / 分值</td><td><code>#DFF7E7</code> / <code>#11823C</code></td><td><code>#FFE5E2</code> / <code>#D62D2A</code></td><td><code>#E5ECF3</code> / <code>#646E7A</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- 07 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>置顶评语 &amp; 单色轻量标签（含已停用虚线态）</span></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-glass-bloom"></div><div class="tm-rec-glass-core"></div><span class="tm-rec-glass-label">事件</span>
+              <div class="tm-rec-evt-top-ops"><span class="tm-rec-evt-icon-btn"><svg width="16" height="16"><use href="#ic-img-plus"/></svg></span><span class="tm-rec-evt-icon-btn"><svg width="15" height="15"><use href="#ic-more"/></svg></span></div>
+              <div class="tm-rec-evt-body">
+                <div class="tm-rec-top-header">
+                  <span class="tm-rec-top-comment-bar"></span>
+                  <div class="tm-rec-top-col">
+                    <div class="tm-rec-top-comment">
+                      <span class="tm-rec-top-comment-txt">科学课主动协助同桌完成串联电路调试，并在下课后整理好实验箱。</span>
+                      <svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg>
+                    </div>
+                    <div class="tm-rec-top-tags">
+                      <span class="tm-rec-tag-chip"><svg width="10" height="10" style="color:var(--row-label)"><use href="#ic-tag"/></svg><span>课堂表现</span></span>
+                      <span class="tm-rec-tag-chip"><svg width="10" height="10" style="color:var(--row-label)"><use href="#ic-tag"/></svg><span>互助友爱</span></span>
+                      <span class="tm-rec-tag-chip tm-rec-tag-chip--disabled"><svg width="10" height="10" style="color:var(--row-label)"><use href="#ic-tag"/></svg><span>旧实验室标签(已停用)</span></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row"><span class="tm-rec-kv-label">时间</span><div class="tm-rec-kv-val"><span class="tnum">2026-11-27</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">07</span>
+              <h3 class="spec-title">置顶评语、记录标签与右上图标定位</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>右上轻图标定位</strong>：距顶 <code>9px</code>、距右 <code>14px</code>，两按钮均为 <code>22×22px</code>、间距 <code>6px</code>；最右 <code>···</code> 的中心线（距右缘 <code>25px</code>）与下方所有行的右侧按钮/箭头垂直锁齐。</li>
+              <li><strong>置顶评语区</strong>：位于属性队列正上方，左侧为 <code>3px</code> 宽圆角渐变竖标；评语文字 <code>13px / 600</code>（行高 <code>21px</code>，深墨色 <code>#1A2027</code>），多行时右侧 <code>›</code> 保持垂直居中；点击打开「修改评语」。</li>
+              <li><strong>单色轻量标签</strong>：已打标签时紧贴评语下方展示（仍在左侧 <code>3px</code> 竖标包裹范围内），高 <code>20px</code>、圆角 <code>4px</code>、左侧带 <code>10px</code> 线性吊牌图标 + 半透明微白底与 <code>1px</code> 同色细框（字体 <code>11px / 500</code>）；历史已停用标签使用虚线边框；点击标签组独立打开「打标签」弹窗。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 08 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>单指标 vs 多指标带 [×]（含超长折两行）</span></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:14px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row"><span class="tm-rec-kv-label">学生</span><div class="tm-rec-stu-item" style="width:100%"><span class="tm-rec-stu-name">林嘉禾(2025级1班)</span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span></div></div>
+                  <div class="tm-rec-kv-row tm-rec-kv-row--score">
+                    <span class="tm-rec-kv-label">得分</span>
+                    <div class="tm-rec-ind-stack">
+                      <div class="tm-rec-ind-bar">
+                        <span class="tm-rec-ind-path">单条指标：求知<span class="tm-rec-ind-sep">›</span>学习习惯<span class="tm-rec-ind-sep">›</span>课前诵读</span>
+                        <span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--pos">+2</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="tm-rec-kv-row tm-rec-kv-row--score">
+                    <span class="tm-rec-kv-label">得分</span>
+                    <div class="tm-rec-ind-stack">
+                      <div class="tm-rec-ind-bar tm-rec-ind-bar--removable">
+                        <span class="tm-rec-ind-path">求知<span class="tm-rec-ind-sep">›</span>科学探究<span class="tm-rec-ind-sep">›</span>实验动手与小组协作演示</span>
+                        <span class="tm-rec-ind-right">
+                          <span class="tm-rec-ind-val tm-rec-ind-val--pos">+1.5</span>
+                          <svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:0"><use href="#ic-chev-r"/></svg>
+                          <span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span>
+                        </span>
+                      </div>
+                      <div class="tm-rec-ind-bar tm-rec-ind-bar--removable">
+                        <span class="tm-rec-ind-path">崇德<span class="tm-rec-ind-sep">›</span>文明守纪<span class="tm-rec-ind-sep">›</span>爱护公物</span>
+                        <span class="tm-rec-ind-right">
+                          <span class="tm-rec-ind-val tm-rec-ind-val--pos">+1</span>
+                          <svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:0"><use href="#ic-chev-r"/></svg>
+                          <span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">08</span>
+              <h3 class="spec-title">得分指标条尺寸与左右齐边规则</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>尺寸与圆角</strong>：最小高度 <code>32px</code>（路径文字超长折两行时自适应增高），圆角 <code>4px</code>，多条指标垂直间距 <code>5px</code>。</li>
+              <li><strong>左右对称外扩 5px</strong>：指标色块宽度为 <code>calc(100% + 10px)</code>、<code>margin: 0 -5px</code>；保证色块内左侧文字与上方姓名/日期文字左边缘严丝合缝对齐，同时右侧完整包裹微白按钮。</li>
+              <li><strong>分值与多指标 <code>[×]</code></strong>：指标路径 <code>12px/500</code> 左对齐；分值 <code>14px/700</code> 等宽数字（正分带 <code>+</code>、负分带 <code>-</code>、零分显示 <code>0</code>，支持小数如 <code>+1.5</code>）；≥2 条指标时每条最右侧显示 <code>22×22px</code> 微白底 <code>[×]</code>，与上方学生行 <code>[⇄]</code> 右边缘完全齐平。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 09 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>队列底部事件配图缩略图</span><em>最多 6 张</em></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:14px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row tm-rec-kv-row--score"><span class="tm-rec-kv-label">得分</span><div class="tm-rec-ind-bar"><span class="tm-rec-ind-path">尚劳<span class="tm-rec-ind-sep">›</span>班级值日<span class="tm-rec-ind-sep">›</span>认真清扫</span><span class="tm-rec-ind-right"><span class="tm-rec-ind-val tm-rec-ind-val--pos">+2</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></span></div></div>
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label"></span>
+                    <div class="tm-rec-proof-grid">
+                      <div class="tm-rec-proof-thumb">配图 1</div>
+                      <div class="tm-rec-proof-thumb">配图 2</div>
+                      <div class="tm-rec-proof-thumb">配图 3</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">09</span>
+              <h3 class="spec-title">事件配图缩略图行</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>按需渲染</strong>：事件添加图片后，在得分行下方与右列左对齐展示缩略图网格；单张尺寸 <code>48×48px</code>、圆角 <code>8px</code>、间距 <code>6px</code>，上限 <code>6</code> 张。</li>
+              <li><strong>点击预览与删除</strong>：点击任一缩略图打开全屏大图预览，在全屏预览右上角可删除单张图片。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           三、三大评价对象场景卡片样式（10 - 12）
+           ============================================================ -->
+      <section id="g-target" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">三</span>
+          <h2>三大评价对象卡片样式（学生 / 小组 / 班级）</h2>
+          <span class="sub">人数折叠、小组双行方案名、组员同步数字与班级展示</span>
+        </div>
+
+        <!-- 10 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>记录学生：1 人 / 2～3 人 / ≥4 人折叠 3 态对比</span></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:12px;padding-bottom:12px">
+                <div class="tm-rec-kv-list">
+                  <!-- 1人 -->
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">1人</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-stu-item"><span class="tm-rec-stu-name">张子轩(2025级1班)</span><span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span></span></div>
+                    </div>
+                  </div>
+                  <!-- 2-3人 -->
+                  <div class="tm-rec-kv-row" style="border-top:1px dashed rgba(54,114,80,0.18);padding-top:8px">
+                    <span class="tm-rec-kv-label">2~3人</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-stu-item"><span class="tm-rec-stu-name">高若曦(2025级1班)</span><span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span></div>
+                      <div class="tm-rec-stu-item"><span class="tm-rec-stu-name">谢一诺(2025级1班)</span><span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span></div>
+                    </div>
+                  </div>
+                  <!-- >=4人 -->
+                  <div class="tm-rec-kv-row" style="border-top:1px dashed rgba(54,114,80,0.18);padding-top:8px">
+                    <span class="tm-rec-kv-label">≥4人</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-stu-item"><span class="tm-rec-stu-name">高若曦(2025级1班)</span><span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span></div>
+                      <div class="tm-rec-stu-item"><span class="tm-rec-stu-name">谢一诺(2025级1班)</span><span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span></div>
+                      <div class="tm-rec-more-bar"><span class="tnum">等共6名学生</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">10</span>
+              <h3 class="spec-title">记录学生（左列字段名统一为「学生」）</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>1 名学生</strong>：显示 <code>姓名(班级)</code>，右侧仅 1 个替换钮 <code>[⇄]</code>；点击姓名或 <code>[⇄]</code> 打开「替换学生」弹窗。</li>
+              <li><strong>2～3 名学生</strong>：全部逐行展示，每行右侧提供 <code>[⇄]</code> 与移除钮 <code>[×]</code>（间距 <code>4px</code>）；点击 <code>[×]</code> 弹出「移除学生」确认。</li>
+              <li><strong>4 名及以上学生</strong>：固定展示前 2 名学生 + 满宽同色浅底折叠条 <code>等共N名学生 ›</code>（高 <code>26px</code>、圆角 <code>4px</code>、左右外扩 <code>5px</code> 与指标条同宽）；点击折叠条打开「全部学生（N）」弹窗。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 11 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>评价小组：同步组员 / 仅计小组(0人) / 多组折叠</span></div>
+            <!-- 状态 1：单组同步组员 -->
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:12px;padding-bottom:12px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">小组</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-stu-item tm-rec-stu-item--group">
+                        <div class="tm-rec-grp-text">
+                          <span class="tm-rec-grp-title">星光朗诵组（2025级1班）</span>
+                          <span class="tm-rec-grp-plan">语文晨读朗诵分组方案</span>
+                        </div>
+                        <span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">学生</span>
+                    <div class="tm-rec-kv-val"><span class="tnum">组员（3/4）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- 状态 2：单组仅计小组（0/6） -->
+            <div class="tm-rec-evt-card" data-tone="negative" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:12px;padding-bottom:12px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">小组</span>
+                    <div class="tm-rec-stu-item tm-rec-stu-item--group" style="width:100%">
+                      <div class="tm-rec-grp-text"><span class="tm-rec-grp-title">第三值日小组（2025级1班）</span><span class="tm-rec-grp-plan">班级日常卫生值日分组</span></div>
+                      <span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span>
+                    </div>
+                  </div>
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">学生</span>
+                    <div class="tm-rec-kv-val tm-rec-kv-val--muted"><span class="tnum">组员（0/6）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- 状态 3：超 3 组折叠 -->
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:12px;padding-bottom:12px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">小组</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-stu-item tm-rec-stu-item--group">
+                        <div class="tm-rec-grp-text"><span class="tm-rec-grp-title">星光朗诵组（2025级1班）</span><span class="tm-rec-grp-plan">语文晨读朗诵分组方案</span></div>
+                        <span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span>
+                      </div>
+                      <div class="tm-rec-stu-item tm-rec-stu-item--group">
+                        <div class="tm-rec-grp-text"><span class="tm-rec-grp-title">朝阳晨读组（2025级1班）</span><span class="tm-rec-grp-plan">语文晨读朗诵分组方案</span></div>
+                        <span class="tm-rec-stu-ops"><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-swap"/></svg></span><span class="tm-rec-micro-op"><svg width="12" height="12"><use href="#ic-x"/></svg></span></span>
+                      </div>
+                      <div class="tm-rec-more-bar"><span class="tnum">等共5个小组</span><svg width="14" height="14" class="tm-rec-row-chev" style="margin-right:-2.5px"><use href="#ic-chev-r"/></svg></div>
+                    </div>
+                  </div>
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">学生</span>
+                    <div class="tm-rec-kv-val"><span class="tnum">组员（18/20）</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">11</span>
+              <h3 class="spec-title">评价小组（双行方案名 + 组员折叠行）</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>小组双行结构</strong>：第 1 行 <code>小组名（班级）</code>（<code>12px / 500</code> 深墨色），第 2 行完整展示 <code>分组方案名称</code>（<code>11px / 500</code> 同色系弱化灰，区分不同学科同名小组）。</li>
+              <li><strong>右侧按钮顶对齐</strong>：小组右侧的 <code>[⇄]</code> 与多组时的 <code>[×]</code> 固定与第 1 行小组名称顶部对齐；超过 3 个小组时展示前 2 组 + <code>等共N个小组 ›</code> 折叠条。</li>
+              <li><strong>组员固定收起为 1 行</strong>：小组下方 <code>学生</code> 行统一展示 <code>组员（已选/总数） ›</code>（分母为当前全部已选小组的去重总人数），点击打开「选择成员」弹窗。</li>
+              <li><strong>组员行双色语义</strong>：<code>已选 &gt; 0</code>（同步计入所选学生个人积分）使用深墨色 <code>#1A2027</code>；<code>0/总数</code>（仅计入小组积分）使用字段名同色弱化灰。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 12 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>记录班级：单班级 &amp; 多班级对照</span></div>
+            <div class="tm-rec-evt-card" data-tone="positive" data-single="true">
+              <div class="tm-rec-evt-body" style="padding-top:12px;padding-bottom:12px">
+                <div class="tm-rec-kv-list">
+                  <div class="tm-rec-kv-row">
+                    <span class="tm-rec-kv-label">班级</span>
+                    <div class="tm-rec-kv-val"><span>2025级1班</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                  </div>
+                  <div class="tm-rec-kv-row" style="border-top:1px dashed rgba(54,114,80,0.18);padding-top:8px">
+                    <span class="tm-rec-kv-label">班级</span>
+                    <div class="tm-rec-stu-list">
+                      <div class="tm-rec-kv-val"><span>2025级1班</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                      <div class="tm-rec-kv-val"><span>2025级2班</span><svg width="14" height="14" class="tm-rec-row-chev"><use href="#ic-chev-r"/></svg></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">12</span>
+              <h3 class="spec-title">记录班级（德育班级评价模式）</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>单班级</strong>：左列字段名 <code>班级</code>，右列显示班级名称 + 右侧 <code>›</code>；点击打开「替换班级」单选弹窗。</li>
+              <li><strong>多班级</strong>：多个班级逐行排列展示，点击进入「追加班级」多选弹窗可勾选增删。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           四、菜单与重分析弹窗（13 - 16）
+           ============================================================ -->
+      <section id="g-sheet-menu" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">四</span>
+          <h2>更多操作菜单与文本重分析弹窗</h2>
+          <span class="sub">统一 22px 顶圆角、16px/600 标题、右上 28px 轻灰圆底关闭按钮</span>
+        </div>
+
+        <!-- 13 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>母卡「更多操作」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">更多操作</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-action-row"><svg width="17" height="17" style="color:#54606E"><use href="#ic-edit"/></svg><span style="flex:1">编辑内容</span><svg width="15" height="15" style="color:#6E7A88"><use href="#ic-chev-r"/></svg></div>
+                <div class="sheet-action-row"><svg width="17" height="17" style="color:#54606E"><use href="#ic-refresh"/></svg><span style="flex:1">重新分析</span></div>
+                <div class="sheet-action-row"><svg width="17" height="17" style="color:#54606E"><use href="#ic-copy"/></svg><span style="flex:1">复制评价内容</span></div>
+                <div class="sheet-action-row sheet-action-row--danger"><svg width="17" height="17"><use href="#ic-trash"/></svg><span style="flex:1">删除记录</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">13</span>
+              <h3 class="spec-title">母卡「更多操作」弹窗</h3>
+              <span class="spec-trigger">入口：母卡右上 ···</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>列表样式</strong>：纯白底左对齐列表，行高 <code>46px</code>，字号 <code>14px / 500</code>，左侧 <code>17px</code> 线性图标（常规色 <code>#54606E</code>）。</li>
+              <li><strong>菜单项说明</strong>：<code>编辑内容</code> 右侧带 <code>›</code>（进入二级输入弹窗）；<code>重新分析</code> 直接触发整条重跑；<code>复制评价内容</code> 在有原文时显示，点击写入剪贴板并弹轻提示；末项为危险红 <code>删除记录</code>（<code>#D62D2A</code>，点击弹二次确认）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 14 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>母卡「编辑内容」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">编辑内容</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-textarea" style="min-height:84px">早读课张子轩主动带领全班朗读古诗，声音洪亮节奏稳。</div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">保存并分析</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">14</span>
+              <h3 class="spec-title">母卡「编辑内容」弹窗</h3>
+              <span class="spec-trigger">入口：母卡更多操作 → 编辑内容</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>表单内容</strong>：4 行多行输入框（<code>8px</code> 圆角，占位提示 <code>请输入评价内容</code>），自动带入原录入文本。</li>
+              <li><strong>底部按钮</strong>：<code>1:1</code> 等宽双胶囊 <code>取消</code> ｜ <code>保存并分析</code>（内容清空时主按钮置灰不可点；点击后重新执行 AI 识别拆分）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 15 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>子卡「更多操作」3 类对象菜单全图对照</span></div>
+            <!-- 学生事件 -->
+            <div class="sheet-mock">
+              <div class="sheet-head" style="padding-bottom:6px"><h4 class="sheet-title">更多操作 <span style="font-size:11.5px;color:#8792A0;font-weight:500">（学生事件卡）</span></h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body" style="gap:2px;padding-bottom:10px">
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-user-plus"/></svg><span>追加学生</span></div>
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-list-plus"/></svg><span>追加指标</span></div>
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-tag"/></svg><span>打标签</span></div>
+                <div class="sheet-action-row sheet-action-row--danger" style="min-height:36px"><svg width="16" height="16"><use href="#ic-trash"/></svg><span>删除事件</span></div>
+              </div>
+            </div>
+            <!-- 小组事件 -->
+            <div class="sheet-mock">
+              <div class="sheet-head" style="padding-bottom:6px"><h4 class="sheet-title">更多操作 <span style="font-size:11.5px;color:#8792A0;font-weight:500">（小组事件卡）</span></h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body" style="gap:2px;padding-bottom:10px">
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-users"/></svg><span>追加小组</span></div>
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-list-plus"/></svg><span>追加指标</span></div>
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-tag"/></svg><span>打标签</span></div>
+                <div class="sheet-action-row sheet-action-row--danger" style="min-height:36px"><svg width="16" height="16"><use href="#ic-trash"/></svg><span>删除事件</span></div>
+              </div>
+            </div>
+            <!-- 班级事件 -->
+            <div class="sheet-mock">
+              <div class="sheet-head" style="padding-bottom:6px"><h4 class="sheet-title">更多操作 <span style="font-size:11.5px;color:#8792A0;font-weight:500">（班级事件卡）</span></h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body" style="gap:2px;padding-bottom:10px">
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-building"/></svg><span>追加班级</span></div>
+                <div class="sheet-action-row" style="min-height:36px"><svg width="16" height="16" style="color:#54606E"><use href="#ic-list-plus"/></svg><span>追加指标</span></div>
+                <div class="sheet-action-row sheet-action-row--danger" style="min-height:36px"><svg width="16" height="16"><use href="#ic-trash"/></svg><span>删除事件</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">15</span>
+              <h3 class="spec-title">子事件「更多操作」弹窗（3 类对象菜单）</h3>
+              <span class="spec-trigger">入口：子卡右上 ···</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>首项按当前事件对象切换</strong>：学生事件显示 <code>追加学生</code>，小组事件显示 <code>追加小组</code>，班级事件显示 <code>追加班级</code>。</li>
+              <li><strong>通用项与打标签</strong>：全部事件均提供 <code>追加指标</code> 与底部红色 <code>删除事件</code>；学生与小组事件在学校有可用标签（或当前事件已带历史标签）时展示 <code>打标签</code>（文案固定为 <code>打标签</code>，无论当前是否已选标签）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 16 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>子事件「修改事件描述」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div>
+                  <h4 class="sheet-title">修改事件描述</h4>
+                  <p class="sheet-sub">当前为 AI 纠偏并拆分出的单事件描述，保存后仅重新分析本事件</p>
+                </div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div style="font-size:12.5px;font-weight:600">本事件描述</div>
+                <div class="sheet-textarea" style="min-height:72px">张子轩在科学课独立改良串联电路并向同学演示</div>
+                <div style="font-size:11.5px;color:#646E7A">修改后将单独重新识别本事件的对象、AI 评语与多维指标分值，不影响同次录入的其他事件。</div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">保存并重分析</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">16</span>
+              <h3 class="spec-title">子事件「修改事件描述」弹窗</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>用途与文案</strong>：用于单条子事件事实描述纠偏重算，保留顶部副标题与底部影响范围说明。</li>
+              <li><strong>底部按钮</strong>：<code>1:1</code> 等宽 <code>取消</code> ｜ <code>保存并重分析</code>。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           五、字段编辑弹窗（17 - 21）
+           ============================================================ -->
+      <section id="g-sheet-field" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">五</span>
+          <h2>评语、日期、指标、图片与打标签弹窗</h2>
+          <span class="sub">常规保存按钮统一命名为「确定」</span>
+        </div>
+
+        <!-- 17 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「修改评语」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">修改评语</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-textarea" style="min-height:84px">早读课主动领读古诗，声音洪亮，带动了班级晨读氛围。</div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">确定</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">17</span>
+              <h3 class="spec-title">「修改评语」弹窗</h3>
+              <span class="spec-trigger">入口：点击子卡置顶评语</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>表单内容</strong>：4 行文本框（占位文案 <code>请输入评价评语</code>），修改对家长展示的评语正文。</li>
+              <li><strong>底部按钮</strong>：<code>1:1</code> 等宽 <code>取消</code> ｜ <code>确定</code>。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 18 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「选择发生日期」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div style="display:flex;align-items:center;gap:6px">
+                  <h4 class="sheet-title">选择发生日期</h4>
+                  <span style="height:20px;padding:0 8px;border-radius:99px;background:var(--tm-gold-100);color:var(--tm-gold-700);font-size:11px;font-weight:700;display:inline-flex;align-items:center">今天</span>
+                </div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;padding:0 4px 4px">
+                  <span style="color:#646E7A">‹</span><span class="tnum">2026年 11月</span><span style="color:#646E7A">›</span>
+                </div>
+                <div class="cal-grid tnum">
+                  <span class="cal-wd">一</span><span class="cal-wd">二</span><span class="cal-wd">三</span><span class="cal-wd">四</span><span class="cal-wd">五</span><span class="cal-wd">六</span><span class="cal-wd">日</span>
+                  <span class="cal-d">23</span><span class="cal-d">24</span><span class="cal-d">25</span><span class="cal-d">26</span>
+                  <span class="cal-d sel">27</span><span class="cal-d tod">28</span><span class="cal-d" style="color:#B5BFC9">29</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">18</span>
+              <h3 class="spec-title">「选择发生日期」弹窗</h3>
+              <span class="spec-trigger">入口：点击子卡「时间」行</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>日历结构</strong>：标题右侧附 <code>今天</code> 快捷回跳胶囊；下方支持左右切换月份与横滑切月。</li>
+              <li><strong>选中与交互</strong>：当前选中日为晨光晴金实心块（<code>#FFCE26</code> 底 + <code>#4A2B04</code> 字），今日为淡金浅底提示；点选任一日期立即保存并收起弹窗。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 19 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「修改指标 / 追加指标」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">修改指标 <span style="font-size:11.5px;color:#8792A0;font-weight:500">（新增时为「追加指标」）</span></h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="cascade-3">
+                  <div class="cascade-col"><span class="cascade-it">崇德</span><span class="cascade-it on">求知</span><span class="cascade-it">健体</span><span class="cascade-it">审美</span><span class="cascade-it">尚劳</span></div>
+                  <div class="cascade-col"><span class="cascade-it on">学习习惯</span><span class="cascade-it">课堂表现</span><span class="cascade-it">科学探究</span><span class="cascade-it">阅读积累</span></div>
+                  <div class="cascade-col"><span class="cascade-it on">课前诵读</span><span class="cascade-it">按时交作业</span><span class="cascade-it">笔记工整</span><span class="cascade-it">主动预习</span></div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px">
+                  <div class="sheet-seg" style="width:126px"><span class="on" style="color:#11823C">加分</span><span>扣分</span></div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span style="width:34px;height:34px;border-radius:8px;background:#F3F6FA;display:inline-flex;align-items:center;justify-content:center;font-weight:700">−</span>
+                    <span class="tnum" style="width:72px;height:34px;border-radius:8px;border:1px solid #DCE3EC;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#11823C">2</span>
+                    <span style="width:34px;height:34px;border-radius:8px;background:#F3F6FA;display:inline-flex;align-items:center;justify-content:center;font-weight:700">+</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">确定</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">19</span>
+              <h3 class="spec-title">「修改指标 / 追加指标」弹窗</h3>
+              <span class="spec-trigger">入口：点击指标条 / 子卡 ··· → 追加指标</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>标题区分</strong>：点击已有指标条打开标题为 <code>修改指标</code>；从 <code>··· → 追加指标</code> 打开标题为 <code>追加指标</code>。</li>
+              <li><strong>三级指标树</strong>：按比例分配一、二、三级列宽，选中项采用淡金底 <code>#FFFDF2</code> + 粗体深棕字 <code>#4A2B04</code>。</li>
+              <li><strong>分值调节栏</strong>：左侧为 <code>加分 / 扣分</code> 滑动分段器（加分激活绿字 <code>#11823C</code>，扣分激活红字 <code>#D62D2A</code>，<code>0</code> 分时回归深墨色 <code>#262D34</code>）；右侧为 <code>− / +</code> 步进按钮（范围 <code>0～5</code>）及支持输入 <code>0</code> 与两位小数的数字框。</li>
+              <li><strong>底部按钮</strong>：<code>1:1</code> 等宽 <code>取消</code> ｜ <code>确定</code>。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 20 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>外层添加图片图标 vs 弹窗内拍照/相册图标</span></div>
+            <div style="display:flex;align-items:center;gap:14px;background:#FFFFFF;padding:9px 12px;border-radius:10px;font-size:12px">
+              <span style="display:inline-flex;align-items:center;gap:5px;color:#617B6D;font-weight:600"><svg width="17" height="17"><use href="#ic-img-plus"/></svg>子卡右上：加号相框</span>
+              <span style="color:#DCE3EC">|</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;color:#54606E"><svg width="16" height="16"><use href="#ic-image"/></svg>弹窗相册：纯净相框</span>
+            </div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">添加图片</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-action-row"><svg width="17" height="17" style="color:#54606E"><use href="#ic-camera"/></svg><span>拍照</span></div>
+                <div class="sheet-action-row"><svg width="17" height="17" style="color:#54606E"><use href="#ic-image"/></svg><span>相册</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">20</span>
+              <h3 class="spec-title">「添加图片」弹窗与内外层图标分工</h3>
+              <span class="spec-trigger">入口：子卡右上添加图片图标</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>外层与内层图标区分</strong>：子事件卡片右上角入口采用带 <code>+</code> 号的图片图标（<code>ImagePlus</code>，表达“添加图片”动作）；点击弹出的「添加图片」弹窗内，<code>拍照</code> 采用相机图标（<code>Camera</code>），<code>相册</code> 采用纯净相框图标（<code>Image</code>）。</li>
+              <li><strong>张数上限</strong>：每个子事件最多添加 <code>6</code> 张图片。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 21 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「打标签」弹窗（含已停用历史标签分区）</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">打标签</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body" style="gap:12px">
+                <div class="pill-row" style="gap:8px">
+                  <span class="tag-pill tag-pill--on"><svg width="13" height="13"><use href="#ic-check"/></svg><span>课堂表现</span></span>
+                  <span class="tag-pill"><span>作业习惯</span></span>
+                  <span class="tag-pill tag-pill--on"><svg width="13" height="13"><use href="#ic-check"/></svg><span>互助友爱</span></span>
+                  <span class="tag-pill"><span>家校沟通</span></span>
+                  <span class="tag-pill"><span>阅读打卡</span></span>
+                </div>
+                <div style="border-top:1px solid #EAEFF5;padding-top:9px">
+                  <div style="font-size:11.5px;color:#8792A0;margin-bottom:6px">历史已选（学校已停用，点按可取消）</div>
+                  <span class="tag-pill" style="height:30px;font-size:12px;color:#646E7A"><svg width="12" height="12"><use href="#ic-check"/></svg><span>旧实验室标签</span><span style="font-size:11px;color:#8792A0">已停用</span></span>
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">清空</span>
+                <span class="sheet-btn sheet-btn--primary">确定</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">21</span>
+              <h3 class="spec-title">「打标签」弹窗（及标签设置无颜色规范）</h3>
+              <span class="spec-trigger">入口：点击标签组 / 子卡 ··· → 打标签</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>极简头部</strong>：标题固定为 <code>打标签</code>，直接展示可选胶囊区。</li>
+              <li><strong>胶囊选中与未选态</strong>：未选中为晴空冷灰底 <code>#F3F6FA</code> + <code>#262D34</code>（<code>13px / 500</code>）；选中为晨光晴金底 <code>#FFCE26</code> + <code>#4A2B04</code>（<code>13px / 600</code>）并前置 <code>✓</code> 对勾图标。</li>
+              <li><strong>历史停用分区</strong>：仅当本事件之前选过某后来被学校停用的标签时，才在下方分隔线后展示该历史标签供教师点按取消。</li>
+              <li><strong>底部双按钮</strong>：<code>1:1</code> 等宽 <code>清空</code> ｜ <code>确定</code>。</li>
+              <li><strong>配套设置页同步</strong>：「我的 → 记录标签」新建、编辑与列表统一仅维护标签名称与启用/隐藏开关，全链路无标签颜色属性。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           六、对象选择弹窗（22 - 29）
+           ============================================================ -->
+      <section id="g-sheet-target" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">六</span>
+          <h2>学生、小组与班级选择弹窗</h2>
+          <span class="sub">已存在对象统一标「已添加」，多选主按钮统一带计数</span>
+        </div>
+
+        <!-- 22 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「替换学生」弹窗 · AI 推荐页签</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div><h4 class="sheet-title">替换学生</h4><p class="sheet-sub">当前：张子轩(2025级1班)</p></div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索学生姓名</span></div>
+                <div class="sheet-seg"><span class="on">AI 推荐</span><span>按班级选</span></div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">张梓轩 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="match-tag match-tag--hi">匹配度 94%</span>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">章子萱 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级2班</span></div></div>
+                  <span class="match-tag match-tag--md">匹配度 74%</span>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">张志远 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="match-tag match-tag--lo">匹配度 55%</span>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                </div>
+                <div class="opt-row opt-row--dis">
+                  <div class="opt-main"><div class="opt-title">张子轩 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span style="font-size:11.5px;font-weight:600;color:#8792A0">已添加</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">22</span>
+              <h3 class="spec-title">「替换学生」弹窗（AI 推荐页签）</h3>
+              <span class="spec-trigger">入口：点击学生姓名或 [⇄]</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>头部与搜索</strong>：标题 <code>替换学生</code>，副标题 <code>当前：姓名(班级)</code>；搜索框支持跨页签按姓名实时过滤。</li>
+              <li><strong>AI 推荐列表</strong>：取教师权限范围内前 10 位同音/近音/同姓候选人；右侧展示三档色阶整数匹配度胶囊（<code>≥80%</code> 绿底绿字、<code>60%~79%</code> 暖金底棕字、<code>&lt;60%</code> 冷灰底灰字）+ <code>⇄</code> 图标，点击行弹出替换二次确认。</li>
+              <li><strong>已存在状态统一文案</strong>：当前被替换人及同事件内其他已选学生统一半透明置灰排在列表末尾，右侧标记 <code>已添加</code>。</li>
+              <li><strong>搜索空状态</strong>：无匹配候选人时显示 <code>无匹配结果</code> 及快捷按钮 <code>按班级查找 ›</code>。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 23 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「替换学生」弹窗 · 按班级选与两级下拉级联</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div><h4 class="sheet-title">替换学生</h4><p class="sheet-sub">当前：张子轩(2025级1班)</p></div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索学生姓名</span></div>
+                <div class="sheet-seg"><span>AI 推荐</span><span class="on">按班级选</span></div>
+                <div class="pill-row">
+                  <span class="f-pill f-pill--on">二年级 · 2025级1班 <svg width="12" height="12"><use href="#ic-chev-d"/></svg></span>
+                </div>
+                <!-- 展开的年级/班级两级级联面板示意 -->
+                <div class="cascade-2">
+                  <div class="cascade-col"><span class="cascade-it">一年级</span><span class="cascade-it on">二年级</span><span class="cascade-it">三年级</span></div>
+                  <div class="cascade-col"><span class="cascade-it on">2025级1班 ✓</span><span class="cascade-it">2025级2班</span><span class="cascade-it">2025级3班</span></div>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">陈思远 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">23</span>
+              <h3 class="spec-title">「替换学生」弹窗（按班级选页签）</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>班级切换胶囊</strong>：默认选中当前学生所在班级；点击胶囊展开浮动「年级 → 班级」两级级联面板（点选班级立即收起面板并刷新名单）。</li>
+              <li><strong>名单排序与空状态</strong>：可用学生按姓名排序展示（右侧带 <code>⇄</code>），已在事件中的学生置底标 <code>已添加</code>；搜索无结果展示 <code>无匹配结果</code>，班级下无学生展示 <code>暂无可选学生</code>。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 24 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「全部学生（N）」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title tnum">全部学生（7）</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索本条记录中的学生</span></div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">高若曦 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                  <svg width="15" height="15" style="color:#646E7A;margin-left:6px"><use href="#ic-x"/></svg>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">谢一诺 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                  <svg width="15" height="15" style="color:#646E7A;margin-left:6px"><use href="#ic-x"/></svg>
+                </div>
+              </div>
+              <div class="sheet-foot sheet-foot--single">
+                <span class="sheet-btn sheet-btn--primary">+ 追加学生</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">24</span>
+              <h3 class="spec-title">「全部学生（N）」管理弹窗</h3>
+              <span class="spec-trigger">入口：点击「等共N名学生 ›」</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>按需搜索框</strong>：当本事件已选学生超过 <code>6</code> 人时展示页内搜索框。</li>
+              <li><strong>同弹窗内闭环操作</strong>：点击任一学生行切入同弹窗「替换学生」子视图（标题左带 <code>‹</code> 返回箭头）；点击右侧 <code>×</code> 弹出「移除学生」确认；底部为通栏晨光金主按钮 <code>+ 追加学生</code>（切入追加子视图时，底栏左按钮显示 <code>返回</code>）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 25 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「追加学生」弹窗</span><em>底栏主按钮带已选人数</em></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">追加学生 <span style="font-size:11.5px;color:#8792A0;font-weight:500">（空名单时为「选择学生」）</span></h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索学生姓名</span></div>
+                <div class="pill-row"><span class="f-pill">二年级 · 2025级1班 <svg width="12" height="12"><use href="#ic-chev-d"/></svg></span></div>
+                <div class="opt-row opt-row--on">
+                  <div class="opt-main"><div class="opt-title">罗诗涵 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span>
+                </div>
+                <div class="opt-row opt-row--on">
+                  <div class="opt-main"><div class="opt-title">陆景行 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级2班</span></div></div>
+                  <span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span>
+                </div>
+                <div class="opt-row opt-row--dis">
+                  <div class="opt-main"><div class="opt-title">张子轩 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span style="font-size:11.5px;font-weight:600;color:#8792A0">已添加</span>
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary tnum">确定（2人）</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">25</span>
+              <h3 class="spec-title">「追加学生 / 选择学生」多选弹窗</h3>
+              <span class="spec-trigger">入口：子卡 ··· → 追加学生</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>跨班累计多选</strong>：支持通过班级胶囊切换不同班级连续勾选多名学生；选中项采用淡金底 <code>#FFFDF2</code> + 金边 <code>#F2B807</code> + 晨光金实心圆对勾，已在事件内的学生置底灰显标 <code>已添加</code>。</li>
+              <li><strong>底栏防误触人数提示</strong>：未勾选时右按钮为置灰 <code>确定</code>；勾选 ≥1 人后实时显示等宽数字 <code>确定（N人）</code>（从全部学生弹窗进入时左按钮显示 <code>返回</code>）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 26 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「替换小组」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div><h4 class="sheet-title">替换小组</h4><p class="sheet-sub">当前：星光朗诵组(2025级1班) · 语文晨读朗诵分组方案</p></div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索小组、方案或成员姓名</span></div>
+                <div class="pill-row">
+                  <span class="f-pill">2025级1班 <svg width="12" height="12"><use href="#ic-chev-d"/></svg></span>
+                  <span class="f-pill f-pill--on">语文晨读朗诵分组方案</span>
+                  <span class="f-pill">数学探究分组</span>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">清风诵读组</div><div class="opt-sub">林嘉禾、周语桐、沈书瑶 等4人</div></div>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                </div>
+                <div class="opt-row opt-row--dis">
+                  <div class="opt-main"><div class="opt-title">星光朗诵组</div><div class="opt-sub">罗诗涵、张子轩、高若曦 等4人</div></div>
+                  <span style="font-size:11.5px;font-weight:600;color:#8792A0">已添加</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">26</span>
+              <h3 class="spec-title">「替换小组」弹窗</h3>
+              <span class="spec-trigger">入口：点击小组名称或行内 [⇄]</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>双层筛选条</strong>：搜索框下方依次提供「班级级联胶囊」与当前班级下的「分组方案横向胶囊（激活态晨光晴金）」；每行小组下方展示前 3 名成员预览与总人数。</li>
+              <li><strong>状态与空态文案</strong>：已在事件中的小组置底灰显标 <code>已添加</code>；搜索无结果展示 <code>无匹配结果</code>，班级下无小组展示 <code>暂无可选小组</code>；点选候选组弹出替换小组确认。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 27 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「全部小组（N）」与「追加小组」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title tnum">全部小组（5）</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">星光朗诵组（2025级1班）</div><div class="opt-sub">语文晨读朗诵分组方案</div></div>
+                  <svg width="14" height="14" style="color:#646E7A"><use href="#ic-swap"/></svg>
+                  <svg width="15" height="15" style="color:#646E7A;margin-left:6px"><use href="#ic-x"/></svg>
+                </div>
+              </div>
+              <div class="sheet-foot sheet-foot--single"><span class="sheet-btn sheet-btn--primary">+ 追加小组</span></div>
+            </div>
+
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">追加小组</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="pill-row">
+                  <span class="f-pill">2025级1班 <svg width="12" height="12"><use href="#ic-chev-d"/></svg></span>
+                  <span class="f-pill f-pill--on">语文晨读朗诵分组方案</span>
+                </div>
+                <div class="opt-row opt-row--on">
+                  <div class="opt-main"><div class="opt-title">清风诵读组</div><div class="opt-sub">林嘉禾、周语桐、沈书瑶 等4人</div></div>
+                  <span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span>
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary tnum">确定（1个小组）</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">27</span>
+              <h3 class="spec-title">「全部小组（N）」与「追加小组」弹窗</h3>
+              <span class="spec-trigger">入口：点击等共N个小组 / ··· → 追加小组</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>全部小组（N）</strong>：每行双行展示 <code>小组名（班级）</code> 与 <code>分组方案名称</code>，超过 6 组显示搜索框，支持行内切入替换、<code>×</code> 移除及底部 <code>+ 追加小组</code>。</li>
+              <li><strong>追加小组</strong>：支持跨班级、跨分组方案多选小组；已存在小组标 <code>已添加</code>；底栏右按钮勾选后显示 <code>确定（N个小组）</code>（追加后若当前事件处于同步组员模式，新小组的成员自动并入同步名单）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 28 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>小组「选择成员」弹窗</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">选择成员</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <span class="tnum" style="font-size:12px;font-weight:600;color:#646E7A">已选 <span style="color:#262D34">3</span>/4</span>
+                  <div style="display:flex;gap:6px">
+                    <span style="height:28px;padding:0 11px;border-radius:999px;background:#F3F6FA;color:#262D34;font-size:12px;font-weight:600;display:inline-flex;align-items:center">全选</span>
+                    <span style="height:28px;padding:0 11px;border-radius:999px;background:#F3F6FA;color:#646E7A;font-size:12px;font-weight:600;display:inline-flex;align-items:center">清空</span>
+                  </div>
+                </div>
+                <div style="font-size:12px;font-weight:600;color:#646E7A">星光朗诵组 · 2025级1班 · 语文晨读朗诵分组方案</div>
+                <div class="opt-row opt-row--on">
+                  <div class="opt-main"><div class="opt-title">罗诗涵 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span>
+                </div>
+                <div class="opt-row opt-row--on">
+                  <div class="opt-main"><div class="opt-title">高若曦 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span>
+                </div>
+                <div class="opt-row">
+                  <div class="opt-main"><div class="opt-title">张子轩 <span style="font-size:11.5px;font-weight:500;color:#646E7A">2025级1班</span></div></div>
+                  <span class="chk"></span>
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">确定</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">28</span>
+              <h3 class="spec-title">小组「选择成员」弹窗</h3>
+              <span class="spec-trigger">入口：点击小组卡「组员（X/Y） ›」</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>副栏字体与胶囊色值</strong>：左侧 <code>已选 X/Y</code> 分子与分母统一采用正文无衬线等宽数字（<code>12px / 600</code>，分子 <code>#262D34</code>，<code>已选</code> 与 <code>/Y</code> 为 <code>#646E7A</code>）；右侧 <code>全选</code> 为冷灰胶囊底 <code>#F3F6FA</code> 配清爽深墨字 <code>#262D34</code>，<code>清空</code> 为同底配次级灰 <code>#646E7A</code>（达边界状态时半透明置灰）。</li>
+              <li><strong>多小组分组展示</strong>：当事件含 2 个及以上小组时，按 <code>小组名 · 班级 · 分组方案</code> 分组展示各组成员；只有 1 个小组时直接列出成员。</li>
+              <li><strong>支持 0 人仅计小组</strong>：点击 <code>清空</code> 后点 <code>确定</code> 可保存为 <code>0</code> 人，卡片回显弱化灰 <code>组员（0/Y） ›</code>（本次评价仅计入小组积分）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- 29 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>「替换班级」（单选）&amp;「追加班级」（多选）</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head">
+                <div><h4 class="sheet-title">替换班级</h4><p class="sheet-sub">当前识别：2025级1班</p></div>
+                <span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span>
+              </div>
+              <div class="sheet-body">
+                <div class="sheet-search"><svg width="14" height="14"><use href="#ic-search"/></svg><span>搜索年级或班级名称</span></div>
+                <div class="opt-row opt-row--on"><div class="opt-main"><div class="opt-title">2025级1班</div></div><span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span></div>
+                <div class="opt-row"><div class="opt-main"><div class="opt-title">2025级2班</div></div><span style="font-size:12px;font-weight:600;color:var(--tm-gold-700)">选用</span></div>
+              </div>
+            </div>
+
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">追加班级</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <div class="opt-row opt-row--on"><div class="opt-main"><div class="opt-title">2025级1班</div></div><span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span></div>
+                <div class="opt-row opt-row--on"><div class="opt-main"><div class="opt-title">2025级2班</div></div><span class="chk chk--on"><svg width="11" height="11"><use href="#ic-check"/></svg></span></div>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary tnum">确定（2个班级）</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">29</span>
+              <h3 class="spec-title">「替换班级 / 追加班级 / 选择班级」弹窗</h3>
+              <span class="spec-trigger">入口：点击班级行 / ··· → 追加班级</span>
+            </div>
+            <ul class="spec-list">
+              <li><strong>单选模式（<code>替换班级</code>）</strong>：当前仅有 1 个班级时点击班级行进入，点选其他班级一步完成替换并收起弹窗（空名单首次选择时标题为 <code>选择班级</code>）。</li>
+              <li><strong>多选模式（<code>追加班级</code>）</strong>：从 <code>··· → 追加班级</code> 或已有多个班级时点击进入，支持圆圈多选，底栏主按钮实时显示 <code>确定（N个班级）</code>。</li>
+            </ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           七、二次确认弹窗与顶部轻提示（30 - 31）
+           ============================================================ -->
+      <section id="g-sheet-confirm" class="group-block">
+        <div class="group-header">
+          <span class="group-badge">七</span>
+          <h2>二次确认弹窗与顶部轻提示（Toast）</h2>
+          <span class="sub">常规确认用晨光金按钮，删除确认用柔和浅红按钮</span>
+        </div>
+
+        <!-- 30 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>常规操作确认 vs 删除柔和红确认</span></div>
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">移除学生</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <p style="margin:0;font-size:13.5px;color:#646E7A">确认将 <strong style="color:#262D34">谢一诺(2025级1班)</strong> 从本条记录中移除？</p>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--primary">确认移除</span>
+              </div>
+            </div>
+
+            <div class="sheet-mock">
+              <div class="sheet-head"><h4 class="sheet-title">删除记录</h4><span class="sheet-close"><svg width="14" height="14"><use href="#ic-x"/></svg></span></div>
+              <div class="sheet-body">
+                <p style="margin:0;font-size:13.5px;color:#646E7A">确认删除这条记录及其包含的 2 条评价事件？删除后将无法恢复。</p>
+              </div>
+              <div class="sheet-foot">
+                <span class="sheet-btn sheet-btn--cancel">取消</span>
+                <span class="sheet-btn sheet-btn--danger">确认删除</span>
+              </div>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">30</span>
+              <h3 class="spec-title">全套二次确认弹窗标题与按钮对照表</h3>
+            </div>
+            <table class="mini-table" style="margin-top:0">
+              <thead><tr><th>操作类型</th><th>弹窗标题</th><th>右按钮文案与色调</th></tr></thead>
+              <tbody>
+                <tr><td>移除单名学生 / 小组 / 指标</td><td><code>移除学生</code> / <code>移除小组</code> / <code>移除指标</code></td><td>晨光金底 <code>确认移除</code></td></tr>
+                <tr><td>替换学生 / 替换小组</td><td><code>替换学生</code> / <code>替换小组</code></td><td>晨光金底 <code>确认替换</code></td></tr>
+                <tr><td>取消同步给小组成员</td><td><code>仅给小组加分</code></td><td>晨光金底 <code>确认仅计小组</code></td></tr>
+                <tr><td>删除整条母卡记录</td><td><code>删除记录</code></td><td>柔和浅红底 <code>#FEECEC</code> + 红字 <code>#D93026</code> <code>确认删除</code></td></tr>
+                <tr><td>删除单条子事件（最后 1 条提示同步删母卡）</td><td><code>删除事件</code></td><td>柔和浅红底 <code>#FEECEC</code> + 红字 <code>#D93026</code> <code>确认删除</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- 31 -->
+        <article class="spec-row">
+          <div class="spec-visual">
+            <div class="v-tag"><span>顶部轻提示（Toast）悬浮胶囊样式</span></div>
+            <div style="background:#FFFFFF;border-radius:12px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;gap:10px">
+              <span style="height:36px;padding:0 15px;border-radius:999px;background:rgba(38,45,52,0.88);color:#FFFFFF;font-size:13px;font-weight:600;display:inline-flex;align-items:center;box-shadow:0 8px 20px -8px rgba(23,33,58,0.35)">已复制评价内容</span>
+              <span style="height:36px;padding:0 15px;border-radius:999px;background:rgba(38,45,52,0.88);color:#FFFFFF;font-size:13px;font-weight:600;display:inline-flex;align-items:center;box-shadow:0 8px 20px -8px rgba(23,33,58,0.35)">最多添加 6 张图片</span>
+            </div>
+          </div>
+          <div class="spec-info">
+            <div class="spec-title-row">
+              <span class="spec-no">31</span>
+              <h3 class="spec-title">页面反馈与顶部轻提示（Toast）唯一触发范围</h3>
+            </div>
+            <ul class="spec-list">
+              <li><strong>常规编辑原位刷新</strong>：评语、时间、学生、小组、成员同步、班级、指标分值、标签、配图增删、重新分析及确认删除完成后，卡片直接在原位即时刷新结果。</li>
+              <li><strong>全页仅以下 4 类场景弹出顶部轻提示胶囊</strong>（<code>rgba(38,45,52,0.88)</code> 深灰胶囊 + <code>13px/600</code> 白字，<code>1.8s</code> 自动消失）：
+                <br/>1. 母卡更多操作点击复制后：<code>已复制评价内容</code>；
+                <br/>2. 单事件配图已满或超额选择时：<code>最多添加 6 张图片</code>；
+                <br/>3. 底部录入条提交空内容或无效内容被前端直接拦截时；
+                <br/>4. 语音麦克风权限受限或底层语音识别流报错时。
+              </li>
+            </ul>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll('[data-toggle-voice]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.classList.toggle('tm-rec-voice-btn--playing');
+        });
+      });
+
+      document.querySelectorAll('[data-toggle-raw]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var p = document.getElementById(btn.getAttribute('data-toggle-raw'));
+          if (!p) return;
+          var collapsed = p.classList.toggle('is-collapsed');
+          var label = btn.querySelector('span');
+          if (label) label.textContent = collapsed ? '展开' : '收起';
+        });
+      });
+
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll('#tocNav a'));
+      var groups = tocLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+      if ('IntersectionObserver' in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              tocLinks.forEach(function (a) {
+                a.classList.toggle('is-active', a.getAttribute('href') === '#' + entry.target.id);
+              });
+            }
+          });
+        }, { rootMargin: '-15% 0px -70% 0px' });
+        groups.forEach(function (g) { obs.observe(g); });
+      }
+    })();
+  </script>
+</body>
+</html>

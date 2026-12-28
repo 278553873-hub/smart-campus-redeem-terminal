@@ -4,6 +4,7 @@ import {
     Check,
     ChevronDown,
     ChevronRight,
+    ClipboardCheck,
     Copy,
     LogIn,
     MonitorSmartphone,
@@ -90,6 +91,8 @@ interface ClassListViewProps {
     onViewRewardVerification: (classId: string) => void;
     onViewMedalIssuance: (classId: string) => void;
     canIssueMedalsInClass?: (classId: string) => boolean;
+    onViewTermReportTracking?: (classId: string) => void;
+    canViewTermReportTracking?: (classId: string) => boolean;
     onBatchEditStudents: (classId: string) => void;
     onViewFaceUpdate: (classId: string) => void;
     onViewBankPassword: (classId: string) => void;
@@ -120,6 +123,7 @@ const listCountSkeleton = { ...skeletonBlock(0, 'line', 1, 10), 'data-skeleton-w
 
 interface ClassActionItem {
     label: string;
+    ariaLabel?: string;
     icon: React.ComponentType<{ className?: string }>;
     onClick: () => void;
     badge?: string;
@@ -138,9 +142,9 @@ const actionGroupIconClass: Record<ClassActionGroupTone, string> = {
 };
 
 const actionGroupIconBackgroundClass: Record<ClassActionGroupTone, string> = {
-    daily: 'bg-[var(--tm-class-action-daily-bg)]',
-    student: 'bg-[var(--tm-class-action-student-bg)]',
-    collaboration: 'bg-[var(--tm-class-action-collaboration-bg)]',
+    daily: '[background:var(--tm-class-action-daily-bg)] [box-shadow:var(--tm-class-action-daily-shadow)]',
+    student: '[background:var(--tm-class-action-student-bg)] [box-shadow:var(--tm-class-action-student-shadow)]',
+    collaboration: '[background:var(--tm-class-action-collaboration-bg)] [box-shadow:var(--tm-class-action-collaboration-shadow)]',
 };
 
 export const TeacherClassListCard: React.FC<{
@@ -306,6 +310,8 @@ const ClassListView: React.FC<ClassListViewProps> = ({
     onViewRewardVerification,
     onViewMedalIssuance,
     canIssueMedalsInClass,
+    onViewTermReportTracking,
+    canViewTermReportTracking,
     onBatchEditStudents,
     onViewFaceUpdate,
     onViewBankPassword,
@@ -527,6 +533,12 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                     label: '发放奖章',
                     icon: AwardIcon,
                     onClick: () => runClassAction(onViewMedalIssuance),
+                }] : []),
+                ...(onViewTermReportTracking && (canViewTermReportTracking?.(activeActionClass.id) ?? true) ? [{
+                    label: '报告管理',
+                    ariaLabel: '报告管理',
+                    icon: ClipboardCheck,
+                    onClick: () => runClassAction(onViewTermReportTracking),
                 }] : []),
             ],
         } : null,
@@ -908,14 +920,14 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => { closeTeamActionSheet(); onSelectStudentTeamInfo(activeActionTeam.id); }}
-                                    className="flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] text-left"
+                                    className="group flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] text-left"
                                     aria-label={`查看${activeActionTeam.name}详情`}
                                 >
-                                    <span className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
+                                    <span className="flex min-w-0 items-center gap-[var(--tm-space-2)]">
                                         <span className="min-w-0 truncate text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">{activeActionTeam.name}</span>
-                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
+                                        <span className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full bg-[var(--tm-bg-surface-soft)] pl-2.5 pr-1.5 text-[length:var(--tm-font-size-meta)] font-medium leading-none text-[var(--tm-text-secondary)]">
                                             详情
-                                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                            <ChevronRight className="h-3.5 w-3.5 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
                                         </span>
                                     </span>
                                 </button>
@@ -1019,14 +1031,14 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => runClassAction(onEditClassInfo)}
-                                    className="flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] text-left"
+                                    className="group flex min-h-[var(--tm-size-touch)] min-w-0 flex-1 items-center gap-[var(--tm-space-1)] rounded-[var(--tm-radius-control-compact)] text-left"
                                     aria-label={`查看${getTeacherClassDisplayName(activeActionClass, currentSpace)}班级详情`}
                                 >
-                                    <span className="flex min-w-0 items-baseline gap-[var(--tm-space-2)]">
+                                    <span className="flex min-w-0 items-center gap-[var(--tm-space-2)]">
                                         <span className="min-w-0 truncate text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">{getTeacherClassDisplayName(activeActionClass, currentSpace)}</span>
-                                        <span className="flex shrink-0 items-center gap-[var(--tm-space-1)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">
+                                        <span className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full bg-[var(--tm-bg-surface-soft)] pl-2.5 pr-1.5 text-[length:var(--tm-font-size-meta)] font-medium leading-none text-[var(--tm-text-secondary)]">
                                             详情
-                                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                            <ChevronRight className="h-3.5 w-3.5 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
                                         </span>
                                     </span>
                                 </button>
@@ -1067,11 +1079,12 @@ const ClassListView: React.FC<ClassListViewProps> = ({
                                             <button
                                                 key={item.label}
                                                 type="button"
+                                                aria-label={item.ariaLabel}
                                                 onClick={item.onClick}
                                                 className="group flex min-h-[var(--tm-action-grid-item-height)] min-w-0 flex-col items-center justify-center gap-[var(--tm-space-2)] rounded-[var(--tm-radius-control-compact)] px-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
                                             >
-                                                <span className={`relative flex h-[var(--tm-action-grid-icon-bg-size)] w-[var(--tm-action-grid-icon-bg-size)] shrink-0 items-center justify-center rounded-[var(--tm-action-grid-icon-radius)] ${actionGroupIconBackgroundClass[group.tone]}`}>
-                                                    <Icon className={`h-[var(--tm-action-grid-icon-size)] w-[var(--tm-action-grid-icon-size)] ${actionGroupIconClass[group.tone]}`} />
+                                                <span className={`relative flex h-[var(--tm-action-grid-icon-bg-size)] w-[var(--tm-action-grid-icon-bg-size)] shrink-0 items-center justify-center rounded-[var(--tm-action-grid-icon-radius)] ${actionGroupIconBackgroundClass[group.tone]} transition-transform duration-150 group-active:scale-95`}>
+                                                    <Icon className={`h-[var(--tm-action-grid-icon-size)] w-[var(--tm-action-grid-icon-size)] [stroke-width:1.85] ${actionGroupIconClass[group.tone]}`} />
                                                     {item.badge && (
                                                         <span className="absolute -right-1 -top-1 rounded-[var(--tm-tag-radius)] bg-[var(--tm-brand-primary)] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--tm-brand-primary-foreground)]">
                                                             {item.badge}

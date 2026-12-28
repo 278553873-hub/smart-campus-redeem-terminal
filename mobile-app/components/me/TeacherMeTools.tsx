@@ -5,22 +5,37 @@ import './TeacherMe.css';
 const SHIMMER_BADGE_PATH =
     'M 8 0.5 H 42 A 7.5 7.5 0 0 1 42 15.5 H 29.2 C 27.5 15.5 26.4 17.6 25.5 18.2 C 25.2 18.4 24.8 18.4 24.5 18.2 C 23.6 17.6 22.5 15.5 20.8 15.5 H 8 A 7.5 7.5 0 0 1 8 0.5 Z';
 
-export const ToolShimmerBadge: React.FC<{ text: string; tone?: 'brand' | 'success' }> = ({ text, tone = 'brand' }) => {
+export type ToolShimmerBadgeTone = 'brand' | 'neutral' | 'info' | 'success';
+
+export const ToolShimmerBadge: React.FC<{ text: string; tone?: ToolShimmerBadgeTone }> = ({ text, tone = 'brand' }) => {
     const svgId = useId().replace(/:/g, '');
-    const isSuccess = tone === 'success';
+    const toneClass = tone === 'brand' ? '' : ` is-${tone}`;
+    const showSheen = tone === 'brand' || tone === 'info' || tone === 'success';
     return (
-        <span className={`tm-tool-shimmer-badge${isSuccess ? ' is-success' : ''}`} aria-hidden="true">
+        <span className={`tm-tool-shimmer-badge${toneClass}`} aria-hidden="true">
             <svg className="tm-tool-shimmer-badge-svg" viewBox="0 0 50 19" preserveAspectRatio="none">
                 <defs>
                     <clipPath id={`${svgId}-clip`}>
                         <path d={SHIMMER_BADGE_PATH} />
                     </clipPath>
                     <linearGradient id={`${svgId}-bg`} x1="0" y1="0" x2="1" y2="1">
-                        {isSuccess ? (
+                        {tone === 'success' ? (
                             <>
                                 <stop offset="0%" stopColor="#E6FCEF" />
                                 <stop offset="55%" stopColor="#CEF5DD" />
                                 <stop offset="100%" stopColor="#B8EECB" />
+                            </>
+                        ) : tone === 'info' ? (
+                            <>
+                                <stop offset="0%" stopColor="#EAF4FF" />
+                                <stop offset="55%" stopColor="#D6E9FF" />
+                                <stop offset="100%" stopColor="#C2DFFF" />
+                            </>
+                        ) : tone === 'neutral' ? (
+                            <>
+                                <stop offset="0%" stopColor="#F3F6FA" />
+                                <stop offset="55%" stopColor="#EAEFF5" />
+                                <stop offset="100%" stopColor="#E2E8F0" />
                             </>
                         ) : (
                             <>
@@ -32,23 +47,25 @@ export const ToolShimmerBadge: React.FC<{ text: string; tone?: 'brand' | 'succes
                     </linearGradient>
                     <linearGradient id={`${svgId}-sheen`} x1="0" y1="0" x2="1" y2="0.2">
                         <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-                        <stop offset="40%" stopColor="#FFFFFF" stopOpacity={isSuccess ? '0.55' : '0.48'} />
+                        <stop offset="40%" stopColor="#FFFFFF" stopOpacity={tone === 'brand' ? '0.48' : '0.55'} />
                         <stop offset="52%" stopColor="#FFFFFF" stopOpacity="0.95" />
-                        <stop offset="68%" stopColor="#FFFFFF" stopOpacity={isSuccess ? '0.42' : '0.38'} />
+                        <stop offset="68%" stopColor="#FFFFFF" stopOpacity={tone === 'brand' ? '0.38' : '0.42'} />
                         <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
                     </linearGradient>
                 </defs>
                 <path d={SHIMMER_BADGE_PATH} fill={`url(#${svgId}-bg)`} />
-                <g clipPath={`url(#${svgId}-clip)`}>
-                    <rect
-                        className="tm-tool-shimmer-badge-sheen"
-                        x="-24"
-                        y="-2"
-                        width="22"
-                        height="24"
-                        fill={`url(#${svgId}-sheen)`}
-                    />
-                </g>
+                {showSheen && (
+                    <g clipPath={`url(#${svgId}-clip)`}>
+                        <rect
+                            className="tm-tool-shimmer-badge-sheen"
+                            x="-24"
+                            y="-2"
+                            width="22"
+                            height="24"
+                            fill={`url(#${svgId}-sheen)`}
+                        />
+                    </g>
+                )}
             </svg>
             <span className="tm-tool-shimmer-badge-text">{text}</span>
         </span>
@@ -75,7 +92,7 @@ export interface MenuEntry<TId extends string = string> {
     imageAlt?: string;
     imageClassName?: string;
     cornerBadgeText?: string;
-    cornerBadgeTone?: 'brand' | 'success';
+    cornerBadgeTone?: ToolShimmerBadgeTone;
     tone?: 'sky' | 'gold' | 'apricot' | 'headteacher' | 'principal';
     onClick?: () => void;
     plainImage?: boolean;

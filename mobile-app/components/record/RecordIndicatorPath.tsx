@@ -19,7 +19,7 @@ const RecordIndicatorPath: React.FC<RecordIndicatorPathProps> = ({ label, classN
     return (
         <span
             aria-label={`评价指标：${parts.join('，')}`}
-            className={`min-w-0 flex-1 break-words text-[12px] font-medium leading-[19px] text-[var(--tm-text-primary)] ${className}`}
+            className={`min-w-0 flex-1 break-words text-[12px] font-medium leading-[18px] text-[var(--tm-record-body-text,var(--tm-text-primary))] ${className}`}
         >
             {fullPath}
         </span>

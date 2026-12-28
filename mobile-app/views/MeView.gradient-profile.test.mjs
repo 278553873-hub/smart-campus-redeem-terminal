@@ -64,7 +64,7 @@ requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_STUDENT_REPORT_GLASS', '学评�
 requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_CLASS_REPORT_GLASS', '班评报表应使用新光学玻璃图标。');
 requireText(meViewSource, 'ASSETS.MANAGEMENT.ME_TERM_REPORT_GLASS', '期末报告应使用新光学玻璃图标。');
 requireText(toolsSource, '<ToolShimmerBadge', '期末报告应保留生成期扫光提醒气泡。');
-requireText(meViewSource, "cornerBadgeText: termReportApplied ? '已申请' : (termReportApplyEnabled ? '可申请' : undefined)", '期末报告提醒气泡应跟随开放与申请状态（已申请不受后续关开关影响）。');
+requireText(meViewSource, 'resolveTermReportMeCornerBadge', '期末报告提醒气泡应统一通过三态生命周期函数解析（本学期展示已申请角标，新学期自动重置消失）。');
 
 // 5. 更多工具：统一中性浅灰托盘（无颜色区分）、支持左右滑屏（仅底部圆点、无 1/2 文字提示）、修复撞图标
 requireText(meViewSource, '<MoreToolsCard title="更多工具" items={moreTools} />', '更多工具应使用支持滑屏分页的统一卡片组件。');

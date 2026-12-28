@@ -41,6 +41,8 @@ export interface ReportParentVisibilityBarProps {
   onExport?: () => void;
   exporting?: boolean;
   exportLabel?: string;
+  /** 是否允许当前账号执行「确认并推送给家长」（校领导只读查看时为 false） */
+  canConfirmPush?: boolean;
   onToast?: (message: string) => void;
   onStateChange?: (state: StudentReportParentVisibilityState) => string | void;
 }
@@ -64,6 +66,7 @@ export const ReportParentVisibilityBar: React.FC<ReportParentVisibilityBarProps>
   onExport,
   exporting = false,
   exportLabel = '导出',
+  canConfirmPush = true,
   onToast,
   onStateChange,
 }) => {
@@ -90,8 +93,9 @@ export const ReportParentVisibilityBar: React.FC<ReportParentVisibilityBarProps>
     onToast?.(typeof customToast === 'string' && customToast ? customToast : toastMessage);
   };
 
-  const isPrimaryAction = presentation.actionEmphasis === 'primary';
-  const hideActionButton = !presentation.supportsParentPushAction && (kind === 'imaging' || kind === 'term');
+  const isPrimaryAction = presentation.actionEmphasis === 'primary' && (kind !== 'term' || canConfirmPush);
+  const hideActionButton = (kind === 'term' && !canConfirmPush)
+    || (!presentation.supportsParentPushAction && (kind === 'imaging' || kind === 'term'));
 
   if (!onExport && hideActionButton) {
     return null;

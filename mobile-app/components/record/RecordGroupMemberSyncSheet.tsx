@@ -85,7 +85,7 @@ const RecordGroupMemberSyncSheet: React.FC<RecordGroupMemberSyncSheetProps> = ({
             const classLabel = groupTarget.className
                 ? (formatClassReferences ? formatClassReferences(groupTarget.className) : groupTarget.className)
                 : '';
-            const title = [groupTarget.name, classLabel].filter(Boolean).join(' · ');
+            const title = [groupTarget.name, classLabel, groupTarget.group?.planName].filter(Boolean).join(' · ');
             return {
                 key: `${groupTarget.id}-${groupTarget.group?.planId ?? ''}`,
                 title,
@@ -113,15 +113,15 @@ const RecordGroupMemberSyncSheet: React.FC<RecordGroupMemberSyncSheetProps> = ({
             )}
             subHeader={(
                 <div className="flex items-center justify-between gap-2 bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] pb-[var(--tm-space-3)] pt-[var(--tm-space-1)]">
-                    <span className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">
-                        已选 <span className="tm-numeral text-[var(--tm-text-primary)]">{selectedIds.length}</span>/{allGroupMembers.length}
+                    <span className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)] [font-variant-numeric:tabular-nums]">
+                        已选 <span className="text-[var(--tm-text-primary)]">{selectedIds.length}</span>/{allGroupMembers.length}
                     </span>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             disabled={allSelected}
                             onClick={handleSelectAll}
-                            className="inline-flex h-7 items-center rounded-full bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                            className="inline-flex h-7 items-center rounded-full bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-primary)] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                         >
                             全选
                         </button>
@@ -150,7 +150,7 @@ const RecordGroupMemberSyncSheet: React.FC<RecordGroupMemberSyncSheetProps> = ({
                         onClick={handleSave}
                         className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        {noneSelected ? '确定（仅小组）' : `确定（${selectedIds.length}）`}
+                        确定
                     </button>
                 </div>
             )}

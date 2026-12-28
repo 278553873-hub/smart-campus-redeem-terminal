@@ -22,25 +22,43 @@ const {
   TERM_REPORT_A4_TYPOGRAPHY,
 } = await bundleModule('./termReportA4Layout.ts');
 
-// 1. 统一字号与学科明细每页最多 2 科（不做 2x2 四科网格）
-assert.equal(TERM_REPORT_A4_TYPOGRAPHY.bodyFontSizePt, 10.5);
+// 1. 统一字号（13pt）与学科明细每页最多 2 科（不做 2x2 四科网格）
+assert.equal(TERM_REPORT_A4_TYPOGRAPHY.bodyFontSizePt, 13);
 assert.equal(TERM_REPORT_A4_TYPOGRAPHY.subjectDetailPerPage, 2);
 assert.equal(calculateSubjectDetailA4PageCount(3), 2);
 assert.equal(calculateSubjectDetailA4PageCount(6), 3);
 assert.equal(calculateSubjectDetailA4PageCount(10), 5);
 
-// 2. 开篇导语与高光时刻默认整页，家长/学生留言固定各占半页
+// 2. 开篇导语默认整页固定，五育画像/学科汇总/家长学生留言支持自行调整篇幅
 assert.equal(getTermReportSectionA4Spec('openingPreface').defaultSlotSize, 'full');
 assert.deepEqual(getTermReportSectionA4Spec('openingPreface').allowedSlotSizes, ['full']);
 assert.equal(resolveSectionA4SlotSize('openingPreface', 'half'), 'full');
 assert.equal(getTermReportSectionA4Spec('highlightMoments').defaultSlotSize, 'full');
+assert.equal(getTermReportSectionA4Spec('fiveEducationRadar').defaultSlotSize, 'half');
+assert.equal(resolveSectionA4SlotSize('fiveEducationRadar', 'full'), 'full');
+assert.equal(getTermReportSectionA4Spec('subjectGradeDistribution').defaultSlotSize, 'half');
+assert.equal(resolveSectionA4SlotSize('subjectGradeDistribution', 'third'), 'third');
 assert.equal(getTermReportSectionA4Spec('parentMessage').defaultSlotSize, 'half');
 assert.equal(getTermReportSectionA4Spec('studentMessage').defaultSlotSize, 'half');
-assert.deepEqual(getTermReportSectionA4Spec('parentMessage').allowedSlotSizes, ['half']);
-assert.deepEqual(getTermReportSectionA4Spec('studentMessage').allowedSlotSizes, ['half']);
-assert.equal(resolveSectionA4SlotSize('parentMessage', 'third'), 'half');
+assert.deepEqual(getTermReportSectionA4Spec('parentMessage').allowedSlotSizes, ['third', 'half', 'full']);
+assert.deepEqual(getTermReportSectionA4Spec('studentMessage').allowedSlotSizes, ['third', 'half', 'full']);
+assert.equal(resolveSectionA4SlotSize('parentMessage', 'third'), 'third');
+assert.equal(resolveSectionA4SlotSize('studentMessage', 'full'), 'full');
 assert.equal(resolveSectionA4SlotSize('overallEvaluation', 'full'), 'full');
 assert.equal(resolveSectionA4SlotSize('overallEvaluation', 'third'), 'third');
+
+// 2.5 家长留言与学生留言按顺序自然排页，可落在不同页（不强行绑定同页）
+const splitMessagePlan = planTermReportA4Pages({
+  sections: [
+    { id: 'overallEvaluation', name: '老师眼中的你', category: 'guidance', enabled: true, a4SlotSize: 'half' },
+    { id: 'parentMessage', name: '家长对我说', category: 'guidance', enabled: true, a4SlotSize: 'half' },
+    { id: 'studentMessage', name: '我对自己说', category: 'guidance', enabled: true, a4SlotSize: 'half' },
+  ],
+  includeSubjectDetail: false,
+});
+assert.equal(splitMessagePlan.basePageCount, 3);
+assert.deepEqual(splitMessagePlan.pages[1].blocks.map(b => b.id), ['overallEvaluation', 'parentMessage']);
+assert.deepEqual(splitMessagePlan.pages[2].blocks.map(b => b.id), ['studentMessage']);
 
 // 3. 标准配置拼页：模块原子不跨页，且家长/学生留言正好合拼独立一整页
 const standardPlan = planTermReportA4Pages({

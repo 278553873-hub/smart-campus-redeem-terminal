@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GripVertical, Info, X } from 'lucide-react';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
+import MobileNoticeBanner from '../ui/MobileNoticeBanner';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import {
   groupTermReportModulesByCategory,
@@ -100,6 +101,8 @@ export interface TermReportConfigEditorProps {
   edition: TermReportConfigEdition;
   /** 本学期已提交期末报告申请时锁定数据输入源（板块显示、顺序、改名与五育样式仍可随时调整） */
   dataSourcesLocked?: boolean;
+  /** 提交申请时实际开启的板块 ID 列表（用于标识本期无生成内容的板块） */
+  appliedSectionIds?: readonly string[];
   onConfigChange: (next: TermReportConfigState) => void;
 }
 
@@ -107,9 +110,11 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
   config,
   edition,
   dataSourcesLocked = false,
+  appliedSectionIds,
   onConfigChange,
 }) => {
   const isPersonalEdition = edition === 'personal';
+  const appliedSectionSet = dataSourcesLocked && appliedSectionIds ? new Set(appliedSectionIds) : null;
   const [configTab, setConfigTab] = useState<TermReportConfigTabId>('sections');
   const [renameMode, setRenameMode] = useState(false);
   const renameSnapshotRef = useRef<TermReportConfigState | null>(null);
@@ -447,6 +452,12 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
         <div className="tm-sunlit-card-tabs-panel">
           {configTab === 'sections' ? (
             <div className="space-y-3">
+              {dataSourcesLocked && (
+                <MobileNoticeBanner tone="info" placement="card" icon="info">
+                  本学期已锁定生成范围：可随时隐藏已有板块、调整顺序或改名；提交申请时未开启的板块本期无内容，开启后仅对下学期生效。
+                </MobileNoticeBanner>
+              )}
+
               <div className="flex items-center justify-end gap-2">
                 {renameMode ? (
                   <>
@@ -538,6 +549,7 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                           && section.enabled;
                         const isSectionDragging = dragging?.kind === 'section' && dragging.id === section.id;
                         const defaultSectionName = getEffectiveDefaultSectionName(section.id, section.name);
+                        const isNotGeneratedThisTerm = Boolean(appliedSectionSet && !appliedSectionSet.has(section.id));
                         return (
                           <div
                             key={section.id}
@@ -568,6 +580,11 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                                 <span className="truncate text-[14px] font-medium text-[var(--tm-text-primary)]">
                                   {section.name}
                                 </span>
+                                {isNotGeneratedThisTerm && (
+                                  <span className="shrink-0 rounded-[4px] bg-[var(--tm-bg-surface-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--tm-text-tertiary)]">
+                                    本期无内容
+                                  </span>
+                                )}
                               </div>
                               {renameMode ? (
                                 <button
@@ -585,6 +602,12 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                                 />
                               )}
                             </div>
+
+                            {isNotGeneratedThisTerm && section.enabled && (
+                              <p className="mt-1.5 ml-9 text-[11px] font-medium leading-4 text-[var(--tm-text-tertiary)]">
+                                提交申请时未开启，本学期报告无此板块内容，将于下学期生效
+                              </p>
+                            )}
 
                             {showFiveEducationStyles && (
                               <div className={`mt-2 ml-7 flex items-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-2.5 ${isPersonalEdition ? 'pt-3 pb-2' : 'py-2'}`}>
@@ -665,7 +688,7 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
                                   </div>
                                 </div>
                                 {config.subjectDisplayMode === 'detailed_report' && !isPersonalEdition && (
-                                  <p className="m-0 flex items-start gap-1.5 px-1 text-[11px] font-medium leading-4 text-[var(--tm-brand-primary-strong)]">
+                                  <p className="m-0 flex items-start gap-1.5 px-1 text-[11px] font-medium leading-4 text-[var(--tm-accent-sky-strong)]">
                                     <Info size={12} className="mt-[2px] shrink-0" aria-hidden="true" />
                                     <span>学科明细报告需要提供详细的学科指标和成绩明细才能生成</span>
                                   </p>
@@ -683,19 +706,9 @@ const TermReportConfigEditor: React.FC<TermReportConfigEditorProps> = ({
           ) : (
             <div>
               {dataSourcesLocked && (
-                <div
-                  role="status"
-                  className="mb-3 flex items-start gap-2 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary-soft)] px-3 py-2.5"
-                >
-                  <Info
-                    size={14}
-                    className="mt-[2px] shrink-0 text-[var(--tm-brand-primary-strong)]"
-                    aria-hidden="true"
-                  />
-                  <p className="m-0 text-[12px] font-medium leading-[18px] text-[var(--tm-brand-primary-strong)]">
-                    本学期已提交生成申请，数据输入源已锁定不可修改；板块显示与顺序仍可在「板块与顺序」中随时调整。
-                  </p>
-                </div>
+                <MobileNoticeBanner tone="info" placement="card" icon="info" className="mb-3">
+                  本学期已提交生成申请，数据输入源已锁定不可修改；板块显示与顺序仍可在「板块与顺序」中随时调整。
+                </MobileNoticeBanner>
               )}
 
               <div className="space-y-3">

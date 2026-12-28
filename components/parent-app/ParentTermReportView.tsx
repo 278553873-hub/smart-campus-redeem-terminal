@@ -518,17 +518,6 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
         title="期末报告"
         backLabel="返回报告列表"
         onBack={onBack}
-        rightSlot={(
-          <button
-            type="button"
-            onClick={() => setExportSheetOpen(true)}
-            aria-label="导出期末报告"
-            className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--pm-bg-surface-soft)] px-3 text-[12px] font-semibold text-[var(--pm-text-primary)] active:opacity-80"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>导出</span>
-          </button>
-        )}
       />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {bgAssets.pageBgSrc && (
@@ -538,7 +527,7 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
             style={{ backgroundImage: `url(${bgAssets.pageBgSrc})` }}
           />
         )}
-        <ParentPageShell className={`relative z-10 pb-10 ${bgAssets.pageBgSrc ? '!bg-transparent' : 'bg-[var(--pm-page-plain-content-bg)]'}`}>
+        <ParentPageShell className={`relative z-10 pb-24 ${bgAssets.pageBgSrc ? '!bg-transparent' : 'bg-[var(--pm-page-plain-content-bg)]'}`}>
           <div
             style={teacherBrandCssVariables as React.CSSProperties}
             data-color-theme="yellow"
@@ -574,6 +563,25 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
             </div>
           </div>
         </ParentPageShell>
+      </div>
+
+      {/* 底部悬浮导出栏（与教师端保持同一位置，避开微信小程序右上角胶囊） */}
+      <div
+        className="tm-sr-bottom-bar print:hidden"
+        style={teacherBrandCssVariables as React.CSSProperties}
+        data-report-bottom-bar=""
+        role="region"
+        aria-label="报告悬浮操作栏"
+      >
+        <button
+          type="button"
+          onClick={() => setExportSheetOpen(true)}
+          aria-label="导出期末报告"
+          className="tm-sr-float-pill tm-sr-float-pill--export"
+        >
+          <Download size={15} strokeWidth={2.2} aria-hidden="true" />
+          <span>导出</span>
+        </button>
       </div>
 
       {/* 开启「含学科明细报告」时，点击学科方块展示该学科评价详情 */}
@@ -687,8 +695,7 @@ const ParentTermReportView: React.FC<ParentTermReportViewProps> = ({ child, onBa
                   subjectScores: MOCK_SUBJECTS.map(sub => ({ subject: sub.subject, grade: sub.grade })),
                 },
                 highlightMoments: {
-                  highlights: highlightMoments.map((item, idx) => ({
-                    title: `高光瞬间 ${idx + 1}`,
+                  highlights: highlightMoments.map(item => ({
                     description: item.description,
                     imageUrl: item.imageUrl || undefined,
                   })),

@@ -1,13 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    AlertCircle,
     ChevronDown,
     FileText,
     Loader2,
     MoreHorizontal,
-    RefreshCw,
-    Volume2,
-    WifiOff,
 } from 'lucide-react';
 import { ImageGallery, ImagePreview } from '../../../components/media/ImageGallery';
 import {
@@ -22,6 +18,8 @@ import {
     type TeacherRecordLog,
 } from '../../domain/teacherRecordLogModel';
 import RecordEventCard from './RecordEventCard';
+import RecordExceptionCard from './RecordExceptionCard';
+import RecordVoiceWaveIcon from './RecordVoiceWaveIcon';
 import type { SchoolRecordTag } from '../../../shared/recordTags';
 import './RecordCards.css';
 
@@ -91,7 +89,6 @@ const RecordPhotoGallery: React.FC<{ photos: File[] }> = ({ photos }) => {
 const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     log,
     isPlayingAudio,
-    audioPlaybackDurationMs,
     formatClassReferences,
     onToggleAudio,
     onOpenParentActions,
@@ -114,7 +111,6 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     onEditEventTags,
     onOpenEventActions,
     onReanalyze,
-    onEditRawText,
     onCancelProcessing,
 }) => {
     const [rawExpanded, setRawExpanded] = useState(false);
@@ -123,7 +119,23 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
 
     const displayContent = formatClassReferences ? formatClassReferences(log.content) : log.content;
     const events = getRecordEvents(log);
+    const validEvents = events.filter(event => event.targets.length > 0);
     const isPhotoOnly = Boolean(log.photos?.length) && !displayContent && events.length === 0 && log.status === 'done';
+    const isZeroValidDoneFallback =
+        log.status === 'done'
+        && log.type !== 'file'
+        && !isPhotoOnly
+        && events.length > 0
+        && validEvents.length === 0;
+    const isExceptionState = log.status === 'failed' || isZeroValidDoneFallback;
+    const effectiveFailureKind = log.status === 'failed'
+        ? (log.failureKind ?? 'network')
+        : 'unmatched';
+    const unmatchedEntityLabel = events[0]?.targetKind === 'group'
+        ? '小组'
+        : log.scope === 'class'
+        ? '班级'
+        : '学生';
     const hasRawSection = log.type !== 'file' && Boolean(displayContent || log.type === 'voice' || log.photos?.length);
     const isVoice = log.type === 'voice';
     const isCollapsible = isOverflowing;
@@ -186,15 +198,13 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                                     onClick={() => onToggleAudio(log)}
                                     aria-pressed={isPlayingAudio}
                                     aria-label={isPlayingAudio ? `停止语音，时长${parseAudioDurationSeconds(log.audioDuration)}秒` : `播放语音，时长${parseAudioDurationSeconds(log.audioDuration)}秒`}
-                                    style={isPlayingAudio && audioPlaybackDurationMs ? ({ '--tm-voice-duration': `${audioPlaybackDurationMs}ms` } as React.CSSProperties) : undefined}
                                     className={`tm-rec-voice-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
                                         isPlayingAudio ? 'tm-rec-voice-btn--playing' : ''
                                     }`}
                                 >
-                                    {isPlayingAudio && <span className="tm-rec-voice-progress" aria-hidden="true" />}
                                     <span className="tm-rec-voice-btn-content">
                                         <span className="tm-rec-voice-icon" aria-hidden="true">
-                                            <Volume2 className="h-[10px] w-[10px]" />
+                                            <RecordVoiceWaveIcon />
                                         </span>
                                         <span>{formatAudioSeconds(log.audioDuration)}</span>
                                     </span>
@@ -297,64 +307,35 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                 </div>
             )}
 
-            {/* 2B. 阻断与异常状态（语义不完整仅提示编辑文案；网络/服务异常仅提供单一重新分析按钮） */}
-            {log.status === 'failed' && (
+            {/* 2B. 母卡级统一异常/阻断轻卡片（只要识别出 ≥1 个有效事件即视为成功；仅当整条 0 个有效事件时展示唯一报错卡片） */}
+            {isExceptionState && (
                 <div className="tm-rec-events">
-                    {log.failureKind === 'incomplete' ? (
-                        <div
-                            role="alert"
-                            data-record-incomplete-block
-                            className="flex items-center justify-between gap-2.5 rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5"
-                        >
-                            <div className="flex min-w-0 items-start gap-2">
-                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tm-text-tertiary)]" aria-hidden="true" />
-                                <p className="text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
-                                    {log.errorMessage || '未识别到具体评价表现，补充经过后即可生成记录'}
-                                </p>
-                            </div>
-                            {onEditRawText && (
-                                <button
-                                    type="button"
-                                    onClick={() => onEditRawText(log)}
-                                    className="inline-flex h-[30px] shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-bg-surface)] px-3 text-[12px] font-semibold text-[var(--tm-text-primary)] shadow-[0_1px_3px_rgba(31,45,65,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    编辑文案
-                                </button>
-                            )}
-                        </div>
+                    {effectiveFailureKind === 'incomplete' ? (
+                        <RecordExceptionCard
+                            exceptionKind="incomplete"
+                            title="未识别到具体表现"
+                            description={log.errorMessage || '缺少评价对象或具体表现，请核对后重试'}
+                            onRetry={() => onReanalyze(log)}
+                        />
+                    ) : effectiveFailureKind === 'unmatched' ? (
+                        <RecordExceptionCard
+                            exceptionKind="unmatched"
+                            title={`未匹配到${unmatchedEntityLabel}`}
+                            description={
+                                log.errorMessage
+                                || (unmatchedEntityLabel === '学生'
+                                    ? '未在花名册中找到对应学生，请核对后重试'
+                                    : `未找到对应${unmatchedEntityLabel}，请核对后重试`)
+                            }
+                            onRetry={() => onReanalyze(log)}
+                        />
                     ) : (
-                        <div
-                            role="alert"
-                            data-record-network-error
-                            className="rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface-soft)] px-3.5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
-                        >
-                            <div className="flex items-start gap-2">
-                                <span
-                                    className="mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[rgba(100,110,122,0.10)] text-[var(--tm-text-secondary)]"
-                                    aria-hidden="true"
-                                >
-                                    <WifiOff className="h-3.5 w-3.5" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-[13px] font-semibold leading-[19px] text-[var(--tm-text-primary)]">
-                                        网络开小差了，暂未完成识别
-                                    </p>
-                                    <p className="mt-0.5 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
-                                        {log.errorMessage || '原始内容已为你妥善保留，请检查网络后重试。'}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="mt-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => onReanalyze(log)}
-                                    className="inline-flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-brand-primary)] px-3.5 text-[12px] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                                    <span>重新分析</span>
-                                </button>
-                            </div>
-                        </div>
+                        <RecordExceptionCard
+                            exceptionKind="network"
+                            title="识别未完成"
+                            description={log.errorMessage || '网络波动导致识别中断，请稍后重试'}
+                            onRetry={() => onReanalyze(log)}
+                        />
                     )}
                 </div>
             )}
@@ -385,14 +366,15 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                 </div>
             )}
 
-            {/* 2D. 识别完成：四周 8px 包裹、多事件间距 8px 的透光玻璃 S 标子卡列表 */}
-            {log.status === 'done' && log.type !== 'file' && events.length > 0 && (
+            {/* 2D. 识别完成：仅展示识别成功的有效事件子卡（绝不混排未识别/未匹配残片） */}
+            {!isExceptionState && log.status === 'done' && log.type !== 'file' && validEvents.length > 0 && (
                 <div className="tm-rec-events" data-record-events-list>
-                    {events.map((event, index) => (
+                    {validEvents.map((event, index) => (
                         <RecordEventCard
                             key={event.id}
                             event={event}
                             eventIndex={index}
+                            totalEvents={validEvents.length}
                             scope={log.scope}
                             formatClassReferences={formatClassReferences}
                             onEditTargets={(targetEvent, targetKind) => onEditEventTargets(log, targetEvent, targetKind)}

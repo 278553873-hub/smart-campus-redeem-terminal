@@ -14,6 +14,12 @@ const PREVIEW_OPTIONS: ReadonlyArray<{ value: TermReportMePreviewStatus; label: 
   { value: 'applied', label: '已申请' },
 ];
 
+const VALID_PREVIEW_STATUSES: ReadonlySet<TermReportMePreviewStatus> = new Set([
+  'closed',
+  'open',
+  'applied',
+]);
+
 const THRESHOLD_OPTIONS: ReadonlyArray<{ value: PersonalRecordThresholdMode; label: string }> = [
   { value: 'auto', label: '真实值' },
   { value: 'insufficient', label: '人均≤2' },
@@ -37,12 +43,12 @@ const TermReportMePreviewControls: React.FC = () => {
           thresholdMode?: PersonalRecordThresholdMode;
         }
       >).detail;
-      if (detail === 'closed' || detail === 'open' || detail === 'applied') {
+      if (typeof detail === 'string' && VALID_PREVIEW_STATUSES.has(detail)) {
         setStatus(detail);
         return;
       }
       if (detail && typeof detail === 'object') {
-        if (detail.status === 'closed' || detail.status === 'open' || detail.status === 'applied') {
+        if (detail.status && VALID_PREVIEW_STATUSES.has(detail.status)) {
           setStatus(detail.status);
         }
         if (typeof detail.isPersonal === 'boolean') {

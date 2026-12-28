@@ -142,7 +142,7 @@ const CompactSegmentedControl = <TValue extends string,>({
         >
           <span
             data-sliding-indicator
-            className={`block transition-[transform,width] [transition-duration:var(--tm-selection-segment-slide-duration)] [transition-timing-function:var(--tm-selection-segment-slide-easing)] motion-reduce:transition-none ${activeHeightClass}`}
+            className={`block ${contentSizing ? 'transition-[transform,width]' : 'transition-transform'} [transition-duration:var(--tm-selection-segment-slide-duration)] [transition-timing-function:var(--tm-selection-segment-slide-easing)] [backface-visibility:hidden] motion-reduce:transition-none ${activeHeightClass}`}
             style={{
               width: contentSizing && indicator ? indicator.width : `${100 * selectedWeight / Math.max(totalWeight, 1)}%`,
               transform: contentSizing && indicator ? `translate3d(${indicator.left}px, 0, 0)` : `translate3d(${100 * precedingWeight / selectedWeight}%, 0, 0)`,
@@ -175,7 +175,7 @@ const CompactSegmentedControl = <TValue extends string,>({
             onClick={() => !disabled && onChange(item.value)}
             className={`${fullWidth || settingsVariant ? 'min-w-0' : small ? 'min-w-[var(--tm-size-touch)]' : 'min-w-[72px]'} relative z-10 flex min-h-[var(--tm-selection-touch-height)] items-center justify-center font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)] ${disabled ? 'cursor-not-allowed opacity-75' : ''} ${contentSizing ? 'px-0' : effectiveMotion === 'sliding' ? motionInsetClass : (insetTrack ? 'px-[var(--tm-selection-segment-compact-inset)] py-0' : 'p-[var(--tm-space-1)]')}`}
           >
-            <span style={activeRadiusStyle} className={`relative z-10 flex w-full items-center justify-center ${contentSizing ? 'whitespace-nowrap px-[var(--tm-space-3)]' : settingsVariant ? 'whitespace-nowrap px-[var(--tm-space-1)]' : 'px-[var(--tm-space-2)]'} [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${insetTrack ? 'rounded-[var(--tm-selection-segment-compact-active-radius)]' : 'rounded-[var(--tm-radius-control)]'} ${effectiveMotion === 'sliding' ? 'transition-colors' : 'transition-[background-color,color,box-shadow]'} ${activeHeightClass} ${selectedClass}`}>
+            <span style={activeRadiusStyle} className={`relative z-10 flex w-full items-center justify-center whitespace-nowrap tabular-nums ${contentSizing ? 'px-[var(--tm-space-3)]' : settingsVariant ? 'px-[var(--tm-space-1)]' : 'px-[var(--tm-space-1)]'} [transition-duration:var(--tm-duration-fast)] motion-reduce:transition-none ${insetTrack ? 'rounded-[var(--tm-selection-segment-compact-active-radius)]' : 'rounded-[var(--tm-radius-control)]'} ${effectiveMotion === 'sliding' ? 'transition-colors [transform:translateZ(0)] [backface-visibility:hidden]' : 'transition-[background-color,color,box-shadow]'} ${activeHeightClass} ${selectedClass}`}>
               {item.label}
             </span>
           </button>

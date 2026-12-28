@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Tag } from 'lucide-react';
 import {
     getEnabledRecordTags,
-    getRecordTagColorStyle,
     normalizeRecordTagIds,
     sortSchoolRecordTags,
     toggleRecordTagId,
@@ -10,6 +9,7 @@ import {
 } from '../../../shared/recordTags';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
+import { mobileSheetActionClass } from '../ui/mobileSheetActionStyles';
 import { recordHomePageVariables } from '../../styles/teacherMobileTokens';
 
 const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
@@ -54,15 +54,10 @@ export const RecordTagPickerContent: React.FC<RecordTagPickerContentProps> = ({
                 </div>
             ) : (
                 <div className="space-y-4">
-                    <p className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
-                        可多选标签，手动标记后将同步用于班级报告与 AI 助理查询
-                    </p>
-
                     {enabledTags.length > 0 && (
                         <div className="flex flex-wrap gap-2.5" role="group" aria-label="学校可用记录标签">
                             {enabledTags.map(tag => {
                                 const active = draftIds.includes(tag.id);
-                                const palette = getRecordTagColorStyle(tag.color);
                                 return (
                                     <button
                                         key={tag.id}
@@ -70,27 +65,14 @@ export const RecordTagPickerContent: React.FC<RecordTagPickerContentProps> = ({
                                         role="checkbox"
                                         aria-checked={active}
                                         onClick={() => onToggle(tag.id)}
-                                        style={active
-                                            ? {
-                                                backgroundColor: palette.activeBg,
-                                                color: palette.activeText,
-                                                borderColor: 'transparent',
-                                            }
-                                            : {
-                                                backgroundColor: 'var(--tm-bg-surface-soft, #F3F6FA)',
-                                                color: 'var(--tm-text-primary, #262D34)',
-                                                borderColor: 'transparent',
-                                            }}
-                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                            active
+                                                ? 'bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)]'
+                                                : 'bg-[var(--tm-bg-surface-soft,#F3F6FA)] font-medium text-[var(--tm-text-primary,#262D34)]'
+                                        }`}
                                     >
-                                        {active ? (
+                                        {active && (
                                             <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                                        ) : (
-                                            <span
-                                                className="h-2 w-2 shrink-0 rounded-full"
-                                                style={{ backgroundColor: palette.dot }}
-                                                aria-hidden="true"
-                                            />
                                         )}
                                         <span>{tag.name}</span>
                                     </button>
@@ -139,7 +121,7 @@ const RecordTagPickerSheet: React.FC<RecordTagPickerSheetProps> = ({
     selectedTagIds,
     onConfirm,
     onClose,
-    title = '选择记录标签',
+    title = '打标签',
 }) => {
     const [draftIds, setDraftIds] = useState<string[]>(() => normalizeRecordTagIds(selectedTagIds, allTags));
 
@@ -175,21 +157,21 @@ const RecordTagPickerSheet: React.FC<RecordTagPickerSheetProps> = ({
                 />
             )}
             footer={(
-                <div className="flex items-center gap-2.5 px-4 pb-3 pt-2">
+                <div className="grid grid-cols-2 gap-3">
                     <button
                         type="button"
                         onClick={() => setDraftIds([])}
                         disabled={selectedCount === 0}
-                        className="h-11 min-w-[84px] rounded-[var(--tm-radius-control)] bg-[var(--tm-bg-surface-soft)] px-4 text-[14px] font-semibold text-[var(--tm-text-primary)] transition-colors active:opacity-80 disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] disabled:bg-[var(--tm-bg-surface-muted)] disabled:text-[var(--tm-text-disabled)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
                         清空
                     </button>
                     <button
                         type="button"
                         onClick={handleSave}
-                        className="h-11 flex-1 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[15px] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
                     >
-                        {selectedCount > 0 ? `确定（已选 ${selectedCount}）` : '确定'}
+                        确定
                     </button>
                 </div>
             )}

@@ -75,3 +75,10 @@ export function toStudentTermWheelOption(option: StudentTermOption): MobileTermW
 /** 学生详情与成长报告演示可选学期：覆盖近 4 个学年共 7 个学期（2023-2024上学期 至 2026-2027上学期）。 */
 export const STUDENT_TERM_OPTIONS = getStudentTermOptions('2026-09-01', 7);
 export const CURRENT_STUDENT_TERM = STUDENT_TERM_OPTIONS[0];
+
+/**
+ * 期末报告「数据统计」与「期末报告管理」可选学期：
+ * 仅从本功能上线所在学期开始展示，不展示上线前的历史学期（后续随新学期推进自然累积往期可查；
+ * 学生个人详情页仍沿用 STUDENT_TERM_OPTIONS，不影响老师与家长回看历史报告内容）。
+ */
+export const TERM_REPORT_STATS_TERM_OPTIONS: StudentTermOption[] = [CURRENT_STUDENT_TERM];

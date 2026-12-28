@@ -234,7 +234,7 @@ const RecordGroupListSheet: React.FC<RecordGroupListSheetProps> = ({
                 ) : (
                     <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                         <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                            未找到匹配小组
+                            无匹配结果
                         </p>
                     </div>
                 )}

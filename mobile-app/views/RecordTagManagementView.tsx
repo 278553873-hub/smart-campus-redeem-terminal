@@ -1,18 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
-    Check,
     Pencil,
     Tag,
     Trash2,
 } from 'lucide-react';
 import {
-    RECORD_TAG_COLOR_OPTIONS,
     RECORD_TAG_NAME_MAX_LENGTH,
-    getRecordTagColorStyle,
     isDuplicateTagName,
     normalizeTagName,
     sortSchoolRecordTags,
-    type RecordTagColorKey,
     type SchoolRecordTag,
     type SchoolRecordTagConfig,
 } from '../../shared/recordTags';
@@ -40,7 +36,6 @@ interface TagEditorState {
     mode: 'create' | 'edit';
     tagId?: string;
     name: string;
-    color: RecordTagColorKey;
 }
 
 /**
@@ -62,13 +57,12 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
     const tags = useMemo(() => sortSchoolRecordTags(config.tags), [config.tags]);
 
     const openCreateSheet = () => {
-        const nextColor = RECORD_TAG_COLOR_OPTIONS[tags.length % RECORD_TAG_COLOR_OPTIONS.length]?.key ?? 'gold';
-        setEditor({ mode: 'create', name: '', color: nextColor });
+        setEditor({ mode: 'create', name: '' });
         setEditorError('');
     };
 
     const openEditSheet = (tag: SchoolRecordTag) => {
-        setEditor({ mode: 'edit', tagId: tag.id, name: tag.name, color: tag.color });
+        setEditor({ mode: 'edit', tagId: tag.id, name: tag.name });
         setEditorError('');
     };
 
@@ -88,7 +82,7 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
             const nextTag: SchoolRecordTag = {
                 id: `tag_${Date.now().toString(36)}`,
                 name: cleanedName,
-                color: editor.color,
+                color: 'gold',
                 status: 'enabled',
                 sortOrder: tags.length + 1,
             };
@@ -102,7 +96,7 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                 ...config,
                 tags: tags.map(tag => (
                     tag.id === editor.tagId
-                        ? { ...tag, name: cleanedName, color: editor.color }
+                        ? { ...tag, name: cleanedName }
                         : tag
                 )),
             });
@@ -156,7 +150,6 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                     ) : (
                         <ul className="divide-y divide-[var(--tm-border-subtle)]" aria-label="记录标签列表">
                             {tags.map(tag => {
-                                const palette = getRecordTagColorStyle(tag.color);
                                 const isEnabled = tag.status === 'enabled';
                                 const canDelete = !(usedTagIds?.has(tag.id) ?? false);
                                 return (
@@ -166,16 +159,16 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                                     >
                                         <div className="flex min-w-0 flex-1 items-center gap-2">
                                             <span
-                                                style={{
-                                                    backgroundColor: isEnabled ? palette.softBg : 'var(--tm-bg-surface-soft)',
-                                                    color: isEnabled ? palette.text : 'var(--tm-text-secondary)',
-                                                    borderColor: isEnabled ? palette.border : 'var(--tm-border-subtle)',
-                                                }}
-                                                className="inline-flex h-7 max-w-[160px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
+                                                className={`inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-[4px] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface-soft)] px-2.5 text-[13px] font-medium ${
+                                                    isEnabled
+                                                        ? 'text-[var(--tm-text-primary)]'
+                                                        : 'border-dashed text-[var(--tm-text-tertiary)] opacity-80'
+                                                }`}
                                             >
-                                                <span
-                                                    className="h-2 w-2 shrink-0 rounded-full"
-                                                    style={{ backgroundColor: isEnabled ? palette.dot : 'var(--tm-text-disabled)' }}
+                                                <Tag
+                                                    className={`h-3.5 w-3.5 shrink-0 ${
+                                                        isEnabled ? 'text-[var(--tm-text-secondary)]' : 'text-[var(--tm-text-disabled)]'
+                                                    }`}
                                                     aria-hidden="true"
                                                 />
                                                 <span className="truncate">{tag.name}</span>
@@ -276,35 +269,6 @@ export const RecordTagManagementView: React.FC<RecordTagManagementViewProps> = (
                                     {editorError}
                                 </p>
                             )}
-                        </div>
-
-                        <div>
-                            <p className="text-[13px] font-semibold text-[var(--tm-text-primary)]">标签颜色</p>
-                            <div className="mt-2.5 flex flex-wrap gap-2">
-                                {RECORD_TAG_COLOR_OPTIONS.map(option => {
-                                    const selected = editor.color === option.key;
-                                    return (
-                                        <button
-                                            key={option.key}
-                                            type="button"
-                                            onClick={() => setEditor(current => (current ? { ...current, color: option.key } : current))}
-                                            style={{
-                                                backgroundColor: selected ? option.activeBg : option.softBg,
-                                                color: selected ? option.activeText : option.text,
-                                                borderColor: selected ? 'transparent' : option.border,
-                                            }}
-                                            className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                        >
-                                            {selected ? (
-                                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                                            ) : (
-                                                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: option.dot }} aria-hidden="true" />
-                                            )}
-                                            <span>{option.label}</span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
                         </div>
                     </div>
                 )}

@@ -1,24 +1,22 @@
 import React, { useId, useState } from 'react';
 import {
-    AlertCircle,
     ArrowLeftRight,
     ChevronRight,
-    Image as ImageIcon,
-    Loader2,
+    ImagePlus,
     MoreHorizontal,
     Plus,
-    UserX,
+    Tag,
     X,
 } from 'lucide-react';
 import {
     resolveRecordTags,
     type SchoolRecordTag,
 } from '../../../shared/recordTags';
-import { RecordTagBadge } from './RecordTagBadge';
 import { ImagePreview } from '../../../components/media/ImageGallery';
 import {
     formatScoreValue,
     formatTargetFullLabel,
+    getGroupMembersFromTargets,
     getRecordEventStudents,
     getRecordTargetKind,
     resolveEventTone,
@@ -33,6 +31,7 @@ import './RecordCards.css';
 interface RecordEventCardProps {
     event: TeacherRecordEvent;
     eventIndex: number;
+    totalEvents?: number;
     scope: 'student' | 'class';
     formatClassReferences?: (value: string) => string;
     onEditTargets: (event: TeacherRecordEvent, targetKind?: RecordTargetKind) => void;
@@ -59,13 +58,15 @@ const MAX_EVENT_PHOTOS = 6;
 
 /**
  * 方案 1 · 透光玻璃 S 标子事件卡片：
- * - 左上角：透光磨砂玻璃 S 曲线角标（统一显示「事件 1」「事件 2」）；
+ * - 左上角：透光磨砂玻璃 S 曲线角标（单事件显示「事件」，多事件显示「事件 1」「事件 2」）；
  * - 右上角：仅 2 个轻图标（📷 补图 + ··· 本事件更多操作），释放下方全字段右箭头 › 0 偏差垂直对齐；
- * - 主体双列网格统一 12px/500（仅分数 14px/700 无「分」字），顺序：时间 → 对象（学生行内 ⇄/× 快改或小组双排/班级）→ 得分 → 评语 → 可选配图。
+ * - 顶部主视觉区：3px 同色柔光竖标引文式全宽评语（13px/600，面向家长对外呈现，老师第一眼重点确认）；
+ * - 下方双列队列统一 12px/500（仅分数 14px/700 无「分」字），顺序：时间 → 对象（学生/小组+组员/班级）→ 得分 → 可选配图 → 可选标签。
  */
 const RecordEventCard: React.FC<RecordEventCardProps> = ({
     event,
     eventIndex,
+    totalEvents = 1,
     scope,
     formatClassReferences,
     onEditTargets,
@@ -89,10 +90,11 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
 }) => {
     const [previewPhotoIndex, setPreviewPhotoIndex] = useState<number | null>(null);
     const rimGradientId = useId();
+    const isSingleEvent = totalEvents <= 1;
+    const eventBadgeLabel = isSingleEvent ? '事件' : `事件 ${eventIndex + 1}`;
 
     const tone = resolveEventTone(event);
-    const hasTargets = event.targets.length > 0;
-    const visualTone = !hasTargets ? 'unmatched' : tone;
+    const visualTone = tone;
     const eventPhotos = event.photos ?? [];
     const resolvedTags = availableTags?.length ? resolveRecordTags(event.tagIds, availableTags) : [];
     const showTagRow = scope === 'student' && resolvedTags.length > 0;
@@ -101,6 +103,12 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
     const entityLabel = isGroup ? '小组' : kind === 'class' ? '班级' : '学生';
     const groupTargetsList = isGroup ? event.targets.filter(target => target.group) : [];
     const groupStudents = isGroup ? getRecordEventStudents(event) : [];
+    const allGroupMembers = isGroup ? getGroupMembersFromTargets(groupTargetsList) : [];
+    const groupMemberIdSet = new Set(allGroupMembers.map(member => member.id));
+    const totalGroupMemberCount = allGroupMembers.length > 0 ? allGroupMembers.length : groupStudents.length;
+    const syncedGroupMemberCount = allGroupMembers.length > 0
+        ? groupStudents.filter(student => groupMemberIdSet.has(student.id)).length
+        : groupStudents.length;
 
     const renderStudentQuickRows = (
         students: readonly RecordTarget[],
@@ -163,79 +171,34 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
         );
     };
 
-    /** 小组事件下的同步成员展示：只允许从本小组成员中勾选/移除/不选，禁止替换成组外学生 */
-    const renderGroupMemberRows = (students: readonly RecordTarget[]) => {
-        const shown = students.length > 3 ? students.slice(0, 2) : students;
-        const openMemberSync = () => (
-            onViewAllStudents
-                ? onViewAllStudents(event)
-                : onEditTargets(event, 'student')
-        );
-        return (
-            <div className="tm-rec-stu-list">
-                {shown.map(student => {
-                    const fullLabel = formatTargetFullLabel(student, formatClassReferences);
-                    return (
-                        <div key={`${student.id}-${student.name}`} className="tm-rec-stu-item">
-                            <button
-                                type="button"
-                                onClick={openMemberSync}
-                                aria-label={`调整同步小组成员：${fullLabel}`}
-                                className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                            >
-                                <span className="tm-rec-stu-name-btn">{fullLabel}</span>
-                            </button>
-                            {onQuickRemoveStudent && (
-                                <button
-                                    type="button"
-                                    onClick={() => onQuickRemoveStudent(event, student)}
-                                    aria-label={`取消同步给学生：${student.name}`}
-                                    title="取消同步"
-                                    className="tm-rec-micro-op shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <X className="h-[11px] w-[11px]" aria-hidden="true" />
-                                </button>
-                            )}
-                        </div>
-                    );
-                })}
-                <button
-                    type="button"
-                    onClick={openMemberSync}
-                    aria-label={students.length > 3 ? `调整同步加分的 ${students.length} 名小组成员` : '调整同步加分小组成员'}
-                    className="tm-rec-more-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                >
-                    <span>{students.length > 3 ? `等共${students.length}名学生` : '调整同步成员'}</span>
-                    <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
-                </button>
-            </div>
-        );
-    };
-
     const renderGroupQuickRows = (groups: readonly RecordTarget[]) => {
         const shown = groups.length > 3 ? groups.slice(0, 2) : groups;
         const canRemove = groups.length > 1;
         return (
             <div className="tm-rec-stu-list">
                 {shown.map(groupTarget => {
-                    const groupLabel = [
-                        formatTargetFullLabel(groupTarget, formatClassReferences),
-                        groupTarget.group?.planName,
-                    ].filter(Boolean).join(' · ');
+                    const groupTitle = formatTargetFullLabel(groupTarget, formatClassReferences);
+                    const planName = groupTarget.group?.planName?.trim() || '';
+                    const groupAriaLabel = [groupTitle, planName].filter(Boolean).join(' · ');
                     const handleSwapClick = () => (
                         onQuickSwapGroup
                             ? onQuickSwapGroup(event, groupTarget)
                             : onEditTargets(event, 'group')
                     );
                     return (
-                        <div key={`${groupTarget.id}-${groupTarget.group?.planId ?? ''}`} className="tm-rec-stu-item">
+                        <div key={`${groupTarget.id}-${groupTarget.group?.planId ?? ''}`} className="tm-rec-stu-item tm-rec-stu-item--group">
                             <button
                                 type="button"
                                 onClick={handleSwapClick}
-                                aria-label={`替换小组：${groupLabel}`}
-                                className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                aria-label={`替换小组：${groupAriaLabel}`}
+                                className="flex min-w-0 flex-1 items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
-                                <span className="tm-rec-stu-name-btn">{groupLabel}</span>
+                                <span className="tm-rec-grp-text">
+                                    <span className="tm-rec-grp-title">{groupTitle}</span>
+                                    {planName && (
+                                        <span className="tm-rec-grp-plan">{planName}</span>
+                                    )}
+                                </span>
                                 <span className="tm-rec-micro-op shrink-0" aria-hidden="true">
                                     <ArrowLeftRight className="h-3 w-3" />
                                 </span>
@@ -274,28 +237,6 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
     };
 
     const renderTargetRows = () => {
-        if (!hasTargets) {
-            return (
-                <div className="tm-rec-kv-row">
-                    <span data-record-target-kind={kind} className="tm-rec-kv-label">
-                        {entityLabel}
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => (kind === 'student' && onAddStudents ? onAddStudents(event) : onEditTargets(event))}
-                        aria-label={`未匹配到${entityLabel}，点击选择`}
-                        className="tm-rec-kv-val tm-rec-kv-val--center text-[var(--tm-record-unmatched-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                        <span className="tm-rec-kv-val-txt inline-flex items-center gap-1">
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>未匹配到{entityLabel}，点此选择</span>
-                        </span>
-                        <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
-                    </button>
-                </div>
-            );
-        }
-
         if (isGroup) {
             return (
                 <>
@@ -309,19 +250,19 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                         <span data-record-target-kind="student" className="tm-rec-kv-label">
                             学生
                         </span>
-                        {groupStudents.length > 0 ? (
-                            renderGroupMemberRows(groupStudents)
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => (onViewAllStudents ? onViewAllStudents(event) : onEditTargets(event, 'student'))}
-                                aria-label="开启同步计入小组内学生"
-                                className="tm-rec-kv-val tm-rec-kv-val--center tm-rec-kv-val--muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                            >
-                                <span className="tm-rec-kv-val-txt">未同步计入学生个人</span>
-                                <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            onClick={() => (onViewAllStudents ? onViewAllStudents(event) : onEditTargets(event, 'student'))}
+                            aria-label={`选择计分组员，当前组员（${syncedGroupMemberCount}/${totalGroupMemberCount}）`}
+                            className={`tm-rec-kv-val tm-rec-kv-val--center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                syncedGroupMemberCount === 0 ? 'tm-rec-kv-val--muted' : ''
+                            }`}
+                        >
+                            <span className="tm-rec-kv-val-txt [font-variant-numeric:tabular-nums]">
+                                {`组员（${syncedGroupMemberCount}/${totalGroupMemberCount}）`}
+                            </span>
+                            <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
+                        </button>
                     </div>
                 </>
             );
@@ -359,69 +300,21 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
         );
     };
 
-    if (!hasTargets) {
-        if (event.reanalyzing) {
-            return (
-                <article
-                    data-record-event-card
-                    data-event-tone="unmatched"
-                    aria-busy="true"
-                    className="rounded-[var(--tm-record-event-radius,14px)] bg-[var(--tm-bg-surface)] px-3.5 py-3 [box-shadow:var(--tm-record-event-shadow)]"
-                >
-                    <div role="status" aria-live="polite" className="flex items-center gap-2 text-[var(--tm-brand-primary-strong)]">
-                        <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
-                        <span className="text-[12px] font-semibold">正在匹配指标与评语…</span>
-                    </div>
-                </article>
-            );
-        }
-
-        const snippet = event.eventDescription?.trim();
-        return (
-            <article
-                data-record-event-card
-                data-event-tone="unmatched"
-                data-record-unmatched-block
-                className="rounded-[var(--tm-record-event-radius,14px)] px-3.5 py-3 [background:var(--tm-record-unmatched-surface)] [box-shadow:var(--tm-record-event-shadow),inset_0_1px_0_rgba(255,255,255,0.85)]"
-            >
-                <div className="flex items-start gap-2">
-                    <span
-                        className="mt-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[rgba(184,79,4,0.10)] text-[var(--tm-record-unmatched-text)]"
-                        aria-hidden="true"
-                    >
-                        <UserX className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                        <p className="text-[13px] font-semibold leading-[19px] text-[var(--tm-record-unmatched-text)]">
-                            事件 {eventIndex + 1} · 未匹配到{entityLabel}
-                        </p>
-                        <p className="mt-0.5 text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
-                            {snippet ? `「${snippet}」` : ''}选定{entityLabel}后将自动匹配指标与评语。
-                        </p>
-                    </div>
-                </div>
-                <div className="mt-2.5">
-                    <button
-                        type="button"
-                        onClick={() => onEditTargets(event)}
-                        aria-label={`选择${entityLabel}并继续识别`}
-                        className="inline-flex h-[34px] w-full items-center justify-center rounded-[var(--tm-radius-control-compact,8px)] bg-[var(--tm-brand-primary)] px-3.5 text-[12px] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                        选择{entityLabel}并继续
-                    </button>
-                </div>
-            </article>
-        );
-    }
+    const rimSvgWidth = isSingleEvent ? 72 : 82;
+    const rimEndX = isSingleEvent ? 70 : 80;
+    const rimPath = isSingleEvent
+        ? 'M0 28 C0 23.8 3.2 21 8 21 H40 C54 21 56 0.5 70 0.5'
+        : 'M0 28 C0 23.8 3.2 21 8 21 H50 C64 21 66 0.5 80 0.5';
 
     return (
         <article
             data-record-event-card
             data-event-tone={visualTone}
+            data-single-event={isSingleEvent ? 'true' : undefined}
             aria-busy={event.reanalyzing || undefined}
             className="tm-rec-evt-card"
         >
-            {/* 透光磨砂玻璃 S 曲线角标（单卡与多卡均显示「事件 1」「事件 2」） */}
+            {/* 透光磨砂玻璃 S 曲线角标（单事件显示「事件」，多事件显示「事件 1」「事件 2」） */}
             <div className="tm-rec-glass-emitter" aria-hidden="true">
                 <div className="tm-rec-glass-core" />
                 <div className="tm-rec-glass-bloom" />
@@ -429,14 +322,14 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
             <div className="tm-rec-glass-veil" aria-hidden="true" />
             <svg
                 className="tm-rec-glass-rim"
-                width="82"
+                width={rimSvgWidth}
                 height="29"
-                viewBox="0 0 82 29"
+                viewBox={`0 0 ${rimSvgWidth} 29`}
                 fill="none"
                 aria-hidden="true"
             >
                 <defs>
-                    <linearGradient id={rimGradientId} x1="0" y1="26" x2="80" y2="0.5" gradientUnits="userSpaceOnUse">
+                    <linearGradient id={rimGradientId} x1="0" y1="26" x2={rimEndX} y2="0.5" gradientUnits="userSpaceOnUse">
                         <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
                         <stop offset="14%" stopColor="#FFFFFF" stopOpacity="0.72" />
                         <stop offset="72%" stopColor="#FFFFFF" stopOpacity="0.90" />
@@ -444,14 +337,14 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                     </linearGradient>
                 </defs>
                 <path
-                    d="M0 28 C0 23.8 3.2 21 8 21 H50 C64 21 66 0.5 80 0.5"
+                    d={rimPath}
                     stroke={`url(#${rimGradientId})`}
                     strokeWidth="1"
                     strokeLinecap="round"
                 />
             </svg>
             <span className="tm-rec-glass-label" data-record-event-badge>
-                事件 {eventIndex + 1}
+                {eventBadgeLabel}
             </span>
 
             {/* 单事件局部重分析加载遮罩 */}
@@ -477,7 +370,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                     title="补充照片"
                     className="tm-rec-evt-icon-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
-                    <ImageIcon className="h-[16px] w-[16px]" aria-hidden="true" />
+                    <ImagePlus className="h-[16px] w-[16px]" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
@@ -490,8 +383,69 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                 </button>
             </div>
 
-            {/* 激光级左右对齐内容本体 */}
+            {/* 顶部引文式核心评语主视觉区（含可选轻量记录标签） + 下方激光级左右对齐属性队列 */}
             <div className="tm-rec-evt-body">
+                <div data-record-top-comment className="tm-rec-top-header">
+                    <span className="tm-rec-top-comment-bar" aria-hidden="true" />
+                    <div className="tm-rec-top-col">
+                        <button
+                            type="button"
+                            onClick={() => onEditComment(event)}
+                            aria-label={event.aiSummary ? `修改AI评语：${event.aiSummary}` : '补充评价评语'}
+                            className={`tm-rec-top-comment focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+                                event.aiSummary ? '' : 'tm-rec-top-comment--muted'
+                            }`}
+                        >
+                            <span className="tm-rec-top-comment-txt">
+                                {event.aiSummary || '点此补充评语…'}
+                            </span>
+                            <span className="tm-rec-top-comment-chev" aria-hidden="true">
+                                <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" />
+                            </span>
+                        </button>
+
+                        {showTagRow && (
+                            onEditTags ? (
+                                <button
+                                    type="button"
+                                    data-record-event-tags
+                                    onClick={() => onEditTags(event)}
+                                    aria-label={`编辑标签，当前已选：${resolvedTags.map(tag => tag.name).join('、')}`}
+                                    className="tm-rec-top-tags focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                >
+                                    {resolvedTags.map(tag => (
+                                        <span
+                                            key={tag.id}
+                                            data-record-tag-badge={tag.id}
+                                            className={`tm-rec-tag-chip ${tag.status === 'disabled' ? 'tm-rec-tag-chip--disabled' : ''}`}
+                                        >
+                                            <Tag className="tm-rec-tag-chip-icon" aria-hidden="true" />
+                                            <span>{tag.name}</span>
+                                        </span>
+                                    ))}
+                                </button>
+                            ) : (
+                                <div
+                                    data-record-event-tags
+                                    className="tm-rec-top-tags"
+                                    aria-label={`已选标签：${resolvedTags.map(tag => tag.name).join('、')}`}
+                                >
+                                    {resolvedTags.map(tag => (
+                                        <span
+                                            key={tag.id}
+                                            data-record-tag-badge={tag.id}
+                                            className={`tm-rec-tag-chip ${tag.status === 'disabled' ? 'tm-rec-tag-chip--disabled' : ''}`}
+                                        >
+                                            <Tag className="tm-rec-tag-chip-icon" aria-hidden="true" />
+                                            <span>{tag.name}</span>
+                                        </span>
+                                    ))}
+                                </div>
+                            )
+                        )}
+                    </div>
+                </div>
+
                 <div className="tm-rec-kv-list">
                     {/* 1. 时间（无补录标，点选直改日期） */}
                     <div className="tm-rec-kv-row">
@@ -500,7 +454,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                             type="button"
                             onClick={() => onEditDate(event)}
                             aria-label={`修改发生时间，当前${event.occurredDate}`}
-                            className="tm-rec-kv-val tm-rec-kv-val--center tm-numeral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                            className="tm-rec-kv-val tm-rec-kv-val--center tm-rec-date-val focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                         >
                             <span className="tm-rec-kv-val-txt">{event.occurredDate}</span>
                             <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
@@ -518,7 +472,12 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                 event.scores.map((item, idx) => {
                                     const canRemoveScore = event.scores.length > 1;
                                     return (
-                                        <div key={item.id} className="tm-rec-ind-bar">
+                                        <div
+                                            key={item.id}
+                                            className={`tm-rec-ind-bar ${
+                                                canRemoveScore && onQuickRemoveScore ? 'tm-rec-ind-bar--removable' : ''
+                                            }`}
+                                        >
                                             <button
                                                 type="button"
                                                 onClick={() => onEditScores(event, idx)}
@@ -571,25 +530,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                         </div>
                     </div>
 
-                    {/* 4. 评语（位于最下方，12px/500 统一排版） */}
-                    <div className="tm-rec-kv-row">
-                        <span className="tm-rec-kv-label">评语</span>
-                        <button
-                            type="button"
-                            onClick={() => onEditComment(event)}
-                            aria-label={event.aiSummary ? `修改AI评语：${event.aiSummary}` : '补充评价评语'}
-                            className={`tm-rec-kv-val focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
-                                event.aiSummary ? '' : 'tm-rec-kv-val--muted'
-                            }`}
-                        >
-                            <span className="tm-rec-kv-val-txt">
-                                {event.aiSummary || '点此补充评语…'}
-                            </span>
-                            <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
-                        </button>
-                    </div>
-
-                    {/* 5. 配图（无图零占位，有图纯展示，点图全屏预览并支持预览内删除） */}
+                    {/* 4. 配图（无图零占位，有图纯展示，点图全屏预览并支持预览内删除） */}
                     {eventPhotos.length > 0 && (
                         <div className="tm-rec-kv-row">
                             <span className="tm-rec-kv-label">配图</span>
@@ -615,30 +556,6 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                         </button>
                                     ))}
                                 </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 6. 已打上的记录标签（未打标时不占行；打标入口收起在右上角「··· 更多操作」中） */}
-                    {showTagRow && (
-                        <div className="tm-rec-kv-row">
-                            <span className="tm-rec-kv-label">标签</span>
-                            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                                {resolvedTags.map(tag => (
-                                    onEditTags ? (
-                                        <button
-                                            key={tag.id}
-                                            type="button"
-                                            onClick={() => onEditTags(event)}
-                                            aria-label={`编辑标签，当前已选${tag.name}`}
-                                            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                        >
-                                            <RecordTagBadge tag={tag} size="xs" />
-                                        </button>
-                                    ) : (
-                                        <RecordTagBadge key={tag.id} tag={tag} size="xs" />
-                                    )
-                                ))}
                             </div>
                         </div>
                     )}

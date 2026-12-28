@@ -62,7 +62,6 @@ import {
 import MobileBottomSheet from '../components/ui/MobileBottomSheet';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import MobileSunlitDatePickerSheet from '../components/ui/MobileSunlitDatePickerSheet';
-import MobileToast from '../components/ui/MobileToast';
 
 interface DashboardViewProps {
     student: Student;
@@ -211,8 +210,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [activeEvaluationRecordId, setActiveEvaluationRecordId] = useState<string | null>(null);
     const [activeRecordEditor, setActiveRecordEditor] = useState<ActiveRecordEditor>(null);
     const [pendingRemoveScoreIndex, setPendingRemoveScoreIndex] = useState<number | null>(null);
-    const [toastMessage, setToastMessage] = useState('');
-    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [showMoreActionsSheet, setShowMoreActionsSheet] = useState(false);
     const [showTermSheet, setShowTermSheet] = useState(false);
     const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -220,16 +217,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
     const [isTimelineStuck, setIsTimelineStuck] = useState(false);
     const [timelineStickyHost, setTimelineStickyHost] = useState<HTMLDivElement | null>(null);
     const mainScrollRef = useRef<HTMLElement>(null);
-
-    const showToast = (message: string) => {
-        setToastMessage(message);
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setToastMessage(''), 2000);
-    };
-
-    useEffect(() => () => {
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    }, []);
 
     useEffect(() => {
         const scrollTop = mainScrollRef.current?.scrollTop ?? 0;
@@ -316,7 +303,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
             .filter(item => Boolean(item.label));
     }, [activeEvaluationRecord, studentIndicators]);
 
-    const applyScoreItemsToActiveRecord = (nextScores: readonly RecordScoreItem[], feedback: string) => {
+    const applyScoreItemsToActiveRecord = (nextScores: readonly RecordScoreItem[]) => {
         if (!activeEvaluationRecord || !canEditActiveEvaluationRecord || nextScores.length === 0) return;
         const [primary, ...rest] = nextScores;
         const primaryPath = normalizeRecordIndicatorPath(normalizeIndicatorParts(primary.label), studentIndicators);
@@ -344,7 +331,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
             currentTeacherName,
         );
         onUpdateEvaluationRecord(updatedRecord);
-        showToast(feedback);
     };
 
     const handleSaveRecordDate = (nextDate: string) => {
@@ -363,12 +349,10 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         );
         onUpdateEvaluationRecord(updatedRecord);
         setActiveRecordEditor(null);
-        showToast(`发生日期已改为 ${nextDate}`);
     };
 
     const handleSaveRecordScores = (nextScores: RecordScoreItem[]) => {
-        const isAdd = activeRecordEditor?.kind === 'score' && activeRecordEditor.mode === 'add';
-        applyScoreItemsToActiveRecord(nextScores, isAdd ? '已追加指标' : '已更新指标与分值');
+        applyScoreItemsToActiveRecord(nextScores);
         setActiveRecordEditor(null);
     };
 
@@ -377,7 +361,7 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         const remaining = activeRecordScoreItems.filter((_, idx) => idx !== pendingRemoveScoreIndex);
         setPendingRemoveScoreIndex(null);
         if (remaining.length === 0) return;
-        applyScoreItemsToActiveRecord(remaining, '已移除指标');
+        applyScoreItemsToActiveRecord(remaining);
     };
 
     const handleSaveRecordComment = (nextComment: string) => {
@@ -396,7 +380,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         );
         onUpdateEvaluationRecord(updatedRecord);
         setActiveRecordEditor(null);
-        showToast('已更新评语');
     };
 
     const handleSaveRecordTags = (nextTagIds: string[]) => {
@@ -416,7 +399,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
         );
         onUpdateEvaluationRecord(updatedRecord);
         setActiveRecordEditor(null);
-        showToast(nextTagIds.length > 0 ? `已标记 ${nextTagIds.length} 个标签` : '已清空本条标签');
     };
     const studentStatusLabel = student.status === 'left' ? '离校' : '在校';
     const formatCompactClassName = (className: string) => {
@@ -602,8 +584,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                             <button
                                 type="button"
                                 onClick={() => setActiveRecordEditor({ kind: 'tags' })}
-                                aria-label={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理记录标签' : '打标签'}
-                                title={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理标签' : '打标签'}
+                                aria-label="打标签"
+                                title="打标签"
                                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                             >
                                 <Tag className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
@@ -621,8 +603,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                                 type="button"
                                 onClick={() => setActiveRecordEditor({ kind: 'tags' })}
                                 className="flex h-[var(--tm-size-touch)] w-[var(--tm-size-touch)] shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]"
-                                aria-label={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理记录标签' : '打标签'}
-                                title={(activeEvaluationRecord.tagIds?.length ?? 0) > 0 ? '管理标签' : '打标签'}
+                                aria-label="打标签"
+                                title="打标签"
                             >
                                 <Tag className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -718,8 +700,6 @@ const DashboardView: React.FC<DashboardViewProps> = ({
                 onConfirm={handleConfirmRemoveRecordScore}
                 onClose={() => setPendingRemoveScoreIndex(null)}
             />
-
-            <MobileToast message={toastMessage} />
 
             <MobileBottomSheet
                 open={showMoreActionsSheet}

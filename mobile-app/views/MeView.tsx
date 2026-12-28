@@ -43,6 +43,10 @@ import {
     type TeacherServiceToolId,
     type TeacherSpaceOption,
 } from '../domain/teacherSpaceAccess';
+import {
+    resolveTermReportMeCornerBadge,
+    type TermReportLifecycleStatus,
+} from '../domain/termReportParentReads';
 import '../components/me/TeacherMe.css';
 
 export type { TeacherSpaceOption } from '../domain/teacherSpaceAccess';
@@ -67,6 +71,7 @@ interface MeViewProps {
     onNavigateToFiles?: () => void;
     onEditTeacherProfile: () => void;
     onOpenTermGenerateModal?: () => void;
+    termReportLifecycleStatus?: TermReportLifecycleStatus;
     termReportApplyEnabled?: boolean;
     termReportApplied?: boolean;
     onViewLeaderReport?: () => void;
@@ -152,6 +157,7 @@ const MeView: React.FC<MeViewProps> = ({
     isSpaceSheetOpen,
     onEditTeacherProfile,
     onOpenTermGenerateModal,
+    termReportLifecycleStatus,
     termReportApplyEnabled = false,
     termReportApplied = false,
     onViewLeaderReport,
@@ -252,8 +258,17 @@ const MeView: React.FC<MeViewProps> = ({
             imageSrc: ASSETS.MANAGEMENT.ME_TERM_REPORT_GLASS,
             imageAlt: '期末报告图标',
             tone: 'apricot',
-            cornerBadgeText: termReportApplied ? '已申请' : (termReportApplyEnabled ? '可申请' : undefined),
-            cornerBadgeTone: termReportApplied ? 'success' : 'brand',
+            ...(() => {
+                const badge = resolveTermReportMeCornerBadge({
+                    lifecycleStatus: termReportLifecycleStatus,
+                    termReportApplyEnabled,
+                    termReportApplied,
+                });
+                return {
+                    cornerBadgeText: badge.text,
+                    cornerBadgeTone: badge.tone,
+                };
+            })(),
             onClick: onOpenTermGenerateModal,
         },
     ];

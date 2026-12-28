@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, Clock, Copy, Info, PenLine } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, ChevronRight, Copy, PenLine } from 'lucide-react';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
+import MobileNoticeBanner from '../ui/MobileNoticeBanner';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 import { TEACHER_PC_PORTAL_URL } from '../me/PcPortalSheet';
 import TermReportStandardPreview from '../../../components/TermReportStandardPreview';
@@ -40,8 +41,17 @@ interface TermReportApplySheetProps {
   termName: string;
   scopeSummary: string;
   alreadyApplied?: boolean;
+  /** 生命周期状态：open 可申请 / applied 已申请 */
+  lifecycleStatus?: 'open' | 'applied';
+  /** 弹窗默认打开步骤 */
+  initialStep?: 'preview' | 'config';
+  /** 提交申请时实际开启的板块 ID 列表 */
+  appliedSectionIds?: readonly string[];
   personalEligibility?: PersonalTermReportEligibility;
   onGoRecord?: () => void;
+  /** 直达历史数据查看页（未生成态学校版传入） */
+  onViewHistoryData?: () => void;
+  viewHistoryLabel?: string;
   onSubmitApplication: () => void;
   onClose: () => void;
 }
@@ -54,12 +64,17 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   termName,
   scopeSummary,
   alreadyApplied = false,
+  lifecycleStatus,
+  initialStep = 'preview',
+  appliedSectionIds,
   personalEligibility,
   onGoRecord,
+  onViewHistoryData,
+  viewHistoryLabel = '查看历史数据',
   onSubmitApplication,
   onClose,
 }) => {
-  const [step, setStep] = useState<'preview' | 'config'>('preview');
+  const [step, setStep] = useState<'preview' | 'config'>(initialStep);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [insufficientOpen, setInsufficientOpen] = useState(false);
   const [portalUrlCopied, setPortalUrlCopied] = useState(false);
@@ -68,12 +83,12 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
   useEffect(() => {
     if (open) {
       setConfig(readTermReportConfig(schoolId, edition));
-      setStep('preview');
+      setStep(initialStep);
       setConfirmOpen(false);
       setInsufficientOpen(false);
       setPortalUrlCopied(false);
     }
-  }, [open, schoolId, edition]);
+  }, [open, schoolId, edition, initialStep]);
 
   const handleConfigChange = (next: TermReportConfigState) => {
     const saved = saveTermReportConfig(schoolId, next, edition);
@@ -147,7 +162,25 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
     setPortalUrlCopied(true);
   };
 
-  const sheetTitle = step === 'config' ? '修改报告样式' : '申请生成期末报告';
+  const resolvedStatus = lifecycleStatus ?? (alreadyApplied ? 'applied' : 'open');
+  const isAppliedOrLater = alreadyApplied || resolvedStatus !== 'open';
+
+  const handleViewHistoryData = () => {
+    setStep('preview');
+    setConfirmOpen(false);
+    setInsufficientOpen(false);
+    onClose();
+    onViewHistoryData?.();
+  };
+
+  const sheetTitle = step === 'config' ? '修改样式' : '期末报告';
+  const isDirectConfigEntry = initialStep === 'config';
+
+  const statusNoticeBlock = (
+    <MobileNoticeBanner tone="success" placement="page" icon="clock">
+      申请已提交，处理当中，请稍候。会根据排队情况在 1–7 个工作日内完成数据生成。
+    </MobileNoticeBanner>
+  );
 
   return (
     <>
@@ -163,46 +196,48 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
         header={<MobileSunlitSheetHeader title={sheetTitle} onClose={handleClose} />}
         onClose={handleClose}
         footer={step === 'config' ? (
-          <button
-            type="button"
-            onClick={() => setStep('preview')}
-            className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>完成并返回预览</span>
-          </button>
-        ) : alreadyApplied ? (
-          <div className="space-y-2.5">
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-[var(--tm-radius-card)] bg-[var(--tm-status-positive-soft)] px-3.5 py-2.5 text-left"
-            >
-              <Clock
-                size={15}
-                className="mt-0.5 shrink-0 text-[var(--tm-status-positive-strong)]"
-                aria-hidden="true"
-              />
-              <p className="m-0 text-[12px] font-medium leading-[18px] text-[var(--tm-status-positive-strong)]">
-                申请已提交，处理当中，请稍候。会根据排队情况在 1–7 个工作日内完成数据生成。
-              </p>
-            </div>
+          isDirectConfigEntry ? (
             <button
               type="button"
-              onClick={() => setStep('config')}
-              className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+              onClick={handleClose}
+              className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
             >
-              修改样式
+              完成
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStep('preview')}
+              className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center gap-1.5 rounded-[var(--tm-radius-control)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)]"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>完成并返回预览</span>
+            </button>
+          )
+        ) : isAppliedOrLater ? (
+          <div className="space-y-2.5">
+            {statusNoticeBlock}
+            {onViewHistoryData && (
+              <button
+                type="button"
+                onClick={handleViewHistoryData}
+                className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-medium text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+              >
+                {viewHistoryLabel}
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setStep('config')}
-              className="inline-flex h-[var(--tm-sheet-action-height)] shrink-0 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-medium text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-            >
-              修改样式
-            </button>
+            {onViewHistoryData && (
+              <button
+                type="button"
+                onClick={handleViewHistoryData}
+                className="inline-flex h-[var(--tm-sheet-action-height)] shrink-0 items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-medium text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+              >
+                {viewHistoryLabel}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleOpenConfirm}
@@ -218,8 +253,16 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
                 <h4 className="text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-text-primary)]">
-                  确认报告样式
+                  {isAppliedOrLater ? '当前报告样式' : '确认报告样式'}
                 </h4>
+                <button
+                  type="button"
+                  onClick={() => setStep('config')}
+                  className="-my-2 -mr-1 inline-flex min-h-[44px] shrink-0 items-center gap-0.5 rounded-[var(--tm-radius-control-compact,8px)] px-1 text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-text-link)] transition-opacity active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                >
+                  <span>修改样式</span>
+                  <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                </button>
               </div>
               <TermReportStandardPreview
                 config={config}
@@ -229,12 +272,19 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
               />
             </section>
           ) : (
-            <TermReportConfigEditor
-              config={config}
-              edition={edition}
-              dataSourcesLocked={alreadyApplied}
-              onConfigChange={handleConfigChange}
-            />
+            <>
+              {isAppliedOrLater && (
+                <MobileNoticeBanner tone="info" placement="bar" icon="info">
+                  “板块与顺序”的调整实时生效；“数据输入源”的调整仅在新生成报告时生效。
+                </MobileNoticeBanner>
+              )}
+              <TermReportConfigEditor
+                config={config}
+                edition={edition}
+                dataSourcesLocked={false}
+                onConfigChange={handleConfigChange}
+              />
+            </>
           )}
         </div>
       </MobileBottomSheet>
@@ -251,21 +301,14 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
         header={<MobileSunlitSheetHeader title="确认提交生成申请" onClose={closeConfirmSheet} />}
         onClose={closeConfirmSheet}
       >
-        <div className="tm-gold-sheet-body pb-5">
-          {/* 第一层（最核心）：不可逆规则置顶强提醒 */}
-          <div className="flex items-start gap-2 rounded-[var(--tm-radius-card)] bg-[var(--tm-brand-primary-soft)] px-3.5 py-2.5">
-            <Info
-              size={15}
-              className="mt-[2px] shrink-0 text-[var(--tm-brand-primary-strong)]"
-              aria-hidden="true"
-            />
-            <p className="m-0 text-[13px] font-semibold leading-[19px] text-[var(--tm-brand-primary-strong)]">
-              每学期仅支持生成一次期末报告，提交后数据输入源不可修改，板块显示与样式仍可随时调整。
-            </p>
-          </div>
+        {/* 第一层（最核心）：不可逆规则拉通一屏无圆角晴空蓝通栏提醒 */}
+        <MobileNoticeBanner tone="info" placement="bar" icon="alert" emphasis="semibold">
+          每学期仅支持生成一次期末报告，生成以后可通过“报告配置”取消某个板块的显示。
+        </MobileNoticeBanner>
 
+        <div className="tm-gold-sheet-body pt-3.5 pb-5">
           {/* 第二层：申请学期与覆盖范围 */}
-          <dl className="mt-3 divide-y divide-[var(--tm-border-subtle)] rounded-[var(--tm-radius-card)] bg-[var(--tm-bg-surface-soft)] px-3.5 text-[13px]">
+          <dl className="divide-y divide-[var(--tm-border-subtle)] rounded-[var(--tm-radius-card)] bg-[var(--tm-bg-surface-soft)] px-3.5 text-[13px]">
             <div className="flex items-center justify-between gap-3 py-2.5">
               <dt className="shrink-0 text-[var(--tm-text-secondary)]">所属学期</dt>
               <dd className="truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">{termName}</dd>
@@ -293,7 +336,7 @@ const TermReportApplySheet: React.FC<TermReportApplySheetProps> = ({
                   className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--tm-radius-pill)] px-2 py-0.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
                     portalUrlCopied
                       ? 'bg-[var(--tm-status-positive-soft)] text-[var(--tm-status-positive-strong)]'
-                      : 'text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]'
+                      : 'text-[var(--tm-text-link)] active:opacity-70'
                   }`}
                 >
                   {portalUrlCopied ? (

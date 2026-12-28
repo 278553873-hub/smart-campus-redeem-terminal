@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运营后台期末报告配置｜产品需求文档</title>
+  <style>
+    :root {
+      --gold-50: #FFFDF2;
+      --gold-100: #FFF5C8;
+      --gold-400: #FFCE26;
+      --gold-500: #F2B807;
+      --gold-700: #9E5D00;
+      --gold-900: #4A2B04;
+
+      --bg-page: #F7F9FB;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F3F6FA;
+      --border: #EAEFF5;
+
+      --text-main: #262D34;
+      --text-sub: #5B6572;
+      --text-muted: #7C8794;
+
+      --blue-bg: #EEF4FF;
+      --blue-tx: #165DFF;
+      --green-bg: #EFFBF8;
+      --green-tx: #0F6858;
+      --orange-bg: #FFF2EB;
+      --orange-tx: #C94A00;
+      --purple-bg: #F3EEFF;
+      --purple-tx: #6A3EC8;
+      --gray-bg: #ECEFF3;
+      --gray-tx: #5B6572;
+
+      --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+    body {
+      margin: 0;
+      font: 500 14px/1.75 var(--font);
+      color: var(--text-main);
+      background: var(--bg-page);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar__inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar__title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .topbar__bar {
+      width: 4px;
+      height: 16px;
+      border-radius: 99px;
+      background: var(--gold-400);
+    }
+    .btn {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 0;
+      background: var(--gold-400);
+      color: var(--gold-900);
+      font: 600 12px/1 var(--font);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--gold-500); }
+
+    /* 主布局 */
+    .layout {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      gap: 28px;
+      padding: 24px 24px 72px;
+    }
+
+    /* 左侧目录 */
+    aside {
+      position: sticky;
+      top: 76px;
+      align-self: start;
+    }
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border-left: 2.5px solid transparent;
+      font-size: 13px;
+      color: var(--text-sub);
+      text-decoration: none;
+    }
+    .toc a:hover, .toc a.is-active {
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+    .toc a.is-active {
+      border-left-color: var(--gold-400);
+      font-weight: 700;
+    }
+    .toc__num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-700);
+    }
+
+    /* 正文卡片 */
+    main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 28px;
+    }
+    .hero {
+      border-top: 4px solid var(--gold-400);
+      padding: 22px 28px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.35; }
+    .hero p { margin: 0; color: var(--text-sub); font-size: 13.5px; }
+
+    .sec-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin: 0 0 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 6px;
+      background: var(--gold-100);
+      color: var(--gold-900);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    p { margin: 6px 0; color: var(--text-sub); }
+    ul, ol { margin: 6px 0 10px; padding-left: 20px; color: var(--text-sub); }
+    li { margin: 4px 0; }
+    strong { color: var(--text-main); }
+    code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--bg-soft);
+      font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text-main);
+    }
+
+    /* 表格 */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 10px 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-soft);
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: 0; }
+
+    /* 标签 */
+    .tag {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag--blue { background: var(--blue-bg); color: var(--blue-tx); }
+    .tag--green { background: var(--green-bg); color: var(--green-tx); }
+    .tag--gold { background: var(--gold-100); color: var(--gold-900); }
+    .tag--orange { background: var(--orange-bg); color: var(--orange-tx); }
+    .tag--purple { background: var(--purple-bg); color: var(--purple-tx); }
+    .tag--gray { background: var(--gray-bg); color: var(--gray-tx); }
+
+    .tip {
+      margin: 10px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--gold-50);
+      border-left: 3px solid var(--gold-500);
+      font-size: 13px;
+      color: var(--gold-900);
+    }
+
+    /* 流程关系图 */
+    .flow-chain {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr);
+      align-items: stretch;
+      gap: 6px;
+      margin: 12px 0 14px;
+    }
+    .flow-step {
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .flow-step--gold {
+      background: var(--gold-50);
+      border-color: var(--gold-100);
+    }
+    .flow-step--blue {
+      background: #F5F9FF;
+      border-color: #D9E6FF;
+    }
+    .flow-step__title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .flow-step__desc {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-sub);
+    }
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* 界面结构示意图（轻量高保真线框） */
+    .wire-stage {
+      margin: 12px 0 14px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+    .wire-caption {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wire-grid-2 {
+      display: grid;
+      grid-template-columns: 208px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .wire-grid-3 {
+      display: grid;
+      grid-template-columns: 186px 258px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .wire-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .wire-panel--soft {
+      background: #F8FAFC;
+    }
+    .wire-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .wire-nav-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .wire-nav-card:last-child { margin-bottom: 0; }
+    .wire-nav-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wire-nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+    .wire-nav-item.is-active {
+      background: var(--blue-bg);
+      color: var(--blue-tx);
+      font-weight: 600;
+    }
+    .wire-ai-pill {
+      padding: 0 5px;
+      border-radius: 4px;
+      background: var(--blue-bg);
+      color: var(--blue-tx);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 16px;
+    }
+    .wire-switch {
+      width: 24px;
+      height: 13px;
+      border-radius: 99px;
+      background: #165DFF;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .wire-switch::after {
+      content: "";
+      position: absolute;
+      right: 2px;
+      top: 2px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .wire-switch--off {
+      background: #CBD5E1;
+    }
+    .wire-switch--off::after {
+      right: auto;
+      left: 2px;
+    }
+    .wire-preview-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 10px;
+      margin: 8px 0;
+    }
+    .wire-preview-box {
+      border: 1px solid #DCE3EE;
+      border-radius: 8px;
+      background: #FFFFFF;
+      padding: 10px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      min-height: 110px;
+    }
+    .wire-preview-box--a4 {
+      background: linear-gradient(180deg, #FFFFFF 75%, #F4F9FF 100%);
+    }
+    .wire-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .wire-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .wire-chip {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-sub);
+    }
+    .wire-pre {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      font: 500 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text-main);
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    /* 两列对比卡片 */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 10px 0 14px;
+    }
+    .compare-box {
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+    .compare-box__title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .compare-box p {
+      font-size: 12.5px;
+      margin: 4px 0;
+    }
+
+    /* 强调色点示意 */
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-main);
+    }
+    .swatch__dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .flow-chain { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); height: 18px; }
+      .wire-grid-2, .wire-grid-3, .compare-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .card { padding: 18px; }
+      .wire-preview-pair { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, aside { display: none !important; }
+      body { background: #fff; }
+      .layout { display: block; padding: 0; }
+      .card, .wire-stage { border-color: #ddd; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <div class="topbar__title">
+        <span class="topbar__bar"></span>
+        <span>运营后台期末报告配置｜产品需求文档</span>
+      </div>
+      <button type="button" class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <nav class="toc" id="tocNav">
+        <a href="#s1" class="is-active"><span class="toc__num">01</span>整体逻辑与入口</a>
+        <a href="#s2"><span class="toc__num">02</span>基础元件库</a>
+        <a href="#s3"><span class="toc__num">03</span>报告模版与三栏工作台</a>
+        <a href="#s4"><span class="toc__num">04</span>双端预览与 A4 规范</a>
+        <a href="#s5"><span class="toc__num">05</span>学校绑定与生效边界</a>
+        <a href="#s6"><span class="toc__num">06</span>提示词拼接与 JSON 约定</a>
+      </nav>
+    </aside>
+
+    <main>
+      <div class="card hero">
+        <h1>运营后台期末报告配置</h1>
+        <p>运营先在「基础元件库」准备好所有报告零件，再在「报告模版」里组合出不同学校可用的模版，最后在「学校管理」给每所学校选定使用哪套模版。</p>
+      </div>
+
+      <!-- 01 整体逻辑与入口 -->
+      <section class="card" id="s1">
+        <h2 class="sec-title"><span class="sec-num">01</span>整体逻辑与入口</h2>
+        <p>整个期末报告配置分成四步，一环扣一环，不重复配置、不互相打架：</p>
+
+        <div class="flow-chain">
+          <div class="flow-step">
+            <div class="flow-step__title">1. 基础元件库</div>
+            <div class="flow-step__desc">管全平台共用的默认零件：公共提示词、整体风格、封面、各板块的默认样式与提示词。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step flow-step--gold">
+            <div class="flow-step__title">2. 报告模版</div>
+            <div class="flow-step__desc">决定某类学校<strong>最多能用哪些板块</strong>、初始是开还是关，并按需覆写校本样式与提示词。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step flow-step--blue">
+            <div class="flow-step__title">3. 学校功能开通</div>
+            <div class="flow-step__desc">在学校列表里开启「期末报告」并选择<strong>使用模版</strong>（新学校自动使用默认模版）。</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="flow-step__title">4. 学校使用与生成</div>
+            <div class="flow-step__desc">学校端只在已开放板块内开关、排序、改名；报告生成时按所绑模版自动拼接提示词。</div>
+          </div>
+        </div>
+
+        <div class="tip">
+          <strong>核心规则（上限原则）：</strong>运营在「报告模版」里打开的板块，是学校端<strong>可见的上限</strong>。比如平台有 11 个板块，通用模版开放了 10 个，学校端就只能在这 10 个里自己挑着开或关；模版里没开的定制板块（如草堂的「开篇导语」），普通学校压根看不到。学校端不需要知道“模版”这个概念。
+        </div>
+
+        <h3>涉及入口清单</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:240px;">运营后台入口</th>
+                <th>作用与调整说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>期末报告提示词</strong>（左侧一级菜单）</td>
+                <td>收口为 2 个页签：<strong>「报告模版」</strong>（排第一位，日常高频使用）与<strong>「基础元件库」</strong>。取消原先独立的「拼装预览」页签。</td>
+              </tr>
+              <tr>
+                <td><strong>学校管理 → 学校列表 → 功能开通</strong></td>
+                <td>在「报告与工具」分组下增加<strong>「期末报告」</strong>（默认开启），开启后出现必选项<strong>「使用模版」</strong>下拉框。</td>
+              </tr>
+              <tr>
+                <td><strong>学校管理 → 定制化服务</strong></td>
+                <td><strong>移除</strong>原先散落在这里的期末报告配置块，避免与报告模版两头冲突。</td>
+              </tr>
+              <tr>
+                <td><strong>期末报告申请 → 生成期末报告</strong></td>
+                <td>弹窗右侧配置核查区直接展示该校当前<strong>「使用模版：XXX」</strong>，运营一眼确认无误后再触发生成。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 02 基础元件库 -->
+      <section class="card" id="s2">
+        <h2 class="sec-title"><span class="sec-num">02</span>基础元件库</h2>
+        <p>用于维护全平台默认的公共提示词、报告整体风格与全部标准板块。页面遵循<strong>渐进式披露</strong>：点中任意左侧节点默认展示<strong>预览态</strong>（干净只读），点击右上角<strong>「编辑」</strong>进入编辑态并单块「保存 / 取消」，不设顶部全局「保存配置」按钮。</p>
+
+        <div class="wire-stage">
+          <div class="wire-caption">
+            <span>基础元件库页面结构示意</span>
+            <span>左三卡导航 · 右预览/编辑区</span>
+          </div>
+          <div class="wire-grid-2">
+            <div>
+              <div class="wire-nav-card">
+                <div class="wire-nav-title"><span>公共提示词</span></div>
+                <div class="wire-nav-item"><span>前置公共提示词</span></div>
+                <div class="wire-nav-item"><span>末尾自检提示词</span></div>
+              </div>
+              <div class="wire-nav-card">
+                <div class="wire-nav-title"><span>整体风格</span></div>
+                <div class="wire-nav-item"><span>样式一：清雅水彩（默认）</span></div>
+              </div>
+              <div class="wire-nav-card">
+                <div class="wire-nav-title"><span>板块</span><span style="color:var(--blue-tx);">+ 新增板块</span></div>
+                <div class="wire-nav-item"><span style="color:var(--text-muted);font-size:11px;">00 封面</span><span>2</span></div>
+                <div class="wire-nav-item"><span>封面</span></div>
+                <div class="wire-nav-item"><span>开篇导语</span></div>
+                <div class="wire-nav-item"><span style="color:var(--text-muted);font-size:11px;">01 成长概览</span><span>3</span></div>
+                <div class="wire-nav-item"><span>五育发展画像</span></div>
+                <div class="wire-nav-item"><span>学科学习</span></div>
+                <div class="wire-nav-item"><span>学科明细报告</span><span class="wire-ai-pill">AI</span></div>
+                <div class="wire-nav-item"><span style="color:var(--text-muted);font-size:11px;">02 成长印记</span><span>1</span></div>
+                <div class="wire-nav-item"><span>高光时刻</span><span class="wire-ai-pill">AI</span></div>
+                <div class="wire-nav-item"><span style="color:var(--text-muted);font-size:11px;">03 成长寄语</span><span>6</span></div>
+                <div class="wire-nav-item is-active"><span>五力分析</span><span class="wire-ai-pill">AI</span></div>
+                <div class="wire-nav-item"><span>老师眼中的你</span><span class="wire-ai-pill">AI</span></div>
+                <div class="wire-nav-item"><span>成长建议 / 家校共育 …</span></div>
+              </div>
+            </div>
+
+            <div class="wire-panel">
+              <div class="wire-head">
+                <span>五力分析 <code>fiveAbilitiesAnalysis</code></span>
+                <span class="tag tag--blue">编辑</span>
+              </div>
+              <div class="wire-chips">
+                <span class="wire-chip">归属分类：<strong>03 成长寄语</strong></span>
+                <span class="wire-chip">内容方式：<strong>AI 生成</strong></span>
+                <span class="wire-chip">内容结构：<strong>列表</strong></span>
+                <span class="wire-chip">学校初始状态：<strong>默认关闭</strong></span>
+                <span class="wire-chip">A4尺寸：<strong>1/2 页</strong></span>
+                <span class="wire-chip">卡片样式：<strong>无装饰 · 渐变数字 · 跟随整体风格</strong></span>
+              </div>
+              <div class="wire-preview-pair">
+                <div>
+                  <div class="wire-label">手机端效果（350px 真实宽度）</div>
+                  <div class="wire-preview-box">真实手机卡片：按当前装饰、列表样式与强调色实时渲染</div>
+                </div>
+                <div>
+                  <div class="wire-label">A4 打印效果（284px，点击全页放大）</div>
+                  <div class="wire-preview-box wire-preview-box--a4">纯净无框杂志纸页：同步内容、列表样式与强调色</div>
+                </div>
+              </div>
+              <div class="wire-pre">默认板块提示词（预览态只读展示，点「编辑」后可修改）</div>
+            </div>
+          </div>
+        </div>
+
+        <h3>1. 公共提示词（2 段）</h3>
+        <ul>
+          <li><strong>前置公共提示词</strong>：放在整段发给 AI 的最前面，统一约定合规红线、真实一致性、根据提供的数据进行分析（不在运营界面单独列死“输入项清单”，让提示词更灵活）。</li>
+          <li><strong>末尾自检提示词</strong>：放在整段发给 AI 的最后面，用于大模型输出前的自我检查（事实核对、称呼一致、格式完整）。</li>
+        </ul>
+
+        <h3>2. 整体风格（全局报告底色与背景）</h3>
+        <ul>
+          <li>独立放在左侧「公共提示词」与「板块」之间，不再耦合在「封面」里；切换后<strong>手机端报告底色与 A4 打印内页底图同步生效</strong>。</li>
+          <li>当前提供 2 套预设：<strong>样式一：清雅水彩（默认）</strong>、<strong>样式二：简约纯色</strong>。</li>
+          <li>预览区只展示手机端与 A4 的纯净背景画布，不叠加假文字或重复说明文案。</li>
+        </ul>
+
+        <h3>3. 板块列表与预置清单</h3>
+        <p>左侧导航按报告 4 大分类分组展示（仅展示板块名称，不把主键 Key 塞在导航里）；凡是 AI 生成的板块（含学科明细报告）右侧统一显示蓝色 <code>AI</code> 标签。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:105px;">分类</th>
+                <th style="width:118px;">板块名称</th>
+                <th style="width:145px;">主键 Key</th>
+                <th style="width:82px;">内容方式</th>
+                <th style="width:76px;">内容结构</th>
+                <th style="width:74px;">A4尺寸</th>
+                <th style="width:88px;">学校初始态</th>
+                <th>说明与专属样式</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="2"><strong>00 封面</strong></td>
+                <td>封面</td>
+                <td><code>reportCover</code></td>
+                <td><span class="tag tag--gray">固定组件</span></td>
+                <td>—</td>
+                <td>1 整页</td>
+                <td>必含</td>
+                <td>支持选「样式一：默认」「样式二：草堂小学定制」；预览支持切换男/女与年级，手机端与 A4 同步联动。</td>
+              </tr>
+              <tr>
+                <td>开篇导语</td>
+                <td><code>openingPreface</code></td>
+                <td><span class="tag tag--purple">固定文案</span></td>
+                <td>—</td>
+                <td>1 整页</td>
+                <td>默认关闭</td>
+                <td>通用模版默认不开放；草堂小学专属模版开启并配置校本导语。</td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>01 成长概览</strong></td>
+                <td>五育发展画像</td>
+                <td><code>fiveEducationRadar</code></td>
+                <td><span class="tag tag--green">系统数据</span></td>
+                <td>—</td>
+                <td>1/2 页</td>
+                <td>默认开启</td>
+                <td>可选「雷达图（默认）/ 星云图 / 光芒图」，预览直接调用真实手机端图表组件。</td>
+              </tr>
+              <tr>
+                <td>学科学习</td>
+                <td><code>subjectGradeDistribution</code></td>
+                <td><span class="tag tag--green">系统数据</span></td>
+                <td>—</td>
+                <td>1/2 页</td>
+                <td>默认开启</td>
+                <td>直接展示各科等级/分数网格。</td>
+              </tr>
+              <tr>
+                <td>学科明细报告</td>
+                <td><code>subjectDetailedReport</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td>固定结构</td>
+                <td>每页≤2科</td>
+                <td>跟随学科学习</td>
+                <td>可选「样式一：雷达图维度」「样式二：草堂星级维度」；支持开启<strong>「体育学科附带体质健康体测」</strong>（国标 BMI 等 5 项由系统直出）。</td>
+              </tr>
+              <tr>
+                <td><strong>02 成长印记</strong></td>
+                <td>高光时刻</td>
+                <td><code>highlightMoments</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td><span class="tag tag--gold">列表</span></td>
+                <td>1 整页</td>
+                <td>默认关闭</td>
+                <td>精选 1–3 条代表性成长片段，支持有图或无图。</td>
+              </tr>
+              <tr>
+                <td rowspan="6"><strong>03 成长寄语</strong></td>
+                <td>五力分析</td>
+                <td><code>fiveAbilitiesAnalysis</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td><span class="tag tag--gold">列表</span></td>
+                <td>1/2 页</td>
+                <td>默认关闭</td>
+                <td>排在「老师眼中的你」上方；川大附小西等学校默认开启。</td>
+              </tr>
+              <tr>
+                <td>老师眼中的你</td>
+                <td><code>overallEvaluation</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td><span class="tag tag--gray">纯文本</span></td>
+                <td>1/2 页</td>
+                <td>默认开启</td>
+                <td>综合素养评价正文 + 3 个成长关键词。</td>
+              </tr>
+              <tr>
+                <td>成长建议</td>
+                <td><code>growthSuggestions</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td><span class="tag tag--gold">列表</span></td>
+                <td>1/2 页</td>
+                <td>默认开启</td>
+                <td>可带 1 句开头总起语 + 2–3 条建议条目。</td>
+              </tr>
+              <tr>
+                <td>家校共育</td>
+                <td><code>parentChildActivityGuide</code></td>
+                <td><span class="tag tag--blue">AI 生成</span></td>
+                <td><span class="tag tag--gold">列表</span></td>
+                <td>1/2 页</td>
+                <td>默认开启</td>
+                <td>默认左侧青翠竖线 + 四色圆点列表。</td>
+              </tr>
+              <tr>
+                <td>家长留言</td>
+                <td><code>parentMessage</code></td>
+                <td><span class="tag tag--orange">用户填写</span></td>
+                <td>—</td>
+                <td>固定 1/2 页</td>
+                <td>默认关闭</td>
+                <td>默认左侧晴金竖线；支持打字、语音或上传图片（A4 未填渲染手写横线）。</td>
+              </tr>
+              <tr>
+                <td>学生留言</td>
+                <td><code>studentMessage</code></td>
+                <td><span class="tag tag--orange">用户填写</span></td>
+                <td>—</td>
+                <td>固定 1/2 页</td>
+                <td>默认关闭</td>
+                <td>默认左侧晴空蓝竖线；支持学生或班主任代录入文字、语音、拍照上传。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>4. 新增与编辑板块规则</h3>
+        <ul>
+          <li><strong>表单排布</strong>：必填项用红色 <code>*</code> 标注；「板块名称 + 主键Key」一行，「归属分类 + A4尺寸」一行，其余配置项纵向单列排布。</li>
+          <li><strong>主键 Key 规则</strong>：新建时运营手动填写，必须全局唯一（建议英文，字母开头仅含字母/数字/下划线）；编辑时允许修改，保存后自动同步更新所有关联模版里的映射键。</li>
+          <li><strong>名称联动</strong>：编辑板块名称后，学校端期末报告默认显示新名称；如果学校自己在学校端改过校本名称，仍优先显示学校自己的名称。</li>
+          <li><strong>内容方式边界</strong>：
+            <ul>
+              <li>新增板块只允许选 <code>AI 生成</code>、<code>固定文案</code>、<code>用户填写</code>（不允许新增系统数据类板块）。</li>
+              <li>已有的 2 个「系统数据」板块（五育发展画像、学科学习）编辑时<strong>内容方式只读</strong>；其余非系统板块编辑时<strong>可以自由切换内容方式</strong>，切换后表单与预览实时联动。</li>
+              <li>「用户填写」不限制填写角色（家长、学生或班主任拍照上传都可以），A4 尺寸自动锁定为<strong>固定占 1/2 页</strong>，不需要配置提示词。</li>
+            </ul>
+          </li>
+          <li><strong>AI 板块内容结构（纯文本 / 列表）</strong>：
+            <ul>
+              <li><strong>纯文本</strong>：输出整段文字，教师端生成后为一个多行文本框编辑；自动隐藏「列表样式」配置。</li>
+              <li><strong>列表</strong>：输出分条结构（每条含「小标题 + 正文」），教师端生成后可以按条分别修改小标题和正文；展开「列表样式」配置。</li>
+            </ul>
+          </li>
+        </ul>
+
+        <h3>5. 原子化卡片样式（不穷举组合，扩展性强）</h3>
+        <p>取消原先写死的“风格一 / 二 / 三 / 四”，拆成 4 个独立原子项，自由组合：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:120px;">配置项</th>
+                <th>可选项与显示条件</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>卡片装饰</strong></td>
+                <td>无装饰 / 顶部细线 / 左侧竖线（互斥单选，纯线条不与底纹耦合）。</td>
+              </tr>
+              <tr>
+                <td><strong>底纹装饰</strong></td>
+                <td>无底纹 / 右下淡引号（独立于边框装饰，后续可继续扩充底纹）。</td>
+              </tr>
+              <tr>
+                <td><strong>列表样式</strong></td>
+                <td><strong>仅「AI 生成 + 列表」结构时显示</strong>：无样式 / 渐变数字 / 软标签数字 / 短横线数字 / 单色圆点 / 四色圆点。</td>
+              </tr>
+              <tr>
+                <td><strong>段落排版</strong></td>
+                <td><strong>仅「固定文案」时显示</strong>：提供「首行缩进两格」开关（默认开启，直接回车分段即可自动空两格，不用手敲空格）。</td>
+              </tr>
+              <tr>
+                <td><strong>强调色</strong></td>
+                <td>
+                  边框装饰线与列表标记共用 1 个强调色（默认跟随整体风格）：
+                  <div class="swatch-row">
+                    <span class="swatch"><span class="swatch__dot" style="background:conic-gradient(#FFCE26 0 120deg,#189E85 120deg 240deg,#2486E8 240deg 360deg);"></span>跟随整体风格</span>
+                    <span class="swatch"><span class="swatch__dot" style="background:#F2B807;"></span>晴金</span>
+                    <span class="swatch"><span class="swatch__dot" style="background:#189E85;"></span>青翠</span>
+                    <span class="swatch"><span class="swatch__dot" style="background:#2486E8;"></span>晴空</span>
+                    <span class="swatch"><span class="swatch__dot" style="background:#EB7216;"></span>暖杏</span>
+                    <span class="swatch"><span class="swatch__dot" style="background:#86909C;"></span>浅灰</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 03 报告模版与三栏工作台 -->
+      <section class="card" id="s3">
+        <h2 class="sec-title"><span class="sec-num">03</span>报告模版与三栏工作台</h2>
+        <p>运营日常绝大多数操作都在「报告模版」完成：为不同学校或集团配置差异化的板块范围、初始开关、样式和提示词。</p>
+
+        <h3>1. 模版列表页</h3>
+        <ul>
+          <li>列表顶部展示一句规则提醒：<em>“此处配置的模版决定学校可用的板块上限与默认样式；请前往「学校管理 → 学校列表 → 功能开通」为学校选择使用的模版。”</em></li>
+          <li>列表字段按顺序为：<strong>模版名称</strong>（默认模版带「默认」标签）、<strong>使用学校</strong>（展示数字，点击直接弹出简洁弹窗列出全部学校名称，不带下拉箭头和学校类型）、<strong>板块数</strong>、<strong>备注</strong>、<strong>更新时间</strong>、<strong>操作</strong>（配置模版 / 复制 / 设为默认 / 删除）。</li>
+          <li><strong>默认模版规则</strong>：始终有且仅有 1 套默认模版，未来新创建学校时自动绑定该默认模版；默认模版不可删除（需先把别的模版设为默认）。</li>
+          <li><strong>删除兜底</strong>：删除非默认模版时二次确认，原绑定该模版的学校自动回退到当前默认模版。</li>
+        </ul>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:150px;">预置模版名称</th>
+                <th style="width:76px;">是否默认</th>
+                <th style="width:200px;">备注</th>
+                <th>典型差异配置</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>通用模版</strong></td>
+                <td><span class="tag tag--gold">默认</span></td>
+                <td>除了定制板块以外全开放</td>
+                <td>不开放「开篇导语」，其余板块全部开放给学校自选；封面、风格、提示词全部跟随基础元件库。</td>
+              </tr>
+              <tr>
+                <td><strong>草堂小学专属</strong></td>
+                <td>—</td>
+                <td>定制封面和开篇导语</td>
+                <td>封面切为「样式二：草堂小学定制」；开放并默认开启「开篇导语」；学科明细切为「草堂星级维度」并开启「体育附带体测」。</td>
+              </tr>
+              <tr>
+                <td><strong>川大附小西专属</strong></td>
+                <td>—</td>
+                <td>星云图和五力分析</td>
+                <td>五育发展画像默认切为「星云图」；「五力分析」设为学校默认开启并附带专属校本侧重提示词。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2. 三栏实时配置工作台（点击「配置模版」打开大抽屉）</h3>
+        <p>抽屉顶部支持修改模版名称与备注，并提供<strong>「查看拼接提示词」</strong>按钮。主体采用<strong>「左导航 → 中实时预览 → 右配置」</strong>三栏布局，左栏拨动开关时，紧挨着的中间预览立刻增删，视线不用来回跳：</p>
+
+        <div class="wire-stage">
+          <div class="wire-caption">
+            <span>报告模版三栏工作台示意</span>
+            <span>左选模块开关 · 中紧邻实时预览 · 右改配置与提示词</span>
+          </div>
+          <div class="wire-grid-3">
+            <!-- 左栏 -->
+            <div>
+              <div class="wire-nav-card">
+                <div class="wire-nav-title"><span>整体风格</span></div>
+                <div class="wire-nav-item"><span>样式一：清雅水彩</span></div>
+              </div>
+              <div class="wire-nav-card">
+                <div class="wire-nav-title"><span>模版板块（开关即上限）</span></div>
+                <div class="wire-nav-item"><span>封面</span><span style="font-size:10px;color:var(--text-muted);">必含</span></div>
+                <div class="wire-nav-item"><span>开篇导语</span><span class="wire-switch wire-switch--off"></span></div>
+                <div class="wire-nav-item is-active"><span>五育发展画像</span><span class="wire-switch"></span></div>
+                <div class="wire-nav-item"><span>学科学习</span><span class="wire-switch"></span></div>
+                <div class="wire-nav-item"><span>学科明细报告</span><span style="font-size:10px;color:var(--text-muted);">联动</span></div>
+                <div class="wire-nav-item"><span>五力分析 ·</span><span class="wire-switch"></span></div>
+                <div class="wire-nav-item"><span>老师眼中的你</span><span class="wire-switch"></span></div>
+              </div>
+            </div>
+
+            <!-- 中栏 -->
+            <div class="wire-panel wire-panel--soft">
+              <div class="wire-head">
+                <span>实时预览</span>
+                <span><span class="tag tag--blue">手机端</span> <span class="tag tag--gray">A4 打印</span></span>
+              </div>
+              <div class="wire-preview-box" style="min-height:198px;">
+                <div style="font-weight:700;color:var(--text-main);margin-bottom:6px;">纯净报告长页（无横向滑动）</div>
+                <div>· 封面全宽贴顶铺满，无手机壳与双层边框</div>
+                <div>· 下方铺当前整体风格底图，卡片直接平铺</div>
+                <div>· 取消蓝框选中与悬停框，画面零遮挡</div>
+                <div>· 点左侧导航自动平滑滚到对应板块</div>
+                <div>· 点预览里的任意卡片可联动右侧配置</div>
+              </div>
+            </div>
+
+            <!-- 右栏 -->
+            <div class="wire-panel">
+              <div class="wire-head">
+                <span>五力分析 <span class="tag tag--blue">本模版已定制</span></span>
+                <span><span class="tag tag--gray">恢复默认</span> <span class="tag tag--blue">编辑</span></span>
+              </div>
+              <div class="wire-chips">
+                <span class="wire-chip">学校初始状态：<strong>默认开启</strong></span>
+                <span class="wire-chip">内容结构：<strong>列表</strong>（模版可覆写）</span>
+                <span class="wire-chip">A4尺寸：<strong>1/2 页</strong></span>
+                <span class="wire-chip">卡片样式：<strong>无装饰 · 渐变数字</strong></span>
+              </div>
+              <div class="wire-pre">当前生效提示词（只存相对基础元件库的增量差异；点「编辑」所改即所得，左侧切板块不弹窗打断）</div>
+            </div>
+          </div>
+        </div>
+
+        <h3>3. 模版内增量覆写与操作规则</h3>
+        <ul>
+          <li><strong>直接切换不打断</strong>：在模版左侧切换板块时直接切走，未点「保存」的草稿不保存，不弹确认框打扰运营。</li>
+          <li><strong>全量可覆写项</strong>：每个开放板块在模版里均可独立覆写：<strong>学校初始状态（默认开启 / 默认关闭）</strong>、<strong>A4 尺寸</strong>、<strong>内容结构（纯文本 / 列表，仅 AI 板块）</strong>、<strong>卡片装饰 / 底纹 / 列表样式 / 强调色</strong>、<strong>提示词或固定文案</strong>，以及整体风格、封面样式、五育图表样式、学科明细样式与体育体测开关。</li>
+          <li><strong>一键恢复默认</strong>：只要某个板块在本模版里改过任何一项，左侧会出现蓝色小圆点提示，右上角出现「恢复默认」按钮；点一下即清空该板块在本模版的覆写，重新跟随基础元件库。</li>
+          <li><strong>同屏唯一预览</strong>：右侧配置区不再重复放单卡预览图，所有修改全部实时同步到中间栏的「实时预览」中。</li>
+        </ul>
+      </section>
+
+      <!-- 04 双端预览与 A4 规范 -->
+      <section class="card" id="s4">
+        <h2 class="sec-title"><span class="sec-num">04</span>双端预览与 A4 规范</h2>
+        <p>运营在后台看到的预览效果，必须和教师/家长端最终收到的报告<strong>逐字、逐样式对齐</strong>，避免运营配完才发现线上长得不一样。</p>
+
+        <div class="compare-grid">
+          <div class="compare-box">
+            <div class="compare-box__title"><span class="tag tag--blue">手机端预览</span> 还原最终阅读态</div>
+            <p>· <strong>无手机壳</strong>，封面一屏完整展示，杜绝内部空白滚动区。</p>
+            <p>· <strong>不展示教师端「编辑」按钮</strong>，呈现的是最终学生/家长看到的样子。</p>
+            <p>· 五育画像、学科学习、学科明细直接复用真实图表组件（雷达图 / 星云图 / 光芒图 / 草堂五星）。</p>
+            <p>· 家长留言、学生留言 1:1 还原真实手机端虚线引导区与「打字留言 / 语音留言 / 上传图片」三颗胶囊。</p>
+            <p>· 基础元件库中统一采用 <strong>350px 真实手机宽度</strong>，封面与右侧 A4 严格等高（顶部与底部 0px 错位）。</p>
+          </div>
+          <div class="compare-box">
+            <div class="compare-box__title"><span class="tag tag--gold">A4 打印预览</span> 纯净无框杂志版式</div>
+            <p>· <strong>不套卡片外框</strong>，不画手机端的顶部细线和左侧竖线，仅同步文本内容、强调色（用于标题左侧色条与列表序号）、列表样式和固定文案首行缩进。</p>
+            <p>· <strong>无冗余页眉</strong>（去掉学校名、学生名和横线），仅保留右下角极简页码（基础元件库单页预览时不显示页码）。</p>
+            <p>· <strong>封面</strong>按 595×842 原生比例完整排布，底部姓名、班级与 3 个标签不截断。</p>
+            <p>· <strong>开篇导语</strong>标题位于版心最上方，不展示学校署名和学期落款。</p>
+            <p>· <strong>放大审阅</strong>：点击任意 A4 纸页，按浏览器窗口自动等比缩放，<strong>一屏全量展示无需上下滚动</strong>，支持按 Esc 关闭。</p>
+          </div>
+        </div>
+
+        <h3>A4 篇幅档位排布规则</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:120px;">档位</th>
+                <th style="width:110px;">占页比例</th>
+                <th>适用说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1/3 页</strong></td>
+                <td>单页最多 3 块</td>
+                <td>适合较精炼的文字板块（仅非系统数据、非用户填写板块可选）。</td>
+              </tr>
+              <tr>
+                <td><strong>1/2 页</strong></td>
+                <td>单页最多 2 块</td>
+                <td>绝大多数板块的默认档位；「家长留言 / 学生留言」等用户填写板块<strong>固定占 1/2 页</strong>（未填自动渲染手写横线）。</td>
+              </tr>
+              <tr>
+                <td><strong>1 整页</strong></td>
+                <td>独立占 1 页</td>
+                <td>适合内容丰富或含配图的板块（如封面、开篇导语、高光时刻）。</td>
+              </tr>
+              <tr>
+                <td><strong>学科明细页</strong></td>
+                <td>每页最多 2 科</td>
+                <td>独立起页排布，导出 A4 时由老师/家长自行勾选是否包含。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 05 学校绑定与生效边界 -->
+      <section class="card" id="s5">
+        <h2 class="sec-title"><span class="sec-num">05</span>学校绑定与生效边界</h2>
+        <p>运营通过「学校管理 → 学校列表 → 功能开通」把模版绑定给学校，打通运营侧与学校侧的完整闭环。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:200px;">场景</th>
+                <th>生效规则</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>新建学校 / 首次开通</strong></td>
+                <td>「报告与工具 → 期末报告」默认开启，并自动选中当前的<strong>默认模版</strong>（通用模版）；运营可随时改为任意专属模版。</td>
+              </tr>
+              <tr>
+                <td><strong>运营在模版中新增开放板块</strong></td>
+                <td>绑定该模版的学校立刻在「报告配置」里能看到该板块；该板块在学校端的初始开/关状态，取决于模版里配置的「学校初始状态（默认开启 / 默认关闭）」。</td>
+              </tr>
+              <tr>
+                <td><strong>运营在模版中关闭某板块</strong></td>
+                <td>绑定该模版的学校端立即隐藏该板块（不可选、不展示）；生成报告时不再生成该板块。</td>
+              </tr>
+              <tr>
+                <td><strong>学校端自行开关 / 排序 / 改名</strong></td>
+                <td>学校端只能在模版已开放的板块范围内操作；学校自己改过的校本板块名和开关状态优先保留，不被运营修改元件库默认名冲掉。</td>
+              </tr>
+              <tr>
+                <td><strong>运营触发「生成期末报告」</strong></td>
+                <td>弹窗右侧核查区明确展示「使用模版：XXX」以及学校端最终勾选的数据源与板块；最终实际生成 = <strong>模版开放上限 ∩ 学校端已开启板块</strong>。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 06 提示词拼接与 JSON 约定 -->
+      <section class="card" id="s6">
+        <h2 class="sec-title"><span class="sec-num">06</span>提示词拼接与 JSON（结构化数据）约定</h2>
+        <p>运营无需手写复杂的 JSON 格式说明，系统在生成报告（或点击「查看拼接提示词」）时，会按固定顺序自动拼出完整提示词与对应的 JSON 输出结构：</p>
+
+        <ol>
+          <li><strong>前置公共提示词</strong>（合规红线、真实一致性、根据提供的数据分析）。</li>
+          <li><strong>各已启用 AI 板块的提示词</strong>（若当前模版有覆写，用模版覆写版；否则用基础元件库默认版；非 AI 板块不参与拼接）。</li>
+          <li><strong>自动生成的 JSON 输出数据结构</strong>（严格按每个板块的「纯文本 / 列表」内容结构自动生成，保证大模型按统一格式返回）。</li>
+          <li><strong>末尾自检提示词</strong>（输出前自检）。</li>
+        </ol>
+
+        <h3>AI 板块两种内容结构的 JSON 约定（直接对接教师端编辑）</h3>
+        <div class="compare-grid">
+          <div class="compare-box">
+            <div class="compare-box__title"><span class="tag tag--gray">纯文本</span> 整段文本编辑</div>
+            <p>适用：老师眼中的你，或模版中设为「纯文本」的板块。</p>
+            <div class="wire-pre">{
+  "overallAssessment": {
+    "text": "本学期综合素养定性评价正文……"
+  }
+}</div>
+            <p style="margin-top:8px;"><strong>教师端编辑：</strong>直接在一个多行文本框里修改整段正文。</p>
+          </div>
+
+          <div class="compare-box">
+            <div class="compare-box__title"><span class="tag tag--gold">列表</span> 按条精准编辑小标题与正文</div>
+            <p>适用：五力分析、成长建议、家校共育、高光时刻，或设为「列表」的板块。</p>
+            <div class="wire-pre">{
+  "growthAdvice": {
+    "intro": "可选开头总起语（不需要时可省略）",
+    "items": [
+      { "title": "小标题1", "content": "具体正文内容" },
+      { "title": "小标题2", "content": "具体正文内容" }
+    ]
+  }
+}</div>
+            <p style="margin-top:8px;"><strong>教师端编辑：</strong>拆成逐条卡片，可分别改「小标题」和「正文」，并支持增删条目。</p>
+          </div>
+        </div>
+
+        <div class="tip">
+          <strong>学科明细报告（独立子提示词）：</strong>仅当学校开启了「学科学习」、选择了「含学科明细报告」且提供了「学科的明细指标」数据时，才按学科逐科触发学科明细子提示词；否则自动跳过，不浪费大模型调用。体育学科的体质健康体测数据（BMI、肺活量等国标区间判定）由系统规则直出，不交给 AI 计算。
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const links = Array.from(document.querySelectorAll('#tocNav a'));
+      const secs = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(entries => {
+          entries.forEach(e => {
+            if (e.isIntersecting) {
+              links.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === '#' + e.target.id));
+            }
+          });
+        }, { rootMargin: '-20% 0px -70% 0px' });
+        secs.forEach(s => io.observe(s));
+      }
+    })();
+  </script>
+</body>
+</html>

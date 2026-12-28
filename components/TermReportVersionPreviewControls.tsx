@@ -8,6 +8,7 @@ import {
   type TermReportVersionMode,
   type TermReportViewerRole,
 } from '../shared/termReportVersionPreviewStore';
+import { resetTermReportNebulaOverride } from '../shared/termReportNebulaPreviewStore';
 
 const VERSION_OPTIONS: ReadonlyArray<{
   value: TermReportVersionMode;
@@ -66,7 +67,12 @@ const TermReportVersionPreviewControls: React.FC = () => {
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setTermReportVersionMode(option.value)}
+                onClick={() => {
+                  if (snapshot.version !== option.value) {
+                    resetTermReportNebulaOverride();
+                  }
+                  setTermReportVersionMode(option.value);
+                }}
                 className={`min-h-[30px] w-full rounded-md px-2.5 py-1 text-left text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400 ${
                   isSelected
                     ? 'bg-white text-slate-900 shadow-sm'

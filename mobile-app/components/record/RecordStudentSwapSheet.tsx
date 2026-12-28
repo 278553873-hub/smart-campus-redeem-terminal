@@ -327,13 +327,11 @@ export const useStudentSwapViewModel = ({
                 disabled={disabled}
                 onClick={() => onSelect(candidate)}
                 aria-label={
-                    isCurrent
-                        ? `${primary}（当前学生）`
-                        : alreadyInEvent
-                            ? `${primary}，已在本事件名单中`
-                            : typeof matchPercent === 'number'
-                                ? `替换为 ${primary}（${classLabel}），匹配度 ${matchPercent}%`
-                                : `替换为 ${primary}${classLabel ? `（${classLabel}）` : ''}`
+                    disabled
+                        ? `${primary}，已添加`
+                        : typeof matchPercent === 'number'
+                            ? `替换为 ${primary}（${classLabel}），匹配度 ${matchPercent}%`
+                            : `替换为 ${primary}${classLabel ? `（${classLabel}）` : ''}`
                 }
                 className={`flex min-h-[48px] w-full items-center justify-between gap-[var(--tm-space-3)] rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
                     disabled ? 'opacity-65' : ''
@@ -364,13 +362,9 @@ export const useStudentSwapViewModel = ({
                     )}
                 </div>
 
-                {isCurrent ? (
-                    <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-text-secondary)]">
-                        当前
-                    </span>
-                ) : alreadyInEvent ? (
+                {disabled ? (
                     <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
-                        已在本事件
+                        已添加
                     </span>
                 ) : (
                     <span
@@ -434,7 +428,7 @@ export const useStudentSwapViewModel = ({
                     ) : (
                         <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                             <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                未找到匹配学生
+                                无匹配结果
                             </p>
                             <button
                                 type="button"
@@ -501,7 +495,7 @@ export const useStudentSwapViewModel = ({
                                 )
                             ) : (
                                 <div className="py-12 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                    当前班级暂无可选学生
+                                    暂无可选学生
                                 </div>
                             )}
                         </div>

@@ -81,6 +81,34 @@ const analyzedSplit = model.buildDemoRecordEvents({
 assert.equal(analyzedSplit.status, 'done');
 assert.equal(analyzedSplit.events.length, 2, '同时含违纪与表扬的描述应自动拆为 2 个事件');
 
+const partialStudentSplit = model.buildDemoRecordEvents({
+    logId: 'test_partial_student',
+    text: '赵小美课间打闹违纪，王小花主动劝阻值得表扬。',
+    scope: 'student',
+    dateStr: '2026-12-02',
+    classes: [],
+});
+assert.equal(partialStudentSplit.status, 'done');
+assert.equal(partialStudentSplit.events.length, 1, '多子句只要有事件识别成功即视为成功，不得混入未识别子事件');
+assert.equal(partialStudentSplit.events[0].targets[0].name, '赵小美');
+
+const partialClassSplit = model.buildDemoRecordEvents({
+    logId: 'test_partial_class',
+    text: '三年级一班早操队伍整齐动作规范；九年级九班未佩戴红领巾。',
+    scope: 'class',
+    dateStr: '2026-12-02',
+    classes: [{ id: 'c_3_1', name: '三年级一班', gradeLevel: '三年级', classNumber: 1, studentCount: 40, tags: [] }],
+});
+assert.equal(partialClassSplit.status, 'done');
+assert.equal(partialClassSplit.events.length, 1, '班级记录多子句只要有事件匹配成功即视为成功，不得混出未匹配子卡');
+assert.equal(partialClassSplit.events[0].targets[0].name, '三年级一班');
+
+const syncedMixed = model.syncLogWithEvents(multiEventLog, [
+    splitEvents[0],
+    { id: 'unmatched_extra', occurredDate: '2026-11-30', targets: [], scores: [], aiSummary: '', theme: 'neutral' },
+]);
+assert.equal(syncedMixed.events.length, 1, 'syncLogWithEvents 应过滤掉与成功事件并存的未识别残缺事件');
+
 const analyzedFail = model.buildDemoRecordEvents({
     logId: 'test_fail',
     text: '1',
@@ -97,7 +125,7 @@ assert.equal(model.validateRecordSubmissionText('。。。', { type: 'text' }).o
 assert.equal(model.validateRecordSubmissionText('测试一下', { type: 'text' }).ok, false, '无意义短词应直接拦截');
 assert.equal(model.validateRecordSubmissionText('赵小美主动整理教室', { type: 'text' }).ok, true, '完整评价内容应放行');
 
-// 5.2 未匹配到学生时立即中止，不生成指标与评语（省 Token）
+// 5.2 整条录入 0 个有效匹配对象时立即中止，不生成指标与评语（省 Token），直接归为母卡级 unmatched 失败
 const unmatchedAnalysis = model.buildDemoRecordEvents({
     logId: 'test_unmatched_token_save',
     text: '王小花放学主动关好教室门窗',
@@ -105,11 +133,21 @@ const unmatchedAnalysis = model.buildDemoRecordEvents({
     dateStr: '2026-12-02',
     classes: [],
 });
-assert.equal(unmatchedAnalysis.status, 'done');
-assert.equal(unmatchedAnalysis.events.length, 1);
-assert.deepEqual(unmatchedAnalysis.events[0].targets, [], '花名册查无此人应返回空对象');
-assert.deepEqual(unmatchedAnalysis.events[0].scores, [], '找不到学生时不应消耗 Token 生成指标得分');
-assert.equal(unmatchedAnalysis.events[0].aiSummary, '', '找不到学生时不应消耗 Token 生成评语');
+assert.equal(unmatchedAnalysis.status, 'failed', '0 个有效事件时整条录入应判定为 failed');
+assert.equal(unmatchedAnalysis.failureKind, 'unmatched', '查无此人应标记为 unmatched 失败原因');
+assert.deepEqual(unmatchedAnalysis.events, [], '找不到学生时不应生成空对象事件或指标评语');
+
+// 5.3 多事件拆分铁律：只要有 ≥1 个事件识别成功，整条即视为成功并仅展示成功事件（绝不出现同卡半成功半报错）
+const partialMatchedSplit = model.buildDemoRecordEvents({
+    logId: 'test_partial_split',
+    text: '赵小美下课的时候欺负同学，王小花主动把教室窗户关好值得表扬。',
+    scope: 'student',
+    dateStr: '2026-12-02',
+    classes: [],
+});
+assert.equal(partialMatchedSplit.status, 'done', '只要有事件被识别出来，整条录入即视为成功');
+assert.equal(partialMatchedSplit.events.length, 1, '未识别出的子句不生成报错子卡，仅保留成功识别的事件');
+assert.equal(partialMatchedSplit.events[0].targets[0].name, '赵小美');
 
 const members = [{ id: 'stu_1', name: '张三' }, { id: 'stu_2', name: '李四' }];
 const sunshineGroup = {
@@ -129,7 +167,18 @@ assert.deepEqual(model.getRecordTargetStudentIds(wholeGroup.targets), ['stu_1', 
 const subset = groupEvaluation('阳光组里的张三积极发言');
 assert.equal(model.getRecordTargetKind(subset, 'student'), 'student');
 assert.deepEqual(subset.targets.map(target => target.id), ['stu_1']);
-assert.deepEqual(groupEvaluation('表扬阳光组里未匹配到的王五').targets, []);
+const unmatchedInGroup = model.buildDemoRecordEvents({
+    logId: 'group_record_unmatched',
+    text: '表扬阳光组里未匹配到的王五',
+    scope: 'student',
+    dateStr: '2026-12-04',
+    classes: [],
+    studentPool: members,
+    preferredTargets: [sunshineGroup],
+});
+assert.equal(unmatchedInGroup.status, 'failed');
+assert.equal(unmatchedInGroup.failureKind, 'unmatched');
+assert.deepEqual(unmatchedInGroup.events, []);
 assert.deepEqual(groupEvaluation('阳光组除了张三以外都表现积极').targets.map(target => target.id), ['stu_2']);
 assert.deepEqual(groupEvaluation('张三积极发言', [sunshineGroup, riverGroup]).targets.map(target => target.id), ['stu_1']);
 assert.equal(model.getRecordTargetKind({ targets: [], targetKind: 'group' }, 'student'), 'group');

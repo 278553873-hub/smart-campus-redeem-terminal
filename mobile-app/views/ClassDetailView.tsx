@@ -1,4 +1,4 @@
-import { ChevronRight, CircleHelp, FileText, X } from 'lucide-react';
+import { ChevronRight, CircleHelp, X } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Student, ClassInfo, GroupPlan, StudentGroup, type GroupCardDisplaySettings, type StudentCardDisplaySettings, type StudentGroupAvatarKey } from '../types';
 import { BackIcon, MaleIcon, FemaleIcon, CheckIcon, CircleIcon, SearchIcon, ChevronDownIcon, PlusIcon, MenuIcon, EditIcon, DeleteIcon, CloseIcon, EyeIcon } from '../components/Icons';
@@ -80,10 +80,14 @@ interface ClassDetailViewProps {
     pendingTermReportStudentIds?: ReadonlySet<string>;
     /** 点击顶部“期末报告待确认”提醒条，直达第一位待确认学生连续审阅 */
     onReviewPendingTermReports?: (firstPendingStudent: Student) => void;
+    /** 当前班级是否已生成期末报告（传 false 时不展示快捷提示条） */
+    termReportGenerated?: boolean;
     /** 本班期末报告审阅与家长查看进度汇总 */
     termReportProgress?: ClassTermReportProgressSummary;
     /** 全班确认完成后是否已手动收起吸顶提醒条 */
     termReportStickyDismissed?: boolean;
+    /** 当前是否仍在期末报告发布 60 天追踪窗口内（默认 true） */
+    termReportWithinTrackingWindow?: boolean;
     /** 手动收起吸顶提醒条 */
     onDismissTermReportStickyBar?: () => void;
     /** 打开“期末报告查看情况”全班列表页 */
@@ -236,8 +240,10 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
     onSelectStudent,
     pendingTermReportStudentIds,
     onReviewPendingTermReports,
+    termReportGenerated,
     termReportProgress,
     termReportStickyDismissed = false,
+    termReportWithinTrackingWindow = true,
     onDismissTermReportStickyBar,
     onOpenTermReportTracking,
     canManageTermReportReview = true,
@@ -1205,7 +1211,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         })
     ), [pendingTermReportStudentIds, students, termReportProgress]);
 
-    const hasTermReportStickySource = Boolean(
+    const hasTermReportStickySource = termReportGenerated ?? Boolean(
         onReviewPendingTermReports
         || onOpenTermReportTracking
         || termReportProgress
@@ -1218,6 +1224,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         isStudentView: activeView === 'student',
         isLoading: showStudentSkeletonCards,
         isSelectionMode: isStudentSelectionActive,
+        withinTrackingWindow: termReportWithinTrackingWindow,
         dismissedAfterCompletion: termReportStickyDismissed,
         progress: resolvedTermReportProgress,
     }), [
@@ -1228,10 +1235,47 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
         resolvedTermReportProgress,
         showStudentSkeletonCards,
         termReportStickyDismissed,
+        termReportWithinTrackingWindow,
     ]);
 
+    const renderTermReportNoticeBar = () => {
+        if (!termReportStickyBarState.visible) return null;
+        const firstPendingStudent = pendingTermReportStudents[0];
+        const handleGoConfirm = () => {
+            if (onReviewPendingTermReports && firstPendingStudent) {
+                onReviewPendingTermReports(firstPendingStudent);
+                return;
+            }
+            onOpenTermReportTracking?.();
+        };
+        return (
+            <button
+                type="button"
+                data-term-report-sticky-bar="review-only"
+                data-term-report-bar-placement="content-full-bleed"
+                data-term-report-pending-banner=""
+                onClick={handleGoConfirm}
+                aria-label={`有 ${resolvedTermReportProgress.pendingCount} 人的期末报告待确认，去确认`}
+                className="flex min-h-[42px] w-full shrink-0 items-center justify-between gap-2 rounded-none bg-[var(--tm-status-negative-soft,#FFF4F2)] px-4 text-left transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
+            >
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="tm-pending-static-dot tm-pending-static-dot--lg shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
+                        有 <span className="tm-numeral font-bold">{resolvedTermReportProgress.pendingCount}</span> 人的期末报告待确认
+                    </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
+                    <span>去确认</span>
+                    <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+            </button>
+        );
+    };
+
     const renderStudentGrid = () => (
-        <div key="student" data-record-scroll data-teacher-demo-context="student-roster-loading" className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-40 pt-3" ref={listScrollRef} onScroll={syncScrollEdges}>
+        <div key="student" data-record-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-40" ref={listScrollRef} onScroll={syncScrollEdges}>
+            {renderTermReportNoticeBar()}
+            <div className="flex flex-1 flex-col px-3 pt-3">
             <MobileSkeletonList key={studentListLoadKey} loading={studentListLoading} label="学生列表">
                 <div className="student-roster-grid grid shrink-0 gap-x-2.5 gap-y-3" ref={listContentRef}>
                     {showStudentSkeletonCards ? (
@@ -1281,6 +1325,7 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     className="flex-1 pb-14"
                 />
             )}
+            </div>
 
             <div data-record-scroll-spacer className="h-10 shrink-0" aria-hidden="true" />
         </div>
@@ -1544,131 +1589,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                     <div className="w-10" aria-hidden="true" />
                 </div>
                 {activeView === 'student' ? renderStudentToolbar() : renderGroupToolbar()}
-                {termReportStickyBarState.visible && (
-                    <div className="bg-[var(--tm-page-plain-header-bg)] px-4 pb-2 pt-0.5">
-                        {termReportStickyBarState.phase === 'tracking' ? (
-                            <div
-                                data-term-report-sticky-bar="tracking"
-                                className={`flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border pl-2.5 pr-1 ${
-                                    resolvedTermReportProgress.allRead
-                                        ? 'border-[var(--tm-status-positive-border,#C3ECCF)] bg-[var(--tm-status-positive-soft,#F3FFF6)]'
-                                        : 'border-[var(--tm-border-subtle,#EAEFF5)] bg-[var(--tm-bg-surface-soft,#F3F6FA)]'
-                                }`}
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => onOpenTermReportTracking?.()}
-                                    aria-label={`期末报告 ${resolvedTermReportProgress.readStudentCount}/${resolvedTermReportProgress.totalActiveCount} ${resolvedTermReportProgress.allRead ? '已全部查看' : '已看'}，查看明细`}
-                                    className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                            resolvedTermReportProgress.allRead
-                                                ? 'bg-[var(--tm-status-positive-strong,#16984A)]'
-                                                : 'bg-[var(--tm-accent-sky-graphic,#2486E8)]'
-                                        }`}
-                                    />
-                                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-meta,12px)] font-medium text-[var(--tm-text-primary)]">
-                                        期末报告{' '}
-                                        <span
-                                            className={`tm-numeral text-[13px] font-bold ${
-                                                resolvedTermReportProgress.allRead
-                                                    ? 'text-[var(--tm-status-positive-strong,#16984A)]'
-                                                    : 'text-[var(--tm-brand-primary-strong,#9E5D00)]'
-                                            }`}
-                                        >
-                                            {resolvedTermReportProgress.readStudentCount}/{resolvedTermReportProgress.totalActiveCount}
-                                        </span>{' '}
-                                        {resolvedTermReportProgress.allRead ? '已全部查看' : '已看'}
-                                    </span>
-                                    <span className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-brand-primary-strong,#9E5D00)]">
-                                        <span>查看明细</span>
-                                        <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
-                                    </span>
-                                </button>
-                                {termReportStickyBarState.canDismiss && onDismissTermReportStickyBar && (
-                                    <button
-                                        type="button"
-                                        onClick={onDismissTermReportStickyBar}
-                                        aria-label="收起期末报告提醒条"
-                                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-tertiary)] transition-colors active:bg-[var(--tm-bg-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                    >
-                                        <X size={14} strokeWidth={2.1} aria-hidden="true" />
-                                    </button>
-                                )}
-                            </div>
-                        ) : termReportStickyBarState.phase === 'review_and_track' ? (
-                            <div
-                                data-term-report-sticky-bar="review-and-track"
-                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5"
-                            >
-                                <button
-                                    type="button"
-                                    onClick={() => (onOpenTermReportTracking ? onOpenTermReportTracking() : onReviewPendingTermReports?.(pendingTermReportStudents[0]))}
-                                    aria-label={`期末报告 ${resolvedTermReportProgress.pendingCount} 人待确认，${resolvedTermReportProgress.readStudentCount}/${resolvedTermReportProgress.totalActiveCount} 已看，点击查看明细`}
-                                    className="flex h-8 min-w-0 flex-1 items-center gap-2 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                >
-                                    <span className="tm-pending-static-dot tm-pending-static-dot--lg shrink-0" aria-hidden="true" />
-                                    <span className="min-w-0 truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
-                                        期末报告{' '}
-                                        <span className="tm-numeral text-[13px] font-bold">{resolvedTermReportProgress.pendingCount}</span> 人待确认
-                                        <span className="font-medium text-[var(--tm-text-secondary)]">
-                                            {' '}·{' '}
-                                            <span className="tm-numeral font-semibold text-[var(--tm-text-primary)]">
-                                                {resolvedTermReportProgress.readStudentCount}/{resolvedTermReportProgress.totalActiveCount}
-                                            </span>{' '}
-                                            已看
-                                        </span>
-                                    </span>
-                                </button>
-                                <div className="flex shrink-0 items-center gap-2">
-                                    {onOpenTermReportTracking && (
-                                        <button
-                                            type="button"
-                                            onClick={onOpenTermReportTracking}
-                                            className="inline-flex h-8 items-center text-[length:var(--tm-font-size-meta,12px)] font-medium text-[var(--tm-text-secondary)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                        >
-                                            明细
-                                        </button>
-                                    )}
-                                    {onReviewPendingTermReports && pendingTermReportStudents[0] && (
-                                        <button
-                                            type="button"
-                                            data-term-report-pending-banner=""
-                                            onClick={() => onReviewPendingTermReports(pendingTermReportStudents[0])}
-                                            aria-label={`去确认待审核的 ${resolvedTermReportProgress.pendingCount} 份期末报告`}
-                                            className="inline-flex h-8 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                                        >
-                                            <span>去确认</span>
-                                            <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ) : (
-                            <button
-                                type="button"
-                                data-term-report-sticky-bar="review-only"
-                                data-term-report-pending-banner=""
-                                onClick={() => onReviewPendingTermReports?.(pendingTermReportStudents[0])}
-                                aria-label={`期末报告有${pendingTermReportStudents.length}人待确认，去确认`}
-                                className="flex h-8 w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact,8px)] border border-[var(--tm-notification-badge-soft-strong,rgba(224,58,58,0.20))] bg-[var(--tm-notification-badge-soft,#FFF4F2)] px-2.5 text-left transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                            >
-                                <span className="flex min-w-0 items-center gap-2">
-                                    <span className="tm-pending-static-dot tm-pending-static-dot--lg shrink-0" aria-hidden="true" />
-                                    <span className="truncate text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
-                                        期末报告有 <span className="tm-numeral text-[13px] font-bold">{pendingTermReportStudents.length}</span> 人待确认
-                                    </span>
-                                </span>
-                                <span className="inline-flex shrink-0 items-center gap-0.5 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-notification-badge-text,#D13232)]">
-                                    <span>去确认</span>
-                                    <ChevronRight size={13} strokeWidth={2.2} aria-hidden="true" />
-                                </span>
-                            </button>
-                        )}
-                    </div>
-                )}
             </div>
 
             {activeView === 'student' ? renderStudentGrid() : renderGroupList()}
@@ -1710,26 +1630,6 @@ const ClassDetailView: React.FC<ClassDetailViewProps> = ({
                         >
                             <EyeIcon className="h-5 w-5 text-[var(--tm-action-icon-neutral)]" />
                             {moreActionTarget === 'group' ? '小组卡片展示' : '学生卡片展示'}
-                        </button>
-                    )}
-                    {moreActionTarget === 'student' && canManageTermReportReview && onOpenTermReportTracking && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setMoreActionTarget(null);
-                                onOpenTermReportTracking();
-                            }}
-                            className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[var(--tm-radius-control-compact)] px-2 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)] transition-colors [transition-duration:var(--tm-duration-fast)] active:bg-[var(--tm-bg-surface-soft)]"
-                        >
-                            <span className="flex min-w-0 items-center gap-3">
-                                <FileText className="h-5 w-5 shrink-0 text-[var(--tm-action-icon-neutral)]" />
-                                <span>期末报告查看情况</span>
-                            </span>
-                            <span className="tm-numeral shrink-0 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                                {resolvedTermReportProgress.pendingCount > 0
-                                    ? `${resolvedTermReportProgress.pendingCount}人待确认`
-                                    : `${resolvedTermReportProgress.readStudentCount}/${resolvedTermReportProgress.totalActiveCount} 已看`}
-                            </span>
                         </button>
                     )}
                     {moreActionTarget === 'group' && Boolean(activeGroupPlan?.groups.length) && (

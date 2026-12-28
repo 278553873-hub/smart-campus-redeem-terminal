@@ -309,7 +309,7 @@ const useStudentListSheetModel = ({
                     </div>
                 ) : (
                     <div className="py-12 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                        未找到匹配学生
+                        无匹配结果
                     </div>
                 )}
             </div>
@@ -317,7 +317,13 @@ const useStudentListSheetModel = ({
     };
 
     const renderFooter = () => {
-        if (isAdding) return addViewModel.renderFooter(handleCompleteAdd);
+        if (isAdding) {
+            return addViewModel.renderFooter({
+                onCancel: () => setMode('list'),
+                onConfirm: handleCompleteAdd,
+                cancelLabel: '返回',
+            });
+        }
         if (isSwapping || !onAddStudents) return undefined;
         return (
             <button

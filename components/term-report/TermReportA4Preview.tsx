@@ -419,10 +419,10 @@ const A4BasePageCanvas: React.FC<{
       };
       const isStarStyle = subjectDetailStyle === 'caotang_stars';
       return (
-        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.58] text-[#262D34]">
+        <div className="flex flex-col gap-2 text-[13px] leading-[1.6] text-[#262D34]">
           <div className="flex items-center justify-between border-b border-[#EEF2F6] pb-1">
-            <span className="text-[11.5px] font-medium text-[#646E7A]">学期综合等级</span>
-            <span className="rounded-full bg-[#FFF5C8] px-2.5 py-0.5 text-[11px] font-bold text-[#4A2B04]">
+            <span className="text-[12.5px] font-medium text-[#646E7A]">学期综合等级</span>
+            <span className="rounded-full bg-[#FFF5C8] px-2.5 py-0.5 text-[12px] font-bold text-[#4A2B04]">
               {detail.grade}
             </span>
           </div>
@@ -434,10 +434,10 @@ const A4BasePageCanvas: React.FC<{
                   key={dim.label}
                   className="flex items-center justify-between rounded-md bg-[#F7F9FB] px-2.5 py-1"
                 >
-                  <span className="text-[11px] font-medium text-[#262D34]">
+                  <span className="text-[12px] font-medium text-[#262D34]">
                     {dim.label}
                     {dim.bonus && (
-                      <span className="ml-1.5 rounded-full bg-[#E6F6EE] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1B6F4B]">
+                      <span className="ml-1.5 rounded-full bg-[#E6F6EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B6F4B]">
                         家长助力 +1★
                       </span>
                     )}
@@ -455,7 +455,7 @@ const A4BasePageCanvas: React.FC<{
               </div>
               <div className="grid flex-1 grid-cols-2 gap-x-3 gap-y-1">
                 {detail.dimensions.slice(0, 6).map(dim => (
-                  <div key={dim.label} className="flex items-center justify-between border-b border-[#F1F5F9] pb-1 text-[10.5px]">
+                  <div key={dim.label} className="flex items-center justify-between border-b border-[#F1F5F9] pb-1 text-[11.5px]">
                     <span className="truncate text-[#646E7A]">{dim.label}</span>
                     <span className="ml-1 shrink-0 font-semibold tabular-nums text-[#262D34]">{dim.score}/{dim.fullScore}</span>
                   </div>
@@ -466,11 +466,11 @@ const A4BasePageCanvas: React.FC<{
 
           {includePhysicalFitness && isPeSubject && (
             <div className="rounded-md border border-[#DCF0E6] bg-[#F4FBF7] px-2.5 py-1.5">
-              <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[#1B6F4B]">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#1B6F4B]">
                 <span>体质健康记录</span>
                 <span className="font-normal text-[#5E7D6E]">国家学生体质健康标准</span>
               </div>
-              <div className="grid grid-cols-5 gap-1 text-[10px]">
+              <div className="grid grid-cols-5 gap-1 text-[10.5px]">
                 {[
                   ['BMI', '16.2'],
                   ['肺活量', '1410ml'],
@@ -479,7 +479,7 @@ const A4BasePageCanvas: React.FC<{
                   ['体前屈', '12.6cm'],
                 ].map(([k, v]) => (
                   <div key={k} className="rounded bg-white px-1 py-0.5 text-center border border-[#E5F1EB]">
-                    <div className="text-[9px] text-[#646E7A]">{k}</div>
+                    <div className="text-[9.5px] text-[#646E7A]">{k}</div>
                     <div className="font-semibold tabular-nums text-[#1D2129]">{v}</div>
                   </div>
                 ))}
@@ -487,7 +487,7 @@ const A4BasePageCanvas: React.FC<{
             </div>
           )}
 
-          <p className="m-0 text-[11px] leading-[1.6] text-[#262D34] whitespace-pre-line">
+          <p className="m-0 font-normal text-[13px] leading-[1.68] text-[#3A4350] whitespace-pre-line">
             {detail.evaluation}
           </p>
         </div>
@@ -500,13 +500,13 @@ const A4BasePageCanvas: React.FC<{
         || '一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。\n\n每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！';
       const paragraphs = rawText.split(/\n+/).map(s => s.trim()).filter(Boolean);
       return (
-        <div className="flex flex-1 flex-col justify-start px-6 pt-1">
+        <div className="flex flex-1 flex-col justify-start px-5 pt-1">
           <div className="mb-7 flex flex-col items-center gap-2 text-center">
-            <h4 className="m-0 text-[19px] font-bold tracking-[0.16em] text-[#262D34]">{block.title}</h4>
-            <span className="h-[2px] w-10 rounded-full" style={{ background: getPreviewAccentToken(cardApp.accentColor).hex }} />
+            <h4 className="m-0 text-[21px] font-bold tracking-[0.16em] text-[#262D34]">{block.title}</h4>
+            <span className="h-[2.5px] w-11 rounded-full" style={{ background: getPreviewAccentToken(cardApp.accentColor).hex }} />
           </div>
 
-          <div className="space-y-3.5 text-[13px] leading-[1.9] text-[#2D3640]">
+          <div className="space-y-4 font-normal text-[13px] leading-[1.82] text-[#3A4350]">
             {paragraphs.map((p, idx) => (
               <p key={idx} className={`m-0 ${cardApp.firstLineIndent ? 'indent-[2em]' : ''}`}>{p}</p>
             ))}
@@ -526,19 +526,17 @@ const A4BasePageCanvas: React.FC<{
         label: dim.label,
         score: dim.startScore ?? Math.max(50, dim.score - 12),
       }));
-      const hasAvg = data.fiveEducationDimensions.some(dim => typeof dim.classAverageScore === 'number');
-      const avgDims = hasAvg
-        ? data.fiveEducationDimensions.map(dim => ({
-            label: dim.label,
-            score: dim.classAverageScore ?? 80,
-          }))
-        : undefined;
 
       if (fiveEducationChartStyle === 'nebula' || fiveEducationChartStyle === 'rays') {
+        const isThird = block.slotSize === 'third';
+        const isFull = block.slotSize === 'full';
+        const boxH = isThird ? 182 : isFull ? 330 : 248;
+        const boxW = isThird ? 168 : isFull ? 286 : 216;
+        const chartScale = isThird ? 0.44 : isFull ? 0.76 : 0.56;
         return (
-          <div className="flex flex-1 items-center justify-center" style={{ minHeight: 248 }}>
-            <div style={{ width: 216, height: 248, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div style={{ transform: 'scale(0.56)', transformOrigin: 'center center', width: 360, flexShrink: 0 }}>
+          <div className="flex flex-1 items-center justify-center" style={{ minHeight: boxH }}>
+            <div style={{ width: boxW, height: boxH, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ transform: `scale(${chartScale})`, transformOrigin: 'center center', width: 360, flexShrink: 0 }}>
                 <GrowthRadianceChart
                   dimensions={endDims}
                   startDimensions={startDims}
@@ -553,13 +551,13 @@ const A4BasePageCanvas: React.FC<{
         );
       }
 
+      const radarWidth = block.slotSize === 'third' ? 184 : block.slotSize === 'full' ? 316 : 242;
       return (
         <div className="flex flex-1 items-center justify-center">
-          <div style={{ width: 242 }}>
+          <div style={{ width: radarWidth }}>
             <FiveEducationRadarSimple
               dimensions={endDims}
               startDimensions={startDims}
-              classAverageDimensions={avgDims}
               showDescription
             />
           </div>
@@ -571,7 +569,7 @@ const A4BasePageCanvas: React.FC<{
     if (block.id === 'subjectGradeDistribution') {
       const scores = data.subjectScores;
       return (
-        <div className="grid grid-cols-3 gap-x-4 gap-y-2.5 pt-1 text-[12px]">
+        <div className="grid grid-cols-3 gap-x-4 gap-y-2.5 pt-1 text-[13px]">
           {scores.map(item => {
             const isGood = item.grade.includes('良');
             return (
@@ -581,7 +579,7 @@ const A4BasePageCanvas: React.FC<{
               >
                 <span className="truncate font-medium text-[#262D34]">{item.subject}</span>
                 <span
-                  className={`ml-2 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`ml-2 shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
                     isGood ? 'bg-[#EAF4FF] text-[#145AB0]' : 'bg-[#FFF5C8] text-[#6B3E00]'
                   }`}
                 >
@@ -609,7 +607,7 @@ const A4BasePageCanvas: React.FC<{
         proseText = data.highlights.map(item => `${item.tag ? `${item.tag}：` : ''}${item.description}`).join('');
       }
       return (
-        <div className="flex flex-col gap-2 text-[12px] leading-[1.72] text-[#262D34]">
+        <div className="flex flex-col gap-2.5 font-normal text-[13px] leading-[1.68] text-[#3A4350]">
           <p className="m-0 whitespace-pre-line">{proseText}</p>
         </div>
       );
@@ -622,13 +620,13 @@ const A4BasePageCanvas: React.FC<{
       && block.id !== 'parentChildActivityGuide'
     ))) {
       return (
-        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
+        <div className="flex flex-col gap-3.5 font-normal text-[13px] leading-[1.68] text-[#3A4350]">
           {PREVIEW_GENERIC_LIST_ITEMS.map((item, idx) => (
             <div key={item.title} className="flex items-start gap-2">
               {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
               <div className="min-w-0 flex-1">
-                <div className="font-bold text-[#1D2129]">{item.title}</div>
-                <div className="mt-0.5 text-[11.5px] leading-[1.58] text-[#374151]">{item.text}</div>
+                <div className="font-semibold text-[#3A4350]">{item.title}</div>
+                <div className="mt-1 font-normal text-[13px] leading-[1.68] text-[#3A4350]">{item.text}</div>
               </div>
             </div>
           ))}
@@ -636,32 +634,44 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 5. 高光时刻（与手机端示例文本、列表样式完全同步）
+    // 5. 高光时刻（方案 A：左文 + 右侧自适应大图，按条数与原图长宽比完整呈现，与 PDF 导出 1:1 对齐）
     if (block.id === 'highlightMoments') {
-      const items = data.highlights.slice(0, block.slotSize === 'full' ? 6 : 3);
+      const hasAnyImage = data.highlights.some(item => Boolean(item.imageUrl));
+      const maxItems = block.slotSize === 'full' ? (hasAnyImage ? 5 : 6) : (hasAnyImage ? 2 : 3);
+      const items = data.highlights.slice(0, maxItems);
       if (items.length === 0) {
-        return <p className="m-0 text-[11.5px] text-[#646E7A]">本学期暂未录入高光时刻记录。</p>;
+        return <p className="m-0 font-normal text-[13px] text-[#646E7A]">本学期暂未录入高光时刻记录。</p>;
       }
+      const isGenerousLayout = block.slotSize === 'full' && items.length <= 3;
+      const imgSizeClass = block.slotSize !== 'full'
+        ? 'max-h-[112px] max-w-[140px]'
+        : isGenerousLayout
+          ? 'max-h-[170px] max-w-[186px]'
+          : 'max-h-[124px] max-w-[148px]';
       return (
-        <div className="flex flex-col gap-2.5">
+        <div className={`flex flex-col ${isGenerousLayout ? 'gap-4' : 'gap-3'}`}>
           {items.map((item, idx) => (
             <div
               key={idx}
-              className={`flex items-start gap-2.5 ${idx > 0 ? 'border-t border-[#EEF2F6] pt-2.5' : ''}`}
+              className={`flex items-start gap-3.5 ${idx > 0 ? `border-t border-[#EEF2F6] ${isGenerousLayout ? 'pt-4' : 'pt-3'}` : ''}`}
             >
               {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
-              <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="min-w-0 flex-1 space-y-1">
                 {(item.tag || item.date) && (
-                  <div className="flex items-center gap-2 text-[11px]">
-                    {item.tag && <span className="font-semibold text-[#262D34]">{item.tag}</span>}
+                  <div className="flex items-center gap-2 text-[12.5px]">
+                    {item.tag && <span className="font-semibold text-[#3A4350]">{item.tag}</span>}
                     {item.date && <span className="text-[#86909C]">{item.date}</span>}
                   </div>
                 )}
-                <p className="m-0 text-[11.5px] leading-[1.6] text-[#262D34]">{item.description}</p>
+                <p className="m-0 font-normal text-[13px] leading-[1.68] text-[#3A4350]">{item.description}</p>
               </div>
               {item.imageUrl && (
-                <div className="h-[64px] w-[88px] shrink-0 overflow-hidden rounded-lg border border-[#EAEFF5] bg-[#F7F9FB]">
-                  <img src={item.imageUrl} alt={item.tag || `高光${idx + 1}`} className="h-full w-full object-cover" />
+                <div className="shrink-0 overflow-hidden rounded-[8px] border border-[#E5ECF3] bg-[#F8FAFC]">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.tag || `高光${idx + 1}`}
+                    className={`block h-auto w-auto object-contain ${imgSizeClass}`}
+                  />
                 </div>
               )}
             </div>
@@ -670,17 +680,18 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 6. 家长留言 / 学生留言（有内容直出文字、未填展示手写横线）
+    // 6. 家长留言 / 学生留言（有内容直出文字、未填展示手写横线，按档位适配行数）
     if (block.id === 'parentMessage' || block.id === 'studentMessage') {
       const isParent = block.id === 'parentMessage';
       const msgText = (isParent ? data.parentMessage : data.studentMessage).trim();
+      const lineCount = block.slotSize === 'third' ? 3 : block.slotSize === 'full' ? 10 : 5;
       return (
         <div className="flex flex-1 flex-col pt-1">
           {msgText ? (
-            <p className="m-0 whitespace-pre-line text-[12px] leading-[1.72] text-[#262D34]">{msgText}</p>
+            <p className="m-0 whitespace-pre-line font-normal text-[13px] leading-[1.62] text-[#3A4350]">{msgText}</p>
           ) : (
             <div className="flex flex-1 flex-col justify-between pb-1">
-              {Array.from({ length: 5 }).map((_, idx) => (
+              {Array.from({ length: lineCount }).map((_, idx) => (
                 <div key={idx} className="h-7 border-b border-dashed border-[#D8E1EB]" />
               ))}
             </div>
@@ -689,16 +700,16 @@ const A4BasePageCanvas: React.FC<{
       );
     }
 
-    // 7. 五力分析（与手机端文本与列表样式完全同步，5 项在 1/2 页完整展示）
+    // 7. 五力分析（与手机端文本与列表样式完全同步）
     if (block.id === 'fiveAbilitiesAnalysis') {
       return (
-        <div className="flex flex-col gap-1.5 text-[11.5px] leading-[1.55]">
+        <div className="flex flex-col gap-1.5 font-normal text-[13px] leading-[1.58] text-[#3A4350]">
           {data.fiveAbilities.map((item, idx) => (
             <div key={item.label} className="flex items-start gap-2">
               {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
               <div className="min-w-0 flex-1">
-                <span className="font-bold text-[#1D2129]">{item.label}：</span>
-                <span className="text-[#374151]">{item.analysis}</span>
+                <span className="font-semibold text-[#3A4350]">{item.label}：</span>
+                <span className="font-normal text-[#3A4350]">{item.analysis}</span>
               </div>
             </div>
           ))}
@@ -709,26 +720,26 @@ const A4BasePageCanvas: React.FC<{
     // 8. 老师眼中的你
     if (block.id === 'overallEvaluation') {
       return (
-        <div className="flex flex-col gap-2 text-[12px] leading-[1.72] text-[#262D34]">
+        <div className="flex flex-col gap-2.5 font-normal text-[13px] leading-[1.68] text-[#3A4350]">
           <p className="m-0 whitespace-pre-line">{data.overallAssessment}</p>
         </div>
       );
     }
 
-    // 9. 成长建议 / 家校共育（与手机端示例文案、列表样式完全一致）
+    // 9. 成长建议 / 家校共育（导语与正文严格统一字号、字重与柔和墨灰，组间间距分明）
     if (block.id === 'growthSuggestions' || block.id === 'parentChildActivityGuide') {
       const structured = block.id === 'growthSuggestions' ? data.growthSuggestions : data.parentChildActivityGuide;
       return (
-        <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
-          {structured.intro && <p className="m-0 text-[11.5px] text-[#646E7A]">{structured.intro}</p>}
+        <div className="flex flex-col gap-3.5 font-normal text-[13px] leading-[1.68] text-[#3A4350]">
+          {structured.intro && <p className="m-0 font-normal text-[13px] text-[#3A4350]">{structured.intro}</p>}
           {structured.items.length > 0 ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3.5">
               {structured.items.map((item, idx) => (
                 <div key={`${idx}-${item.title}`} className="flex items-start gap-2">
                   {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
                   <div className="min-w-0 flex-1">
-                    <div className="font-bold text-[#1D2129]">{item.title}</div>
-                    <div className="mt-0.5 text-[11.5px] leading-[1.58] text-[#374151]">{item.text}</div>
+                    <div className="font-semibold text-[#3A4350]">{item.title}</div>
+                    <div className="mt-1 font-normal text-[13px] leading-[1.68] text-[#3A4350]">{item.text}</div>
                   </div>
                 </div>
               ))}
@@ -742,9 +753,10 @@ const A4BasePageCanvas: React.FC<{
 
     // 10. 自定义板块（固定文案支持首行缩进两格；用户填写支持手写横线；AI 生成同步共享文案）
     if (secMeta?.contentMode === 'userInput') {
+      const lineCount = block.slotSize === 'third' ? 3 : block.slotSize === 'full' ? 10 : 5;
       return (
         <div className="flex flex-1 flex-col justify-between pb-1 pt-1">
-          {Array.from({ length: 5 }).map((_, idx) => (
+          {Array.from({ length: lineCount }).map((_, idx) => (
             <div key={idx} className="h-7 border-b border-dashed border-[#D8E1EB]" />
           ))}
         </div>
@@ -754,7 +766,7 @@ const A4BasePageCanvas: React.FC<{
       const rawFixed = secMeta.fixedText?.trim() || '固定文案将原样展示在此处。';
       const paragraphs = rawFixed.split(/\n+/).map(s => s.trim()).filter(Boolean);
       return (
-        <div className="space-y-2 text-[12px] leading-[1.75] text-[#262D34]">
+        <div className="space-y-2 font-normal text-[13px] leading-[1.65] text-[#3A4350]">
           {paragraphs.map((p, idx) => (
             <p key={idx} className={`m-0 ${cardApp.firstLineIndent ? 'indent-[2em]' : ''}`}>{p}</p>
           ))}
@@ -762,15 +774,15 @@ const A4BasePageCanvas: React.FC<{
       );
     }
     return (
-      <div className="flex flex-col gap-2 text-[11.5px] leading-[1.6] text-[#262D34]">
+      <div className="flex flex-col gap-2 font-normal text-[13px] leading-[1.6] text-[#3A4350]">
         <p className="m-0 whitespace-pre-line">{secMeta?.fixedText?.trim() || PREVIEW_GENERIC_PROSE}</p>
         <div className="flex flex-col gap-1.5">
           {PREVIEW_GENERIC_LIST_ITEMS.map((item, idx) => (
             <div key={item.title} className="flex items-start gap-2">
               {renderA4ListMarker(idx, cardApp.listStyle, cardApp.accentColor)}
               <div className="min-w-0 flex-1">
-                <span className="font-bold text-[#1D2129]">{item.title}：</span>
-                <span className="text-[#374151]">{item.text}</span>
+                <span className="font-semibold text-[#3A4350]">{item.title}：</span>
+                <span className="font-normal text-[#3A4350]">{item.text}</span>
               </div>
             </div>
           ))}
@@ -797,8 +809,8 @@ const A4BasePageCanvas: React.FC<{
       }}
       className="relative flex flex-col overflow-hidden bg-white text-left"
     >
-      {/* A4 纯净无框杂志版心：对齐教师手机端已认可的 A4 PDF，无顶部废话页眉，严禁套外框、顶线或侧面竖线 */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-6 px-11 pt-10 pb-12">
+      {/* A4 纯净无框杂志版心：对齐教师手机端已认可的 A4 PDF，17mm 安全页边距与舒展留白节奏 */}
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-7 px-12 pt-11 pb-12">
         {page.blocks.map(block => {
           const secMeta = sectionMap.get(block.id);
           const cardApp = resolveA4CardAppearance(
@@ -826,8 +838,8 @@ const A4BasePageCanvas: React.FC<{
               className="flex min-h-0 flex-col"
             >
               <div className="mb-3 flex items-center gap-2.5">
-                <span className="h-[17px] w-[4px] shrink-0 rounded-full" style={{ background: accentToken.hex }} />
-                <span className="truncate text-[17px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
+                <span className="h-[18px] w-[4px] shrink-0 rounded-full" style={{ background: accentToken.hex }} />
+                <span className="truncate text-[18px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
               </div>
               {renderRealBlockBody(block)}
             </section>

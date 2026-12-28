@@ -197,6 +197,77 @@ export function pickNextTermReportReviewStudent<T extends { id: string }>(params
   return null;
 }
 
+export interface TermReportStudentSwitcherState<T extends { id: string }> {
+  /** 当前学生在全班顺序中的 0-based 位置（顶部始终展示为 currentIndex + 1 / totalCount） */
+  currentIndex: number;
+  /** 全班在读学生总数 */
+  totalCount: number;
+  /** 上一位目标学生：仍有待确认报告时在待确认队列中跳转；全部确认完毕后按全班顺序跳转 */
+  prevStudent?: T;
+  /** 下一位目标学生：仍有待确认报告时在待确认队列中跳转；全部确认完毕后按全班顺序跳转 */
+  nextStudent?: T;
+}
+
+/**
+ * 构建期末报告详情页顶部学生切换栏状态：
+ * - 进度数字始终为「当前学生在全班中的序号 / 全班总人数」（如 5/50、11/50）；
+ * - 处于待确认审阅模式且仍有未确认学生时，上一位 / 下一位只在待确认学生之间跳转；
+ * - 全部学生确认完毕后，上一位 / 下一位自动恢复为按全班顺序依次切换。
+ */
+export function buildTermReportStudentSwitcherState<T extends { id: string }>(params: {
+  allStudents: readonly T[];
+  currentStudentId: string;
+  reviewPendingOnly: boolean;
+  isStudentPending: (studentId: string) => boolean;
+}): TermReportStudentSwitcherState<T> | null {
+  const { allStudents, currentStudentId, reviewPendingOnly, isStudentPending } = params;
+  if (allStudents.length === 0) return null;
+
+  const classIndex = allStudents.findIndex(item => item.id === currentStudentId);
+  const resolvedClassIndex = classIndex >= 0 ? classIndex : 0;
+
+  if (reviewPendingOnly) {
+    const pendingStudents = allStudents.filter(item => isStudentPending(item.id));
+    if (pendingStudents.length > 0) {
+      const pendingIndex = pendingStudents.findIndex(item => item.id === currentStudentId);
+      let prevStudent: T | undefined;
+      let nextStudent: T | undefined;
+      if (pendingIndex >= 0) {
+        prevStudent = pendingIndex > 0 ? pendingStudents[pendingIndex - 1] : undefined;
+        nextStudent = pendingIndex < pendingStudents.length - 1 ? pendingStudents[pendingIndex + 1] : undefined;
+      } else {
+        for (let i = resolvedClassIndex - 1; i >= 0; i -= 1) {
+          if (isStudentPending(allStudents[i].id)) {
+            prevStudent = allStudents[i];
+            break;
+          }
+        }
+        for (let i = resolvedClassIndex + 1; i < allStudents.length; i += 1) {
+          if (isStudentPending(allStudents[i].id)) {
+            nextStudent = allStudents[i];
+            break;
+          }
+        }
+      }
+      return {
+        currentIndex: resolvedClassIndex,
+        totalCount: allStudents.length,
+        prevStudent,
+        nextStudent,
+      };
+    }
+  }
+
+  if (allStudents.length <= 1) return null;
+
+  return {
+    currentIndex: resolvedClassIndex,
+    totalCount: allStudents.length,
+    prevStudent: resolvedClassIndex > 0 ? allStudents[resolvedClassIndex - 1] : undefined,
+    nextStudent: resolvedClassIndex < allStudents.length - 1 ? allStudents[resolvedClassIndex + 1] : undefined,
+  };
+}
+
 export function applyStudentReportVisibilityToggle(
   state: StudentReportParentVisibilityState,
   nextChecked: boolean,

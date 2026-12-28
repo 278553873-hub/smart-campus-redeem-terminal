@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import RecordVoiceWaveIcon from '../record/RecordVoiceWaveIcon';
 import '../record/RecordCards.css';
 import { createVoicePlaybackController } from '../../utils/recordVoicePlayback';
 import type { TermReportVoiceAttachment } from '../../../shared/termReportMessagesStore';
@@ -106,15 +106,13 @@ const TermReportVoiceBubble: React.FC<TermReportVoiceBubbleProps> = ({
       onClick={handleToggle}
       aria-pressed={isPlaying}
       aria-label={isPlaying ? `停止播放${labelPrefix}，时长${durationSeconds}秒` : `播放${labelPrefix}，时长${durationSeconds}秒`}
-      style={isPlaying ? ({ '--tm-voice-duration': `${durationMs}ms` } as React.CSSProperties) : undefined}
-      className={`tm-rec-voice-btn min-w-[72px] !h-[26px] !px-3 !text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
+      className={`tm-rec-voice-btn !h-[26px] !px-2.5 !text-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
         isPlaying ? 'tm-rec-voice-btn--playing' : ''
       }`}
     >
-      {isPlaying && <span className="tm-rec-voice-progress" aria-hidden="true" />}
       <span className="tm-rec-voice-btn-content">
-        <span className="tm-rec-voice-icon" aria-hidden="true">
-          <Volume2 className="h-[12px] w-[12px]" />
+        <span className="tm-rec-voice-icon !h-[12px] !w-[12px]" aria-hidden="true">
+          <RecordVoiceWaveIcon size={12} />
         </span>
         <span>{durationSeconds}&quot;</span>
       </span>

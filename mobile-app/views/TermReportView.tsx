@@ -18,6 +18,12 @@ import { getReportBackgroundStyleAssets } from '../assets/termReportBackgroundAs
 import PageCover from '../components/term-report/TermReportCover';
 import CustomFootprintReport from '../components/term-report/custom-footprint/CustomFootprintReport';
 import {
+    buildCustomFootprintReportData,
+    getDimensionDisplayStars,
+    getSubjectTotalStars,
+    resolveCustomFootprintGradeLevel,
+} from '../components/term-report/custom-footprint/customFootprintData';
+import {
     buildChuandaFiveForces,
     buildChuandaNebulaDimensions,
     type ChuandaFiveForceItem,
@@ -98,7 +104,7 @@ import {
     Calculator, Languages, FlaskConical, Palette, Smile, Dumbbell,
     Award, Quote, Sparkles, Compass, Megaphone, Layout, Users,
     Sun, MessageSquare, PenLine, Edit3, ArrowUpRight, Anchor, Lightbulb, X, Layers,
-    FileText, Printer, ChevronLeft, ChevronRight
+    FileText, Printer, ChevronLeft, ChevronRight, Download
 } from 'lucide-react';
 import { BackIcon } from '../components/Icons';
 
@@ -175,6 +181,8 @@ interface TermReportViewProps {
     studentSwitcher?: Omit<ReportStudentSwitcherProps, 'studentName'>;
     /** 期末报告确认并推送后的回调（可返回自定义 toast 文案，用于连续审阅自动切到下一位待确认学生） */
     onTermReportConfirmed?: (studentId: string) => string | void;
+    /** 是否允许确认并推送期末报告给家长（默认 true；校领导只读查看非本班学生时为 false） */
+    canConfirmPush?: boolean;
     /** 五育发展画像图表样式：默认 'radiance'（成长光芒图），可在 PC 后台切换为 'radar'（雷达图） */
     portraitChartStyle?: TermReportPortraitChartStyle;
 }
@@ -535,25 +543,27 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
     );
     const nebulaPreviewOverride = nebulaPreviewSnapshot.overrideRows;
     const nebulaBackdrop = nebulaPreviewSnapshot.backdrop;
+    const defaultHostArmShape: NebulaArmShapeMode = portraitChartStyle === 'radar' ? 'radar' : 'spiral';
     const effectiveArmShape = !enableNebulaPreview
-        ? (portraitChartStyle === 'radiance' ? 'spiral' : 'radar')
+        ? defaultHostArmShape
         : (nebulaPreviewSnapshot.armShapeOverridden
             ? nebulaPreviewSnapshot.armShape
-            : (portraitChartStyle === 'radar' ? 'radar' : nebulaPreviewSnapshot.armShape));
+            : defaultHostArmShape);
     const useRadianceChart = !configuredOverviewHeader && effectiveArmShape !== 'radar';
 
     const defaultNebulaRowsKey = baseResolvedDimensions
-        .map((dim, idx) => `${dim.label}:${baseResolvedStartDimensions[idx]?.score ?? 60}:${dim.score}`)
+        .map((dim, idx) => `${dim.label}:${dim.description ?? ''}:${baseResolvedStartDimensions[idx]?.score ?? 60}:${dim.score}`)
         .join('|');
 
     useEffect(() => {
         if (!canPreviewPortrait || typeof window === 'undefined') return;
         const initialRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
             label: dim.label,
+            description: dim.description,
             baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
             score: dim.score,
         }));
-        const unregister = registerTermReportNebulaHost(initialRows);
+        const unregister = registerTermReportNebulaHost(initialRows, defaultHostArmShape);
         const unsubscribe = subscribeTermReportNebulaPreview(() => {
             setNebulaPreviewSnapshot(getTermReportNebulaPreviewSnapshot());
         });
@@ -568,15 +578,17 @@ const PageGrowthOverview = ({ mode = 'a4', student, id, onSubjectClick, showFull
         if (!canPreviewPortrait || typeof window === 'undefined') return;
         const nextDefaultRows: NebulaPreviewDimensionRow[] = baseResolvedDimensions.map((dim, idx) => ({
             label: dim.label,
+            description: dim.description,
             baseScore: baseResolvedStartDimensions[idx]?.score ?? 60,
             score: dim.score,
         }));
-        updateTermReportNebulaDefaultRows(nextDefaultRows);
-    }, [defaultNebulaRowsKey, canPreviewPortrait]);
+        updateTermReportNebulaDefaultRows(nextDefaultRows, defaultHostArmShape);
+    }, [defaultNebulaRowsKey, defaultHostArmShape, canPreviewPortrait]);
 
     const resolvedDimensions = (canPreviewPortrait && nebulaPreviewOverride && nebulaPreviewOverride.length > 0)
         ? nebulaPreviewOverride.map(row => ({
             label: row.label,
+            description: row.description,
             score: row.score,
             baseScore: row.baseScore,
             referenceMedian: row.referenceMedian,
@@ -1340,9 +1352,15 @@ const HighlightImagePreview = ({ image, onClose }: { image: string; onClose: () 
     );
 };
 
+/** 同步记录教师端当前会话对学生高光时刻的编辑与上传照片，确保点击「导出 → A4 打印版」时立即呈现最新大图 */
+const liveHighlightEditsByStudentId = new globalThis.Map<string, HighlightMoment[]>();
+const liveCaotangHighlightsByStudentId = new globalThis.Map<string, ReadonlyArray<{ description: string; imageUrl?: string }>>();
+
 const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false, hideEdit = false, title = '高光时刻' }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, hideEdit?: boolean, title?: string, key?: any }) => {
     const data = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
-    const [highlights, setHighlights] = useState<HighlightMoment[]>(() => normalizeHighlightMoments(data));
+    const [highlights, setHighlights] = useState<HighlightMoment[]>(
+        () => liveHighlightEditsByStudentId.get(student.id) ?? normalizeHighlightMoments(data),
+    );
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [uploadSheetIndex, setUploadSheetIndex] = useState<number | null>(null);
@@ -1354,10 +1372,14 @@ const HighbrightMomentsContent = ({ id, student, className = "", neutralEditActi
     });
 
     useEffect(() => {
-        setHighlights(normalizeHighlightMoments(data));
+        setHighlights(liveHighlightEditsByStudentId.get(student.id) ?? normalizeHighlightMoments(data));
         setIsEditing(false);
         setUploadSheetIndex(null);
     }, [student.id, student.gender]);
+
+    useEffect(() => {
+        liveHighlightEditsByStudentId.set(student.id, highlights);
+    }, [student.id, highlights]);
 
     useEffect(() => {
         if (uploadSheetIndex === null) return;
@@ -2942,6 +2964,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     classStudents,
     studentSwitcher,
     onTermReportConfirmed,
+    canConfirmPush = true,
     portraitChartStyle,
 }) => {
     const [storedPortraitChartStyle, setStoredPortraitChartStyle] = useState<TermReportPortraitChartStyle>(
@@ -3056,7 +3079,7 @@ const TermReportView: React.FC<TermReportViewProps> = ({
         showFiveEducationHighlights: !hiddenSectionSet.has('five-education-highlights'),
         radarDimensions: isChuandaVersion ? chuandaDimensions : radarDimensions,
         portraitChartStyle: isChuandaVersion ? 'radiance' as const : 'radar' as const,
-        enableNebulaPreview: isChuandaVersion,
+        enableNebulaPreview: !isCaotangVersion,
         showDualPortrait: isChuandaVersion,
         showRadarDescription: !isChuandaVersion,
     };
@@ -3294,13 +3317,80 @@ const TermReportView: React.FC<TermReportViewProps> = ({
     const handleNextPage = () => setCurrentPage(page => Math.min(totalPages - 1, page + 1));
     const handlePrint = () => window.print();
 
+    const [configuredNebulaSnapshot, setConfiguredNebulaSnapshot] = useState(
+        () => getTermReportNebulaPreviewSnapshot(),
+    );
+    const configuredStandardRadarSeries = useMemo(
+        () => buildStandardRadarSeries(student, radarDimensions),
+        [student, radarDimensions],
+    );
+    const configuredDefaultHostArm: NebulaArmShapeMode = portraitChartStyle
+        ? (portraitChartStyle === 'radar' ? 'radar' : 'spiral')
+        : (storedTermReportConfig.fiveEducationChartStyle === 'radar'
+            ? 'radar'
+            : storedTermReportConfig.fiveEducationChartStyle === 'rays'
+                ? 'radial'
+                : 'spiral');
+    const canPreviewConfiguredStandard =
+        useConfiguredStandardReport && viewMode === 'mobile' && !showSubjectSubPage;
+    const configuredNebulaRowsKey = configuredStandardRadarSeries.dimensions
+        .map((dim, idx) => `${dim.label}:${dim.description ?? ''}:${configuredStandardRadarSeries.startDimensions[idx]?.score ?? 60}:${dim.score}`)
+        .join('|');
+
+    useEffect(() => {
+        if (!canPreviewConfiguredStandard || typeof window === 'undefined') return;
+        const initialRows: NebulaPreviewDimensionRow[] = configuredStandardRadarSeries.dimensions.map((dim, idx) => ({
+            label: dim.label,
+            description: dim.description,
+            baseScore: configuredStandardRadarSeries.startDimensions[idx]?.score ?? 60,
+            score: dim.score,
+        }));
+        const unregister = registerTermReportNebulaHost(initialRows, configuredDefaultHostArm);
+        const unsubscribe = subscribeTermReportNebulaPreview(() => {
+            setConfiguredNebulaSnapshot(getTermReportNebulaPreviewSnapshot());
+        });
+        setConfiguredNebulaSnapshot(getTermReportNebulaPreviewSnapshot());
+        return () => {
+            unsubscribe();
+            unregister();
+        };
+    }, [canPreviewConfiguredStandard]);
+
+    useEffect(() => {
+        if (!canPreviewConfiguredStandard || typeof window === 'undefined') return;
+        const nextRows: NebulaPreviewDimensionRow[] = configuredStandardRadarSeries.dimensions.map((dim, idx) => ({
+            label: dim.label,
+            description: dim.description,
+            baseScore: configuredStandardRadarSeries.startDimensions[idx]?.score ?? 60,
+            score: dim.score,
+        }));
+        updateTermReportNebulaDefaultRows(nextRows, configuredDefaultHostArm);
+    }, [configuredNebulaRowsKey, configuredDefaultHostArm, canPreviewConfiguredStandard]);
+
     const renderConfiguredStandardMobilePages = (): React.ReactNode[] => {
-        const standardRadarSeries = buildStandardRadarSeries(student, radarDimensions);
+        const overrideRows = canPreviewConfiguredStandard ? configuredNebulaSnapshot.overrideRows : null;
+        const activeDimensions = (overrideRows && overrideRows.length > 0)
+            ? overrideRows.map(row => ({
+                label: row.label,
+                description: row.description,
+                score: row.score,
+                baseScore: row.baseScore,
+                referenceMedian: row.referenceMedian,
+                referenceMax: row.referenceMax,
+            }))
+            : configuredStandardRadarSeries.dimensions;
+        const activeStartDimensions = (overrideRows && overrideRows.length > 0)
+            ? overrideRows.map(row => ({
+                label: row.label,
+                score: row.baseScore,
+            }))
+            : configuredStandardRadarSeries.startDimensions;
         const showDetailedSubjectReport = storedTermReportConfig.subjectDisplayMode === 'detailed_report';
-        const effectiveChartStyle = portraitChartStyle ?? (
-            storedTermReportConfig.fiveEducationChartStyle === 'radar' ? 'radar' : 'radiance'
-        );
-        const armShape = storedTermReportConfig.fiveEducationChartStyle === 'rays' ? 'radial' : 'spiral';
+        const effectiveArm = (canPreviewConfiguredStandard && configuredNebulaSnapshot.armShapeOverridden)
+            ? configuredNebulaSnapshot.armShape
+            : configuredDefaultHostArm;
+        const effectiveChartStyle = effectiveArm === 'radar' ? 'radar' : 'radiance';
+        const armShape = effectiveArm === 'radial' ? 'radial' : 'spiral';
 
         const isModuleEnabled = (id: string, enabled: boolean) => {
             if (!enabled) return false;
@@ -3330,17 +3420,18 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                         return (
                             <React.Fragment key={moduleId}>
                                 <GrowthRadianceChart
-                                    dimensions={standardRadarSeries.dimensions}
-                                    startDimensions={standardRadarSeries.startDimensions}
+                                    dimensions={activeDimensions}
+                                    startDimensions={activeStartDimensions}
                                     studentName={student.name}
                                     title={title}
                                     interactive
+                                    backdrop={canPreviewConfiguredStandard ? configuredNebulaSnapshot.backdrop : 'dark'}
                                     armShape={armShape}
                                 />
                                 <ReportSectionCard title="发展雷达图">
                                     <FiveEducationRadarSimple
-                                        dimensions={standardRadarSeries.dimensions}
-                                        startDimensions={standardRadarSeries.startDimensions}
+                                        dimensions={activeDimensions}
+                                        startDimensions={activeStartDimensions}
                                         showDescription
                                     />
                                 </ReportSectionCard>
@@ -3350,8 +3441,8 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                     return (
                         <ReportSectionCard key={moduleId} title={title}>
                             <FiveEducationRadarSimple
-                                dimensions={standardRadarSeries.dimensions}
-                                startDimensions={standardRadarSeries.startDimensions}
+                                dimensions={activeDimensions}
+                                startDimensions={activeStartDimensions}
                                 showDescription
                             />
                         </ReportSectionCard>
@@ -3662,7 +3753,14 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                             {/* 草堂小学定制版《成长足迹》或普通版/川大附小定制版报告 */}
                             {isCaotangVersion ? (
                                 <div className="w-full print:hidden">
-                                    <CustomFootprintReport student={student} classLabel={displayStudentClassName} viewerRole={viewerRole} />
+                                    <CustomFootprintReport
+                                        student={student}
+                                        classLabel={displayStudentClassName}
+                                        viewerRole={viewerRole}
+                                        onHighlightsChange={items => {
+                                            liveCaotangHighlightsByStudentId.set(student.id, items);
+                                        }}
+                                    />
                                 </div>
                             ) : showSubjectSubPage ? (
                                 <div className="flex min-h-full w-full flex-col bg-white animate-in slide-in-from-right duration-300">
@@ -3699,54 +3797,173 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                 );
             })()}
 
-            {!showSubjectSubPage && !isConfiguredPreview && !isParentViewer && (
+            {!showSubjectSubPage && !isConfiguredPreview && (
                 <>
-                    <ReportParentVisibilityBar
-                        spaceId={currentSpace.id}
-                        studentId={student.id}
-                        studentName={student.name}
-                        hasSubjectSection={resolveTermReportHasSubjectSection({
-                            isCaotangVersion,
-                            isChuandaVersion,
-                            isConfiguredPreview,
-                            useConfiguredStandardReport,
-                            isPreviewSubjectSectionEnabled: sectionEnabled('subject-results'),
-                            isConfiguredSubjectModuleEnabled: Boolean(
-                                storedTermReportConfig.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled,
-                            ),
-                            isSubjectResultsHidden: hiddenSectionSet.has('subject-results'),
-                        })}
-                        reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
-                        reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
-                        kind={reportVisibilityMeta?.kind ?? 'term'}
-                        generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
-                        onExport={() => setExportSheetOpen(true)}
-                        onToast={setTagToast}
-                        onStateChange={nextState => {
-                            if ((reportVisibilityMeta?.kind ?? 'term') === 'term' && nextState.visibleToParent) {
-                                return onTermReportConfirmed?.(student.id);
-                            }
-                            return undefined;
-                        }}
-                    />
+                    {isParentViewer ? (
+                        <div
+                            className="tm-sr-bottom-bar print:hidden"
+                            data-report-bottom-bar=""
+                            role="region"
+                            aria-label="报告悬浮操作栏"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setExportSheetOpen(true)}
+                                aria-label={`导出${reportVisibilityMeta?.reportTitle ?? '期末报告'}`}
+                                className="tm-sr-float-pill tm-sr-float-pill--export"
+                            >
+                                <Download size={15} strokeWidth={2.2} aria-hidden="true" />
+                                <span>导出</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <ReportParentVisibilityBar
+                            spaceId={currentSpace.id}
+                            studentId={student.id}
+                            studentName={student.name}
+                            hasSubjectSection={resolveTermReportHasSubjectSection({
+                                isCaotangVersion,
+                                isChuandaVersion,
+                                isConfiguredPreview,
+                                useConfiguredStandardReport,
+                                isPreviewSubjectSectionEnabled: sectionEnabled('subject-results'),
+                                isConfiguredSubjectModuleEnabled: Boolean(
+                                    storedTermReportConfig.sections.find(item => item.id === SUBJECT_SCORES_SECTION_ID)?.enabled,
+                                ),
+                                isSubjectResultsHidden: hiddenSectionSet.has('subject-results'),
+                            })}
+                            reportId={reportVisibilityMeta?.reportId ?? 'term-report'}
+                            reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
+                            kind={reportVisibilityMeta?.kind ?? 'term'}
+                            generatedAt={reportVisibilityMeta?.generatedAt ?? '2026-11-30'}
+                            canConfirmPush={canConfirmPush}
+                            onExport={() => setExportSheetOpen(true)}
+                            onToast={setTagToast}
+                            onStateChange={nextState => {
+                                if ((reportVisibilityMeta?.kind ?? 'term') === 'term' && nextState.visibleToParent) {
+                                    return onTermReportConfirmed?.(student.id);
+                                }
+                                return undefined;
+                            }}
+                        />
+                    )}
                     <StudentReportExportSheet
                         open={exportSheetOpen}
                         reportTitle={reportVisibilityMeta?.reportTitle ?? '期末报告'}
                         currentStudent={{ id: student.id, name: student.name }}
-                        classStudents={classStudents}
+                        classStudents={isParentViewer ? undefined : classStudents}
                         a4PdfConfig={
                             (reportVisibilityMeta?.kind ?? 'term') === 'term'
                                 ? {
                                     supportsSubjectDetail:
-                                        storedTermReportConfig.subjectDisplayMode === 'detailed_report'
-                                        && Boolean(storedTermReportConfig.sections.find(s => s.id === SUBJECT_SCORES_SECTION_ID)?.enabled),
-                                    subjectDetailCount: MOCK_SUBJECTS.length,
+                                        isCaotangVersion
+                                        || isChuandaVersion
+                                        || (
+                                            storedTermReportConfig.subjectDisplayMode === 'detailed_report'
+                                            && Boolean(storedTermReportConfig.sections.find(s => s.id === SUBJECT_SCORES_SECTION_ID)?.enabled)
+                                        ),
+                                    subjectDetailCount: isCaotangVersion
+                                        ? buildCustomFootprintReportData(student, displayStudentClassName).subjects.length
+                                        : MOCK_SUBJECTS.length,
                                     buildA4Payload: (targetStudent, { includeSubjectDetail }): StudentReportA4PdfPayload => {
                                         const className = classInfo?.name || student.class || '当前班级';
                                         const schoolName =
                                             currentSpace?.type === 'school'
                                                 ? currentSpace.title
                                                 : '四川大学附属实验小学分校';
+
+                                        // 草堂小学定制版《成长足迹》直接按其真实五育、星级学科明细与体测数据出 A4 PDF
+                                        if (isCaotangVersion) {
+                                            const caotangData = buildCustomFootprintReportData(
+                                                { ...student, name: targetStudent.name },
+                                                displayStudentClassName || className,
+                                            );
+                                            const caotangSubjectDetails = caotangData.subjects.map(sub => {
+                                                const bonusApplied = Boolean(sub.dimensions.find(d => d.supportsParentBonus)?.defaultParentBonusApplied);
+                                                const totalStars = getSubjectTotalStars(sub, bonusApplied);
+                                                return {
+                                                    subject: sub.name,
+                                                    grade: resolveCustomFootprintGradeLevel(totalStars),
+                                                    isStarRating: true,
+                                                    dimensions: sub.dimensions.map(dim => ({
+                                                        label: dim.label,
+                                                        score: getDimensionDisplayStars(dim, bonusApplied),
+                                                        fullScore: 5,
+                                                    })),
+                                                    physicalMetrics: sub.physicalMetrics,
+                                                    evaluation: sub.evaluationText,
+                                                };
+                                            });
+                                            return {
+                                                reportTitle: '期末报告',
+                                                subtitle: caotangData.termLabel,
+                                                schoolName: caotangData.schoolName,
+                                                className: caotangData.classLabel,
+                                                studentName: targetStudent.name,
+                                                studentGender: student.gender,
+                                                studentGrade: student.grade,
+                                                tags: coverTags,
+                                                appearance: coverAppearance,
+                                                backgroundStyleId: storedTermReportConfig.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
+                                                sections: [
+                                                    { id: 'openingPreface', name: '开篇导语', category: 'cover', enabled: true, a4SlotSize: 'full', contentMode: 'fixedText' },
+                                                    { id: 'fiveEducationRadar', name: '五育发展画像', category: 'overview', enabled: true, a4SlotSize: 'half', contentMode: 'systemData' },
+                                                    { id: 'subjectGradeDistribution', name: '学科学习', category: 'overview', enabled: true, a4SlotSize: 'half', contentMode: 'systemData' },
+                                                    { id: 'highlightMoments', name: '高光时刻', category: 'imprints', enabled: true, a4SlotSize: 'full', contentMode: 'systemData' },
+                                                    { id: 'overallEvaluation', name: '老师眼中的你', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
+                                                    { id: 'growthSuggestions', name: '成长建议', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
+                                                    { id: 'parentChildActivityGuide', name: '家校共育指南', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
+                                                ],
+                                                includeSubjectDetail,
+                                                subjectDetails: caotangSubjectDetails,
+                                                sectionContents: {
+                                                    openingPreface: {
+                                                        paragraphs: [...caotangData.prefaceParagraphs],
+                                                    },
+                                                    fiveEducationRadar: {
+                                                        dimensions: caotangData.radarDimensions.map(d => ({
+                                                            label: d.label,
+                                                            score: d.score,
+                                                            startScore: d.startScore,
+                                                            description: d.domainNote,
+                                                        })),
+                                                    },
+                                                    subjectGradeDistribution: {
+                                                        subjectScores: caotangSubjectDetails.map(sub => ({
+                                                            subject: sub.subject,
+                                                            grade: sub.grade,
+                                                        })),
+                                                    },
+                                                    highlightMoments: (() => {
+                                                        const activeCaotangHighlights =
+                                                            liveCaotangHighlightsByStudentId.get(targetStudent.id)
+                                                            ?? caotangData.highlights;
+                                                        return {
+                                                            highlights: activeCaotangHighlights.map(hm => ({
+                                                                description: hm.description,
+                                                                imageUrl: hm.imageUrl,
+                                                            })),
+                                                            totalHighlightCount: activeCaotangHighlights.length,
+                                                        };
+                                                    })(),
+                                                    overallEvaluation: {
+                                                        paragraphs: [caotangData.overallEvaluation],
+                                                    },
+                                                    growthSuggestions: {
+                                                        structuredItems: caotangData.growthSuggestions.map(item => ({
+                                                            title: item.title,
+                                                            text: item.detail,
+                                                        })),
+                                                    },
+                                                    parentChildActivityGuide: {
+                                                        structuredItems: caotangData.homeSchoolGuides.map(item => ({
+                                                            title: item.title,
+                                                            text: item.detail,
+                                                        })),
+                                                    },
+                                                },
+                                            };
+                                        }
                                         const msgKey = resolveTermReportMessageStudentKey({
                                             schoolId: currentSpace.id,
                                             studentNo: student.studentNo,
@@ -3810,14 +4027,18 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                         grade: sub.grade,
                                                     })),
                                                 },
-                                                highlightMoments: {
-                                                    highlights: (aiSeed.highlightMoments ?? []).map((hm, idx) => ({
-                                                        title: `高光瞬间 ${idx + 1}`,
-                                                        description: hm.description || '',
-                                                        imageUrl: hm.imageUrl || undefined,
-                                                    })),
-                                                    totalHighlightCount: (aiSeed.highlightMoments ?? []).length,
-                                                },
+                                                highlightMoments: (() => {
+                                                    const activeHighlights =
+                                                        liveHighlightEditsByStudentId.get(targetStudent.id)
+                                                        ?? normalizeHighlightMoments(aiSeed);
+                                                    return {
+                                                        highlights: activeHighlights.map(hm => ({
+                                                            description: hm.description || '',
+                                                            imageUrl: hm.imageUrl || undefined,
+                                                        })),
+                                                        totalHighlightCount: activeHighlights.length,
+                                                    };
+                                                })(),
                                                 fiveAbilitiesAnalysis: {
                                                     structuredItems: fiveForcesForPdf.map(item => ({
                                                         title: item.label,

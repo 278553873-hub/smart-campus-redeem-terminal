@@ -339,7 +339,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             errorMessage: undefined,
         } : item));
 
-        showToast(overrideText ? '已修改文案，正在重新分析' : '正在重新分析本次录入');
         const events = getRecordEvents(log);
         const groups = events.flatMap(event => event.targets.filter(target => target.group));
         notifyPetForLog(log, events, true);
@@ -366,8 +365,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             return syncLogWithEvents(item, nextEvents);
         }));
 
-        showToast(overrideDescription ? '已更新事件描述，正在重分析本事件' : '正在重新分析本事件');
-
         const timer = setTimeout(() => {
             pendingTimersRef.current.delete(timerKey);
             setLogs(prev => prev.map(item => {
@@ -392,7 +389,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 notifyPetForLog(item, nextEvents);
                 return syncLogWithEvents(item, nextEvents);
             }));
-            showToast('本事件已重新分析完成');
         }, 900);
 
         pendingTimersRef.current.set(timerKey, timer);
@@ -793,7 +789,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             pendingTimersRef.current.delete(log.id);
         }
         setLogs(prev => prev.filter(item => item.id !== log.id));
-        showToast('已取消识别');
     };
 
     const handleManualCompleteFailed = (log: TeacherRecordLog) => {
@@ -853,7 +848,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         setDirectEditor(null);
 
         if (wasUnmatchedBlocked && parentLog && blockedEventSnapshot) {
-            showToast('已选定对象，正在自动匹配指标与评语…');
             const timerKey = `${targetLogId}::${targetEventId}`;
             const existingTimer = pendingTimersRef.current.get(timerKey);
             if (existingTimer) clearTimeout(existingTimer);
@@ -881,12 +875,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             pendingTimersRef.current.set(timerKey, timer);
             return;
         }
-
-        showToast(
-            nextTargets.length === 1
-                ? `已更新为 ${formatTargetFullLabel(nextTargets[0], formatClassReferences)}`
-                : `已更新涉及对象（${nextTargets.length}${activeTargetKind === 'group' ? '组' : activeTargetKind === 'class' ? '班' : '人'}）`,
-        );
     };
 
     const handleSaveScores = (nextScores: RecordScoreItem[]) => {
@@ -898,7 +886,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             editedByTeacher: true,
         }));
         setDirectEditor(null);
-        showToast('已更新指标与分值');
     };
 
     const handleSaveComment = (nextComment: string) => {
@@ -909,7 +896,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             editedByTeacher: true,
         }));
         setDirectEditor(null);
-        showToast('已更新评语');
     };
 
     const handleSaveDate = (nextDate: string) => {
@@ -920,7 +906,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             editedByTeacher: true,
         }));
         setDirectEditor(null);
-        showToast(`发生日期已改为 ${nextDate}`);
     };
 
     const handleSavePhotos = (nextPhotos: RecordEventPhoto[]) => {
@@ -940,7 +925,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             editedByTeacher: true,
         }));
         setDirectEditor(null);
-        showToast(nextTagIds.length > 0 ? `已标记 ${nextTagIds.length} 个标签` : '已清空本条标签');
     };
 
     const handleRemoveEventPhoto = (

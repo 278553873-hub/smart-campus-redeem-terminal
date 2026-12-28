@@ -38,6 +38,10 @@ import TermReportNebulaPreviewControls from './components/TermReportNebulaPrevie
 import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
 import TermReportA4PdfDownloadPreviewControl from './components/TermReportA4PdfDownloadPreviewControl';
 import TermReportMePreviewControls from './components/TermReportMePreviewControls';
+import TermReportEditionPreviewControls from './components/TermReportEditionPreviewControls';
+import TermReportStatsPreviewControls from './components/TermReportStatsPreviewControls';
+import ClassTermReportPreviewControls from './components/ClassTermReportPreviewControls';
+import TermReportTrackingPreviewControls from './components/TermReportTrackingPreviewControls';
 import TeacherMeLayoutPreviewControls, {
   type TeacherMeCoreLayoutMode,
   type TeacherMeRolePreviewMode,
@@ -1599,6 +1603,10 @@ const AppSwitcher: React.FC = () => {
   const [showStudentCardDisplayPreview, setShowStudentCardDisplayPreview] = useState(false);
   const [showUnreleasedStudentCardDisplay, setShowUnreleasedStudentCardDisplay] = useState(false);
   const [showTeacherMePreview, setShowTeacherMePreview] = useState(false);
+  const [showSchoolTermReportPagePreview, setShowSchoolTermReportPagePreview] = useState(false);
+  const [showSchoolTermReportStatsPreview, setShowSchoolTermReportStatsPreview] = useState(false);
+  const [showClassTermReportPreview, setShowClassTermReportPreview] = useState(false);
+  const [showTermReportTrackingPreview, setShowTermReportTrackingPreview] = useState(false);
   const [teacherMeCoreLayoutMode, setTeacherMeCoreLayoutMode] = useState<TeacherMeCoreLayoutMode>('split');
   const [teacherMeRolePreviewMode, setTeacherMeRolePreviewMode] = useState<TeacherMeRolePreviewMode>('account');
   const [teacherSupportDialogOpen, setTeacherSupportDialogOpen] = useState(false);
@@ -2051,6 +2059,10 @@ const AppSwitcher: React.FC = () => {
             screenRef={teacherPhoneScreenRef}
             onGradientPreviewVisibilityChange={setShowTeacherColorPreview}
             onMePreviewVisibilityChange={setShowTeacherMePreview}
+            onSchoolTermReportPagePreviewVisibilityChange={setShowSchoolTermReportPagePreview}
+            onSchoolTermReportStatsPreviewVisibilityChange={setShowSchoolTermReportStatsPreview}
+            onClassTermReportPreviewVisibilityChange={setShowClassTermReportPreview}
+            onTermReportTrackingPreviewVisibilityChange={setShowTermReportTrackingPreview}
             onSupportDialogOpenChange={handleTeacherSupportDialogOpenChange}
             supportDialogPreview={supportDialogPreview}
             recentAccountsPreview={currentApp === 'admin' && showTeacherAccountPreviewControls ? teacherRecentAccountsPreview : undefined}
@@ -2258,6 +2270,14 @@ const AppSwitcher: React.FC = () => {
             )}
 
             {currentApp === 'admin' && showTeacherMePreview && <TermReportMePreviewControls />}
+
+            {currentApp === 'admin' && showSchoolTermReportPagePreview && <TermReportEditionPreviewControls />}
+
+            {currentApp === 'admin' && showSchoolTermReportStatsPreview && <TermReportStatsPreviewControls />}
+
+            {currentApp === 'admin' && showClassTermReportPreview && <ClassTermReportPreviewControls />}
+
+            {currentApp === 'admin' && showTermReportTrackingPreview && <TermReportTrackingPreviewControls />}
 
             {currentApp === 'admin' && showTeacherMePreview && <section className="w-full rounded-2xl border border-slate-200/80 bg-white/90 p-3" aria-label="未上线功能预览配置">
               <h2 className="text-xs font-semibold text-slate-700">预览配置</h2>

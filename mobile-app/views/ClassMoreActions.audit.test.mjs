@@ -50,8 +50,11 @@ assert.doesNotMatch(classList, /line-clamp-2 min-h-8/, '四字操作文案不应
 assert.match(classList, /focus-visible:ring-2/, '金刚区动作项应提供键盘聚焦反馈。');
 assert.doesNotMatch(classList, /item\.tone/, '颜色应由操作分组统一决定，不应由单个入口随机决定。');
 assert.match(classList, /查看\$\{getTeacherClassDisplayName\(activeActionClass, currentSpace\)\}班级详情/, '班级名称应保持为班级详情入口。');
-assert.match(classList, /text-\[var\(--tm-brand-primary\)\][\s\S]*详情[\s\S]*<ChevronRight/, '班级详情入口应使用品牌色文字和箭头明确表达可点击。');
-assert.match(classList, /items-baseline gap-\[var\(--tm-space-2\)\]/, '班级名称与详情应使用8像素 Token 间距并按文字基线对齐。');
+assert.match(classList, /rounded-full bg-\[var\(--tm-bg-surface-soft\)\][\s\S]*text-\[var\(--tm-text-secondary\)\][\s\S]*详情[\s\S]*<ChevronRight/, '班级详情入口应使用晴空冷灰中性轻胶囊与箭头，不使用琥珀色单独文字。');
+assert.match(classList, /items-center gap-\[var\(--tm-space-2\)\]/, '班级名称与详情轻胶囊应使用8像素 Token 间距并垂直居中对齐。');
+assert.match(tokens, /'--tm-class-action-daily-icon': '#3B9BF8'/, '日常操作图标应使用晴空柔蓝，清透且无提醒/警告语义冲突。');
+assert.match(tokens, /'--tm-class-action-daily-bg': 'linear-gradient\(145deg, #EBF5FF 0%, #F6FAFF 100%\)'/, '日常操作底色应使用晴空微雾浅渐变，对齐首页与我的页轻盈质感。');
+assert.match(tokens, /'--tm-class-action-collaboration-icon': '#8570F5'/, '协同管理图标应使用星云柔紫，与日常操作及学生管理清透区隔。');
 assert.doesNotMatch(classList, /mb-\[var\(--tm-space-4\)\] rounded-\[var\(--tm-radius-card\)\] bg-\[var\(--tm-bg-surface-soft\)\]/, '班级信息不应再被包进浅灰卡片。');
 assert.match(inviteFlow, /audience === 'teacher'/, '邀请方式应区分老师与家长。');
 assert.match(inviteFlow, /<WechatInviteShareFlow/, '老师邀请应跳转到微信原生分享流程。');

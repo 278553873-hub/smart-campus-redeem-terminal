@@ -19,6 +19,17 @@ interface NebulaPreset {
 
 const NEBULA_PRESETS: readonly NebulaPreset[] = [
   {
+    id: 'four-char-eight-note',
+    label: '4字名+8字备注',
+    rows: [
+      { label: '德行合一', description: '良好品格与责任心', baseScore: 64, score: 90 },
+      { label: '勤学乐创', description: '自主探究与创新力', baseScore: 68, score: 94 },
+      { label: '健体润心', description: '身心健康阳光运动', baseScore: 60, score: 82 },
+      { label: '诗情雅趣', description: '审美感知与艺术力', baseScore: 66, score: 88 },
+      { label: '博观笃行', description: '劳动习惯与实践力', baseScore: 62, score: 86 },
+    ],
+  },
+  {
     id: 'real-six-negative',
     label: '真实六育(含-114)',
     rows: [
@@ -34,42 +45,42 @@ const NEBULA_PRESETS: readonly NebulaPreset[] = [
     id: 'five-60-gap',
     label: '五育60分拉开',
     rows: [
-      { label: '德育', baseScore: 60, score: 88 },
-      { label: '智育', baseScore: 60, score: 96 },
-      { label: '体育', baseScore: 60, score: 62 },
-      { label: '美育', baseScore: 60, score: 78 },
-      { label: '劳育', baseScore: 60, score: 54 },
-    ],
-  },
-  {
-    id: 'balanced',
-    label: '五育均衡',
-    rows: [
-      { label: '崇德', baseScore: 60, score: 81 },
-      { label: '求知', baseScore: 60, score: 82 },
-      { label: '向阳', baseScore: 60, score: 79 },
-      { label: '尚美', baseScore: 60, score: 83 },
-      { label: '躬行', baseScore: 60, score: 80 },
+      { label: '崇德', description: '德育', baseScore: 60, score: 88 },
+      { label: '求知', description: '智育', baseScore: 60, score: 96 },
+      { label: '向阳', description: '体育', baseScore: 60, score: 62 },
+      { label: '尚美', description: '美育', baseScore: 60, score: 78 },
+      { label: '躬行', description: '劳育', baseScore: 60, score: 54 },
     ],
   },
   {
     id: 'all-zero',
     label: '全零/负分',
     rows: [
-      { label: '德育', baseScore: 0, score: 0 },
-      { label: '智育', baseScore: 0, score: 0 },
-      { label: '体育', baseScore: 0, score: -3 },
-      { label: '美育', baseScore: 0, score: 0 },
-      { label: '劳育', baseScore: 0, score: -1 },
+      { label: '崇德', description: '德育', baseScore: 0, score: 0 },
+      { label: '求知', description: '智育', baseScore: 0, score: 0 },
+      { label: '向阳', description: '体育', baseScore: 0, score: -3 },
+      { label: '尚美', description: '美育', baseScore: 0, score: 0 },
+      { label: '躬行', description: '劳育', baseScore: 0, score: -1 },
     ],
   },
 ];
 
-const EXTRA_DIM_NAMES = ['心育', '创新', '阅读', '实践', '探究', '数字'];
+const EXTRA_DIM_CANDIDATES: ReadonlyArray<{
+  shortLabel: string;
+  shortDesc: string;
+  longLabel: string;
+  longDesc: string;
+}> = [
+  { shortLabel: '悦群', shortDesc: '群育', longLabel: '积极交往', longDesc: '同伴合作与沟通力' },
+  { shortLabel: '润心', shortDesc: '心育', longLabel: '阳光心态', longDesc: '情绪管理与抗挫力' },
+  { shortLabel: '善创', shortDesc: '科创', longLabel: '数字素养', longDesc: '科学思维与创造力' },
+  { shortLabel: '乐读', shortDesc: '阅读', longLabel: '阅读表达', longDesc: '深度阅读与表达力' },
+  { shortLabel: '笃行', shortDesc: '实践', longLabel: '社会实践', longDesc: '生活自理与行动力' },
+];
 
 /**
- * 学期报告「成长星云」分值模拟预览卡（挂载于手机壳右侧外侧，不影响手机端真实界面）。
- * 支持自由修改每一育的基础分、当前分、增删维度或套用真实极端预设，左侧星云实时响应。
+ * 学期报告「星云 / 雷达分值模拟预览卡」（挂载于手机壳右侧外侧，不影响手机端真实界面）。
+ * 普通版与川大附小定制版共用：支持自由修改每一育的基础分、当前分、增删维度或套用 4字名+8字备注 等预设，左侧图表实时响应。
  */
 const TermReportNebulaPreviewControls: React.FC = () => {
   const [snapshot, setSnapshot] = useState(getTermReportNebulaPreviewSnapshot);
@@ -84,10 +95,11 @@ const TermReportNebulaPreviewControls: React.FC = () => {
   if (!snapshot.active) return null;
 
   const rows = snapshot.overrideRows ?? snapshot.defaultRows;
+  const effectiveArmShape = snapshot.armShapeOverridden ? snapshot.armShape : snapshot.defaultArmShape;
   const isModified =
     snapshot.overrideRows !== null
     || snapshot.backdrop !== 'dark'
-    || snapshot.armShape !== 'spiral';
+    || snapshot.armShapeOverridden;
 
   const commitRows = (nextRows: NebulaPreviewDimensionRow[], clearDrafts = false) => {
     if (clearDrafts) setDraftInputs({});
@@ -143,11 +155,22 @@ const TermReportNebulaPreviewControls: React.FC = () => {
   const handleAddDimension = () => {
     if (rows.length >= 8) return;
     const used = new Set(rows.map(r => r.label));
-    const candidate = EXTRA_DIM_NAMES.find(name => !used.has(name)) ?? `维度${rows.length + 1}`;
+    const useLongMode = rows.some(r => Array.from(r.label).length >= 4 && Array.from(r.description ?? '').length >= 5);
+    const matched = EXTRA_DIM_CANDIDATES.find(item =>
+      !used.has(useLongMode ? item.longLabel : item.shortLabel)
+      && !used.has(item.longLabel)
+      && !used.has(item.shortLabel),
+    );
+    const nextLabel = matched
+      ? (useLongMode ? matched.longLabel : matched.shortLabel)
+      : (useLongMode ? `综合素养${rows.length + 1}` : `维度${rows.length + 1}`);
+    const nextDesc = matched
+      ? (useLongMode ? matched.longDesc : matched.shortDesc)
+      : (useLongMode ? '综合实践与成长力' : undefined);
     const defaultBase = rows[0]?.baseScore ?? 60;
     commitRows([
       ...rows,
-      { label: candidate, baseScore: defaultBase, score: defaultBase + 18 },
+      { label: nextLabel, description: nextDesc, baseScore: defaultBase, score: defaultBase + 18 },
     ], true);
   };
 
@@ -163,7 +186,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
     >
       <div className="flex items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
         <div className="flex min-w-0 items-center gap-1">
-          <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden="true" />
           <h2 className="m-0 truncate text-[12px] font-bold text-slate-800">星云分值预览</h2>
         </div>
         <button
@@ -185,33 +208,33 @@ const TermReportNebulaPreviewControls: React.FC = () => {
             <button
               type="button"
               role="tab"
-              aria-selected={snapshot.armShape === 'spiral'}
+              aria-selected={effectiveArmShape === 'spiral'}
               onClick={() => setTermReportNebulaArmShape('spiral')}
-              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'spiral' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${effectiveArmShape === 'spiral' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               成长星云
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={snapshot.armShape === 'radial'}
+              aria-selected={effectiveArmShape === 'radial'}
               onClick={() => setTermReportNebulaArmShape('radial')}
-              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'radial' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${effectiveArmShape === 'radial' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               太阳光谱
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={snapshot.armShape === 'radar'}
+              aria-selected={effectiveArmShape === 'radar'}
               onClick={() => setTermReportNebulaArmShape('radar')}
-              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${snapshot.armShape === 'radar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`rounded px-1 py-1 text-[10px] font-semibold transition-colors ${effectiveArmShape === 'radar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               雷达图
             </button>
           </div>
         </div>
-        {snapshot.armShape !== 'radar' && (
+        {effectiveArmShape !== 'radar' && (
           <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
             <span>画布背景</span>
             <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="tablist" aria-label="画布背景切换">
@@ -238,14 +261,14 @@ const TermReportNebulaPreviewControls: React.FC = () => {
         )}
       </div>
 
-      {/* 典型场景快捷切换 */}
+      {/* 典型场景快捷切换（含 4字名+8字备注 长文本压测） */}
       <div className="mt-2 grid grid-cols-2 gap-1">
         {NEBULA_PRESETS.map(preset => (
           <button
             key={preset.id}
             type="button"
             onClick={() => commitRows(preset.rows.map(item => ({ ...item })), true)}
-            className="truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] font-medium text-slate-600 transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"
+            className="truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px] font-medium text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800"
             title={preset.label}
           >
             {preset.label}
@@ -289,6 +312,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
           const scoreKey = `${index}-score`;
           const baseDisplay = baseKey in draftInputs ? draftInputs[baseKey] : String(row.baseScore);
           const scoreDisplay = scoreKey in draftInputs ? draftInputs[scoreKey] : String(row.score);
+          const tooltipText = row.description ? `${row.label}（${row.description}）` : row.label;
           return (
             <div
               key={`${row.label}-${index}`}
@@ -300,7 +324,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
                   style={{ backgroundColor: `rgb(${color.rgb[0]}, ${color.rgb[1]}, ${color.rgb[2]})` }}
                   aria-hidden="true"
                 />
-                <span className="truncate text-[11px] font-semibold text-slate-700" title={row.label}>
+                <span className="truncate text-[11px] font-semibold text-slate-700" title={tooltipText}>
                   {row.label}
                 </span>
               </div>
@@ -311,7 +335,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
                 value={baseDisplay}
                 onChange={event => handleInputChange(index, 'baseScore', event.target.value)}
                 onBlur={() => handleInputBlur(index, 'baseScore')}
-                className="h-6 w-full rounded border border-slate-200 bg-white px-1 text-center text-[11px] font-semibold tabular-nums text-slate-700 outline-none focus:border-amber-400"
+                className="h-6 w-full rounded border border-slate-200 bg-white px-1 text-center text-[11px] font-semibold tabular-nums text-slate-700 outline-none focus:border-sky-400"
               />
               <input
                 type="text"
@@ -320,14 +344,14 @@ const TermReportNebulaPreviewControls: React.FC = () => {
                 value={scoreDisplay}
                 onChange={event => handleInputChange(index, 'score', event.target.value)}
                 onBlur={() => handleInputBlur(index, 'score')}
-                className="h-6 w-full rounded border border-slate-200 bg-white px-1 text-center text-[11px] font-semibold tabular-nums text-slate-900 outline-none focus:border-amber-400"
+                className="h-6 w-full rounded border border-slate-200 bg-white px-1 text-center text-[11px] font-semibold tabular-nums text-slate-900 outline-none focus:border-sky-400"
               />
               <button
                 type="button"
                 onClick={() => handleRemoveDimension(index)}
                 disabled={rows.length <= 3}
                 aria-label={`移除${row.label}`}
-                className="flex h-6 w-[18px] items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-rose-500 disabled:opacity-25"
+                className="flex h-6 w-[18px] items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-25"
               >
                 <Trash2 className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -341,7 +365,7 @@ const TermReportNebulaPreviewControls: React.FC = () => {
           type="button"
           onClick={handleAddDimension}
           disabled={rows.length >= 8}
-          className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-slate-300 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-amber-400 hover:text-amber-700 disabled:opacity-40"
+          className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-slate-300 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition-colors hover:border-sky-400 hover:text-sky-700 disabled:opacity-40"
         >
           <Plus className="h-3 w-3" aria-hidden="true" />
           <span>加一育({rows.length}/8)</span>

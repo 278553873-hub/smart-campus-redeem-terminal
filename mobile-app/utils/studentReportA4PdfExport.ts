@@ -31,6 +31,10 @@ export interface StudentReportA4SubjectDetailItem {
   subject: string;
   grade: string;
   dimensions?: ReadonlyArray<{ label: string; score: number; fullScore: number }>;
+  /** 草堂等星级评价模式：维度右侧按星级渲染而非分数比 */
+  isStarRating?: boolean;
+  /** 体育等学科附带的体质健康监测数据 */
+  physicalMetrics?: ReadonlyArray<{ label: string; value: string; unit?: string }>;
   evaluation: string;
 }
 
@@ -95,17 +99,20 @@ export interface GeneratedStudentReportA4Pdf {
 const PAGE_W = 794;
 const PAGE_H = 1123;
 const RENDER_SCALE = 2;
-const MARGIN_X = 54;
+const MARGIN_X = 64; // ≈ 17mm 安全装订与舒适扫读边距
 const FOOTER_H = 44;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
-const CONTENT_TOP = 60;
+const CONTENT_TOP = 64; // ≈ 17mm 顶部留白
 const CONTENT_H = PAGE_H - CONTENT_TOP - FOOTER_H - 22;
-const BLOCK_GAP = 34;
+const BLOCK_GAP = 38;
 
-// 统一正文基准字号（对应 10.5pt ≈ 14px，绝不乱缩字号）
-const BODY_FONT_PX = 14;
-const COMFORTABLE_LINE_H = Math.round(BODY_FONT_PX * TERM_REPORT_A4_TYPOGRAPHY.comfortableLineHeight); // 23px
-const COMPACT_LINE_H = Math.round(BODY_FONT_PX * TERM_REPORT_A4_TYPOGRAPHY.compactLineHeight); // 20px
+// 统一正文基准字号、字重与柔和墨灰（对应 13pt ≈ 17.5px，Regular 400 字重，纸质打印舒缓护眼）
+const BODY_FONT_PX = 17.5;
+const BODY_TEXT_COLOR = "#3A4350";
+const COMFORTABLE_LINE_H = Math.round(BODY_FONT_PX * TERM_REPORT_A4_TYPOGRAPHY.comfortableLineHeight); // 29px
+const COMPACT_LINE_H = Math.round(BODY_FONT_PX * TERM_REPORT_A4_TYPOGRAPHY.compactLineHeight); // 26px
+const PARAGRAPH_GAP = 10;
+const FORBIDDEN_LINE_START_PUNCT = new Set("，。！？；：、》」）】’”.,!?;:)]}%".split(""));
 
 const SANS_FONT =
   '"PingFang SC", "HarmonyOS Sans SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif';
@@ -118,13 +125,33 @@ const COVER_THEME_PALETTES: Readonly<Record<string, { wash: string; accent: stri
 };
 
 const INDICATOR_PILL_COLORS: Readonly<Record<string, { bg: string; border: string; text: string }>> = {
-  德育: { bg: "#FFF0EE", border: "#F6C0B9", text: "#C83B32" },
-  智育: { bg: "#EBF4FF", border: "#B2D5FA", text: "#1765C2" },
-  体育: { bg: "#E8F8F0", border: "#A9E2C4", text: "#14804A" },
-  美育: { bg: "#F3EEFF", border: "#D2BFF8", text: "#6A3EC8" },
-  劳育: { bg: "#FFF3DF", border: "#F6CE91", text: "#B86206" },
-  群育: { bg: "#E7F8F6", border: "#A8E2DA", text: "#0F7A6E" },
+  德育: { bg: "#EBF5FF", border: "#B8DCFF", text: "#145AB0" },
+  智育: { bg: "#EEF2FF", border: "#C7D4FE", text: "#3552C4" },
+  体育: { bg: "#E8F8F0", border: "#AEE4C8", text: "#13794B" },
+  美育: { bg: "#F3EEFF", border: "#D5C4FA", text: "#633EC2" },
+  劳育: { bg: "#FFF9E2", border: "#F2DC8C", text: "#8F5800" },
+  群育: { bg: "#E6F8FC", border: "#A7E3F2", text: "#0A728F" },
 };
+
+const ORDERED_CALM_PDF_PILLS: ReadonlyArray<{ bg: string; border: string; text: string }> = [
+  { bg: "#EBF5FF", border: "#B8DCFF", text: "#145AB0" },
+  { bg: "#EEF2FF", border: "#C7D4FE", text: "#3552C4" },
+  { bg: "#E8F8F0", border: "#AEE4C8", text: "#13794B" },
+  { bg: "#F3EEFF", border: "#D5C4FA", text: "#633EC2" },
+  { bg: "#FFF9E2", border: "#F2DC8C", text: "#8F5800" },
+  { bg: "#E6F8FC", border: "#A7E3F2", text: "#0A728F" },
+  { bg: "#E7F8F4", border: "#A8E4D7", text: "#0F6E5D" },
+  { bg: "#EDF4FC", border: "#C3D9F0", text: "#2B5B84" },
+];
+
+function splitRadarBalancedLines(text: string, singleMax: number, maxTotal = 10): string[] {
+  const chars = Array.from(text.trim());
+  if (chars.length === 0) return [];
+  if (chars.length <= singleMax) return [chars.join("")];
+  const clipped = chars.length > maxTotal ? [...chars.slice(0, maxTotal - 1), "…"] : chars;
+  const mid = Math.ceil(clipped.length / 2);
+  return [clipped.slice(0, mid).join(""), clipped.slice(mid).join("")];
+}
 
 function createAbortError(): DOMException {
   return new DOMException("已取消生成 A4 打印版 PDF", "AbortError");
@@ -186,8 +213,16 @@ function wrapLines(ctx: CanvasRenderingContext2D, paragraphs: readonly string[],
       for (const ch of Array.from(trimmed)) {
         const candidate = line + ch;
         if (ctx.measureText(candidate).width > maxWidth && line) {
-          result.push(line);
-          line = ch;
+          // 中文避头标点：标点不单独落到下一行行首
+          if (FORBIDDEN_LINE_START_PUNCT.has(ch) && line.length > 1) {
+            const chars = Array.from(line);
+            const carry = chars.pop() ?? "";
+            result.push(chars.join(""));
+            line = carry + ch;
+          } else {
+            result.push(line);
+            line = ch;
+          }
         } else {
           line = candidate;
         }
@@ -198,10 +233,67 @@ function wrapLines(ctx: CanvasRenderingContext2D, paragraphs: readonly string[],
   return result;
 }
 
+interface WrappedBodyLine {
+  text: string;
+  gapBefore: number;
+}
+
+function wrapLinesWithParagraphGaps(
+  ctx: CanvasRenderingContext2D,
+  paragraphs: readonly string[],
+  maxWidth: number,
+  paraGap: number,
+): WrappedBodyLine[] {
+  const result: WrappedBodyLine[] = [];
+  let hasPriorParagraph = false;
+  for (const para of paragraphs) {
+    const clean = para.trim();
+    if (!clean) continue;
+    const subLines = clean.split(/\r?\n/);
+    for (const sub of subLines) {
+      const trimmed = sub.trim();
+      if (!trimmed) continue;
+      let line = "";
+      let isFirstOfPara = true;
+      for (const ch of Array.from(trimmed)) {
+        const candidate = line + ch;
+        if (ctx.measureText(candidate).width > maxWidth && line) {
+          if (FORBIDDEN_LINE_START_PUNCT.has(ch) && line.length > 1) {
+            const chars = Array.from(line);
+            const carry = chars.pop() ?? "";
+            result.push({
+              text: chars.join(""),
+              gapBefore: isFirstOfPara && hasPriorParagraph ? paraGap : 0,
+            });
+            line = carry + ch;
+          } else {
+            result.push({
+              text: line,
+              gapBefore: isFirstOfPara && hasPriorParagraph ? paraGap : 0,
+            });
+            line = ch;
+          }
+          isFirstOfPara = false;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) {
+        result.push({
+          text: line,
+          gapBefore: isFirstOfPara && hasPriorParagraph ? paraGap : 0,
+        });
+      }
+      hasPriorParagraph = true;
+    }
+  }
+  return result;
+}
+
 /**
- * 在固定盒内绘制统一 10.5pt 正文，返回实际绘制结束后的 Y 坐标：
- * 1. 先按舒适行距 1.65 排布；
- * 2. 若轻微超出，不动字号，仅平滑微收行距至 1.45；
+ * 在固定盒内绘制统一 13pt Regular（400）正文，返回实际绘制结束后的 Y 坐标：
+ * 1. 先按舒适行距 1.68 + 半行段距排布；
+ * 2. 若轻微超出，不动字号，仅平滑微收行距至 1.46；
  * 3. 若仍超出（极端 <1% 情况），句末优雅省略。
  */
 function drawUniformBodyText(
@@ -212,42 +304,55 @@ function drawUniformBodyText(
   maxWidth: number,
   maxHeight: number,
 ): number {
-  ctx.font = `500 ${BODY_FONT_PX}px ${SANS_FONT}`;
-  ctx.fillStyle = "#262D34";
+  ctx.font = `400 ${BODY_FONT_PX}px ${SANS_FONT}`;
+  ctx.fillStyle = BODY_TEXT_COLOR;
   ctx.textBaseline = "top";
 
-  const lines = wrapLines(ctx, paragraphs, maxWidth);
+  const lines = wrapLinesWithParagraphGaps(ctx, paragraphs, maxWidth, PARAGRAPH_GAP);
   if (lines.length === 0) return y;
 
-  const comfortableFit = Math.floor(maxHeight / COMFORTABLE_LINE_H);
-  const compactFit = Math.floor(maxHeight / COMPACT_LINE_H);
+  const measureTotalH = (lh: number, gapScale: number) =>
+    lines.reduce((acc, item) => acc + lh + Math.round(item.gapBefore * gapScale), 0);
 
   let lineHeight = COMFORTABLE_LINE_H;
-  let visibleLines = lines;
-  let truncated = false;
-
-  if (lines.length > comfortableFit) {
+  let gapScale = 1;
+  if (measureTotalH(COMFORTABLE_LINE_H, 1) > maxHeight) {
     lineHeight = COMPACT_LINE_H;
-    if (lines.length > compactFit) {
-      truncated = true;
-      const keepCount = Math.max(1, compactFit - 1);
-      visibleLines = lines.slice(0, keepCount);
-      const last = visibleLines[visibleLines.length - 1] ?? "";
-      visibleLines[visibleLines.length - 1] = last.length > 2 ? `${last.slice(0, -1)}……` : `${last}……`;
-    }
+    gapScale = 0.6;
   }
 
+  const visibleLines: Array<{ text: string; y: number }> = [];
   let cursorY = y;
-  for (const line of visibleLines) {
-    ctx.fillText(line, x, cursorY);
-    cursorY += lineHeight;
+  let truncated = false;
+  const limitY = y + maxHeight;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const item = lines[i];
+    const nextTop = cursorY + Math.round(item.gapBefore * gapScale);
+    const hasMoreAfter = i < lines.length - 1;
+    const reserveForNote = hasMoreAfter ? 22 : 0;
+    if (nextTop + lineHeight + reserveForNote > limitY) {
+      truncated = true;
+      break;
+    }
+    visibleLines.push({ text: item.text, y: nextTop });
+    cursorY = nextTop + lineHeight;
+  }
+
+  if (truncated && visibleLines.length > 0) {
+    const last = visibleLines[visibleLines.length - 1];
+    last.text = last.text.length > 2 ? `${last.text.slice(0, -1)}……` : `${last.text}……`;
+  }
+
+  for (const item of visibleLines) {
+    ctx.fillText(item.text, x, item.y);
   }
 
   if (truncated) {
-    ctx.font = `500 11px ${SANS_FONT}`;
+    ctx.font = `500 13px ${SANS_FONT}`;
     ctx.fillStyle = "#86909C";
-    ctx.fillText("完整内容请于电子报告查看", x, Math.min(y + maxHeight - 14, cursorY + 2));
-    return Math.min(y + maxHeight, cursorY + 18);
+    ctx.fillText("完整内容请于电子报告查看", x, Math.min(limitY - 16, cursorY + 2));
+    return Math.min(limitY, cursorY + 20);
   }
   return cursorY;
 }
@@ -401,7 +506,7 @@ function drawPageChrome(
   // 极简右下角页码（对齐教师手机端已认可的 A4 PDF 规范，无顶部页眉与工程标注）
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.font = `500 12px ${SANS_FONT}`;
+  ctx.font = `500 13px ${SANS_FONT}`;
   ctx.fillStyle = "#86909C";
   ctx.fillText(
     `${String(pageNumber).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`,
@@ -434,7 +539,7 @@ function drawWhitespaceOrnament(
   ctx.restore();
 }
 
-/** 精准复刻 FiveEducationRadarSimple：绘制「学期结束 vs 学期开始（+班级平均）」对比雷达图，绝不显示任何具体分值 */
+/** 精准复刻 FiveEducationRadarSimple：绘制「学期结束 vs 学期开始」对比雷达图，不展示班级平均与具体分值 */
 function drawFiveEducationComparisonRadar(
   ctx: CanvasRenderingContext2D,
   dims: readonly StudentReportA4RadarDimension[],
@@ -446,11 +551,11 @@ function drawFiveEducationComparisonRadar(
   const safeDims = dims.length >= 3
     ? dims
     : [
-        { label: "德育", score: 96, startScore: 78, classAverageScore: 84 },
-        { label: "智育", score: 84, startScore: 72, classAverageScore: 82 },
-        { label: "体育", score: 66, startScore: 62, classAverageScore: 80 },
-        { label: "美育", score: 76, startScore: 68, classAverageScore: 81 },
-        { label: "劳育", score: 93, startScore: 76, classAverageScore: 83 },
+        { label: "德育", score: 96, startScore: 78 },
+        { label: "智育", score: 84, startScore: 72 },
+        { label: "体育", score: 66, startScore: 62 },
+        { label: "美育", score: 76, startScore: 68 },
+        { label: "劳育", score: 93, startScore: 76 },
       ];
 
   const count = safeDims.length;
@@ -466,76 +571,80 @@ function drawFiveEducationComparisonRadar(
     return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
   };
 
-  // 1. 同心 4 层网格 + 辐射轴
-  for (let level = 4; level >= 1; level -= 1) {
-    const r = (radius * level) / 4;
-    ctx.beginPath();
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
-      const px = cx + Math.cos(angle) * r;
-      const py = cy + Math.sin(angle) * r;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    if (level === 4) {
-      ctx.fillStyle = "#F8FAFC";
-      ctx.fill();
-    } else if (level === 2) {
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fill();
-    }
-    ctx.strokeStyle = level === 4 ? "#DCE4EE" : "#E5ECF4";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
+  // 1. 纯白托底圆 + 5 层清晰阶梯同心圆晴空蓝柔光靶盘 + 放射轴线（严格收齐于最外层圆环边界）
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
 
-  ctx.strokeStyle = "#E7EEF5";
+  const ringFills = [
+    "rgba(45, 146, 240, 0.078)",
+    "rgba(45, 146, 240, 0.088)",
+    "rgba(45, 146, 240, 0.098)",
+    "rgba(45, 146, 240, 0.112)",
+    "rgba(45, 146, 240, 0.128)",
+  ];
+  ringFills.forEach((fill, idx) => {
+    const r = radius * ((ringFills.length - idx) / ringFills.length);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (idx === 0) {
+      ctx.strokeStyle = "rgba(36, 134, 232, 0.16)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+  });
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(23, 110, 209, 0.30)";
   ctx.lineWidth = 1;
   for (let i = 0; i < count; i += 1) {
     const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.lineTo(
+      cx + Math.cos(angle) * radius,
+      cy + Math.sin(angle) * radius,
+    );
     ctx.stroke();
   }
+  ctx.restore();
 
-  // 2. 班级平均（若有，中性灰虚线）
-  const hasAvg = safeDims.some(d => typeof d.classAverageScore === "number");
-  if (hasAvg) {
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    safeDims.forEach((d, idx) => {
-      const p = coord(d.classAverageScore ?? 80, idx);
-      if (idx === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    });
-    ctx.closePath();
-    ctx.strokeStyle = "#8E98A4";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // 3. 学期开始（晴空蓝虚线 + 极淡蓝填充）
+  // 2. 学期开始（纯白衬底护城河 + 晨光暖金清晰虚线 + 白心金边空心圆环节点，与期末宝蓝实线形成鲜明冷暖虚实对比）
+  const startPts = safeDims.map((d, idx) =>
+    coord(d.startScore ?? Math.max(50, d.score - 12), idx),
+  );
   ctx.save();
   ctx.beginPath();
-  safeDims.forEach((d, idx) => {
-    const p = coord(d.startScore ?? Math.max(50, d.score - 12), idx);
+  startPts.forEach((p, idx) => {
     if (idx === 0) ctx.moveTo(p.x, p.y);
     else ctx.lineTo(p.x, p.y);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(59, 158, 245, 0.08)";
-  ctx.fill();
-  ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = "#3B9EF5";
-  ctx.lineWidth = 1.8;
+  ctx.setLineDash([5.5, 3.5]);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.86)";
+  ctx.lineWidth = 3.6;
+  ctx.stroke();
+  ctx.strokeStyle = "#DF9600";
+  ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
-  // 4. 学期结束（晨光暖金填充 + 实线 + 精致白心金边顶点）
+  startPts.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = "#DF9600";
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+  });
+
+  // 3. 学期结束（清透宝蓝面积填充 + 3px 饱满粗实线 + 大号实心宝蓝配纯白隔离外圈锚点）
+  ctx.save();
   ctx.beginPath();
   const endPts = safeDims.map((d, idx) => coord(d.score, idx));
   endPts.forEach((p, idx) => {
@@ -543,87 +652,131 @@ function drawFiveEducationComparisonRadar(
     else ctx.lineTo(p.x, p.y);
   });
   ctx.closePath();
-  ctx.fillStyle = "rgba(255, 206, 38, 0.28)";
+  const endGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  endGrad.addColorStop(0, "rgba(21, 101, 192, 0.24)");
+  endGrad.addColorStop(1, "rgba(36, 134, 232, 0.14)");
+  ctx.fillStyle = endGrad;
   ctx.fill();
-  ctx.strokeStyle = "#D49B00";
-  ctx.lineWidth = 2.4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#1565C0";
+  ctx.lineWidth = 3;
   ctx.stroke();
+  ctx.restore();
 
   endPts.forEach(p => {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#FFFFFF";
+    ctx.arc(p.x, p.y, 7.4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(21, 101, 192, 0.22)";
     ctx.fill();
-    ctx.strokeStyle = "#D49B00";
-    ctx.lineWidth = 2.2;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2);
+    ctx.fillStyle = "#1565C0";
+    ctx.fill();
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2.3;
     ctx.stroke();
   });
 
-  // 5. 顶点标签 + 通俗育人小胶囊（绝不画任何具体分值数字）
+  // 4. 顶点标签（兼容 4+ 字）+ 通俗育人小胶囊（兼容 8 字双行圆角胶囊，无红清透配色）
   safeDims.forEach((d, idx) => {
     const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const desc = resolvePrimaryIndicatorDescription(d.label, d.description);
-    const pillStyle = desc ? (INDICATOR_PILL_COLORS[desc] ?? { bg: "#FFF6DC", border: "#F0D37A", text: "#9E5D00" }) : null;
+    const pillStyle = desc
+      ? (INDICATOR_PILL_COLORS[desc]
+        ?? (idx >= 8
+          ? { bg: "#F1F5F9", border: "#D8E1EB", text: "#4D5661" }
+          : ORDERED_CALM_PDF_PILLS[idx % ORDERED_CALM_PDF_PILLS.length]))
+      : null;
+    const titleLines = splitRadarBalancedLines(d.label, 5, 10);
+    const descLines = desc ? splitRadarBalancedLines(desc, 4, 10) : [];
 
-    const labelDist = radius + (sin < -0.7 ? 32 : sin > 0.55 ? 26 : 42);
+    const extraDist = descLines.length > 1 ? 8 : 0;
+    const labelDist = radius + (sin < -0.7 ? 34 + extraDist : sin > 0.55 ? 29 + extraDist : 44 + extraDist);
     const lx = cx + cos * labelDist;
     const ly = cy + sin * labelDist;
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `700 13.5px ${SANS_FONT}`;
-    ctx.fillStyle = "#1F2937";
-    ctx.fillText(d.label, lx, desc ? ly - 10 : ly);
+    ctx.font = `700 ${titleLines.length > 1 ? "12px" : "13.5px"} ${SANS_FONT}`;
+    ctx.fillStyle = "#262D34";
+    const titleOffsetY = descLines.length > 1 ? -15 : descLines.length === 1 ? -10 : 0;
+    titleLines.forEach((line, lIdx) => {
+      const lineY = ly + titleOffsetY + (lIdx - (titleLines.length - 1) / 2) * 14;
+      ctx.fillText(line, lx, lineY);
+    });
 
-    if (desc && pillStyle) {
-      ctx.font = `700 11px ${SANS_FONT}`;
-      const pw = Math.max(38, ctx.measureText(desc).width + 16);
-      const ph = 18;
-      drawRoundedRect(ctx, lx - pw / 2, ly + 2, pw, ph, ph / 2);
+    if (descLines.length > 0 && pillStyle) {
+      const dFont = descLines.length > 1 ? "10.5px" : "11px";
+      ctx.font = `700 ${dFont} ${SANS_FONT}`;
+      const maxLineW = Math.max(...descLines.map(line => ctx.measureText(line).width));
+      const pw = Math.max(38, maxLineW + 14);
+      const ph = descLines.length > 1 ? 30 : 18;
+      const pillTop = ly + (titleLines.length > 1 ? 6 : 2);
+      drawRoundedRect(ctx, lx - pw / 2, pillTop, pw, ph, descLines.length > 1 ? 8.5 : ph / 2);
       ctx.fillStyle = pillStyle.bg;
       ctx.fill();
       ctx.strokeStyle = pillStyle.border;
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.fillStyle = pillStyle.text;
-      ctx.fillText(desc, lx, ly + 2 + ph / 2);
+      descLines.forEach((dLine, dIdx) => {
+        const lineY = pillTop + ph / 2 + (dIdx - (descLines.length - 1) / 2) * 12.5;
+        ctx.fillText(dLine, lx, lineY);
+      });
     }
   });
 
-  // 6. 清晰对比图例（与手机端 FiveEducationRadarSimple 完全一致）
+  // 5. 清晰对比图例（仅保留学期结束与学期开始，与手机端 FiveEducationRadarSimple 完全一致）
   const legendY = y + h - 14;
-  const legendItems: Array<{ label: string; kind: "end" | "start" | "avg" }> = [
+  const legendItems: Array<{ label: string; kind: "end" | "start" }> = [
     { label: "学期结束", kind: "end" },
     { label: "学期开始", kind: "start" },
-    ...(hasAvg ? [{ label: "班级平均", kind: "avg" as const }] : []),
   ];
-  const itemW = 92;
-  let lx = cx - (legendItems.length * itemW) / 2 + 8;
+  const itemW = 96;
+  let lx = cx - (legendItems.length * itemW) / 2 + 10;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.font = `500 12px ${SANS_FONT}`;
 
   legendItems.forEach(item => {
     if (item.kind === "end") {
+      ctx.save();
+      ctx.strokeStyle = "#1565C0";
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(lx + 6, legendY, 5, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFCE26";
+      ctx.moveTo(lx, legendY);
+      ctx.lineTo(lx + 16, legendY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(lx + 8, legendY, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = "#1565C0";
       ctx.fill();
-      ctx.strokeStyle = "#D49B00";
+      ctx.strokeStyle = "#FFFFFF";
       ctx.lineWidth = 1.5;
       ctx.stroke();
     } else {
       ctx.save();
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = item.kind === "start" ? "#3B9EF5" : "#8E98A4";
+      ctx.strokeStyle = "#DF9600";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(lx, legendY);
       ctx.lineTo(lx + 16, legendY);
       ctx.stroke();
       ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(lx + 8, legendY, 3, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.strokeStyle = "#DF9600";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
     ctx.fillStyle = "#646E7A";
     ctx.fillText(item.label, lx + 22, legendY);
@@ -672,11 +825,11 @@ async function drawBlockCard(
   if (block.id === "openingPreface") {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
-    ctx.font = `700 24px ${SANS_FONT}`;
+    ctx.font = `700 28px ${SANS_FONT}`;
     ctx.fillStyle = "#262D34";
     ctx.fillText(block.title, x + w / 2, y);
 
-    drawRoundedRect(ctx, x + w / 2 - 26, y + 38, 52, 3, 2);
+    drawRoundedRect(ctx, x + w / 2 - 28, y + 42, 56, 3.5, 2);
     ctx.fillStyle = "#FFCE26";
     ctx.fill();
     ctx.textAlign = "left";
@@ -685,11 +838,11 @@ async function drawBlockCard(
       "一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。",
       "每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！",
     ];
-    drawUniformBodyText(ctx, paragraphs, x + 36, y + 76, w - 72, h - 100);
+    drawUniformBodyText(ctx, paragraphs, x + 28, y + 82, w - 56, h - 104);
     return;
   }
 
-  // 方案 A 纯净杂志排版：彻底去掉板块间通栏横线，放大板块主标题并拉宽留白节奏
+  // 纯净杂志排版：彻底去掉板块间通栏横线，放大板块主标题并拉宽留白节奏
   const titleY = y;
   const titleBarColor =
     block.id === "parentChildActivityGuide"
@@ -698,17 +851,17 @@ async function drawBlockCard(
         ? "#3B9EF5"
         : "#FFCE26";
 
-  drawRoundedRect(ctx, x, titleY + 2, 5, 21, 2.5);
+  drawRoundedRect(ctx, x, titleY + 2, 5, 24, 2.5);
   ctx.fillStyle = titleBarColor;
   ctx.fill();
 
-  ctx.font = `700 22px ${SANS_FONT}`;
+  ctx.font = `700 25px ${SANS_FONT}`;
   ctx.fillStyle = "#1D2129";
   ctx.textBaseline = "top";
-  ctx.fillText(block.title, x + 15, titleY);
+  ctx.fillText(block.title, x + 16, titleY);
 
   const bodyX = x;
-  const bodyY = titleY + 42;
+  const bodyY = titleY + 46;
   const bodyW = w;
   const bodyH = Math.max(80, y + h - bodyY - 6);
 
@@ -728,24 +881,24 @@ async function drawBlockCard(
     const detail = subjectDetailMap.get(block.subjectName);
     const grade = detail?.grade ?? "优";
 
-    ctx.font = `500 13px ${SANS_FONT}`;
+    ctx.font = `500 15px ${SANS_FONT}`;
     ctx.fillStyle = "#646E7A";
     ctx.fillText("学期综合等级", bodyX, bodyY + 4);
 
-    drawRoundedRect(ctx, bodyX + bodyW - 64, bodyY, 64, 24, 12);
+    drawRoundedRect(ctx, bodyX + bodyW - 68, bodyY, 68, 26, 13);
     ctx.fillStyle = "#FFF5C8";
     ctx.fill();
-    ctx.font = `700 13px ${SANS_FONT}`;
+    ctx.font = `700 15px ${SANS_FONT}`;
     ctx.fillStyle = "#4A2B04";
     ctx.textAlign = "center";
-    ctx.fillText(grade, bodyX + bodyW - 32, bodyY + 5);
+    ctx.fillText(grade, bodyX + bodyW - 34, bodyY + 5);
     ctx.textAlign = "left";
 
     ctx.strokeStyle = "#EEF2F6";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(bodyX, bodyY + 34);
-    ctx.lineTo(bodyX + bodyW, bodyY + 34);
+    ctx.moveTo(bodyX, bodyY + 36);
+    ctx.lineTo(bodyX + bodyW, bodyY + 36);
     ctx.stroke();
 
     const dims = detail?.dimensions ?? [
@@ -762,28 +915,64 @@ async function drawBlockCard(
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = bodyX + col * (cellW + cellGap);
-      const cy = dimTop + row * 38;
+      const cy = dimTop + row * 42;
 
-      ctx.font = `500 12px ${SANS_FONT}`;
+      ctx.font = `500 14.5px ${SANS_FONT}`;
       ctx.fillStyle = "#646E7A";
       ctx.fillText(dim.label, cx, cy);
-      ctx.font = `600 12px ${SANS_FONT}`;
-      ctx.fillStyle = "#262D34";
       ctx.textAlign = "right";
-      ctx.fillText(`${dim.score}/${dim.fullScore}`, cx + cellW, cy);
+      if (detail?.isStarRating) {
+        const filled = Math.max(0, Math.min(dim.fullScore, Math.round(dim.score)));
+        const empty = Math.max(0, dim.fullScore - filled);
+        ctx.font = `600 14.5px ${SANS_FONT}`;
+        ctx.fillStyle = "#E6A100";
+        ctx.fillText(`${"★".repeat(filled)}${"☆".repeat(empty)}`, cx + cellW, cy);
+      } else {
+        ctx.font = `600 14.5px ${SANS_FONT}`;
+        ctx.fillStyle = "#262D34";
+        ctx.fillText(`${dim.score}/${dim.fullScore}`, cx + cellW, cy);
+      }
       ctx.textAlign = "left";
 
       const pct = Math.max(0.15, Math.min(1, dim.score / Math.max(1, dim.fullScore)));
-      drawRoundedRect(ctx, cx, cy + 20, cellW, 5, 2.5);
+      drawRoundedRect(ctx, cx, cy + 23, cellW, 5.5, 2.75);
       ctx.fillStyle = "#EDF2F7";
       ctx.fill();
-      drawRoundedRect(ctx, cx, cy + 20, cellW * pct, 5, 2.5);
+      drawRoundedRect(ctx, cx, cy + 23, cellW * pct, 5.5, 2.75);
       ctx.fillStyle = "#FFCE26";
       ctx.fill();
     });
 
     const rowsUsed = Math.ceil(Math.min(6, dims.length) / cols);
-    const evalTop = dimTop + rowsUsed * 38 + 14;
+    let evalTop = dimTop + rowsUsed * 42 + 12;
+
+    if (detail?.physicalMetrics && detail.physicalMetrics.length > 0) {
+      const metrics = detail.physicalMetrics.slice(0, 6);
+      const metricCols = Math.min(3, metrics.length);
+      const mGap = 12;
+      const mW = (bodyW - mGap * (metricCols - 1)) / metricCols;
+      const mRowH = 30;
+      metrics.forEach((metric, mIdx) => {
+        const mc = mIdx % metricCols;
+        const mr = Math.floor(mIdx / metricCols);
+        const mx = bodyX + mc * (mW + mGap);
+        const my = evalTop + mr * (mRowH + 6);
+        drawRoundedRect(ctx, mx, my, mW, mRowH, 6);
+        ctx.fillStyle = "#F7F9FB";
+        ctx.fill();
+        ctx.font = `500 13px ${SANS_FONT}`;
+        ctx.fillStyle = "#646E7A";
+        ctx.fillText(metric.label, mx + 9, my + 8);
+        ctx.font = `700 13px ${SANS_FONT}`;
+        ctx.fillStyle = "#262D34";
+        ctx.textAlign = "right";
+        ctx.fillText(`${metric.value}${metric.unit ?? ""}`, mx + mW - 9, my + 8);
+        ctx.textAlign = "left";
+      });
+      const metricRows = Math.ceil(metrics.length / metricCols);
+      evalTop += metricRows * (mRowH + 6) + 10;
+    }
+
     drawUniformBodyText(
       ctx,
       [
@@ -793,12 +982,12 @@ async function drawBlockCard(
       bodyX,
       evalTop,
       bodyW,
-      Math.max(80, bodyY + bodyH - evalTop),
+      Math.max(70, bodyY + bodyH - evalTop),
     );
     return;
   }
 
-  // 3. 五育发展画像（复刻真实五育对比雷达：学期结束 vs 学期开始 + 班级平均，绝不显示具体分值）
+  // 3. 五育发展画像（复刻真实五育对比雷达：仅学期结束 vs 学期开始，不展示班级对比，绝不显示具体分值）
   if (block.id === "fiveEducationRadar") {
     drawFiveEducationComparisonRadar(ctx, content?.dimensions ?? [], bodyX, bodyY, bodyW, bodyH);
     return;
@@ -818,34 +1007,35 @@ async function drawBlockCard(
       const cy = bodyY + 4 + row * rowH;
       if (cy + 34 > bodyY + bodyH) return;
 
-      ctx.font = `500 14px ${SANS_FONT}`;
+      ctx.font = `500 16.5px ${SANS_FONT}`;
       ctx.fillStyle = "#262D34";
-      ctx.fillText(item.subject, cx, cy + 6);
+      ctx.fillText(item.subject, cx, cy + 5);
 
       const isGood = item.grade.includes("良");
-      drawRoundedRect(ctx, cx + cellW - 46, cy + 2, 46, 24, 12);
+      drawRoundedRect(ctx, cx + cellW - 54, cy + 1, 54, 26, 13);
       ctx.fillStyle = isGood ? "#EAF4FF" : "#FFF5C8";
       ctx.fill();
-      ctx.font = `700 12.5px ${SANS_FONT}`;
+      ctx.font = `700 14.5px ${SANS_FONT}`;
       ctx.fillStyle = isGood ? "#145AB0" : "#6B3E00";
       ctx.textAlign = "center";
-      ctx.fillText(item.grade, cx + cellW - 23, cy + 8);
+      ctx.fillText(item.grade, cx + cellW - 27, cy + 7);
       ctx.textAlign = "left";
 
       ctx.strokeStyle = "#EEF2F6";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(cx, cy + 36);
-      ctx.lineTo(cx + cellW, cy + 36);
+      ctx.moveTo(cx, cy + 38);
+      ctx.lineTo(cx + cellW, cy + 38);
       ctx.stroke();
     });
     return;
   }
 
-  // 5. 高光时刻（纯净紧致向上排布，加载真实照片，下方自然留白）
+  // 5. 高光时刻（方案 A：左文 + 右侧自适应大图，保持照片/奖状原始长宽比完整不裁切，无图条目整宽排布）
   if (block.id === "highlightMoments") {
     const items = content?.highlights ?? [];
-    const maxItems = block.slotSize === "full" ? 6 : 3;
+    const hasAnyImage = items.some(item => Boolean(item.imageUrl));
+    const maxItems = block.slotSize === "full" ? (hasAnyImage ? 5 : 6) : (hasAnyImage ? 2 : 3);
     const shown = items.slice(0, maxItems);
     const total = Math.max(items.length, content?.totalHighlightCount ?? items.length);
     if (shown.length === 0) {
@@ -854,11 +1044,14 @@ async function drawBlockCard(
     }
 
     const loadedImgs = await Promise.all(shown.map(item => loadImage(item.imageUrl)));
+    const isGenerousLayout = block.slotSize === "full" && shown.length <= 3;
+    const itemGap = isGenerousLayout ? 22 : 16;
     let cursorY = bodyY;
+
     for (let idx = 0; idx < shown.length; idx += 1) {
       const item = shown[idx];
       const img = loadedImgs[idx];
-      if (cursorY + 56 > bodyY + bodyH) break;
+      if (cursorY + 64 > bodyY + bodyH) break;
 
       if (idx > 0) {
         ctx.strokeStyle = "#EEF2F6";
@@ -867,36 +1060,58 @@ async function drawBlockCard(
         ctx.moveTo(bodyX, cursorY);
         ctx.lineTo(bodyX + bodyW, cursorY);
         ctx.stroke();
-        cursorY += 16;
+        cursorY += itemGap;
       }
 
       // 序号胶囊
-      drawRoundedRect(ctx, bodyX, cursorY + 1, 24, 22, 11);
+      drawRoundedRect(ctx, bodyX, cursorY + 2, 26, 24, 12);
       ctx.fillStyle = "#FFF5C8";
       ctx.fill();
-      ctx.font = `700 11px ${SANS_FONT}`;
+      ctx.font = `600 12.5px ${SANS_FONT}`;
       ctx.fillStyle = "#6B3E00";
       ctx.textAlign = "center";
-      ctx.fillText(String(idx + 1).padStart(2, "0"), bodyX + 12, cursorY + 6);
+      ctx.fillText(String(idx + 1).padStart(2, "0"), bodyX + 13, cursorY + 7);
       ctx.textAlign = "left";
 
-      const imgW = img ? 124 : 0;
-      const imgH = img ? 88 : 0;
-      const textX = bodyX + 34;
-      const textW = img ? bodyW - 34 - imgW - 16 : bodyW - 34;
+      // 按当页条数与图片横竖比例智能计算右侧大图尺寸（照片/奖状完整呈现不裁边）
+      let imgW = 0;
+      let imgH = 0;
+      if (img && img.width > 0 && img.height > 0) {
+        const isPortrait = img.height > img.width * 1.12;
+        let maxW: number;
+        let maxH: number;
+        if (block.slotSize !== "full") {
+          maxW = isPortrait ? 136 : 188;
+          maxH = isPortrait ? 154 : 132;
+        } else if (isGenerousLayout) {
+          maxW = isPortrait ? 184 : 248;
+          maxH = isPortrait ? 228 : 176;
+        } else {
+          maxW = isPortrait ? 144 : 196;
+          maxH = isPortrait ? 166 : 138;
+        }
+        const availH = Math.max(84, bodyY + bodyH - cursorY - (total > shown.length ? 26 : 8));
+        const effMaxH = Math.min(maxH, availH);
+        const fitScale = Math.min(maxW / img.width, effMaxH / img.height);
+        imgW = Math.max(72, Math.round(img.width * fitScale));
+        imgH = Math.max(64, Math.round(img.height * fitScale));
+      }
+
+      const textX = bodyX + 36;
+      const textW = imgW > 0 ? bodyW - 36 - imgW - 20 : bodyW - 36;
 
       let textEndY = cursorY;
       if (item.title || item.date) {
-        ctx.font = `600 13px ${SANS_FONT}`;
-        ctx.fillStyle = "#1D2129";
+        ctx.font = `600 ${BODY_FONT_PX}px ${SANS_FONT}`;
+        ctx.fillStyle = BODY_TEXT_COLOR;
         const heading = item.title ?? "";
-        if (heading) ctx.fillText(heading, textX, cursorY + 2);
+        if (heading) ctx.fillText(heading, textX, cursorY);
         if (item.date) {
-          ctx.font = `500 11.5px ${SANS_FONT}`;
+          ctx.font = `400 13.5px ${SANS_FONT}`;
           ctx.fillStyle = "#86909C";
           ctx.fillText(item.date, textX + (heading ? ctx.measureText(heading).width + 12 : 0), cursorY + 3);
         }
-        textEndY = cursorY + 24;
+        textEndY = cursorY + 27;
       }
 
       const bodyEndY = drawUniformBodyText(
@@ -905,45 +1120,52 @@ async function drawBlockCard(
         textX,
         textEndY,
         textW,
-        Math.max(48, bodyY + bodyH - textEndY - 24),
+        Math.max(54, bodyY + bodyH - textEndY - (total > shown.length ? 26 : 8)),
       );
 
-      if (img) {
+      if (img && imgW > 0 && imgH > 0) {
         const ix = bodyX + bodyW - imgW;
-        const iy = cursorY;
+        const iy = cursorY + 2;
         ctx.save();
-        drawRoundedRect(ctx, ix, iy, imgW, imgH, 8);
+        drawRoundedRect(ctx, ix, iy, imgW, imgH, 10);
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fill();
         ctx.clip();
-        const coverScale = Math.max(imgW / Math.max(1, img.width), imgH / Math.max(1, img.height));
-        const dw = img.width * coverScale;
-        const dh = img.height * coverScale;
-        ctx.drawImage(img, ix + (imgW - dw) / 2, iy + (imgH - dh) / 2, dw, dh);
+        ctx.drawImage(img, ix, iy, imgW, imgH);
+        ctx.restore();
+
+        ctx.save();
+        drawRoundedRect(ctx, ix, iy, imgW, imgH, 10);
+        ctx.strokeStyle = "#E5ECF3";
+        ctx.lineWidth = 1;
+        ctx.stroke();
         ctx.restore();
       }
 
-      cursorY = Math.max(bodyEndY, cursorY + imgH) + 16;
+      cursorY = Math.max(bodyEndY, cursorY + 2 + imgH) + itemGap;
     }
 
     if (total > shown.length) {
-      ctx.font = `500 11.5px ${SANS_FONT}`;
+      ctx.font = `400 13px ${SANS_FONT}`;
       ctx.fillStyle = "#86909C";
-      ctx.fillText(`本学期共记录 ${total} 个高光瞬间，更多内容请于电子报告查看`, bodyX, Math.min(bodyY + bodyH - 16, cursorY));
+      ctx.fillText(`本学期共记录 ${total} 个高光瞬间，更多内容请于电子报告查看`, bodyX, Math.min(bodyY + bodyH - 18, cursorY));
     }
     return;
   }
 
-  // 6. 结构化列表模块（成长建议 / 家校共育 / 五力分析）：去掉多余底色块，列表紧密排布、下方自然留白！
+  // 6. 结构化列表模块（成长建议 / 家校共育 / 五力分析）：导语与正文严格统一 13pt / 400 字重 / 同一墨灰，无多余底色块
   if (content?.structuredItems && content.structuredItems.length > 0) {
     let cursorY = bodyY;
     if (content.intro?.trim()) {
-      ctx.font = `500 13px ${SANS_FONT}`;
-      ctx.fillStyle = "#646E7A";
-      const introLines = wrapLines(ctx, [content.intro], bodyW);
-      for (const line of introLines.slice(0, 2)) {
-        ctx.fillText(line, bodyX, cursorY);
-        cursorY += 20;
-      }
-      cursorY += 10;
+      cursorY = drawUniformBodyText(
+        ctx,
+        [content.intro],
+        bodyX,
+        cursorY,
+        bodyW,
+        Math.min(72, bodyH),
+      );
+      cursorY += 18;
     }
 
     const items = content.structuredItems;
@@ -952,51 +1174,51 @@ async function drawBlockCard(
     for (let idx = 0; idx < items.length; idx += 1) {
       const item = items[idx];
       const remainingH = bodyY + bodyH - cursorY;
-      if (remainingH < 32) break;
+      if (remainingH < 36) break;
 
       if (block.id === "parentChildActivityGuide" || block.id === "fiveAbilitiesAnalysis") {
         ctx.beginPath();
-        ctx.arc(bodyX + 6, cursorY + 9, 4, 0, Math.PI * 2);
+        ctx.arc(bodyX + 6, cursorY + 10, 4, 0, Math.PI * 2);
         ctx.fillStyle = dotColors[idx % dotColors.length];
         ctx.fill();
 
-        ctx.font = `700 14px ${SANS_FONT}`;
-        ctx.fillStyle = "#1D2129";
-        ctx.fillText(item.title, bodyX + 18, cursorY);
+        ctx.font = `600 ${BODY_FONT_PX}px ${SANS_FONT}`;
+        ctx.fillStyle = BODY_TEXT_COLOR;
+        ctx.fillText(item.title, bodyX + 20, cursorY);
 
         const nextY = drawUniformBodyText(
           ctx,
           [item.text],
-          bodyX + 18,
-          cursorY + 22,
-          bodyW - 18,
-          Math.max(24, remainingH - 22),
+          bodyX + 20,
+          cursorY + 27,
+          bodyW - 20,
+          Math.max(28, remainingH - 27),
         );
-        cursorY = nextY + 14;
+        cursorY = nextY + 22;
       } else {
-        // 成长建议等序号列表（无灰底色块，紧致排布）
-        drawRoundedRect(ctx, bodyX, cursorY, 22, 20, 10);
+        // 成长建议等序号列表（无灰底色块，组内紧凑、组间清晰留白）
+        drawRoundedRect(ctx, bodyX, cursorY, 26, 24, 12);
         ctx.fillStyle = "#FFF5C8";
         ctx.fill();
-        ctx.font = `700 10.5px ${SANS_FONT}`;
+        ctx.font = `600 12.5px ${SANS_FONT}`;
         ctx.fillStyle = "#6B3E00";
         ctx.textAlign = "center";
-        ctx.fillText(String(idx + 1).padStart(2, "0"), bodyX + 11, cursorY + 4.5);
+        ctx.fillText(String(idx + 1).padStart(2, "0"), bodyX + 13, cursorY + 5.5);
         ctx.textAlign = "left";
 
-        ctx.font = `700 14px ${SANS_FONT}`;
-        ctx.fillStyle = "#1D2129";
-        ctx.fillText(item.title, bodyX + 32, cursorY);
+        ctx.font = `600 ${BODY_FONT_PX}px ${SANS_FONT}`;
+        ctx.fillStyle = BODY_TEXT_COLOR;
+        ctx.fillText(item.title, bodyX + 36, cursorY);
 
         const nextY = drawUniformBodyText(
           ctx,
           [item.text],
-          bodyX + 32,
-          cursorY + 22,
-          bodyW - 32,
-          Math.max(24, remainingH - 22),
+          bodyX + 36,
+          cursorY + 27,
+          bodyW - 36,
+          Math.max(28, remainingH - 27),
         );
-        cursorY = nextY + 14;
+        cursorY = nextY + 22;
       }
     }
     return;

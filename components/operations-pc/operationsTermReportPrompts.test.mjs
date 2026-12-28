@@ -380,7 +380,7 @@ assert.ok(
   cardPreviewSource.includes('termReportPreviewSamples') && a4PreviewSource.includes('termReportPreviewSamples'),
   '手机端与 A4 预览应共用同一份示例文案与强调色数据源，保证文本与卡片样式一致。',
 );
-assert.ok(promptMgmtSource.includes('主键Key') && promptMgmtSource.includes('全局唯一，建议使用英文') && promptMgmtSource.includes('A4尺寸') && promptMgmtSource.includes('固定占1/2页'), '板块表单文案应精简清晰。');
+assert.ok(promptMgmtSource.includes('主键Key') && promptMgmtSource.includes('全局唯一，建议使用英文') && promptMgmtSource.includes('A4尺寸') && !promptMgmtSource.includes('固定占1/2页'), '板块表单文案应精简清晰且用户填写类板块支持自由调整 A4 尺寸。');
 assert.ok(!promptMgmtSource.includes('公共与板块库'), '不应再使用晦涩的「公共与板块库」文案。');
 assert.ok(!promptMgmtSource.includes('拼装预览'), '不应保留独立的第三个「拼装预览」一级 Tab。');
 assert.ok(!promptMgmtSource.includes('保存配置'), '采用预览态/编辑态单块保存后，不应再保留顶部全局「保存配置」按钮。');

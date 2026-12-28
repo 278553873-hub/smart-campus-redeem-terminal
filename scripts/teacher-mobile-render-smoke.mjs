@@ -144,8 +144,8 @@ for (const recordMode of [
         if (!html.includes('data-record-submission-card') || !html.includes('data-record-event-card')) {
           throw new Error('记录列表应完整展示识别提交卡与拆分事件卡');
         }
-        if (!text.includes('事件 1') || !text.includes('事件 2') || !html.includes('tm-numeral') || !text.includes('时间') || !text.includes('得分') || !text.includes('评语')) {
-          throw new Error('记录列表应展示透光玻璃事件角标、可编辑时间、得分、评语及原生数字分值');
+        if (!text.includes('事件 1') || !text.includes('事件 2') || !/data-record-event-badge[^>]*>事件<\/span>/.test(html) || !html.includes('tm-numeral') || !text.includes('时间') || !text.includes('得分') || !html.includes('data-record-top-comment')) {
+          throw new Error('记录列表应展示透光玻璃事件角标（单事件显示“事件”、多事件显示“事件 1/2”）、顶部主视觉区评语、可编辑时间、得分及原生数字分值');
         }
         if (recordMode.activeTab === 'student' && (!text.includes('求知') || !text.includes('乐创') || !text.includes('配图'))) {
           throw new Error('学生记录列表应展示单事件跨维度多指标（求知+乐创）与已传配图示例');
@@ -183,19 +183,37 @@ await renderPage('记录首页（识别中保留原文、失败恢复与未匹�
     {
       id: 'smoke_unmatched',
       type: 'text',
-      status: 'done',
+      status: 'failed',
+      failureKind: 'unmatched',
       time: '2026-12-02 09:40',
-      content: '今天表现很好。',
+      content: '王小花放学主动把教室窗户关好。',
       scope: 'student',
-      events: [{
-        id: 'smoke_unmatched_e0',
-        occurredDate: '2026-12-01',
-        eventDescription: '今天主动帮老师整理讲台',
-        targets: [],
-        scores: [],
-        aiSummary: '',
-        theme: 'neutral',
-      }],
+    },
+    {
+      id: 'smoke_partial_success',
+      type: 'voice',
+      status: 'done',
+      time: '2026-12-02 09:41',
+      content: '林小宇主动整理讲台；王小花关窗户',
+      scope: 'student',
+      events: [
+        {
+          id: 'smoke_partial_e0',
+          occurredDate: '2026-12-02',
+          targets: [{ id: 'stu_1', name: '林小宇', className: '2026级1班' }],
+          scores: [{ id: 'sc_1', label: '德育-劳动实践-班级值日', value: 2 }],
+          aiSummary: '主动整理讲台，热心服务班级。',
+          theme: 'positive',
+        },
+        {
+          id: 'smoke_partial_e1_empty',
+          occurredDate: '2026-12-02',
+          targets: [],
+          scores: [],
+          aiSummary: '',
+          theme: 'neutral',
+        },
+      ],
     },
     {
       id: 'smoke_incomplete',
@@ -204,7 +222,7 @@ await renderPage('记录首页（识别中保留原文、失败恢复与未匹�
       failureKind: 'incomplete',
       time: '2026-12-02 09:42',
       content: '今天三班的张三，呃那个什么……',
-      errorMessage: '未识别到具体评价表现，补充经过后即可生成记录',
+      errorMessage: '缺少评价对象或具体表现，请核对后重试',
       scope: 'student',
     },
   ], noop],
@@ -213,21 +231,25 @@ await renderPage('记录首页（识别中保留原文、失败恢复与未匹�
   if (!text.includes('正在识别的课堂原始语音内容') || !text.includes('AI 正在识别并拆分事件')) {
     throw new Error('识别中状态应保留老师原文并展示识别提示');
   }
-  if (!text.includes('网络开小差了，暂未完成识别') || !text.includes('重新分析') || text.includes('手动补充')) {
-    throw new Error('网络异常失败状态应仅提供重新分析入口，不再展示手动补充');
+  if (!text.includes('识别未完成') || !text.includes('重试') || text.includes('手动补充')) {
+    throw new Error('网络异常失败状态应复用统一报错卡展示「识别未完成」与「重试」入口，不再展示手动补充');
   }
-  if (!text.includes('未识别到具体评价表现') || !text.includes('编辑文案')) {
-    throw new Error('语义不完整状态应提示补充经过并提供编辑文案入口');
+  if (!text.includes('未识别到具体表现') || text.includes('编辑文案')) {
+    throw new Error('语义不完整状态应复用统一报错卡展示「未识别到具体表现」与「重试」，不再外露编辑文案按钮');
   }
-  if (!text.includes('未匹配到学生') || !text.includes('选择学生并继续') || text.includes('补录')) {
-    throw new Error('未匹配学生应展示省 Token 轻阻断卡与选择学生并继续按钮，且不展示多余补录角标');
+  if (!text.includes('未匹配到学生') || text.includes('事件 · 未匹配') || text.includes('选择学生') || text.includes('补录')) {
+    throw new Error('未匹配学生应展示统一简洁标题「未匹配到学生」与「重试」按钮，不带事件前缀、不提供选学生按钮且不展示补录角标');
+  }
+  const unmatchedCardCount = html.split('data-record-unmatched-block').length - 1;
+  if (!text.includes('主动整理讲台，热心服务班级。') || unmatchedCardCount !== 1) {
+    throw new Error('只要有事件识别成功，整条录入即视为成功，不得在同一母卡内混出未匹配报错子卡');
   }
 });
 
 for (const scenario of [
   { scope: 'student', target: { id: 'student', name: '张三', className: '2025级1班' }, title: '记录学生', label: '学生', name: '张三(2025级1班)' },
   { scope: 'class', target: { id: 'class', name: '2025级1班' }, title: '记录班级', label: '班级', name: '2025级1班' },
-  { scope: 'student', target: { id: 'group', name: '阳光组', className: '2025级1班', group: { classId: 'class', planId: 'plan', planName: '数学分组', memberIds: ['student'], members: [{ id: 'student', name: '张三' }] } }, title: '评价小组', label: '小组', name: '阳光组（2025级1班）', plan: '数学分组', studentLabel: '学生', studentName: '张三' },
+  { scope: 'student', target: { id: 'group', name: '阳光组', className: '2025级1班', group: { classId: 'class', planId: 'plan', planName: '数学分组', memberIds: ['student'], members: [{ id: 'student', name: '张三' }] } }, title: '评价小组', label: '小组', name: '阳光组（2025级1班）', plan: '数学分组', studentLabel: '学生', studentSummary: '组员（1/1）' },
 ]) {
   await renderPage('记录首页（' + scenario.title + '）', () => import('../mobile-app/views/ClassRecordLogView'), {
     activeTab: scenario.scope, canRecordClass: true, isMainView: true, onBack: noop, onTabChange: noop, onViewIndicators: noop,
@@ -240,8 +262,11 @@ for (const scenario of [
     if (!html.includes('>' + scenario.label + '</span>') || !output.includes(scenario.name) || (scenario.plan && !output.includes(scenario.plan))) {
       throw new Error('对象字段应按实际对象展示文案、名称和方案');
     }
-    if (scenario.studentLabel && (!html.includes('>' + scenario.studentLabel + '</span>') || !output.includes(scenario.studentName))) {
-      throw new Error('整组记录应单独展示计分学生');
+    if (output.includes('事件 1') || !/data-record-event-badge[^>]*>事件<\/span>/.test(html)) {
+      throw new Error('单个事件卡片角标只显示“事件”，不带序号');
+    }
+    if (scenario.studentLabel && (!html.includes('>' + scenario.studentLabel + '</span>') || !output.includes(scenario.studentSummary) || output.includes('张三'))) {
+      throw new Error('评价小组的学生行应收拢展示组员（已选/总数），不直接展开具体学生姓名');
     }
   });
 }
@@ -273,8 +298,8 @@ await renderPage('替换学生弹窗（方案 A · AI Top10 匹配度）', async
   if (!output.includes('替换学生') || !output.includes('AI 推荐') || !output.includes('按班级选') || !output.includes('data-sliding-indicator')) {
     throw new Error('替换学生弹窗应展示标题与丝滑滑块「AI 推荐 / 按班级选」双页签');
   }
-  if (!output.includes('已在本事件') || !output.includes('data-swap-action-btn') || !output.includes('匹配度')) {
-    throw new Error('替换学生弹窗应展示匹配度标签、轻量化图标替换按钮及已在本事件状态');
+  if (!output.includes('已添加') || !html.includes('data-swap-action-btn') || !output.includes('匹配度')) {
+    throw new Error('替换学生弹窗应展示匹配度标签、轻量化图标替换按钮及统一「已添加」状态');
   }
   if (!output.includes('data-match-level="high"') || (!output.includes('data-match-level="medium"') && !output.includes('data-match-level="low"'))) {
     throw new Error('AI 推荐匹配度标签应按学评报表规范区分高中低颜色等级');
@@ -295,8 +320,8 @@ await renderPage('替换学生弹窗（方案 A · 搜索空态）', async () =>
   onSelect: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('未找到匹配学生') || !output.includes('按班级查找')) {
-    throw new Error('搜索无结果时应展示「未找到匹配学生」及独立的「按班级查找」按钮');
+  if (!output.includes('无匹配结果') || !output.includes('按班级查找')) {
+    throw new Error('搜索无结果时应展示「无匹配结果」及独立的「按班级查找」按钮');
   }
 });
 await renderPage('替换学生弹窗（方案 A · 按班级选统一列表）', async () => ({
@@ -313,8 +338,8 @@ await renderPage('替换学生弹窗（方案 A · 按班级选统一列表）',
   onSelect: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('小2025级2班') || !output.includes('当前') || !output.includes('已在本事件') || !output.includes('data-swap-action-btn')) {
-    throw new Error('按班级选视图应默认定位当前班级并以统一长条列表展示替换与状态');
+  if (!output.includes('小2025级2班') || !output.includes('已添加') || !html.includes('data-swap-action-btn')) {
+    throw new Error('按班级选视图应默认定位当前班级并以统一长条列表展示替换与「已添加」状态');
   }
 });
 await renderPage('替换学生弹窗（方案 A · 按班级选浮动级联展开）', async () => ({
@@ -382,7 +407,7 @@ await renderPage('多人完整学生名单弹窗（同弹窗切入追加学生�
   onRemoveStudent: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('返回全部学生') || !output.includes('追加学生') || !output.includes('已在本事件') || !output.includes('data-add-student-check')) {
+  if (!output.includes('返回全部学生') || !output.includes('追加学生') || !output.includes('已添加') || !html.includes('data-add-student-check')) {
     throw new Error('多人名单点选追加时应在同弹窗切入追加学生视图并展示多选防重');
   }
 });
@@ -397,8 +422,8 @@ await renderPage('独立追加学生弹窗（方案 B · 搜姓名与按班级�
   onConfirm: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加学生') || !output.includes('搜索学生姓名') || !output.includes('已在本事件') || !output.includes('请选择要追加的学生')) {
-    throw new Error('独立追加学生弹窗应展示标题、姓名搜索、防重状态及底部确认按钮');
+  if (!output.includes('追加学生') || !output.includes('搜索学生姓名') || !output.includes('已添加') || !output.includes('取消') || !output.includes('确定')) {
+    throw new Error('独立追加学生弹窗应展示标题、姓名搜索、防重状态及底部 1:1 取消/确定按钮');
   }
 });
 await renderPage('子事件更多操作抽屉（小组事件仅追加小组 + 追加指标 + 删除事件）', async () => ({
@@ -466,8 +491,8 @@ await renderPage('单条指标修改弹窗（支持 0 分与小数自由输入�
   onSave: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('修改指标') || !output.includes('data-cascade-layout="proportional"') || !output.includes('加分') || !output.includes('扣分') || !output.includes('data-score-decimal-input') || !output.includes('value="0.5"') || !output.includes('取消') || !output.includes('保存')) {
-    throw new Error('修改指标弹窗应展示非等宽级联、加扣分切换、自由小数步进输入及取消/保存按钮');
+  if (!output.includes('修改指标') || !html.includes('data-cascade-layout="proportional"') || !output.includes('加分') || !output.includes('扣分') || !html.includes('data-score-decimal-input') || !html.includes('value="0.5"') || !output.includes('取消') || !output.includes('确定')) {
+    throw new Error('修改指标弹窗应展示非等宽级联、加扣分切换、自由小数步进输入及取消/确定按钮');
   }
   if (output.includes('>删除<')) {
     throw new Error('修改指标弹窗不应再内置删除按钮（已统一收拢至卡片指标行内移除）');
@@ -486,8 +511,8 @@ await renderPage('单条指标追加弹窗（去重聚焦）', async () => ({
   onSave: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加指标') || !output.includes('确认追加') || output.includes('添加另一条评价指标')) {
-    throw new Error('追加指标弹窗应聚焦单条新增且无重复加指标入口');
+  if (!output.includes('追加指标') || !output.includes('取消') || !output.includes('确定') || output.includes('添加另一条评价指标')) {
+    throw new Error('追加指标弹窗应聚焦单条新增且采用统一取消/确定按钮');
   }
 });
 
@@ -1304,19 +1329,351 @@ await renderPage('学生列表（期末报告吸顶引导与呼吸点）', () =>
   onSelectStudent: noop, onToggleSelectionMode: noop, onSelectionChange: noop, onBack: noop, onAddStudent: noop,
   onUpdateStudentCardDisplaySettings: noop, onUpdateGroupCardDisplaySettings: noop,
 }, html => {
-  if (!html.includes('data-term-report-sticky-bar') || !html.includes('data-term-report-pending-dot') || !html.includes('-right-1 -top-1')) {
-    throw new Error('班级学生列表应渲染期末报告吸顶提醒条与卡片右上顶点跨边红点');
+  const text = plainText(html);
+  if (!html.includes('data-term-report-sticky-bar') || !html.includes('data-term-report-bar-placement="content-full-bleed"') || !text.includes('人的期末报告待确认') || !text.includes('去确认') || !html.includes('data-term-report-pending-dot') || !html.includes('-right-1 -top-1')) {
+    throw new Error('班级学生列表应在内容区渲染全宽无圆角待确认提醒条（含去确认纯文本箭头）与卡片右上顶点跨边红点');
+  }
+  if (html.includes('data-teacher-demo-context="student-roster-loading"')) {
+    throw new Error('班级学生列表页应取消开发标注预览控件触发属性');
   }
 });
-await renderPage('期末报告查看情况页', () => import('../mobile-app/views/TermReportTrackingView'), {
+await renderPage('期末报告管理页（已生成）', () => import('../mobile-app/views/TermReportTrackingView'), {
   classInfo: rosterClass,
   progress: trackingProgress,
+  reportGenerated: true,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  inviterName: rosterTeacher.name,
+  schoolName: '草堂小学',
+  onSelectedTermChange: noop,
   onBack: noop,
   onStartBatchReview: noop,
   onOpenStudentReport: noop,
 }, html => {
-  if (!html.includes('期末报告查看情况') || !html.includes('家长已看')) {
-    throw new Error('期末报告查看情况页应完整渲染统计和明细');
+  const text = plainText(html);
+  if (!text.includes('期末报告管理') || !text.includes('2026-2027上学期（本学期）')) {
+    throw new Error('期末报告管理页应渲染标题、学期筛选与状态切换');
+  }
+  if (!text.includes('待确认 ') || !text.includes('未看 ') || !text.includes('未绑 ') || !text.includes('已看 ')) {
+    throw new Error('期末报告管理页应固定展示待确认、未看、未绑、已看四个状态页签');
+  }
+  if (!html.includes('data-sliding-indicator') || !html.includes('tm-scroll-header-edge')) {
+    throw new Error('期末报告管理页状态切换应使用滑动滑块动效并接入吸顶滚动分界阴影');
+  }
+  if (text.includes('连续审阅待确认') || text.includes('搜索姓名、学号') || text.includes('全部 ') || text.includes('切换班级')) {
+    throw new Error('期末报告管理页应取消概况卡片、搜索框、全部状态与班级切换');
+  }
+  if (html.includes('tm-pending-static-dot') || html.includes('divide-y')) {
+    throw new Error('去确认操作不应展示小红点，列表应使用间距分隔而非线条');
+  }
+});
+await renderPage('期末报告管理页（未生成）', () => import('../mobile-app/views/TermReportTrackingView'), {
+  classInfo: rosterClass,
+  progress: trackingProgress,
+  reportGenerated: false,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  inviterName: rosterTeacher.name,
+  schoolName: '草堂小学',
+  onSelectedTermChange: noop,
+  onBack: noop,
+  onStartBatchReview: noop,
+  onOpenStudentReport: noop,
+}, html => {
+  const text = plainText(html);
+  if (!text.includes('期末报告管理') || !html.includes('data-term-report-tracking-empty') || !text.includes('暂无期末报告')) {
+    throw new Error('未生成态应展示期末报告管理标题与简洁的暂无期末报告缺省态');
+  }
+  if (text.includes('待确认 ') || text.includes('未看 ')) {
+    throw new Error('未生成态不应展示四态分段页签');
+  }
+});
+await renderPage('期末报告查看情况页（校领导只读态）', () => import('../mobile-app/views/TermReportTrackingView'), {
+  classInfo: rosterClass,
+  progress: trackingProgress,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  ],
+  onSelectedTermChange: noop,
+  readOnly: true,
+  accentTone: 'sky',
+  onBack: noop,
+  onStartBatchReview: noop,
+  onOpenStudentReport: noop,
+}, html => {
+  const text = plainText(html);
+  if (text.includes('去确认') || text.includes('去邀请') || text.includes('班主任：')) {
+    throw new Error('校领导只读查看班级报告管理页时不应展示去确认、去邀请或多余班主任文案');
+  }
+});
+const schoolTermReportOverviewMock = {
+  totalClassCount: 2,
+  totalActiveCount: trackingProgress.totalActiveCount * 2,
+  generatedReportCount: trackingProgress.generatedReportCount * 2,
+  confirmedCount: trackingProgress.pushedCount * 2,
+  pendingCount: trackingProgress.pendingCount,
+  pendingClassCount: trackingProgress.pendingCount > 0 ? 1 : 0,
+  allConfirmedClassCount: trackingProgress.pendingCount > 0 ? 1 : 2,
+  readStudentCount: trackingProgress.readStudentCount * 2,
+  unreadStudentCount: trackingProgress.unreadStudentCount * 2,
+  unboundStudentCount: trackingProgress.unboundStudentCount * 2,
+  totalReadCount: trackingProgress.totalReadCount * 2,
+  generateRatePercent: 86,
+  confirmRatePercent: 95,
+  readRatePercent: 78,
+  grades: [
+    {
+      gradeLevel: rosterClass.gradeLevel,
+      totalClassCount: 1,
+      totalActiveCount: trackingProgress.totalActiveCount,
+      generatedReportCount: trackingProgress.generatedReportCount,
+      confirmedCount: trackingProgress.pushedCount,
+      pendingCount: trackingProgress.pendingCount,
+      readStudentCount: trackingProgress.readStudentCount,
+      unreadStudentCount: trackingProgress.unreadStudentCount,
+      unboundStudentCount: trackingProgress.unboundStudentCount,
+      totalReadCount: trackingProgress.totalReadCount,
+      generateRatePercent: 86,
+      confirmRatePercent: 92,
+      readRatePercent: 72,
+      classes: [
+        {
+          classInfo: rosterClass,
+          headTeacherName: '张老师',
+          totalActiveCount: trackingProgress.totalActiveCount,
+          generatedReportCount: trackingProgress.generatedReportCount,
+          confirmedCount: trackingProgress.pushedCount,
+          pendingCount: trackingProgress.pendingCount,
+          readStudentCount: trackingProgress.readStudentCount,
+          unreadStudentCount: trackingProgress.unreadStudentCount,
+          unboundStudentCount: trackingProgress.unboundStudentCount,
+          totalReadCount: trackingProgress.totalReadCount,
+          generateRatePercent: 86,
+          confirmRatePercent: 92,
+          readRatePercent: 72,
+          allConfirmed: trackingProgress.allConfirmed,
+          allRead: trackingProgress.allRead,
+        },
+      ],
+    },
+  ],
+  classes: [
+    {
+      classInfo: rosterClass,
+      headTeacherName: '张老师',
+      totalActiveCount: trackingProgress.totalActiveCount,
+      generatedReportCount: trackingProgress.generatedReportCount,
+      confirmedCount: trackingProgress.pushedCount,
+      pendingCount: trackingProgress.pendingCount,
+      readStudentCount: trackingProgress.readStudentCount,
+      unreadStudentCount: trackingProgress.unreadStudentCount,
+      unboundStudentCount: trackingProgress.unboundStudentCount,
+      totalReadCount: trackingProgress.totalReadCount,
+      generateRatePercent: 86,
+      confirmRatePercent: 92,
+      readRatePercent: 72,
+      allConfirmed: trackingProgress.allConfirmed,
+      allRead: trackingProgress.allRead,
+    },
+  ],
+};
+await renderPage('校领导全校期末报告查看总览页（已申请·数据统计）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'school-1',
+  schoolName: '草堂小学',
+  currentSpace: { id: 'school-1', name: '草堂小学', type: 'school', role: 'leader' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'applied',
+  initialTab: 'stats',
+  hasStatsData: true,
+  termName: '2026-2027学年上学期',
+  scopeSummary: '共 1,620 名在读学生',
+  onSubmitApplication: noop,
+  onSelectClass: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '数据统计');
+  if (html.includes('data-accent-theme="sky"')) {
+    throw new Error('期末报告整体应使用晨光晴金主色，不应套用蓝色主题');
+  }
+  if (!text.includes('2026-2027上学期（本学期）')) {
+    throw new Error('数据统计页应默认按学生个人详情页规则展示本学期标签');
+  }
+  if (!html.includes('leader-report-screen') || !text.includes('报告配置') || !text.includes('报告生成率') || !text.includes('报告审核率') || !text.includes('报告查看率') || !html.includes('aria-label="报告生成率图表"') || !html.includes('aria-label="报告审核率图表"') || !html.includes('aria-label="报告查看率图表"')) {
+    throw new Error('校领导全校期末报告页应展示双页签、整体统计与报告生成率、报告审核率、报告查看率图表');
+  }
+  if (text.includes('历史学期 · 全校') || text.includes('全校 2 班') || text.includes('申请状态') || text.includes('修改样式') || html.includes('leader-report-header-shell')) {
+    throw new Error('顶部应使用标准标题栏且不展示申请状态入口，学期栏右侧应留空');
+  }
+});
+await renderPage('校领导全校期末报告（数据统计·无数据空态）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'school-1',
+  schoolName: '草堂小学',
+  currentSpace: { id: 'school-1', name: '草堂小学', type: 'school', role: 'leader' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'closed',
+  initialTab: 'stats',
+  hasStatsData: false,
+  onSubmitApplication: noop,
+  onSelectClass: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '数据统计');
+  if (!html.includes('data-term-report-stats-empty') || !text.includes('2026-2027上学期（本学期）') || !text.includes('暂无期末报告') || text.includes('可切换往期学期查看历史统计数据')) {
+    throw new Error('无数据空态应直接铺在背景上展示插图与「暂无期末报告」，不展示多余副文案');
+  }
+});
+await renderPage('校领导全校期末报告（可申请·报告配置）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'school-1',
+  schoolName: '草堂小学',
+  currentSpace: { id: 'school-1', name: '草堂小学', type: 'school', role: 'leader' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'open',
+  initialTab: 'config',
+  termName: '2026-2027学年上学期',
+  scopeSummary: '共 1,620 名在读学生',
+  onSubmitApplication: noop,
+  onSelectClass: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '报告配置');
+  if (!html.includes('tm-scroll-header-edge') || !html.includes('data-header-elevated=')) {
+    throw new Error('顶部吸顶栏应接入滚动感知分界阴影');
+  }
+  if (!html.includes('data-notice-tone="info"') || !html.includes('data-notice-placement="bar"') || !text.includes('已开放期末报告申请，请先确认报告样式。') || html.includes('lucide-sparkles')) {
+    throw new Error('可申请态报告配置页签应使用全宽无圆角晴空蓝提示条且禁止装饰性闪星图标');
+  }
+  const actionBar = html.match(/<footer(?=[^>]*data-school-term-report-action-bar)[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+  const barText = plainText(actionBar);
+  if (!actionBar.includes('tm-bottom-action-safe-area') || !actionBar.includes('data-footer-elevated=') || !barText.includes('修改样式') || !barText.includes('提交生成申请')) {
+    throw new Error('可申请态底部常驻操作栏应同时固定「修改样式」与「提交生成申请」双按钮并接入滚动感知分界阴影');
+  }
+});
+await renderPage('校领导全校期末报告（已申请·报告配置）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'school-1',
+  schoolName: '草堂小学',
+  currentSpace: { id: 'school-1', name: '草堂小学', type: 'school', role: 'leader' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'applied',
+  initialTab: 'config',
+  termName: '2026-2027学年上学期',
+  scopeSummary: '共 1,620 名在读学生',
+  appliedSectionIds: ['student_overview'],
+  onSubmitApplication: noop,
+  onSelectClass: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '报告配置');
+  if (text.includes('申请已提交，处理当中') || text.includes('本期无内容') || text.includes('本学期已锁定生成范围') || !html.includes('data-notice-tone="info"') || !html.includes('data-notice-placement="bar"') || !text.includes('“板块与顺序”的调整实时生效；“数据输入源”的调整仅在新生成报告时生效。')) {
+    throw new Error('已申请态应开放全部板块与数据源设置，仅在顶部展示全宽蓝色单句提示条，不在子页签下重复提示');
+  }
+  const actionBar = html.match(/<footer(?=[^>]*data-school-term-report-action-bar)[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+  if (!plainText(actionBar).includes('预览当前样式')) {
+    throw new Error('已申请态底部常驻操作栏应固定「预览当前样式」按钮');
+  }
+});
+await renderPage('校领导全校期末报告（未开放·可提前配置板块）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'school-1',
+  schoolName: '草堂小学',
+  currentSpace: { id: 'school-1', name: '草堂小学', type: 'school', role: 'leader' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+    { value: '2025-spring', label: '2025-2026学年下学期', startDate: '2026-02-24', endDate: '2026-07-10', isCurrent: false },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'closed',
+  initialTab: 'config',
+  onSelectClass: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '报告配置');
+  if (!html.includes('data-notice-tone="info"') || !html.includes('data-notice-placement="bar"') || !text.includes('还未到学期末，暂时无法生成报告，仅可提前设置报告样式。') || !text.includes('板块与顺序') || !text.includes('数据输入源')) {
+    throw new Error('未开放态应展示全宽无圆角蓝色提示条并允许在报告配置页签提前编辑板块与数据源');
+  }
+  const actionBar = html.match(/<footer(?=[^>]*data-school-term-report-action-bar)[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
+  if (!plainText(actionBar).includes('预览报告样例')) {
+    throw new Error('未开放态底部常驻操作栏应提供「预览报告样例」按钮');
+  }
+});
+await renderPage('个人版期末报告（统一双页签·数据统计）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'personal',
+  schoolName: '个人版空间',
+  edition: 'personal',
+  currentSpace: { id: 'personal', name: '个人版空间', type: 'personal', role: 'owner' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'applied',
+  initialTab: 'stats',
+  hasStatsData: true,
+  onSubmitApplication: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '数据统计');
+  if (!text.includes('报告生成率') || !text.includes('报告审核率') || !text.includes('报告查看率') || !text.includes('查看明细')) {
+    throw new Error('个人版数据统计应与学校版保持一致，外层按年级展示并提供查看明细入口');
+  }
+});
+await renderPage('个人版期末报告（统一双页签·报告配置）', () => import('../mobile-app/views/SchoolTermReportOverviewView'), {
+  schoolId: 'personal',
+  schoolName: '个人版空间',
+  edition: 'personal',
+  currentSpace: { id: 'personal', name: '个人版空间', type: 'personal', role: 'owner' },
+  overview: schoolTermReportOverviewMock,
+  selectedTerm: '2026-fall',
+  termOptions: [
+    { value: '2026-fall', label: '2026-2027学年上学期', startDate: '2026-09-01', endDate: '2027-01-31', isCurrent: true },
+  ],
+  onSelectedTermChange: noop,
+  lifecycleStatus: 'closed',
+  initialTab: 'config',
+  onSubmitApplication: noop,
+  onBack: noop,
+}, html => {
+  const text = plainText(html);
+  assertPageTabs(html, '切换期末报告页签', '报告配置');
+  if (!text.includes('学校版') || !text.includes('板块与顺序')) {
+    throw new Error('个人版报告配置应保留学校版专属功能角标限制');
   }
 });
 await renderPage('成长报告目录（待确认标贴标题旁引导）', () => import('../mobile-app/components/student-detail/StudentGrowthReportSection'), {
@@ -1433,6 +1790,27 @@ for (const scenario of [
     if (scenario.selected && !html.includes(scenario.selected.studentName)) throw new Error('详情需展示学生姓名');
   });
 }
+
+await renderPage('公共评价明细页（多维筛选与跨班复用）', () => import('../mobile-app/views/SharedEvaluationRecordsPageView'), {
+  records: reportDemoRecords.map((item, idx) => ({
+    ...item,
+    classId: idx % 2 === 0 ? 'c_1' : 'c_2',
+    className: idx % 2 === 0 ? '三年级1班' : '三年级2班',
+  })),
+  initialFilter: {
+    result: 'praise',
+    authorId: 'school:mine',
+    sortBy: 'score_desc',
+  },
+  rosterStudents: rosterStudents.slice(0, 4),
+  currentTeacherName: rosterTeacher.name,
+  showOwnHeader: true,
+  onBack: noop,
+}, html => {
+  if (!html.includes('评价明细搜索与筛选')) throw new Error('公共评价明细页应包含吸顶搜索与筛选区');
+  if (!html.includes('已选筛选条件')) throw new Error('公共评价明细页应回显已选深层筛选芯片');
+  if (!html.includes('三年级1班')) throw new Error('跨班复用时应展示学生所属班级微标');
+});
 
 const { createDefaultClassReportOutline, toggleClassReportSection } = await import('../shared/classReportOutline');
 const outlineDefault = createDefaultClassReportOutline();
@@ -3829,6 +4207,9 @@ await renderPage('学校记录标签管理页', () => import('../mobile-app/view
   if (html.includes('aria-label="删除「典型事件」"') || !html.includes('aria-label="删除「家校共育」"')) {
     throw new Error('记录标签管理页应仅对未使用的标签展示删除按钮');
   }
+  if (text.includes('标签颜色') || html.includes('background-color:')) {
+    throw new Error('记录标签管理页不应再展示自定义颜色配置或彩色底块');
+  }
 });
 await renderPage('记录标签多选抽屉', async () => ({
   default: (await import('../mobile-app/components/record/RecordTagPickerSheet')).RecordTagPickerContent,
@@ -3840,6 +4221,9 @@ await renderPage('记录标签多选抽屉', async () => ({
   const text = plainText(html);
   if (!text.includes('典型事件') || !html.includes('aria-checked="true"')) {
     throw new Error('记录标签多选抽屉未正确渲染已选状态');
+  }
+  if (html.includes('background-color:') || text.includes('手动标记后将同步用于')) {
+    throw new Error('记录标签多选抽屉不应再渲染彩色圆点、彩底或顶部冗余提示文案');
   }
 });
 

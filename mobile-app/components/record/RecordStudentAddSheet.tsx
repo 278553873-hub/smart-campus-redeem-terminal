@@ -289,7 +289,7 @@ export const useStudentAddViewModel = ({
                 onClick={() => !alreadyInEvent && toggleCandidate(candidate)}
                 aria-label={
                     alreadyInEvent
-                        ? `${parsed.primary}，已在本事件名单中`
+                        ? `${parsed.primary}，已添加`
                         : selected
                             ? `取消勾选 ${parsed.primary}`
                             : `勾选追加 ${parsed.primary}`
@@ -315,7 +315,7 @@ export const useStudentAddViewModel = ({
 
                 {alreadyInEvent ? (
                     <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
-                        已在本事件
+                        已添加
                     </span>
                 ) : (
                     <span
@@ -360,7 +360,7 @@ export const useStudentAddViewModel = ({
                         searchResults.map(candidate => renderCandidateRow(candidate, true))
                     ) : (
                         <div className="py-12 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                            未找到匹配学生
+                            无匹配结果
                         </div>
                     )}
                 </section>
@@ -439,7 +439,7 @@ export const useStudentAddViewModel = ({
                                 activeClassStudents.map(candidate => renderCandidateRow(candidate, false))
                             ) : (
                                 <div className="py-12 text-center text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                    当前班级暂无可选学生
+                                    暂无可选学生
                                 </div>
                             )}
                         </div>
@@ -492,17 +492,32 @@ export const useStudentAddViewModel = ({
     );
 
     const isEmptyInitial = existingTargets.filter(item => !item.group).length === 0;
-    const renderFooter = (onConfirm: (addedStudents: RecordTarget[]) => void) => (
-        <button
-            type="button"
-            disabled={selectedStudents.length === 0}
-            onClick={() => selectedStudents.length > 0 && onConfirm(selectedStudents)}
-            className={`${mobileSheetActionClass} flex w-full items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-        >
-            {selectedStudents.length > 0
-                ? `${isEmptyInitial ? '确认选择' : '确认追加'}（${selectedStudents.length}人）`
-                : isEmptyInitial ? '请选择学生' : '请选择要追加的学生'}
-        </button>
+    const renderFooter = ({
+        onCancel,
+        onConfirm,
+        cancelLabel = '取消',
+    }: {
+        onCancel: () => void;
+        onConfirm: (addedStudents: RecordTarget[]) => void;
+        cancelLabel?: string;
+    }) => (
+        <div className="grid grid-cols-2 gap-3">
+            <button
+                type="button"
+                onClick={onCancel}
+                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+            >
+                {cancelLabel}
+            </button>
+            <button
+                type="button"
+                disabled={selectedStudents.length === 0}
+                onClick={() => selectedStudents.length > 0 && onConfirm(selectedStudents)}
+                className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] [font-variant-numeric:tabular-nums] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
+            >
+                {selectedStudents.length > 0 ? `确定（${selectedStudents.length}人）` : '确定'}
+            </button>
+        </div>
     );
 
     return {
@@ -547,7 +562,7 @@ export const RecordStudentAddContent: React.FC<StudentAddViewModelOptions & {
             {renderSubHeader()}
             {renderBody()}
             <div className="shrink-0 bg-[var(--tm-bg-surface)] px-[var(--tm-space-4)] py-3">
-                {renderFooter(onConfirm)}
+                {renderFooter({ onCancel: onClose ?? (() => undefined), onConfirm })}
             </div>
         </div>
     );
@@ -600,7 +615,7 @@ const RecordStudentAddSheet: React.FC<RecordStudentAddSheetProps> = ({
                 />
             )}
             subHeader={open ? renderSubHeader() : undefined}
-            footer={open ? renderFooter(onConfirm) : undefined}
+            footer={open ? renderFooter({ onCancel: onClose, onConfirm }) : undefined}
             onClose={onClose}
         >
             {open ? renderBody() : null}

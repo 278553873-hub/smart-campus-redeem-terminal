@@ -677,6 +677,16 @@
   filter: drop-shadow(0 2px 4px rgb(22 152 74 / 20%));
 }
 
+.tm-tool-shimmer-badge.is-info {
+  color: var(--tm-accent-sky-strong);
+  filter: drop-shadow(0 2px 4px rgb(20 90 176 / 18%));
+}
+
+.tm-tool-shimmer-badge.is-neutral {
+  color: var(--tm-text-secondary);
+  filter: drop-shadow(0 1px 2px rgb(38 45 52 / 10%));
+}
+
 .tm-tool-shimmer-badge-svg {
   position: absolute;
   inset: 0;

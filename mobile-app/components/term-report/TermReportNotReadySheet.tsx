@@ -7,10 +7,11 @@ const TERM_REPORT_SAMPLE_IMAGE = '/assets/term-report-sample.jpg';
 
 interface TermReportNotReadySheetProps {
   open: boolean;
+  onViewHistoryData?: () => void;
   onClose: () => void;
 }
 
-const TermReportNotReadySheet: React.FC<TermReportNotReadySheetProps> = ({ open, onClose }) => {
+const TermReportNotReadySheet: React.FC<TermReportNotReadySheetProps> = ({ open, onViewHistoryData, onClose }) => {
   const [showSamplePreview, setShowSamplePreview] = useState(false);
 
   useEffect(() => {
@@ -22,7 +23,13 @@ const TermReportNotReadySheet: React.FC<TermReportNotReadySheetProps> = ({ open,
     onClose();
   };
 
-  const title = showSamplePreview ? '期末报告样例' : '生成期末报告';
+  const handleViewHistoryData = () => {
+    setShowSamplePreview(false);
+    onClose();
+    onViewHistoryData?.();
+  };
+
+  const title = showSamplePreview ? '期末报告样例' : '期末报告';
 
   return (
     <MobileBottomSheet
@@ -62,10 +69,10 @@ const TermReportNotReadySheet: React.FC<TermReportNotReadySheetProps> = ({ open,
               </button>
               <button
                 type="button"
-                onClick={handleClose}
+                onClick={onViewHistoryData ? handleViewHistoryData : handleClose}
                 className="inline-flex h-[var(--tm-sheet-action-height)] w-full items-center justify-center rounded-[var(--tm-radius-control)] bg-[var(--tm-gold-sheet-secondary-btn-bg,var(--tm-bg-surface-soft))] px-4 text-[length:var(--tm-sheet-action-font-size)] font-medium text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-gold-sheet-secondary-btn-pressed-bg,var(--tm-bg-surface-muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
               >
-                知道了
+                {onViewHistoryData ? '查看历史数据' : '知道了'}
               </button>
             </div>
           </>

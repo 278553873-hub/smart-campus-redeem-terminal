@@ -27,11 +27,11 @@ assert.ok(
   '查看端切换（教师端/家长端）应位于报告版本切换下方',
 );
 assert.ok(
-  termReportSource.includes('enableNebulaPreview: isChuandaVersion')
+  termReportSource.includes('enableNebulaPreview: !isCaotangVersion')
   && termReportSource.includes('const showMessagesSection = isChuandaVersion;')
   && termReportSource.includes('showSubjectResults: !isChuandaVersion')
   && termReportSource.includes('ChuandaFiveForcesCard'),
-  '星云分值预览、成长留言、隐藏期末成绩与五力分析应准确绑定川大附小定制版',
+  '普通版与川大附小定制版均应开启星云分值预览，且成长留言、隐藏期末成绩与五力分析应准确绑定川大附小定制版',
 );
 assert.ok(!termReportSource.includes('ASSETS.HIGHLIGHT_DEFAULTS'), '普通版与川大附小定制版高光时刻无图片时不应回退默认占位图');
 

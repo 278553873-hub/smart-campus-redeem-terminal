@@ -25,6 +25,8 @@ export interface CustomFootprintReportProps {
   classLabel?: string;
   /** 查看视角：teacher（教师端可编辑业务数据与内容） / parent（家长端仅查看报告与替换封面） */
   viewerRole?: TermReportViewerRole;
+  /** 实时同步教师端编辑的高光时刻（含新上传照片）至 A4 导出 */
+  onHighlightsChange?: (items: readonly CustomFootprintHighlightItem[]) => void;
 }
 
 const GUIDE_DOT_TONES = ['sky', 'gold', 'teal', 'apricot'] as const;
@@ -41,6 +43,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   student,
   classLabel,
   viewerRole = 'teacher',
+  onHighlightsChange,
 }) => {
   const isTeacher = viewerRole === 'teacher';
   const isParent = viewerRole === 'parent';
@@ -113,6 +116,10 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     setHomeSchoolGuides([...reportData.homeSchoolGuides]);
     setUploadingHighlightId(null);
   }, [student.id, reportData]);
+
+  useEffect(() => {
+    onHighlightsChange?.(highlights);
+  }, [highlights, onHighlightsChange]);
 
   // 切到家长端时退出所有教师编辑态
   useEffect(() => {

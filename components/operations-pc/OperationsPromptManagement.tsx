@@ -1059,7 +1059,7 @@ export default function OperationsPromptManagement() {
                                   contentMode: nextMode,
                                   a4SlotSize: resolveSectionA4SlotSize(
                                     selectedSectionModule.sectionKey || selectedSectionModule.sectionId,
-                                    nextMode === 'userInput' ? 'half' : prev.a4SlotSize,
+                                    prev.a4SlotSize,
                                     nextMode,
                                   ),
                                 }));
@@ -1442,20 +1442,14 @@ export default function OperationsPromptManagement() {
 
             <div className="ops-field-item">
               <span className="ops-field-label">A4尺寸</span>
-              {newSectionDraft.contentMode === 'userInput' ? (
-                <div className="ops-readonly-inline-value">固定占1/2页</div>
-              ) : (
-                <Select
-                  value={newSectionDraft.a4SlotSize}
-                  onChange={val => setNewSectionDraft(prev => ({ ...prev, a4SlotSize: val as TermReportA4SlotSize }))}
-                  options={TERM_REPORT_A4_SLOT_OPTIONS
-                    .filter(opt => newSectionDraft.contentMode !== 'systemData' || opt.value !== 'third')
-                    .map(opt => ({
-                      label: opt.label,
-                      value: opt.value,
-                    }))}
-                />
-              )}
+              <Select
+                value={newSectionDraft.a4SlotSize}
+                onChange={val => setNewSectionDraft(prev => ({ ...prev, a4SlotSize: val as TermReportA4SlotSize }))}
+                options={TERM_REPORT_A4_SLOT_OPTIONS.map(opt => ({
+                  label: opt.label,
+                  value: opt.value,
+                }))}
+              />
             </div>
           </div>
 
@@ -1488,7 +1482,7 @@ export default function OperationsPromptManagement() {
               contentMode={newSectionDraft.contentMode}
               contentFormat={newSectionDraft.contentFormat}
               fixedText={newSectionDraft.content}
-              a4SlotSize={newSectionDraft.contentMode === 'userInput' ? 'half' : newSectionDraft.a4SlotSize}
+              a4SlotSize={newSectionDraft.a4SlotSize}
               backgroundStyle={template.backgroundStyle}
               compact
             />

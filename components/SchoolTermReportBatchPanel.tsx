@@ -307,8 +307,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           subjectScores: subjectList.map(sub => ({ subject: sub.subject, grade: sub.grade })),
         },
         highlightMoments: {
-          highlights: (aiSeed.highlightMoments ?? []).map((hm, idx) => ({
-            title: `高光瞬间 ${idx + 1}`,
+          highlights: (aiSeed.highlightMoments ?? []).map(hm => ({
             description: hm.description || '',
             imageUrl: hm.imageUrl || undefined,
           })),

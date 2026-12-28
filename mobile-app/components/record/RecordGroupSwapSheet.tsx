@@ -330,11 +330,9 @@ export const useGroupSwapViewModel = ({
                 disabled={disabled}
                 onClick={() => onSelect(candidate)}
                 aria-label={
-                    isCurrent
-                        ? `${candidate.name}（当前小组）`
-                        : alreadyInEvent
-                            ? `${candidate.name}，已在本事件名单中`
-                            : `替换为 ${candidate.name}`
+                    disabled
+                        ? `${candidate.name}，已添加`
+                        : `替换为 ${candidate.name}`
                 }
                 className={`flex min-h-[52px] w-full items-center justify-between gap-[var(--tm-space-3)] rounded-[10px] bg-[var(--tm-bg-surface-soft)] px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] ${
                     disabled ? 'opacity-65' : ''
@@ -358,13 +356,9 @@ export const useGroupSwapViewModel = ({
                     )}
                 </div>
 
-                {isCurrent ? (
-                    <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-text-secondary)]">
-                        当前
-                    </span>
-                ) : alreadyInEvent ? (
+                {disabled ? (
                     <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
-                        已在本事件
+                        已添加
                     </span>
                 ) : (
                     <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center text-[var(--tm-text-tertiary)]">
@@ -401,7 +395,7 @@ export const useGroupSwapViewModel = ({
                     ) : (
                         <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                             <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                未找到匹配小组
+                                无匹配结果
                             </p>
                             <button
                                 type="button"
@@ -489,7 +483,7 @@ export const useGroupSwapViewModel = ({
                             ) : (
                                 <div className="flex flex-col items-center px-[var(--tm-space-4)] py-12 text-center">
                                     <p className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-tertiary)]">
-                                        该班级暂无可用分组方案
+                                        暂无可选小组
                                     </p>
                                 </div>
                             )}

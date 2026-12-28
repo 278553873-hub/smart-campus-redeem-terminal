@@ -1,4 +1,46 @@
-import type { GuardianContact, GuardianRelation, Student } from '../types';
+import type { ClassInfo, GuardianContact, GuardianRelation, Student } from '../types';
+import { TERM_REPORT_ID } from './studentReportVisibility';
+import { CURRENT_STUDENT_TERM } from './studentTerms';
+
+export const TERM_REPORT_STICKY_TRACKING_WINDOW_DAYS = 60;
+
+export type TermReportLifecycleStatus = 'closed' | 'open' | 'applied';
+export type TermReportCornerBadgeTone = 'brand' | 'neutral' | 'info' | 'success';
+
+export interface TermReportCornerBadgeSpec {
+  text?: string;
+  tone?: TermReportCornerBadgeTone;
+}
+
+/**
+ * 解析「我的 → 期末报告」入口图标角标（极简三态）：
+ * - 可申请：暖金扫光提醒（brand）
+ * - 已申请：清透绿标签（success），本学期内保持展示，进入新学期随状态自动重置消失
+ * - 未开放：无角标
+ */
+export function resolveTermReportMeCornerBadge(params: {
+  lifecycleStatus?: TermReportLifecycleStatus;
+  termReportApplyEnabled?: boolean;
+  termReportApplied?: boolean;
+}): TermReportCornerBadgeSpec {
+  const {
+    lifecycleStatus,
+    termReportApplyEnabled = false,
+    termReportApplied = false,
+  } = params;
+
+  const resolvedStatus: TermReportLifecycleStatus = lifecycleStatus
+    ?? (termReportApplied ? 'applied' : (termReportApplyEnabled ? 'open' : 'closed'));
+
+  switch (resolvedStatus) {
+    case 'open':
+      return { text: '可申请', tone: 'brand' };
+    case 'applied':
+      return { text: '已申请', tone: 'success' };
+    default:
+      return {};
+  }
+}
 
 export interface TermReportGuardianReadRecord {
   guardianKey: string;
@@ -40,11 +82,15 @@ export interface StudentTermReportReadSummary {
 
 export interface ClassTermReportProgressSummary {
   totalActiveCount: number;
+  /** 本班已生成期末报告份数（不含因记录不足等原因未生成报告的学生） */
+  generatedReportCount: number;
   pendingCount: number;
   pushedCount: number;
   readStudentCount: number;
   unreadStudentCount: number;
   unboundStudentCount: number;
+  /** 家长累计打开查看总次数 */
+  totalReadCount: number;
   allConfirmed: boolean;
   allRead: boolean;
   students: StudentTermReportReadSummary[];
@@ -60,6 +106,108 @@ export interface ClassTermReportStickyBarState {
   visible: boolean;
   phase: ClassTermReportStickyPhase;
   canDismiss: boolean;
+}
+
+export interface SchoolTermReportClassOverviewItem {
+  classInfo: ClassInfo;
+  headTeacherName: string;
+  totalActiveCount: number;
+  generatedReportCount: number;
+  confirmedCount: number;
+  pendingCount: number;
+  readStudentCount: number;
+  unreadStudentCount: number;
+  unboundStudentCount: number;
+  totalReadCount: number;
+  generateRatePercent: number;
+  confirmRatePercent: number;
+  readRatePercent: number;
+  allConfirmed: boolean;
+  allRead: boolean;
+}
+
+export interface SchoolTermReportGradeOverviewItem {
+  gradeLevel: string;
+  totalClassCount: number;
+  totalActiveCount: number;
+  generatedReportCount: number;
+  confirmedCount: number;
+  pendingCount: number;
+  readStudentCount: number;
+  unreadStudentCount: number;
+  unboundStudentCount: number;
+  totalReadCount: number;
+  generateRatePercent: number;
+  confirmRatePercent: number;
+  readRatePercent: number;
+  classes: SchoolTermReportClassOverviewItem[];
+}
+
+export interface SchoolTermReportOverviewSummary {
+  totalClassCount: number;
+  totalActiveCount: number;
+  generatedReportCount: number;
+  confirmedCount: number;
+  pendingCount: number;
+  pendingClassCount: number;
+  allConfirmedClassCount: number;
+  readStudentCount: number;
+  unreadStudentCount: number;
+  unboundStudentCount: number;
+  totalReadCount: number;
+  generateRatePercent: number;
+  confirmRatePercent: number;
+  readRatePercent: number;
+  grades: SchoolTermReportGradeOverviewItem[];
+  classes: SchoolTermReportClassOverviewItem[];
+}
+
+export function buildTermReportIdForTerm(
+  termValue: string,
+  currentTermValue = CURRENT_STUDENT_TERM.value,
+): string {
+  const normalized = termValue.trim();
+  if (!normalized || normalized === currentTermValue) {
+    return TERM_REPORT_ID;
+  }
+  return `${TERM_REPORT_ID}:${normalized}`;
+}
+
+function parseTrackingTimestamp(value?: Date | string): number | null {
+  if (!value) return null;
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? null : time;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const isoDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00+08:00`
+    : trimmed;
+  const time = Date.parse(isoDateOnly);
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * 判断当前是否仍处于期末报告发布后的 60 天追踪窗口内：
+ * - 发布日（含）起至第 60 天（含）返回 true；超过 60 天自动隐藏班级顶部吸顶条；
+ * - 发布时间缺失或无法解析时保守返回 true，避免误隐藏。
+ */
+export function isWithinTermReportTrackingWindow(params: {
+  publishedAt?: string;
+  now?: Date | string;
+  windowDays?: number;
+}): boolean {
+  const {
+    publishedAt,
+    now = new Date(),
+    windowDays = TERM_REPORT_STICKY_TRACKING_WINDOW_DAYS,
+  } = params;
+  const publishedMs = parseTrackingTimestamp(publishedAt);
+  const nowMs = parseTrackingTimestamp(now);
+  if (publishedMs === null || nowMs === null) return true;
+  const elapsedDays = (nowMs - publishedMs) / (24 * 60 * 60 * 1000);
+  return elapsedDays <= windowDays;
 }
 
 export function normalizeGuardianPhoneDigits(phone?: string): string {
@@ -203,13 +351,23 @@ export function buildStudentTermReportReadSummary(params: {
 
 export function summarizeClassTermReportProgress(params: {
   students: readonly Student[];
+  /** 可选：判断单个学生本学期是否已生成期末报告（默认全员已生成；未生成的学生不计入审核与查看队列） */
+  isStudentReportGenerated?: (studentId: string) => boolean;
   isStudentPendingConfirmation: (studentId: string) => boolean;
   getStudentReadRecords: (studentId: string) => Readonly<Record<string, TermReportGuardianReadRecord>>;
 }): ClassTermReportProgressSummary {
-  const { students, isStudentPendingConfirmation, getStudentReadRecords } = params;
+  const {
+    students,
+    isStudentReportGenerated,
+    isStudentPendingConfirmation,
+    getStudentReadRecords,
+  } = params;
   const activeStudents = students.filter(student => (student.status ?? 'active') === 'active');
+  const generatedStudents = isStudentReportGenerated
+    ? activeStudents.filter(student => isStudentReportGenerated(student.id))
+    : activeStudents;
 
-  const summaries = activeStudents.map(student => buildStudentTermReportReadSummary({
+  const summaries = generatedStudents.map(student => buildStudentTermReportReadSummary({
     student,
     isPendingConfirmation: isStudentPendingConfirmation(student.id),
     recordsByGuardianKey: getStudentReadRecords(student.id),
@@ -219,17 +377,21 @@ export function summarizeClassTermReportProgress(params: {
   const readStudentCount = summaries.filter(item => item.status === 'pushed_read').length;
   const unreadStudentCount = summaries.filter(item => item.status === 'pushed_unread').length;
   const unboundStudentCount = summaries.filter(item => item.status === 'pushed_unbound').length;
+  const totalReadCount = summaries.reduce((sum, item) => sum + item.totalReadCount, 0);
   const pushedCount = summaries.length - pendingCount;
+  const generatedReportCount = summaries.length;
   const allConfirmed = pendingCount === 0;
   const allRead = summaries.length > 0 && allConfirmed && unreadStudentCount === 0 && unboundStudentCount === 0;
 
   return {
-    totalActiveCount: summaries.length,
+    totalActiveCount: activeStudents.length,
+    generatedReportCount,
     pendingCount,
     pushedCount,
     readStudentCount,
     unreadStudentCount,
     unboundStudentCount,
+    totalReadCount,
     allConfirmed,
     allRead,
     students: summaries,
@@ -259,15 +421,9 @@ export function formatTermReportStickyBarLabel(progress: Pick<
   'totalActiveCount' | 'pendingCount' | 'pushedCount' | 'readStudentCount' | 'allRead'
 >): string {
   if (progress.pendingCount > 0) {
-    if (progress.pushedCount > 0) {
-      return `期末报告 ${progress.pendingCount} 人待确认 · ${progress.readStudentCount}/${progress.totalActiveCount} 已看`;
-    }
-    return `期末报告 ${progress.pendingCount} 人待确认`;
+    return `有 ${progress.pendingCount} 人的期末报告待确认`;
   }
-  if (progress.allRead) {
-    return `期末报告 ${progress.readStudentCount}/${progress.totalActiveCount} 已全部查看`;
-  }
-  return `期末报告 ${progress.readStudentCount}/${progress.totalActiveCount} 已看`;
+  return '';
 }
 
 export function formatTermReportReadTimeLabel(isoTime?: string): string {
@@ -278,11 +434,9 @@ export function formatTermReportReadTimeLabel(isoTime?: string): string {
 }
 
 /**
- * 班级详情吸顶「期末报告提醒条」出现与消失规则：
- * 1. 仅在报告已生成、处于学生 Tab、非加载骨架态、非多选批量操作态、处于发布追踪窗口内，且有管理权限时评估展示；
- * 2. 只要仍有待确认学生（pendingCount > 0），始终吸顶展示（不可手动关闭，防止漏发家长）；
- * 3. 当全班全部确认完毕（pendingCount === 0）后，转为「已看进度」吸顶追踪条并允许手动收起；
- * 4. 手动收起后吸顶条消失，但仍可从工具栏「··· 更多操作 → 期末报告查看情况」随时打开；超过追踪窗口期后自动消失。
+ * 班级学生列表「期末报告待确认提醒条」展示规则：
+ * 1. 仅在报告已生成、处于学生 Tab、非加载骨架态、非多选批量操作态、有管理权限且存在待确认报告（pendingCount > 0）时展示；
+ * 2. 全部确认完毕（pendingCount === 0）后自动隐藏，不再展示查看追踪条（可在班级「···」→ 报告管理查看）。
  */
 export function resolveClassTermReportStickyBarState(params: {
   termReportGenerated: boolean;
@@ -291,7 +445,7 @@ export function resolveClassTermReportStickyBarState(params: {
   isLoading: boolean;
   isSelectionMode: boolean;
   withinTrackingWindow?: boolean;
-  dismissedAfterCompletion: boolean;
+  dismissedAfterCompletion?: boolean;
   progress: Pick<ClassTermReportProgressSummary, 'totalActiveCount' | 'pendingCount' | 'pushedCount'>;
 }): ClassTermReportStickyBarState {
   const {
@@ -300,8 +454,6 @@ export function resolveClassTermReportStickyBarState(params: {
     isStudentView,
     isLoading,
     isSelectionMode,
-    withinTrackingWindow = true,
-    dismissedAfterCompletion,
     progress,
   } = params;
 
@@ -311,27 +463,155 @@ export function resolveClassTermReportStickyBarState(params: {
     || !isStudentView
     || isLoading
     || isSelectionMode
-    || !withinTrackingWindow
     || progress.totalActiveCount === 0
+    || progress.pendingCount <= 0
   ) {
     return { visible: false, phase: 'hidden', canDismiss: false };
   }
 
-  if (progress.pendingCount > 0) {
-    return {
-      visible: true,
-      phase: progress.pushedCount > 0 ? 'review_and_track' : 'review_only',
-      canDismiss: false,
-    };
-  }
-
-  if (dismissedAfterCompletion) {
-    return { visible: false, phase: 'hidden', canDismiss: true };
-  }
-
   return {
     visible: true,
-    phase: 'tracking',
-    canDismiss: true,
+    phase: 'review_only',
+    canDismiss: false,
+  };
+}
+
+const GRADE_DISPLAY_ORDER = [
+  '托班', '小班', '中班', '大班',
+  '一年级', '二年级', '三年级', '四年级', '五年级', '六年级',
+  '七年级', '八年级', '九年级',
+  '高一', '高二', '高三',
+];
+
+function getGradeSortOrder(gradeLevel: string): number {
+  const index = GRADE_DISPLAY_ORDER.indexOf(gradeLevel);
+  return index >= 0 ? index : GRADE_DISPLAY_ORDER.length;
+}
+
+function calcRatePercent(numerator: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((numerator / denominator) * 100)));
+}
+
+/**
+ * 汇总全校各年级与班级的期末报告生成、审核与家长查看情况（面向校领导数据总览）。
+ * 统计口径：报告审核率 = 已审核数 ÷ 报告生成数；报告查看率 = 已查看报告数 ÷ 报告生成数。
+ */
+export function summarizeSchoolTermReportOverview(params: {
+  classes: readonly ClassInfo[];
+  getClassProgress: (classInfo: ClassInfo) => ClassTermReportProgressSummary;
+  getHeadTeacherName?: (classInfo: ClassInfo) => string;
+}): SchoolTermReportOverviewSummary {
+  const { classes, getClassProgress, getHeadTeacherName } = params;
+
+  const classItems: SchoolTermReportClassOverviewItem[] = classes
+    .map(classInfo => {
+      const progress = getClassProgress(classInfo);
+      const generatedReportCount = Math.max(
+        0,
+        progress.generatedReportCount ?? (progress.pushedCount + progress.pendingCount),
+      );
+      const totalReadCount = Math.max(0, progress.totalReadCount ?? 0);
+      const generateRatePercent = calcRatePercent(generatedReportCount, progress.totalActiveCount);
+      const confirmRatePercent = calcRatePercent(progress.pushedCount, generatedReportCount);
+      const readRatePercent = calcRatePercent(progress.readStudentCount, generatedReportCount);
+      return {
+        classInfo,
+        headTeacherName: getHeadTeacherName?.(classInfo)?.trim() || '班主任',
+        totalActiveCount: progress.totalActiveCount,
+        generatedReportCount,
+        confirmedCount: progress.pushedCount,
+        pendingCount: progress.pendingCount,
+        readStudentCount: progress.readStudentCount,
+        unreadStudentCount: progress.unreadStudentCount,
+        unboundStudentCount: progress.unboundStudentCount,
+        totalReadCount,
+        generateRatePercent,
+        confirmRatePercent,
+        readRatePercent,
+        allConfirmed: progress.allConfirmed,
+        allRead: progress.allRead,
+      };
+    })
+    .sort((left, right) => {
+      const leftHasPending = left.pendingCount > 0 ? 1 : 0;
+      const rightHasPending = right.pendingCount > 0 ? 1 : 0;
+      if (leftHasPending !== rightHasPending) return rightHasPending - leftHasPending;
+      if (left.pendingCount !== right.pendingCount) return right.pendingCount - left.pendingCount;
+      if (left.readRatePercent !== right.readRatePercent) return left.readRatePercent - right.readRatePercent;
+      const leftUnreadTotal = left.unreadStudentCount + left.unboundStudentCount;
+      const rightUnreadTotal = right.unreadStudentCount + right.unboundStudentCount;
+      if (leftUnreadTotal !== rightUnreadTotal) return rightUnreadTotal - leftUnreadTotal;
+      return left.classInfo.name.localeCompare(right.classInfo.name, 'zh-CN');
+    });
+
+  const gradeBuckets = new Map<string, SchoolTermReportClassOverviewItem[]>();
+  classItems.forEach(item => {
+    const grade = item.classInfo.gradeLevel?.trim() || '未分年级';
+    const list = gradeBuckets.get(grade);
+    if (list) list.push(item);
+    else gradeBuckets.set(grade, [item]);
+  });
+
+  const grades: SchoolTermReportGradeOverviewItem[] = Array.from(gradeBuckets.entries())
+    .sort(([leftGrade], [rightGrade]) => {
+      const orderDiff = getGradeSortOrder(leftGrade) - getGradeSortOrder(rightGrade);
+      return orderDiff !== 0 ? orderDiff : leftGrade.localeCompare(rightGrade, 'zh-CN');
+    })
+    .map(([gradeLevel, gradeClasses]) => {
+      const gTotalActive = gradeClasses.reduce((sum, item) => sum + item.totalActiveCount, 0);
+      const gGenerated = gradeClasses.reduce((sum, item) => sum + item.generatedReportCount, 0);
+      const gConfirmed = gradeClasses.reduce((sum, item) => sum + item.confirmedCount, 0);
+      const gPending = gradeClasses.reduce((sum, item) => sum + item.pendingCount, 0);
+      const gRead = gradeClasses.reduce((sum, item) => sum + item.readStudentCount, 0);
+      const gUnread = gradeClasses.reduce((sum, item) => sum + item.unreadStudentCount, 0);
+      const gUnbound = gradeClasses.reduce((sum, item) => sum + item.unboundStudentCount, 0);
+      const gTotalReads = gradeClasses.reduce((sum, item) => sum + item.totalReadCount, 0);
+      return {
+        gradeLevel,
+        totalClassCount: gradeClasses.length,
+        totalActiveCount: gTotalActive,
+        generatedReportCount: gGenerated,
+        confirmedCount: gConfirmed,
+        pendingCount: gPending,
+        readStudentCount: gRead,
+        unreadStudentCount: gUnread,
+        unboundStudentCount: gUnbound,
+        totalReadCount: gTotalReads,
+        generateRatePercent: calcRatePercent(gGenerated, gTotalActive),
+        confirmRatePercent: calcRatePercent(gConfirmed, gGenerated),
+        readRatePercent: calcRatePercent(gRead, gGenerated),
+        classes: gradeClasses,
+      };
+    });
+
+  const totalActiveCount = classItems.reduce((sum, item) => sum + item.totalActiveCount, 0);
+  const generatedReportCount = classItems.reduce((sum, item) => sum + item.generatedReportCount, 0);
+  const confirmedCount = classItems.reduce((sum, item) => sum + item.confirmedCount, 0);
+  const pendingCount = classItems.reduce((sum, item) => sum + item.pendingCount, 0);
+  const pendingClassCount = classItems.filter(item => item.pendingCount > 0).length;
+  const allConfirmedClassCount = classItems.filter(item => item.generatedReportCount > 0 && item.allConfirmed).length;
+  const readStudentCount = classItems.reduce((sum, item) => sum + item.readStudentCount, 0);
+  const unreadStudentCount = classItems.reduce((sum, item) => sum + item.unreadStudentCount, 0);
+  const unboundStudentCount = classItems.reduce((sum, item) => sum + item.unboundStudentCount, 0);
+  const totalReadCount = classItems.reduce((sum, item) => sum + item.totalReadCount, 0);
+
+  return {
+    totalClassCount: classItems.length,
+    totalActiveCount,
+    generatedReportCount,
+    confirmedCount,
+    pendingCount,
+    pendingClassCount,
+    allConfirmedClassCount,
+    readStudentCount,
+    unreadStudentCount,
+    unboundStudentCount,
+    totalReadCount,
+    generateRatePercent: calcRatePercent(generatedReportCount, totalActiveCount),
+    confirmRatePercent: calcRatePercent(confirmedCount, generatedReportCount),
+    readRatePercent: calcRatePercent(readStudentCount, generatedReportCount),
+    grades,
+    classes: classItems,
   };
 }

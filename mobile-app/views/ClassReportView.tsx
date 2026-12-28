@@ -1,5 +1,8 @@
 import { ReportEvaluationRecordList, ReportEvaluationRecordsPage } from '../components/report/ReportEvaluationRecords';
+import SharedEvaluationRecordDetailSheet from '../components/evaluation-records/SharedEvaluationRecordDetailSheet';
 import { buildClassReportEvaluationRecords, getClassReportRecordRange, type ClassReportEvaluationRecord } from '../domain/classReportEvaluationRecords';
+import type { SharedEvaluationRecordsFilterState } from '../domain/sharedEvaluationRecordsFilter';
+import type { SharedEvaluationRecordsPagePayload } from './SharedEvaluationRecordsPageView';
 import MobileInfoHint from '../components/ui/MobileInfoHint';
 import MobileQuoteNote from '../components/ui/MobileQuoteNote';
 import { buildReportIndicatorColorMap } from '../domain/reportIndicatorColors';
@@ -66,11 +69,15 @@ import { ClassInfo, Student } from '../types';
 
 interface ClassReportViewProps {
     onDetailPageChange?: (page: { title: string; onBack: () => void } | null) => void;
+    onOpenEvaluationRecordsPage?: (payload: SharedEvaluationRecordsPagePayload<ClassReportEvaluationRecord>) => void;
     outline?: ClassReportOutlineItem[];
     classInfo: ClassInfo;
     students: Student[];
+    currentTeacherId?: string;
     currentTeacherName: string;
+    canEditOtherTeachersEvaluationRecords?: boolean;
     extraStudentRecords?: readonly ClassReportEvaluationRecord[];
+    onUpdateEvaluationRecord?: (record: ClassReportEvaluationRecord) => void;
     onSelectStudent: (student: Student) => void;
 }
 
@@ -347,10 +354,14 @@ const StudentCoverageList = ({
 const ClassReportView: React.FC<ClassReportViewProps> = ({
     outline,
     onDetailPageChange,
+    onOpenEvaluationRecordsPage,
     classInfo,
     students,
+    currentTeacherId = 'mine',
     currentTeacherName,
+    canEditOtherTeachersEvaluationRecords = false,
     extraStudentRecords = [],
+    onUpdateEvaluationRecord,
     onSelectStudent,
 }) => {
     const { tags: schoolRecordTags } = useSchoolRecordTagConfig();
@@ -364,10 +375,10 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
     const [showAllRanking, setShowAllRanking] = useState(false);
     const [showAllEvaluationRecords, setShowAllEvaluationRecords] = useState(false);
     const [selectedEvaluationRecord, setSelectedEvaluationRecord] = useState<ClassReportEvaluationRecord | null>(null);
+    const [localRecordOverrides, setLocalRecordOverrides] = useState<Record<string, ClassReportEvaluationRecord>>({});
     const [coverageSortKey, setCoverageSortKey] = useState<StudentCoverageSortKey>('evaluationCount');
     const [coverageSortDirection, setCoverageSortDirection] = useState<StudentCoverageSortDirection>('asc');
     const [coverageTagFilter, setCoverageTagFilter] = useState<string>('all');
-    const [recordsTagFilter, setRecordsTagFilter] = useState<string>('all');
     const [showAllCoverage, setShowAllCoverage] = useState(false);
     const [indicatorDrilldown, setIndicatorDrilldown] = useState<{
         mode: ClassReportIndicatorDrilldownMode;
@@ -538,27 +549,101 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
             : 1,
     }), [reportData.coveredStudents, reportData.dataMultiplier, reportData.totalRecords, reportSourceKey, students]);
     const evaluationRecords = useMemo(() => {
+        const today = localToday();
         const range = timeRange === 'custom' && appliedCustomRange
             ? appliedCustomRange
-            : getClassReportRecordRange(resolvedReportPeriod, localToday());
+            : getClassReportRecordRange(resolvedReportPeriod, today);
         const sources = reportSourceKey === 'all' ? reportSourceOptions.filter(source => source.key !== 'all' && source.recordCount > 0) : [activeReportSource];
         const generated = buildClassReportEvaluationRecords({
-            classId: classInfo.id, studentCounts: baseStudentCoverageRows,
-            count: reportData.totalRecords, positiveCount: reportData.positiveRecords,
+            classId: classInfo.id,
+            className: classInfo.gradeLevel ? classInfo.name : undefined,
+            studentCounts: baseStudentCoverageRows,
+            count: reportData.totalRecords,
+            positiveCount: reportData.positiveRecords,
             paths: classReportIndicatorDemoPaths,
             teachers: sources.map(source => ({ id: source.key, name: source.key === 'mine' ? currentTeacherName : source.label })),
-            start: range.start, end: range.end,
+            start: range.start,
+            end: range.end,
         });
-        const studentIdSet = new Set(students.map(student => student.id));
-        const liveRecords = extraStudentRecords.filter(record => {
-            if (!studentIdSet.has(record.studentId)) return false;
+        const studentById = new Map(students.map(student => [student.id, student]));
+        const liveRecords = extraStudentRecords
+            .filter(record => {
+                if (!studentById.has(record.studentId)) return false;
+                const date = record.evaluation_date.slice(0, 10);
+                if (date && (date < range.start || date > range.end)) return false;
+                if (reportSourceKey === 'mine' && record.teacherName !== currentTeacherName) return false;
+                if (reportSourceKey !== 'all' && reportSourceKey !== 'mine' && record.teacherName !== activeReportSource.label) return false;
+                return true;
+            })
+            .map(record => {
+                const stu = studentById.get(record.studentId);
+                return {
+                    ...record,
+                    studentNo: record.studentNo || stu?.studentNo,
+                    studentAvatar: record.studentAvatar || stu?.avatar,
+                    studentGender: record.studentGender || stu?.gender,
+                    className: record.className || (classInfo.gradeLevel ? classInfo.name : stu?.class),
+                };
+            });
+        const combined = liveRecords.length > 0 ? [...liveRecords, ...generated] : generated;
+        return combined.map(record => localRecordOverrides[record.id] ?? record);
+    }, [timeRange, appliedCustomRange, resolvedReportPeriod, reportSourceKey, reportSourceOptions, activeReportSource, classInfo.id, classInfo.gradeLevel, classInfo.name, baseStudentCoverageRows, reportData.totalRecords, reportData.positiveRecords, currentTeacherName, extraStudentRecords, students, localRecordOverrides]);
+
+    // 供独立公共评价明细页自由切换全学期 / 全老师筛选的数据集（保留当前周期记录同源一致，并补齐学期内其余周期与全部老师数据）
+    const fullTermSharedRecords = useMemo(() => {
+        const today = localToday();
+        const semesterRange = getClassReportRecordRange('semester', today);
+        const currentRange = timeRange === 'custom' && appliedCustomRange
+            ? appliedCustomRange
+            : getClassReportRecordRange(resolvedReportPeriod, today);
+        const semesterMultiplier = periodMultiplier.semester;
+        const semesterTotalCount = Math.max(reportData.totalRecords, Math.round(447 * semesterMultiplier));
+        const semesterSources = getReportSourceOptions('semester').filter(source => source.key !== 'all');
+        const semesterCoverageRows = buildStudentCoverageRows({
+            students,
+            coveredStudentCount: Math.min(totalStudents, Math.max(reportData.coveredStudents, Math.round(totalStudents * 0.96))),
+            totalEvaluationCount: semesterTotalCount,
+            maxTeacherCount: Math.min(8, Math.max(3, semesterSources.length)),
+        });
+        const semesterGenerated = buildClassReportEvaluationRecords({
+            classId: classInfo.id,
+            className: classInfo.gradeLevel ? classInfo.name : undefined,
+            studentCounts: semesterCoverageRows,
+            count: semesterTotalCount,
+            positiveCount: Math.round(semesterTotalCount * 0.84),
+            paths: classReportIndicatorDemoPaths,
+            teachers: semesterSources.map(source => ({ id: source.key, name: source.key === 'mine' ? currentTeacherName : source.label })),
+            start: semesterRange.start,
+            end: semesterRange.end,
+        });
+        const studentById = new Map(students.map(student => [student.id, student]));
+        const allLiveForStudents = extraStudentRecords
+            .filter(record => studentById.has(record.studentId))
+            .map(record => {
+                const stu = studentById.get(record.studentId);
+                return {
+                    ...record,
+                    studentNo: record.studentNo || stu?.studentNo,
+                    studentAvatar: record.studentAvatar || stu?.avatar,
+                    studentGender: record.studentGender || stu?.gender,
+                    className: record.className || (classInfo.gradeLevel ? classInfo.name : stu?.class),
+                };
+            });
+        const currentIds = new Set(evaluationRecords.map(item => item.id));
+        const outsideGenerated = semesterGenerated.filter(record => {
+            if (currentIds.has(record.id)) return false;
             const date = record.evaluation_date.slice(0, 10);
-            if (date && (date < range.start || date > range.end)) return false;
-            if (reportSourceKey === 'mine' && record.teacherName !== currentTeacherName) return false;
-            return true;
+            const inCurrentDateRange = date >= currentRange.start && date <= currentRange.end;
+            if (!inCurrentDateRange) return true;
+            if (reportSourceKey === 'all') return false;
+            const matchesActiveSource = reportSourceKey === 'mine'
+                ? record.teacherId === 'mine' || record.teacherName === currentTeacherName
+                : record.teacherId === reportSourceKey || record.teacherName === activeReportSource.label;
+            return !matchesActiveSource;
         });
-        return liveRecords.length > 0 ? [...liveRecords, ...generated] : generated;
-    }, [timeRange, appliedCustomRange, resolvedReportPeriod, reportSourceKey, reportSourceOptions, activeReportSource, classInfo.id, baseStudentCoverageRows, reportData.totalRecords, reportData.positiveRecords, currentTeacherName, extraStudentRecords, students]);
+        const extraLiveOutside = allLiveForStudents.filter(record => !currentIds.has(record.id));
+        return [...evaluationRecords, ...extraLiveOutside, ...outsideGenerated].map(record => localRecordOverrides[record.id] ?? record);
+    }, [activeReportSource.label, appliedCustomRange, classInfo.gradeLevel, classInfo.id, classInfo.name, currentTeacherName, evaluationRecords, extraStudentRecords, localRecordOverrides, reportData.coveredStudents, reportData.totalRecords, reportSourceKey, resolvedReportPeriod, students, timeRange, totalStudents]);
     const filterableRecordTags = useMemo(() => {
         const usedIds = new Set<string>();
         evaluationRecords.forEach(record => {
@@ -568,9 +653,6 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
     }, [evaluationRecords, schoolRecordTags]);
     const effectiveCoverageTag = coverageTagFilter !== 'all' && filterableRecordTags.some(tag => tag.id === coverageTagFilter)
         ? coverageTagFilter
-        : 'all';
-    const effectiveRecordsTag = recordsTagFilter !== 'all' && filterableRecordTags.some(tag => tag.id === recordsTagFilter)
-        ? recordsTagFilter
         : 'all';
     const studentCoverageRows = useMemo(() => (
         effectiveCoverageTag === 'all'
@@ -583,25 +665,74 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
         coverageSortDirection,
     ), [coverageSortDirection, coverageSortKey, studentCoverageRows]);
     const visibleCoverageRows = sortedCoverageRows.slice(0, 10);
-    const filteredEvaluationRecords = useMemo(() => (
-        effectiveRecordsTag === 'all'
-            ? evaluationRecords
-            : evaluationRecords.filter(record => record.tagIds?.includes(effectiveRecordsTag))
-    ), [effectiveRecordsTag, evaluationRecords]);
+    const isCrossClassTeam = useMemo(() => {
+        if (classInfo.gradeLevel) return false;
+        const distinctClasses = new Set(students.map(stu => stu.class).filter(Boolean));
+        return distinctClasses.size > 1;
+    }, [classInfo.gradeLevel, students]);
     const activeCoverageTagName = effectiveCoverageTag === 'all'
         ? null
         : filterableRecordTags.find(tag => tag.id === effectiveCoverageTag)?.name ?? null;
-    const evaluationDetailActive = showAllEvaluationRecords || selectedEvaluationRecord != null;
+
+    const handleUpdateReportRecord = useCallback((updated: ClassReportEvaluationRecord) => {
+        setLocalRecordOverrides(current => ({ ...current, [updated.id]: updated }));
+        setSelectedEvaluationRecord(current => (current?.id === updated.id ? updated : current));
+        onUpdateEvaluationRecord?.(updated);
+    }, [onUpdateEvaluationRecord]);
+
+    const handleSelectStudentById = useCallback((studentId: string) => {
+        const matched = students.find(item => item.id === studentId);
+        if (matched) onSelectStudent(matched);
+    }, [onSelectStudent, students]);
+
+    const buildSharedInitialFilter = useCallback((): Partial<SharedEvaluationRecordsFilterState> => {
+        const initialAuthorId = reportSourceKey === 'all'
+            ? 'all'
+            : reportSourceKey === 'mine'
+                ? 'school:mine'
+                : `school:${reportSourceKey}`;
+        return {
+            timeMode: timeRange === 'custom' && appliedCustomRange
+                ? 'custom'
+                : resolvedReportPeriod,
+            customRange: timeRange === 'custom' && appliedCustomRange
+                ? { start: appliedCustomRange.start, end: appliedCustomRange.end }
+                : null,
+            authorId: initialAuthorId,
+        };
+    }, [appliedCustomRange, reportSourceKey, resolvedReportPeriod, timeRange]);
+
+    const openAllEvaluationRecords = useCallback(() => {
+        const initialFilter = buildSharedInitialFilter();
+        const resetKey = `${classInfo.id}:${reportSourceKey}:${timeRange}:${appliedCustomRange?.start ?? ''}:${appliedCustomRange?.end ?? ''}`;
+        if (onOpenEvaluationRecordsPage) {
+            onOpenEvaluationRecordsPage({
+                title: '评价明细',
+                records: fullTermSharedRecords,
+                initialFilter,
+                filterResetKey: resetKey,
+                rosterStudents: students,
+                showClassBadge: isCrossClassTeam,
+                canEditRecords: true,
+                canEditOtherTeachersRecords: canEditOtherTeachersEvaluationRecords,
+                onUpdateRecord: handleUpdateReportRecord,
+                onSelectStudent: handleSelectStudentById,
+            });
+            return;
+        }
+        setShowAllEvaluationRecords(true);
+    }, [appliedCustomRange?.end, appliedCustomRange?.start, buildSharedInitialFilter, canEditOtherTeachersEvaluationRecords, classInfo.id, fullTermSharedRecords, handleSelectStudentById, handleUpdateReportRecord, isCrossClassTeam, onOpenEvaluationRecordsPage, reportSourceKey, students, timeRange]);
+
+    const evaluationDetailActive = showAllEvaluationRecords;
     const closeEvaluationDetail = useCallback(() => {
-        if (selectedEvaluationRecord) setSelectedEvaluationRecord(null);
-        else setShowAllEvaluationRecords(false);
-    }, [selectedEvaluationRecord]);
+        setShowAllEvaluationRecords(false);
+    }, []);
     useEffect(() => {
         onDetailPageChange?.(evaluationDetailActive ? {
-            title: selectedEvaluationRecord ? '评价详情' : '评价明细', onBack: closeEvaluationDetail,
+            title: '评价明细', onBack: closeEvaluationDetail,
         } : null);
         return () => onDetailPageChange?.(null);
-    }, [evaluationDetailActive, selectedEvaluationRecord, closeEvaluationDetail, onDetailPageChange]);
+    }, [evaluationDetailActive, closeEvaluationDetail, onDetailPageChange]);
 
     const coveredStudentCount = studentCoverageRows.filter(row => row.evaluationCount > 0).length;
     const handleCoverageSort = (nextSortKey: StudentCoverageSortKey) => {
@@ -959,26 +1090,26 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                     )}
                 </ReportSection>
                 <ReportSection id="evaluation-records-title" title="评价明细" action={(
-                    <span className="text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">共{filteredEvaluationRecords.length}条</span>
+                    <span className="tm-numeral text-[length:var(--tm-font-size-meta)] text-[var(--tm-text-secondary)]">
+                        共{evaluationRecords.length}条
+                    </span>
                 )}>
-                    {filterableRecordTags.length > 0 && (
-                        <PillSelectionControl
-                            value={effectiveRecordsTag}
-                            items={[
-                                { value: 'all', label: '全部' },
-                                ...filterableRecordTags.map(tag => ({ value: tag.id, label: tag.name })),
-                            ]}
-                            onChange={setRecordsTagFilter}
-                            ariaLabel="按记录标签筛选评价明细"
-                            className="mb-3"
-                        />
+                    <ReportEvaluationRecordList
+                        records={evaluationRecords.slice(0, 5)}
+                        rosterStudents={students}
+                        showClassBadge={isCrossClassTeam}
+                        onSelect={setSelectedEvaluationRecord}
+                    />
+                    {evaluationRecords.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={openAllEvaluationRecords}
+                            className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]"
+                        >
+                            查看全部{evaluationRecords.length}条记录
+                            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                        </button>
                     )}
-                    <ReportEvaluationRecordList records={filteredEvaluationRecords.slice(0, 5)} onSelect={setSelectedEvaluationRecord} />
-                    {filteredEvaluationRecords.length > 5 && <button type="button" onClick={() => setShowAllEvaluationRecords(true)}
-                        className="mt-1 flex min-h-[var(--tm-size-touch)] w-full items-center justify-center gap-1 text-[var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:text-[var(--tm-brand-primary-pressed)]">
-                        查看全部{filteredEvaluationRecords.length}条记录
-                        <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                    </button>}
                 </ReportSection>
                 </ReportSectionLayout>
             </div>
@@ -1038,11 +1169,40 @@ const ClassReportView: React.FC<ClassReportViewProps> = ({
                     onSelectStudent={onSelectStudent}
                 />
             </MobileBottomSheet>
+            <SharedEvaluationRecordDetailSheet
+                record={selectedEvaluationRecord}
+                student={selectedEvaluationRecord ? students.find(stu => stu.id === selectedEvaluationRecord.studentId) : undefined}
+                canEdit={Boolean(
+                    selectedEvaluationRecord
+                    && selectedEvaluationRecord.source !== 'parent'
+                    && (
+                        canEditOtherTeachersEvaluationRecords
+                        || selectedEvaluationRecord.teacherId === 'mine'
+                        || selectedEvaluationRecord.teacherId === currentTeacherId
+                        || selectedEvaluationRecord.teacherName === currentTeacherName
+                    )
+                )}
+                currentTeacherId={currentTeacherId}
+                currentTeacherName={currentTeacherName}
+                onClose={() => setSelectedEvaluationRecord(null)}
+                onUpdateRecord={handleUpdateReportRecord}
+                onSelectStudent={handleSelectStudentById}
+            />
             </div>
             {evaluationDetailActive && <div className="flex min-h-0 flex-1 flex-col">
                 {!onDetailPageChange && <button type="button" onClick={closeEvaluationDetail} className="min-h-[var(--tm-size-touch)] shrink-0 px-4 text-left text-[var(--tm-text-primary)]">返回</button>}
                 <div className="min-h-0 flex-1">
-                    <ReportEvaluationRecordsPage records={filteredEvaluationRecords} selected={selectedEvaluationRecord} onSelect={setSelectedEvaluationRecord} />
+                    <ReportEvaluationRecordsPage
+                        records={fullTermSharedRecords}
+                        initialFilter={buildSharedInitialFilter()}
+                        filterResetKey={`${classInfo.id}:${reportSourceKey}:${timeRange}`}
+                        rosterStudents={students}
+                        currentTeacherId={currentTeacherId}
+                        currentTeacherName={currentTeacherName}
+                        canEditOtherTeachersRecords={canEditOtherTeachersEvaluationRecords}
+                        onUpdateRecord={handleUpdateReportRecord}
+                        onSelectStudent={handleSelectStudentById}
+                    />
                 </div>
             </div>}
         </div>
