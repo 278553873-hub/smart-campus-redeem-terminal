@@ -29,7 +29,7 @@ const AssistantReportFeedback: React.FC<AssistantReportFeedbackProps> = ({
         <button
           type="button"
           onClick={onRetry}
-          className={`mt-6 flex min-h-12 items-center justify-center gap-2 ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-role-principal-primary)] px-5 text-[15px] font-semibold text-white transition active:scale-[0.99] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-role-principal-primary)] focus-visible:ring-offset-2`}
+          className={`mt-6 flex min-h-12 items-center justify-center gap-2 ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-brand-primary)] px-5 text-[15px] font-semibold text-[var(--tm-text-primary)] transition active:scale-[0.99] active:bg-[var(--tm-brand-primary-pressed)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)] focus-visible:ring-offset-2`}
         >
           <RefreshCw className="h-4.5 w-4.5" strokeWidth={2.2} />
           重新生成

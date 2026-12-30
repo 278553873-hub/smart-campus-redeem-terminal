@@ -6,6 +6,7 @@
 
 export type TermReportVersionMode = 'standard' | 'chuanda' | 'caotang';
 export type TermReportViewerRole = 'teacher' | 'parent';
+export type CaotangParentPhotoPreviewMode = 'uploaded' | 'empty';
 
 export interface TermReportVersionPreviewSnapshot {
   /** 手机壳内是否正停留在学生学期报告页 */
@@ -14,6 +15,8 @@ export interface TermReportVersionPreviewSnapshot {
   version: TermReportVersionMode;
   /** 当前预览角色视角：教师端（可编辑内容） / 家长端（查看报告 + 替换封面） */
   role: TermReportViewerRole;
+  /** 草堂定制版家长上传加星照片模拟状态：已上传 / 未上传 */
+  caotangParentPhotoMode: CaotangParentPhotoPreviewMode;
 }
 
 const listeners = new Set<() => void>();
@@ -22,6 +25,7 @@ let snapshot: TermReportVersionPreviewSnapshot = {
   active: false,
   version: 'standard',
   role: 'teacher',
+  caotangParentPhotoMode: 'uploaded',
 };
 
 let activeMountCount = 0;
@@ -77,12 +81,28 @@ export const setTermReportViewerRole = (role: TermReportViewerRole): void => {
   emit();
 };
 
+export const setCaotangParentPhotoPreviewMode = (mode: CaotangParentPhotoPreviewMode): void => {
+  if (snapshot.caotangParentPhotoMode === mode) return;
+  snapshot = {
+    ...snapshot,
+    caotangParentPhotoMode: mode,
+  };
+  emit();
+};
+
 export const resetTermReportVersionMode = (): void => {
-  if (snapshot.version === 'standard' && snapshot.role === 'teacher') return;
+  if (
+    snapshot.version === 'standard'
+    && snapshot.role === 'teacher'
+    && snapshot.caotangParentPhotoMode === 'uploaded'
+  ) {
+    return;
+  }
   snapshot = {
     ...snapshot,
     version: 'standard',
     role: 'teacher',
+    caotangParentPhotoMode: 'uploaded',
   };
   emit();
 };

@@ -35,6 +35,7 @@ import ParentEvaluationVisibilityPreviewControls from './components/ParentEvalua
 import ParentEvaluationFeaturePreviewControls from './components/ParentEvaluationFeaturePreviewControls';
 import ParentRecordDataPreviewControls from './components/ParentRecordDataPreviewControls';
 import TermReportNebulaPreviewControls from './components/TermReportNebulaPreviewControls';
+import StudentDetailIndicatorPreviewControls from './components/StudentDetailIndicatorPreviewControls';
 import TermReportVersionPreviewControls from './components/TermReportVersionPreviewControls';
 import TermReportA4PdfDownloadPreviewControl from './components/TermReportA4PdfDownloadPreviewControl';
 import TermReportMePreviewControls from './components/TermReportMePreviewControls';
@@ -2080,6 +2081,7 @@ const AppSwitcher: React.FC = () => {
             onHeadteacherAssistantScopePreviewChange={setHeadteacherAssistantScopePreview}
             onHeadteacherAssistantViewChange={setIsHeadteacherAssistantViewActive}
             classReportOutline={normalizeClassReportOutline(classReportOutline)}
+            classReportCoverageTagPreview="without-tags"
             onClassReportViewChange={setIsClassReportViewActive}
             studentTeamInvitePreview={currentApp === 'admin' && studentTeamInvitePreview}
             onStudentTeamInvitePreviewChange={setStudentTeamInvitePreview}
@@ -2247,6 +2249,8 @@ const AppSwitcher: React.FC = () => {
               <TeacherDevicePreviewControls value={teacherPreviewDevice} onChange={setTeacherPreviewDevice} />
             )}
 
+            <StudentDetailIndicatorPreviewControls />
+
             {showClassExchangePreview && <div className="w-[272px] max-w-[calc(50vw-246px)] self-start max-[900px]:hidden">
               <ClassExchangePreviewControls hasCabinet={classExchangePreviewHasCabinet} onChange={setClassExchangePreviewHasCabinet} />
             </div>}
@@ -2412,7 +2416,10 @@ const AppSwitcher: React.FC = () => {
 
             {isClassReportViewActive && (
               <div className={`w-full rounded-2xl border border-slate-200/80 bg-white/90 p-2 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur-xl ${isTeacherGradientControlsOpen ? 'max-[900px]:block' : 'max-[900px]:hidden'}`}>
-                <ClassReportOutlinePreviewControls value={normalizeClassReportOutline(classReportOutline)} onChange={setClassReportOutline} />
+                <ClassReportOutlinePreviewControls
+                  value={normalizeClassReportOutline(classReportOutline)}
+                  onChange={setClassReportOutline}
+                />
               </div>
             )}
 

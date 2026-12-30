@@ -106,7 +106,7 @@ export default function AssistantConversationHistory({ history, busy, previewEna
         return new Date(time).toLocaleString('zh-CN', label === '今天' || label === '昨天' ? { hour: '2-digit', minute: '2-digit' } : label === '最近7天' ? { weekday: 'long' } : { month: 'numeric', day: 'numeric' });
     };
     return <>
-        <button type="button" aria-label="历史对话" title="历史对话" disabled={busy} onClick={() => { setMode('records'); setOpen(true); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] focus-visible:outline focus-visible:outline-2 disabled:opacity-40"><History size={20} strokeWidth={1.8} aria-hidden="true" /></button>
+        <button type="button" aria-label="历史对话" title="历史对话" disabled={busy} onClick={() => { setMode('records'); setOpen(true); }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-primary)] focus-visible:outline focus-visible:outline-2 disabled:opacity-40"><History size={20} strokeWidth={1.8} aria-hidden="true" /></button>
         {history.storageError && <p role="status" className="mx-5 text-[13px] text-[var(--tm-text-secondary)]">对话暂未保存，请检查浏览器存储空间。</p>}
         <MobileBottomSheet open={open} title="历史对话" size="tall" contentLayout="fill" flushContentBottom onClose={() => setOpen(false)}>
             <div ref={scrollRoot} onScroll={event => {

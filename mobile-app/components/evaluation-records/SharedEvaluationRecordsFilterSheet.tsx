@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
-import type { SchoolRecordTag } from '../../../shared/recordTags';
+import { RECORD_TAGS_FEATURE_ENABLED, type SchoolRecordTag } from '../../../shared/recordTags';
 import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import {
   buildSharedFilterFacets,
@@ -45,8 +45,12 @@ const ATTACHMENT_OPTIONS: ReadonlyArray<{ value: SharedAttachmentFilter; label: 
   { value: 'all', label: '全部' },
   { value: 'with_images', label: '有配图' },
   { value: 'voice', label: '语音记录' },
-  { value: 'tagged', label: '已打标签' },
-  { value: 'untagged', label: '未打标签' },
+  ...(RECORD_TAGS_FEATURE_ENABLED
+    ? ([
+      { value: 'tagged', label: '已打标签' },
+      { value: 'untagged', label: '未打标签' },
+    ] as const)
+    : []),
 ];
 
 const SORT_OPTIONS: ReadonlyArray<{ value: SharedRecordSortKey; label: string }> = [
@@ -420,7 +424,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                     onClick={() => selectLevelThree(null)}
                     className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
                       effectiveDraft.indicatorPath.length < 3
-                        ? 'bg-[var(--tm-gold-sheet-option-active-bg)] font-semibold text-[var(--tm-brand-primary-strong)]'
+                        ? 'bg-[var(--tm-bg-surface-soft)] font-semibold text-[var(--tm-text-primary)]'
                         : 'font-medium text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-soft)]'
                     }`}
                   >
@@ -432,7 +436,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                         {selectedLevelTwo ? selectedLevelTwo.count : selectedLevelOne.count}
                       </span>
                       {effectiveDraft.indicatorPath.length < 3 && (
-                        <Check className="h-3.5 w-3.5 text-[var(--tm-brand-primary-strong)]" strokeWidth={2.6} aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5 text-[var(--tm-text-primary)]" strokeWidth={2.6} aria-hidden="true" />
                       )}
                     </span>
                   </button>
@@ -448,7 +452,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                         onClick={() => selectLevelThree(entry)}
                         className={`mt-0.5 flex min-h-[38px] w-full items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
                           active
-                            ? 'bg-[var(--tm-gold-sheet-option-active-bg)] font-semibold text-[var(--tm-brand-primary-strong)]'
+                            ? 'bg-[var(--tm-bg-surface-soft)] font-semibold text-[var(--tm-text-primary)]'
                             : 'font-medium text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-soft)]'
                         }`}
                       >
@@ -456,7 +460,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                         <span className="flex shrink-0 items-center gap-1.5">
                           <span className="text-[11px] opacity-65 tabular-nums">{entry.count}</span>
                           {active && (
-                            <Check className="h-3.5 w-3.5 text-[var(--tm-brand-primary-strong)]" strokeWidth={2.6} aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[var(--tm-text-primary)]" strokeWidth={2.6} aria-hidden="true" />
                           )}
                         </span>
                       </button>
@@ -475,7 +479,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
               <h3 className="text-[13px] font-bold text-[var(--tm-text-primary)]">
                 评价学生
                 {effectiveDraft.studentIds.length > 0 && (
-                  <span className="ml-1.5 text-[12px] font-semibold text-[var(--tm-brand-primary-strong)]">
+                  <span className="ml-1.5 text-[12px] font-medium text-[var(--tm-text-secondary)]">
                     已选 {effectiveDraft.studentIds.length} 人
                   </span>
                 )}
@@ -484,7 +488,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                 <button
                   type="button"
                   onClick={() => setDraft(current => ({ ...current, studentIds: [] }))}
-                  className="text-[12px] font-semibold text-[var(--tm-text-link)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                  className="text-[12px] font-medium text-[var(--tm-text-secondary)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
                   清空已选
                 </button>
@@ -551,7 +555,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
                 <button
                   type="button"
                   onClick={() => setShowAllStudents(current => !current)}
-                  className="inline-flex min-h-[34px] items-center justify-center rounded-[var(--tm-gold-pill-radius)] px-3 text-[12px] font-semibold text-[var(--tm-text-link)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                  className="inline-flex min-h-[34px] items-center justify-center rounded-[var(--tm-gold-pill-radius)] bg-[var(--tm-bg-surface-soft)] px-3 text-[12px] font-medium text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
                   {showAllStudents ? '收起学生' : `展开全部 ${filteredStudentOptions.length} 人`}
                 </button>
@@ -596,7 +600,7 @@ export const SharedEvaluationRecordsFilterSheet: React.FC<SharedEvaluationRecord
         )}
 
         {/* 4. 记录标签 */}
-        {!isFamilyOnly && facets.tags.length > 0 && (
+        {RECORD_TAGS_FEATURE_ENABLED && !isFamilyOnly && facets.tags.length > 0 && (
           <section aria-label="记录标签">
             <h3 className="mb-2.5 text-[13px] font-bold text-[var(--tm-text-primary)]">记录标签</h3>
             <div className="flex flex-wrap gap-2">

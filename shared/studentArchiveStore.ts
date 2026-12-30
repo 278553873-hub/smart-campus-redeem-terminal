@@ -1,5 +1,14 @@
 import type { ClassInfo, Student } from '../mobile-app/types';
-import { createFormSubFieldId, normalizeFormFieldSettings, type FormFieldSettings, type FormFieldType, type FormLayoutMode, type FormSection, type FormSubField } from './formDefinition';
+import {
+  DEFAULT_IMAGE_UPLOAD_MAX_COUNT,
+  createFormSubFieldId,
+  normalizeFormFieldSettings,
+  type FormFieldSettings,
+  type FormFieldType,
+  type FormLayoutMode,
+  type FormSection,
+  type FormSubField,
+} from './formDefinition';
 import { readStudentGrowthProfile } from './studentGrowthStore';
 import {
   PLATFORM_GROWTH_FIELD_CATALOG,
@@ -150,7 +159,11 @@ export interface ArchiveMultiFillAnswer {
   fillValues: Record<string, string>;
 }
 
-export type ArchiveAnswer = string | ArchiveChoiceAnswer | ArchiveMultiFillAnswer;
+export interface ArchiveImageAnswer {
+  images: string[];
+}
+
+export type ArchiveAnswer = string | ArchiveChoiceAnswer | ArchiveMultiFillAnswer | ArchiveImageAnswer;
 
 export interface ArchiveGrowthModuleConfig {
   key: ArchiveGrowthModuleKey;
@@ -721,13 +734,33 @@ export const getArchiveMultiFillValues = (answer: ArchiveAnswer | undefined): Re
   isArchiveMultiFillAnswer(answer) ? answer.fillValues : {}
 );
 
+export const isArchiveImageAnswer = (answer: ArchiveAnswer | undefined): answer is ArchiveImageAnswer => (
+  Boolean(answer)
+  && typeof answer === 'object'
+  && Array.isArray((answer as ArchiveImageAnswer).images)
+);
+
+export const getArchiveImageUrls = (answer: ArchiveAnswer | undefined): string[] => (
+  isArchiveImageAnswer(answer)
+    ? answer.images.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+    : []
+);
+
 export const isArchiveAnswerFilled = (answer: ArchiveAnswer | undefined) => {
+  if (isArchiveImageAnswer(answer)) return getArchiveImageUrls(answer).length > 0;
   if (isArchiveChoiceAnswer(answer)) return answer.selectedOptions.length > 0;
   if (isArchiveMultiFillAnswer(answer)) return Object.values(answer.fillValues).some(value => Boolean(value.trim()));
   return Boolean(answer?.trim());
 };
 
 export const getArchiveAnswerValidationError = (field: ArchiveField, answer: ArchiveAnswer | undefined): string => {
+  if (field.type === 'image') {
+    const images = getArchiveImageUrls(answer);
+    if (field.required && images.length === 0) return `请上传“${field.label}”的图片`;
+    const maxImages = normalizeFormFieldSettings(field.type, field.settings, field.options).maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT;
+    if (images.length > maxImages) return `“${field.label}”最多上传${maxImages}张图片`;
+    return '';
+  }
   if (field.type === 'multi_fill') {
     const subFields = field.subFields ?? [];
     const fillValues = getArchiveMultiFillValues(answer);
@@ -774,6 +807,10 @@ export const getArchiveAnswerValidationError = (field: ArchiveField, answer: Arc
 };
 
 export const formatArchiveAnswer = (answer: ArchiveAnswer | undefined, field?: ArchiveField) => {
+  if (isArchiveImageAnswer(answer) || field?.type === 'image') {
+    const images = getArchiveImageUrls(answer);
+    return images.length > 0 ? `已上传 ${images.length} 张图片` : '未上传';
+  }
   if (isArchiveMultiFillAnswer(answer)) {
     const subFields = field?.subFields ?? Object.keys(answer.fillValues).map(id => ({ id, label: id, required: false }));
     if (subFields.length === 0) return '未填写';
@@ -788,6 +825,7 @@ export const formatArchiveAnswer = (answer: ArchiveAnswer | undefined, field?: A
 
 const cloneArchiveAnswers = (answers: Record<string, ArchiveAnswer>): Record<string, ArchiveAnswer> => Object.fromEntries(
   Object.entries(answers).map(([key, answer]) => {
+    if (isArchiveImageAnswer(answer)) return [key, { images: [...answer.images] }];
     if (isArchiveChoiceAnswer(answer)) return [key, {
       selectedOptions: [...answer.selectedOptions],
       customText: { ...answer.customText },
@@ -1690,6 +1728,7 @@ const archiveFieldDefaultLabels: Record<ArchiveFieldType, string> = {
   multi_fill: '多项填空',
   date: '日期',
   number: '数字',
+  image: '图片上传',
 };
 
 export const createArchiveField = (type: ArchiveFieldType = 'text', sectionId = ''): ArchiveField => {

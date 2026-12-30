@@ -144,8 +144,8 @@ for (const recordMode of [
         if (!html.includes('data-record-submission-card') || !html.includes('data-record-event-card')) {
           throw new Error('记录列表应完整展示识别提交卡与拆分事件卡');
         }
-        if (!text.includes('事件 1') || !text.includes('事件 2') || !/data-record-event-badge[^>]*>事件<\/span>/.test(html) || !html.includes('tm-numeral') || !text.includes('时间') || !text.includes('得分') || !html.includes('data-record-top-comment')) {
-          throw new Error('记录列表应展示透光玻璃事件角标（单事件显示“事件”、多事件显示“事件 1/2”）、顶部主视觉区评语、可编辑时间、得分及原生数字分值');
+        if (!text.includes('记录 1') || !text.includes('记录 2') || !/data-record-event-badge[^>]*>记录<\/span>/.test(html) || !html.includes('tm-numeral') || !text.includes('时间') || !text.includes('得分') || !html.includes('data-record-top-comment')) {
+          throw new Error('记录列表应展示透光玻璃记录角标（单条显示“记录”、多条显示“记录 1/2”）、顶部主视觉区评语、可编辑时间、得分及原生数字分值');
         }
         if (recordMode.activeTab === 'student' && (!text.includes('求知') || !text.includes('乐创') || !text.includes('配图'))) {
           throw new Error('学生记录列表应展示单事件跨维度多指标（求知+乐创）与已传配图示例');
@@ -228,7 +228,7 @@ await renderPage('记录首页（识别中保留原文、失败恢复与未匹�
   ], noop],
 }, html => {
   const text = plainText(html);
-  if (!text.includes('正在识别的课堂原始语音内容') || !text.includes('AI 正在识别并拆分事件')) {
+  if (!text.includes('正在识别的课堂原始语音内容') || !text.includes('AI 正在识别并拆分记录')) {
     throw new Error('识别中状态应保留老师原文并展示识别提示');
   }
   if (!text.includes('识别未完成') || !text.includes('重试') || text.includes('手动补充')) {
@@ -262,8 +262,8 @@ for (const scenario of [
     if (!html.includes('>' + scenario.label + '</span>') || !output.includes(scenario.name) || (scenario.plan && !output.includes(scenario.plan))) {
       throw new Error('对象字段应按实际对象展示文案、名称和方案');
     }
-    if (output.includes('事件 1') || !/data-record-event-badge[^>]*>事件<\/span>/.test(html)) {
-      throw new Error('单个事件卡片角标只显示“事件”，不带序号');
+    if (output.includes('记录 1') || !/data-record-event-badge[^>]*>记录<\/span>/.test(html)) {
+      throw new Error('单条记录卡片角标只显示“记录”，不带序号');
     }
     if (scenario.studentLabel && (!html.includes('>' + scenario.studentLabel + '</span>') || !output.includes(scenario.studentSummary) || output.includes('张三'))) {
       throw new Error('评价小组的学生行应收拢展示组员（已选/总数），不直接展开具体学生姓名');
@@ -307,6 +307,49 @@ await renderPage('替换学生弹窗（方案 A · AI Top10 匹配度）', async
   const percentMatches = output.match(/class="tm-numeral font-bold">\d{2}%</g) ?? [];
   if (percentMatches.length !== 10 || /\d+\.\d+%/.test(output)) {
     throw new Error('AI 推荐匹配度应为 10 条整数百分数且不含小数');
+  }
+});
+await renderPage('替换班级弹窗（AI 推荐）', async () => ({
+  default: (await import('../mobile-app/components/record/RecordClassSwapSheet')).RecordClassSwapContent,
+}), {
+  swapTarget: { id: 'c_2025_1', name: '2025级1班' },
+  existingTargets: [
+    { id: 'c_2025_1', name: '2025级1班' },
+    { id: 'c_2025_2', name: '2025级2班' },
+  ],
+  candidates: [
+    { id: 'c_2025_1', name: '2025级1班' },
+    { id: 'c_2025_2', name: '2025级2班' },
+    { id: 'c_2025_3', name: '2025级3班' },
+    { id: 'c_2024_1', name: '2024级1班' },
+    { id: 'c_2023_1', name: '2023级1班' },
+  ],
+  initialTab: 'ai',
+  onClose: noop,
+  onSelect: noop,
+}, html => {
+  const output = plainText(html);
+  if (!output.includes('替换班级') || !output.includes('AI 推荐') || !output.includes('按年级选') || !output.includes('已添加') || !output.includes('匹配度')) {
+    throw new Error('替换班级弹窗（AI 推荐）应展示双页签、匹配度标签及已添加状态');
+  }
+});
+await renderPage('替换班级弹窗（按年级选左右分栏）', async () => ({
+  default: (await import('../mobile-app/components/record/RecordClassSwapSheet')).RecordClassSwapContent,
+}), {
+  swapTarget: { id: 'c_2025_1', name: '2025级1班' },
+  existingTargets: [{ id: 'c_2025_1', name: '2025级1班' }],
+  candidates: [
+    { id: 'c_2025_1', name: '2025级1班' },
+    { id: 'c_2025_2', name: '2025级2班' },
+    { id: 'c_2024_1', name: '2024级1班' },
+  ],
+  initialTab: 'grade',
+  onClose: noop,
+  onSelect: noop,
+}, html => {
+  const output = plainText(html);
+  if (!output.includes('替换班级') || !output.includes('二年级') || !output.includes('三年级') || !output.includes('2025级2班')) {
+    throw new Error('替换班级弹窗（按年级选）应展示左侧年级导航与右侧班级列表');
   }
 });
 await renderPage('替换学生弹窗（方案 A · 搜索空态）', async () => ({
@@ -426,7 +469,7 @@ await renderPage('独立追加学生弹窗（方案 B · 搜姓名与按班级�
     throw new Error('独立追加学生弹窗应展示标题、姓名搜索、防重状态及底部 1:1 取消/确定按钮');
   }
 });
-await renderPage('子事件更多操作抽屉（小组事件仅追加小组 + 追加指标 + 删除事件）', async () => ({
+await renderPage('子记录更多操作抽屉（小组记录仅追加小组 + 追加指标 + 删除记录）', async () => ({
   default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
 }), {
   scope: 'student',
@@ -438,17 +481,17 @@ await renderPage('子事件更多操作抽屉（小组事件仅追加小组 + �
   onDeleteEvent: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加小组') || !output.includes('追加指标') || !output.includes('删除事件')) {
-    throw new Error('小组子事件更多操作抽屉应展示追加小组、追加指标及独立删除事件按钮');
+  if (!output.includes('追加小组') || !output.includes('追加指标') || !output.includes('删除记录')) {
+    throw new Error('小组子记录更多操作抽屉应展示追加小组、追加指标及独立删除记录按钮');
   }
   if (output.includes('追加学生')) {
-    throw new Error('小组子事件更多操作抽屉不应允许追加组外学生');
+    throw new Error('小组子记录更多操作抽屉不应允许追加组外学生');
   }
   if (output.includes('补充事件图片') || output.includes('修改描述重分析') || output.includes('重新分析')) {
-    throw new Error('子事件更多操作抽屉不应包含补图或重分析入口');
+    throw new Error('子记录更多操作抽屉不应包含补图或重分析入口');
   }
 });
-await renderPage('子事件更多操作抽屉（学生事件追加学生 + 追加指标 + 删除事件）', async () => ({
+await renderPage('子记录更多操作抽屉（学生记录追加学生 + 追加指标 + 删除记录）', async () => ({
   default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
 }), {
   scope: 'student',
@@ -459,11 +502,11 @@ await renderPage('子事件更多操作抽屉（学生事件追加学生 + 追�
   onDeleteEvent: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加学生') || !output.includes('追加指标') || !output.includes('删除事件')) {
-    throw new Error('学生子事件更多操作抽屉应展示追加学生、追加指标及独立删除事件按钮');
+  if (!output.includes('追加学生') || !output.includes('追加指标') || !output.includes('删除记录')) {
+    throw new Error('学生子记录更多操作抽屉应展示追加学生、追加指标及独立删除记录按钮');
   }
 });
-await renderPage('班级子事件更多操作抽屉（追加班级 + 追加指标 + 删除事件）', async () => ({
+await renderPage('班级子记录更多操作抽屉（追加班级 + 追加指标 + 删除记录）', async () => ({
   default: (await import('../mobile-app/components/record/RecordActionSheets')).RecordEventActionContent,
 }), {
   scope: 'class',
@@ -473,8 +516,8 @@ await renderPage('班级子事件更多操作抽屉（追加班级 + 追加指�
   onDeleteEvent: noop,
 }, html => {
   const output = plainText(html);
-  if (!output.includes('追加班级') || !output.includes('追加指标') || !output.includes('删除事件')) {
-    throw new Error('班级子事件更多操作抽屉应展示追加班级、追加指标与删除事件');
+  if (!output.includes('追加班级') || !output.includes('追加指标') || !output.includes('删除记录')) {
+    throw new Error('班级子记录更多操作抽屉应展示追加班级、追加指标与删除记录');
   }
 });
 await renderPage('单条指标修改弹窗（支持 0 分与小数自由输入）', async () => ({
@@ -1824,13 +1867,13 @@ for (const scenario of [
   { name: '隐藏中间板块', outline: createDefaultClassReportOutline().map((item, index) => ({ ...item, visible: index % 2 === 0 })) },
   { name: '全部隐藏', outline: createDefaultClassReportOutline().map(item => ({ ...item, visible: false })) },
   { name: '恢复默认', outline: createDefaultClassReportOutline() },
-  { name: '旧大纲补充新板块', outline: createDefaultClassReportOutline().filter(item => item.id !== 'evaluation-records-title') },
+  { name: '旧大纲补充新板块', outline: createDefaultClassReportOutline().filter(item => item.id !== 'education-distribution-title') },
 ]) {
   await renderPage('班级报告大纲（' + scenario.name + '）', () => import('../mobile-app/views/ClassReportView'), {
     classInfo: rosterClass, students: rosterStudents, currentTeacherName: rosterTeacher.name, onSelectStudent: noop,
     outline: scenario.outline,
   }, html => {
-    if (scenario.name === '旧大纲补充新板块' && !html.includes('id="evaluation-records-title"')) throw new Error('旧大纲应默认追加新评价明细板块');
+    if (scenario.name === '旧大纲补充新板块' && !html.includes('id="education-distribution-title"')) throw new Error('旧大纲应默认追加新五育分布板块');
     let previousIndex = -1;
     for (const item of scenario.outline) {
       const index = html.indexOf('<section aria-labelledby="' + item.id + '"');
@@ -1846,7 +1889,7 @@ for (const scenario of [
 await renderPage('班级报告大纲预览控件', () => import('../components/ClassReportOutlinePreviewControls'), {
   value: createDefaultClassReportOutline(), onChange: noop,
 }, html => {
-  if ((html.match(/type="checkbox"/g) ?? []).length !== 8) throw new Error('大纲需提供八个显示开关');
+  if ((html.match(/type="checkbox"/g) ?? []).length !== outlineDefault.length) throw new Error('大纲需提供五个显示开关');
   if (!html.includes('已选板块') || !html.includes('可选板块')) throw new Error('大纲缺少分组');
   if (html.includes('恢复默认') || html.includes('撤销')) throw new Error('大纲不应保留恢复按钮');
 });
@@ -2543,7 +2586,7 @@ await renderPage('学生详情（实际积分）', () => import('../mobile-app/v
     throw new Error('成长曲线头部应同行展示标题与周期切换，下方默认展示含基础分总分与含基础分开关');
   }
   const indicatorLabels = Array.from(
-    plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill">([^<]+)<span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
+    plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill"><span class="student-detail-growth-indicator-name">([^<]+)<\/span><span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
     ([, name, score]) => `${name.trim()} ${score}`,
   );
   if (indicatorLabels.join('/') !== '崇德 1312/求知 36/向阳 60/尚美 70/躬行 75/乐创 60') {
@@ -2609,7 +2652,7 @@ await renderPage('学生详情（净得分口径）', () => import('../mobile-ap
     throw new Error('班级卡片设为净得分时，学生详情应同步关闭含基础分开关，仍显示“总分”且非负数不带加号');
   }
   const indicatorLabels = Array.from(
-    plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill">([^<]+)<span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
+    plainHtml.matchAll(/class="student-detail-growth-indicator"[^>]*><span class="student-detail-growth-indicator-pill"><span class="student-detail-growth-indicator-name">([^<]+)<\/span><span class="student-detail-growth-indicator-score">([^<]+)<\/span><\/span>/g),
     ([, name, score]) => `${name.trim()} ${score}`,
   );
   if (indicatorLabels.join('/') !== '崇德 1252/求知 -24/向阳 0/尚美 10/躬行 15/乐创 0') {
@@ -3802,20 +3845,44 @@ await renderPage(
   },
   html => {
     const text = plainText(html);
-    for (const requiredText of ['劳动态度', '劳动技能', '展示分享', '家长上传', '已满 5★']) {
+    for (const requiredText of ['劳动态度', '劳动技能', '展示分享', '家长助力 · 已满 5★']) {
       if (!text.includes(requiredText)) throw new Error('学科星星榜详情缺少内容：' + requiredText);
     }
-    if (text.includes('家长助力 +1★')) {
-      throw new Error('基础已满 5 星时不应在维度行重复标注误导性的「家长助力 +1★」');
+    if (text.includes('家长助力 +1★') || text.includes('展示分享 +1★')) {
+      throw new Error('方案 A 不应再出现重复的「家长助力 +1★」或「维度名 +1★」双标签');
     }
-    if (!html.includes('tm-cf-parent-upload-single') || !html.includes('tm-cf-parent-upload-photo')) {
-      throw new Error('支持家长加星的学科详情应以纯单图展示家长上传照片');
+    if (!html.includes('tm-cf-dim-attachment') || !html.includes('tm-cf-dim-attachment__photo')) {
+      throw new Error('支持家长加星的学科详情应将家长上传满宽大图内嵌在对应维度行内');
     }
-    for (const forbiddenText of ['学科评价', '评定标准', '待学校最终确认', 'AI 学科学习反馈', '家务小能手', '2026-12-']) {
+    for (const forbiddenText of ['学科评价', '评定标准', '待学校最终确认', 'AI 学科学习反馈', '家务小能手', '2026-12-', '上传家务劳动成果照片', '上传童年']) {
       if (text.includes(forbiddenText)) throw new Error('学科星星榜详情不应展示：' + forbiddenText);
     }
     if (!html.includes('tm-cf-star--filled') || !html.includes('tm-cf-star--empty')) {
       throw new Error('学科星星榜应同时清晰渲染实心星与空心星');
+    }
+  },
+);
+
+const musicSubject = customFootprintData.subjects.find(item => item.id === 'music');
+await renderPage(
+  '期末报告定制版（家长端未上传直传闭环 · 音乐）',
+  async () => ({ default: (await import('../mobile-app/components/term-report/custom-footprint/CustomFootprintSubjectSheet')).CustomFootprintSubjectDetailContent }),
+  {
+    canEdit: false,
+    isParentViewer: true,
+    activeSubject: musicSubject,
+    isBonusApplied: false,
+    evaluationText: '',
+    onToggleParentBonus: noop,
+    onUploadParentPhoto: noop,
+  },
+  html => {
+    const text = plainText(html);
+    if (!html.includes('tm-cf-dim-attachment__upload-btn') || !text.includes('上传照片')) {
+      throw new Error('家长端未上传时应直接展示可点击的上传照片按钮实现闭环');
+    }
+    if (text.includes('上传童年') || text.includes('课外活动照片')) {
+      throw new Error('未上传态不应出现多余的规则长文案');
     }
   },
 );
@@ -4272,7 +4339,7 @@ await renderPage('学校记录标签管理页', () => import('../mobile-app/view
   if (!text.includes('典型事件') || !text.includes('新建标签')) {
     throw new Error('记录标签管理页缺少默认标签或新建入口');
   }
-  if (html.includes('aria-label="删除「典型事件」"') || !html.includes('aria-label="删除「家校共育」"')) {
+  if (html.includes('aria-label="删除「典型事件」"') || !html.includes('aria-label="删除「进步亮点」"')) {
     throw new Error('记录标签管理页应仅对未使用的标签展示删除按钮');
   }
   if (text.includes('标签颜色') || html.includes('background-color:')) {

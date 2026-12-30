@@ -1,5 +1,4 @@
 import React from 'react';
-import { Quote, Triangle } from 'lucide-react';
 
 interface MobileQuoteNoteProps {
   ariaLabel: string;
@@ -14,25 +13,24 @@ const MobileQuoteNote: React.FC<MobileQuoteNoteProps> = ({
   summary,
   supplement,
   className = '',
-  iconClassName = 'text-[var(--tm-brand-primary-strong)]',
+  iconClassName,
 }) => (
   <div
     role="note"
     aria-label={ariaLabel}
-    className={`relative rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] p-[var(--tm-space-3)] ${className}`}
+    className={`flex items-start gap-2.5 rounded-[var(--tm-radius-inner)] bg-[var(--tm-bg-surface-soft)] px-3.5 py-2.5 ${className}`}
   >
-    <Triangle
+    <span
       aria-hidden="true"
-      fill="currentColor"
-      strokeWidth={0}
-      className="absolute -top-2 left-1/2 h-3 w-4 -translate-x-1/2 text-[var(--tm-bg-surface-soft)]"
+      className={`mt-0.5 w-[3px] shrink-0 self-stretch rounded-full ${
+        iconClassName ? `bg-current ${iconClassName}` : 'bg-[var(--tm-brand-primary-pressed)]'
+      }`}
     />
-    <div className="flex items-start gap-[var(--tm-space-2)]">
-      <Quote aria-hidden="true" fill="currentColor" strokeWidth={1.5} className={`mt-0.5 h-4 w-4 shrink-0 ${iconClassName}`} />
-      <div className="min-w-0">
-        <p className="text-pretty text-[length:var(--tm-font-size-body)] font-semibold leading-5 text-[var(--tm-text-primary)]">{summary}</p>
-        {supplement && <p className="mt-[var(--tm-space-1)] text-pretty text-[length:var(--tm-font-size-compact)] tm-font-regular leading-5 text-[var(--tm-text-tertiary)]">{supplement}</p>}
-      </div>
+    <div className="min-w-0 flex-1">
+      <p className="text-pretty text-[length:var(--tm-font-size-compact)] font-semibold leading-5 text-[var(--tm-text-primary)]">{summary}</p>
+      {supplement && (
+        <p className="mt-0.5 text-pretty text-[length:var(--tm-font-size-meta)] font-medium leading-5 text-[var(--tm-text-secondary)]">{supplement}</p>
+      )}
     </div>
   </div>
 );

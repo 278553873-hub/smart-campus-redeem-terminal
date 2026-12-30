@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Activity, Camera, Check, ChevronDown, PencilLine, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Activity, Check, ChevronDown, ImagePlus, PencilLine, Upload } from 'lucide-react';
 import MobileBottomSheet from '../../ui/MobileBottomSheet';
 import StarRatingRow from './StarRatingRow';
 import {
@@ -39,6 +39,8 @@ const CUSTOM_FOOTPRINT_GREEN_ACCENT_VARS: React.CSSProperties = {
 interface CustomFootprintSubjectSheetProps {
   open: boolean;
   canEdit: boolean;
+  /** 家长端查看视角：支持在未上传时直接上传单张照片闭环，已上传时支持更换照片 */
+  isParentViewer?: boolean;
   studentGender: StudentGender;
   studentGrade?: string;
   subjects: readonly CustomFootprintSubject[];
@@ -55,6 +57,7 @@ interface CustomFootprintSubjectSheetProps {
   parentPhotoOverrides?: Readonly<Record<string, string | undefined>>;
   onSelectSubject: (subjectId: string) => void;
   onToggleParentBonus: (subjectId: string) => void;
+  onUploadParentPhoto?: (subjectId: string, photoUrl: string) => void;
   onChangeBodyStats?: (next: { heightCm: string; weightKg: string }) => void;
   onChangePhysicalMetric?: (metricId: string, nextValue: string) => void;
   onChangeDimensionStar?: (subjectId: string, dimensionId: string, nextStars: number) => void;
@@ -66,6 +69,7 @@ interface CustomFootprintSubjectSheetProps {
 
 export interface CustomFootprintSubjectDetailContentProps {
   canEdit: boolean;
+  isParentViewer?: boolean;
   studentGender?: StudentGender;
   studentGrade?: string;
   activeSubject: CustomFootprintSubject;
@@ -81,6 +85,7 @@ export interface CustomFootprintSubjectDetailContentProps {
   parentPhotoUrl?: string;
   initialSelectedHealthMetric?: PhysicalMetricId | null;
   onToggleParentBonus: (subjectId: string) => void;
+  onUploadParentPhoto?: (subjectId: string, photoUrl: string) => void;
   onChangeBodyStats?: (next: { heightCm: string; weightKg: string }) => void;
   onChangePhysicalMetric?: (metricId: string, nextValue: string) => void;
   onChangeDimensionStar?: (subjectId: string, dimensionId: string, nextStars: number) => void;
@@ -98,6 +103,7 @@ export interface CustomFootprintSubjectDetailContentProps {
  */
 export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjectDetailContentProps> = ({
   canEdit,
+  isParentViewer = !canEdit,
   studentGender = 'male',
   studentGrade,
   activeSubject,
@@ -109,6 +115,7 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   parentPhotoUrl,
   initialSelectedHealthMetric = null,
   onToggleParentBonus,
+  onUploadParentPhoto,
   onChangeBodyStats,
   onChangePhysicalMetric,
   onChangeDimensionStar,
@@ -120,12 +127,26 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   const [selectedHealthMetric, setSelectedHealthMetric] = useState<PhysicalMetricId | null>(
     initialSelectedHealthMetric,
   );
+  const parentPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setIsEditingScore(false);
     setIsEditingHealth(false);
     setSelectedHealthMetric(initialSelectedHealthMetric);
   }, [activeSubject.id, canEdit, initialSelectedHealthMetric]);
+
+  const handleParentPhotoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onUploadParentPhoto?.(activeSubject.id, reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const resolvedStarsList = activeSubject.dimensions.map(dim => {
     const key = `${activeSubject.id}:${dim.id}`;
@@ -181,7 +202,6 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   const targetBonusDim = parentBonusRule
     ? activeSubject.dimensions.find(dim => dim.id === parentBonusRule.targetDimensionId)
     : undefined;
-  const targetBonusDimLabel = targetBonusDim?.label;
   const hasBonusDimStarOverride = Boolean(
     targetBonusDim && dimensionStarOverrides && `${activeSubject.id}:${targetBonusDim.id}` in dimensionStarOverrides,
   );
@@ -238,44 +258,111 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
         <ul className="tm-cf-dim-list" role="list">
           {activeSubject.dimensions.map((dim, idx) => {
             const stars = resolvedStarsList[idx];
+            const isTargetBonusDim = Boolean(parentBonusRule && dim.id === parentBonusRule.targetDimensionId);
             const hasOverride = Boolean(dimensionStarOverrides && `${activeSubject.id}:${dim.id}` in dimensionStarOverrides);
-            const showBonusBadge = Boolean(
-              isParentBonusEffective(dim, isBonusApplied) && !hasOverride,
-            );
+            const isEffectiveBonus = Boolean(isParentBonusEffective(dim, isBonusApplied) && !hasOverride);
+            const isCapped = Boolean(isTargetBonusDim && isBonusApplied && !hasOverride && !isEffectiveBonus);
             return (
-              <li key={dim.id} className="tm-cf-dim-item">
-                <div className="tm-cf-dim-item__left">
-                  <span className="tm-cf-dim-item__label">{dim.label}</span>
-                  {showBonusBadge && (
-                    <span className="tm-cf-bonus-badge">家长助力 +1★</span>
-                  )}
+              <li
+                key={dim.id}
+                className={`tm-cf-dim-item ${isTargetBonusDim ? 'tm-cf-dim-item--with-attachment' : ''}`}
+              >
+                <div className="tm-cf-dim-item__main">
+                  <div className="tm-cf-dim-item__left">
+                    <span className="tm-cf-dim-item__label">{dim.label}</span>
+                  </div>
+                  <StarRatingRow
+                    value={stars}
+                    max={5}
+                    size="md"
+                    editable={canEdit && isEditingScore}
+                    dimensionLabel={dim.label}
+                    onChange={nextStars => onChangeDimensionStar?.(activeSubject.id, dim.id, nextStars)}
+                  />
                 </div>
-                <StarRatingRow
-                  value={stars}
-                  max={5}
-                  size="md"
-                  editable={canEdit && isEditingScore}
-                  dimensionLabel={dim.label}
-                  onChange={nextStars => onChangeDimensionStar?.(activeSubject.id, dim.id, nextStars)}
-                />
+
+                {/* 方案 A：图随维度走——家长上传满宽大图直接融入对应加星维度行内；家长端未上传可直接上传闭环，零多余文案 */}
+                {isTargetBonusDim && parentBonusRule && (
+                  <div className="tm-cf-dim-attachment" aria-label={`${activeSubject.name}${dim.label}家长上传`}>
+                    {isParentViewer && (
+                      <input
+                        ref={parentPhotoInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleParentPhotoFileChange}
+                        className="sr-only"
+                        aria-label={`上传${activeSubject.name}${dim.label}活动照片`}
+                      />
+                    )}
+                    {isBonusApplied && resolvedParentPhotoUrl ? (
+                      <>
+                        <div className="tm-cf-dim-attachment__bar">
+                          <span
+                            className={`tm-cf-dim-attachment__status ${
+                              isCapped
+                                ? 'tm-cf-dim-attachment__status--capped'
+                                : 'tm-cf-dim-attachment__status--bonus'
+                            }`}
+                          >
+                            {isCapped ? '家长助力 · 已满 5★' : '家长助力 加1★'}
+                          </span>
+                          {isParentViewer && onUploadParentPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => parentPhotoInputRef.current?.click()}
+                              className="tm-cf-dim-attachment__replace-btn"
+                            >
+                              更换照片
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onPreviewImage?.({
+                            src: resolvedParentPhotoUrl,
+                            alt: `${activeSubject.name}家长上传照片`,
+                          })}
+                          className="tm-cf-dim-attachment__photo-btn"
+                          aria-label={`查看${activeSubject.name}家长上传大图`}
+                        >
+                          <img
+                            src={resolvedParentPhotoUrl}
+                            alt={`${activeSubject.name}家长上传照片`}
+                            className="tm-cf-dim-attachment__photo"
+                            loading="lazy"
+                          />
+                        </button>
+                      </>
+                    ) : isParentViewer ? (
+                      <button
+                        type="button"
+                        onClick={() => parentPhotoInputRef.current?.click()}
+                        className="tm-cf-dim-attachment__upload-btn"
+                        aria-label={`上传${activeSubject.name}${dim.label}照片`}
+                      >
+                        <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{dim.baseStars < 5 ? '上传照片 · 助力加1★' : '上传照片'}</span>
+                      </button>
+                    ) : (
+                      <span className="tm-cf-dim-attachment__empty-tag">家长暂未上传</span>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
 
-        {/* 家长记录加星交互（仅教师端编辑态可见；满 5 星时自动提示已满星不叠加） */}
+        {/* 家长记录加星交互（仅教师端编辑态可见；精简无冗长文案） */}
         {canEdit && isEditingScore && activeSubject.parentBonus && (
           <div className="tm-cf-parent-bonus-box">
             <div className="tm-cf-parent-bonus-box__info">
               <span className="tm-cf-parent-bonus-box__tag">家校联动加星</span>
-              <p className="tm-cf-parent-bonus-box__rule">{activeSubject.parentBonus.ruleText}</p>
-              {isBonusApplied && (
-                <p className="tm-cf-parent-bonus-box__record">
-                  {isBonusCappedAtMax
-                    ? '已上传活动照片（该维度已满 5★，保持满星不超出上限）'
-                    : '已计入家长上传活动照片 +1★'}
-                </p>
-              )}
+              <p className="tm-cf-parent-bonus-box__record">
+                {isBonusApplied
+                  ? (isBonusCappedAtMax ? '家长助力（已满 5★）' : '家长助力 加1★')
+                  : '家长暂未上传'}
+              </p>
             </div>
             <button
               type="button"
@@ -479,52 +566,6 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
           )}
         </section>
       )}
-
-      {/* 3. 家校联动加星：纯单图展示家长上传的活动照片（无文字说明与上传时间；满 5 星照常展图并标「已满 5★」） */}
-      {parentBonusRule && (
-        <section className="tm-cf-sheet-card tm-cf-parent-upload-card" aria-label={`${activeSubject.name}家长上传照片`}>
-          <div className="tm-cf-sheet-card__head">
-            <h4 className="tm-cf-sheet-card__title tm-cf-sheet-card__title--with-icon">
-              <Camera className="h-4 w-4 text-[var(--tm-brand-primary,#269B69)]" aria-hidden="true" />
-              <span>家长上传</span>
-            </h4>
-            {isBonusApplied ? (
-              isBonusCappedAtMax ? (
-                <span className="tm-cf-parent-upload-capped-badge">已满 5★</span>
-              ) : (
-                <span className="tm-cf-bonus-badge">
-                  {targetBonusDimLabel ? `${targetBonusDimLabel} +1★` : '已加 1★'}
-                </span>
-              )
-            ) : (
-              <span className="tm-cf-parent-upload-status">暂未上传</span>
-            )}
-          </div>
-
-          {isBonusApplied && resolvedParentPhotoUrl ? (
-            <button
-              type="button"
-              onClick={() => onPreviewImage?.({
-                src: resolvedParentPhotoUrl,
-                alt: `${activeSubject.name}家长上传照片`,
-              })}
-              className="tm-cf-parent-upload-single"
-              aria-label={`查看${activeSubject.name}家长上传大图`}
-            >
-              <img
-                src={resolvedParentPhotoUrl}
-                alt={`${activeSubject.name}家长上传照片`}
-                className="tm-cf-parent-upload-photo"
-                loading="lazy"
-              />
-            </button>
-          ) : (
-            <p className="tm-cf-parent-upload-empty">
-              {parentBonusRule.ruleText}
-            </p>
-          )}
-        </section>
-      )}
     </div>
   );
 };
@@ -536,6 +577,7 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
 const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = ({
   open,
   canEdit,
+  isParentViewer = !canEdit,
   studentGender,
   studentGrade,
   subjects,
@@ -549,6 +591,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
   parentPhotoOverrides,
   onSelectSubject,
   onToggleParentBonus,
+  onUploadParentPhoto,
   onChangeBodyStats,
   onChangePhysicalMetric,
   onChangeDimensionStar,
@@ -600,6 +643,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
     >
       <CustomFootprintSubjectDetailContent
         canEdit={canEdit}
+        isParentViewer={isParentViewer}
         studentGender={studentGender}
         studentGrade={studentGrade}
         activeSubject={activeSubject}
@@ -611,6 +655,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
         evaluationText={resolvedEvaluation}
         parentPhotoUrl={resolvedParentPhotoUrl}
         onToggleParentBonus={onToggleParentBonus}
+        onUploadParentPhoto={onUploadParentPhoto}
         onChangeBodyStats={onChangeBodyStats}
         onChangePhysicalMetric={onChangePhysicalMetric}
         onChangeDimensionStar={onChangeDimensionStar}

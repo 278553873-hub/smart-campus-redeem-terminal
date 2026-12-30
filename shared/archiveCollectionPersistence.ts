@@ -1,6 +1,7 @@
 import {
   getQuestionnaireRespondentRole,
   isQuestionnaireChoiceAnswer,
+  isQuestionnaireImageAnswer,
   isQuestionnaireMultiFillAnswer,
   type QuestionnaireAnswer,
   type QuestionnaireRecord,
@@ -8,6 +9,7 @@ import {
 import {
   buildArchiveGrowthModuleSnapshots,
   isArchiveChoiceAnswer,
+  isArchiveImageAnswer,
   isArchiveMultiFillAnswer,
   persistArchiveWorkspace,
   readArchiveWorkspace,
@@ -20,6 +22,9 @@ import {
 const toArchiveAnswer = (answer: QuestionnaireAnswer | undefined): ArchiveAnswer | undefined => {
   if (typeof answer === 'string' || typeof answer === 'number') return String(answer);
   if (Array.isArray(answer)) return { selectedOptions: [...answer], customText: {} };
+  if (isQuestionnaireImageAnswer(answer)) {
+    return { images: [...answer.images] };
+  }
   if (isQuestionnaireChoiceAnswer(answer)) {
     return {
       selectedOptions: [...answer.selectedOptions],
@@ -33,6 +38,9 @@ const toArchiveAnswer = (answer: QuestionnaireAnswer | undefined): ArchiveAnswer
 };
 
 const toQuestionnaireAnswer = (answer: ArchiveAnswer): QuestionnaireAnswer => {
+  if (isArchiveImageAnswer(answer)) {
+    return { images: [...answer.images] };
+  }
   if (isArchiveChoiceAnswer(answer)) {
     return {
       selectedOptions: [...answer.selectedOptions],
@@ -169,6 +177,7 @@ export const persistArchiveCollectionAnswers = (
     const answer = toArchiveAnswer(answers[question.id]);
     const empty = answer === undefined
       || typeof answer === 'string' && !answer.trim()
+      || isArchiveImageAnswer(answer) && answer.images.length === 0
       || isArchiveChoiceAnswer(answer) && answer.selectedOptions.length === 0
       || isArchiveMultiFillAnswer(answer) && Object.values(answer.fillValues).every(value => !value.trim());
     return empty ? [] : [[question.archiveFieldSemanticKey, answer] as const];

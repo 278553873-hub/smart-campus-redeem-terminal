@@ -101,20 +101,79 @@ export function buildClassReportEvaluationRecords({
     }
   }
   if (!students.length) return [];
+  const totalLen = Math.min(count, students.length);
+  const targetNegativeCount = Math.min(totalLen, Math.max(0, totalLen - positiveCount));
+  const hashStudentId = (id: string) => Array.from(id).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+
+  // 将负向记录真实集中于少数需关注学生（同时严格锁定全班总条数、正负条数及每人总记录条数不变）：
+  // 短周期内优先避开「尚美」维度以真实呈现单维度零扣分安心态，且每位需关注学生仍保留正向记录体现“功过并存”。
+  const uniqueIds = Array.from(new Set(students.slice(0, totalLen).map(stu => stu.id)));
+  const focusStudentCount = uniqueIds.length >= 6
+    ? Math.max(3, Math.min(12, Math.round(uniqueIds.length * 0.24)))
+    : uniqueIds.length;
+  const focusStudentIds = new Set(
+    [...uniqueIds]
+      .sort((left, right) => (hashStudentId(left) % 97) - (hashStudentId(right) % 97) || left.localeCompare(right))
+      .slice(0, focusStudentCount),
+  );
+
+  const slotsByStudent = new Map<string, number>();
+  for (let idx = 0; idx < totalLen; idx += 1) {
+    const id = students[idx].id;
+    slotsByStudent.set(id, (slotsByStudent.get(id) ?? 0) + 1);
+  }
+
+  const negativeIndices = new Set<number>();
+  const negAssignedByStudent = new Map<string, number>();
+  const suppressAestheticNegative = targetNegativeCount > 0 && targetNegativeCount < 100 && paths.length >= 4;
+
+  const tryAssignPass = (onlyFocusStudents: boolean, skipAesthetic: boolean, capPerStudent: boolean) => {
+    for (let idx = 0; idx < totalLen && negativeIndices.size < targetNegativeCount; idx += 1) {
+      if (negativeIndices.has(idx)) continue;
+      const stu = students[idx];
+      if (onlyFocusStudents && !focusStudentIds.has(stu.id)) continue;
+      const rootLabel = paths[idx % paths.length]?.[0];
+      if (skipAesthetic && rootLabel === '尚美') continue;
+      if (capPerStudent) {
+        const totalForStu = slotsByStudent.get(stu.id) ?? 1;
+        const maxNegForStu = Math.max(1, Math.floor(totalForStu * 0.65));
+        if ((negAssignedByStudent.get(stu.id) ?? 0) >= maxNegForStu) continue;
+      }
+      negativeIndices.add(idx);
+      negAssignedByStudent.set(stu.id, (negAssignedByStudent.get(stu.id) ?? 0) + 1);
+    }
+  };
+
+  if (targetNegativeCount > 0) {
+    if (uniqueIds.length >= 6) {
+      tryAssignPass(true, suppressAestheticNegative, true);
+      tryAssignPass(true, false, true);
+      tryAssignPass(false, suppressAestheticNegative, true);
+      tryAssignPass(false, false, false);
+    } else {
+      for (let idx = 0; idx < totalLen; idx += 1) {
+        const isNeg = Math.floor(((idx + 1) * targetNegativeCount) / totalLen) > Math.floor((idx * targetNegativeCount) / totalLen);
+        if (isNeg) negativeIndices.add(idx);
+      }
+      tryAssignPass(false, false, false);
+    }
+  }
+
   const startMs = new Date(`${start}T08:00:00Z`).getTime();
   const endMs = new Date(`${end}T08:00:00Z`).getTime();
-  return Array.from({ length: Math.min(count, students.length) }, (_, index) => {
+  return Array.from({ length: totalLen }, (_, index) => {
     const student = students[index];
     const teacher = teachers[index % teachers.length];
     const path = paths[index % paths.length];
     const levelOne = path[0] ?? '综合成长';
     const leaf = path.at(-1) ?? levelOne;
-    const negativeCount = count - positiveCount;
-    const negative = Math.floor((index + 1) * negativeCount / count) > Math.floor(index * negativeCount / count);
-    const scoreChange = negative ? -1 : (index % 5 === 0 ? 3 : 2);
+    const negative = negativeIndices.has(index);
+    const studentHash = Array.from(student.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const scoreChange = negative
+      ? -(1 + ((index + studentHash) % 3))
+      : (index % 5 === 0 ? 3 : 2);
     const timestamp = endMs - Math.round((endMs - startMs) * index / Math.max(1, count - 1));
     const date = new Date(timestamp + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
-    const studentHash = Array.from(student.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
     // 演示存量手动标签：仅给部分正向记录分配稳定标签，保留一定比例未覆盖学生以便老师体验客观覆盖自查。
     const tagIds: string[] = [];
@@ -123,9 +182,6 @@ export function buildClassReportEvaluationRecords({
         tagIds.push('tag_typical_event');
       }
       if ((studentHash + index) % 7 === 0) {
-        tagIds.push('tag_home_school');
-      }
-      if ((studentHash + index) % 9 === 0) {
         tagIds.push('tag_growth_highlight');
       }
     }
@@ -142,11 +198,14 @@ export function buildClassReportEvaluationRecords({
 
     let additionalIndicatorScores: StudentEvaluationAdditionalScore[] | undefined;
     if (scoreChange > 0 && paths.length > 1 && index % 9 === 3) {
-      const extraPath = paths[(index + 1) % paths.length];
-      if (extraPath && extraPath.join('/') !== path.join('/')) {
+      // 仅在同二级指标下附带额外三级细项加分，确保一/二级指标记录条数与评价明细筛选条数 100% 严丝合缝
+      const sameBranchExtra = paths.find(
+        candidate => candidate[0] === path[0] && candidate[1] === path[1] && candidate[2] !== path[2],
+      );
+      if (sameBranchExtra) {
         additionalIndicatorScores = [
           {
-            indicatorPath: [...extraPath],
+            indicatorPath: [...sameBranchExtra],
             points: 1,
             scoreChange: 1,
           },

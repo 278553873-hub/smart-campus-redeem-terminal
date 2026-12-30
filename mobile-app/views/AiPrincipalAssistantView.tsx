@@ -22,6 +22,7 @@ import {
     mergeSchoolSuggestedQuestions,
 } from '../domain/recordTagAssistant';
 import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
+import { RECORD_TAGS_FEATURE_ENABLED } from '../../shared/recordTags';
 import {
     getPrincipalTermReportAvailability,
     type SchoolTermConfig,
@@ -76,9 +77,9 @@ const visibleAssistantOptions = TERM_REPORT_ENTRY_ENABLED
 const getAssistantMessage = () => `${getAssistantGreeting()}，\n我将为您提供学校数据分析和管理建议。`;
 
 const optionToneClass: Record<AssistantOption['tone'], string> = {
-    brand: 'bg-[var(--tm-role-principal-soft)] text-[var(--tm-assistant-role-text)]',
-    secondary: 'bg-[var(--tm-role-principal-soft)] text-[var(--tm-assistant-role-text)]',
-    reward: 'bg-[var(--tm-role-principal-accent-soft)] text-[var(--tm-role-principal-accent-strong)]',
+    brand: '[background:var(--tm-class-action-daily-bg)] [box-shadow:var(--tm-class-action-daily-shadow)] text-[var(--tm-accent-sky)]',
+    secondary: '[background:var(--tm-class-action-student-bg)] [box-shadow:var(--tm-class-action-student-shadow)] text-[var(--tm-accent-teal)]',
+    reward: '[background:var(--tm-class-action-collaboration-bg)] [box-shadow:var(--tm-class-action-collaboration-shadow)] text-[var(--tm-class-action-collaboration-icon)]',
 };
 
 interface AssistantNotice {
@@ -151,7 +152,7 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
         setIsReplying(true);
 
         replyTimerRef.current = window.setTimeout(() => {
-            const answer = isRecordTagQuestion(question, schoolRecordTags)
+            const answer = RECORD_TAGS_FEATURE_ENABLED && isRecordTagQuestion(question, schoolRecordTags)
                 ? buildPrincipalRecordTagAnswer({ question, allTags: schoolRecordTags, snapshotId: snapshot.id })
                 : askPrincipalAssistantQuestion({ question, snapshot });
             setMessages(current => current.map(message => message.id === replyId ? { ...message, answer } : message));
@@ -164,7 +165,11 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
         .reverse()
         .find(message => message.role === 'assistant' && message.answer)?.answer;
     const initialSuggestedQuestions = useMemo(
-        () => mergeSchoolSuggestedQuestions(PRINCIPAL_ASSISTANT_SUGGESTED_QUESTIONS, schoolTagQuestions.principal, schoolRecordTags, 4),
+        () => (
+            RECORD_TAGS_FEATURE_ENABLED
+                ? mergeSchoolSuggestedQuestions(PRINCIPAL_ASSISTANT_SUGGESTED_QUESTIONS, schoolTagQuestions.principal, schoolRecordTags, 4)
+                : [...PRINCIPAL_ASSISTANT_SUGGESTED_QUESTIONS]
+        ),
         [schoolRecordTags, schoolTagQuestions.principal],
     );
     const suggestedQuestions = latestAnswer
@@ -181,7 +186,7 @@ const AiPrincipalAssistantView: React.FC<AiPrincipalAssistantViewProps> = ({
                         <p className="ai-assistant-typewriter-shine min-h-16 whitespace-pre-line text-pretty text-[17px] font-bold leading-7">
                             {typedMessage}
                             {typedMessage.length < assistantMessage.length && (
-                                <span className="ml-0.5 inline-block h-5 w-[1.5px] translate-y-1 animate-pulse rounded-full bg-[var(--tm-assistant-role-primary)]" aria-hidden="true" />
+                                <span className="ml-0.5 inline-block h-5 w-[1.5px] translate-y-1 animate-pulse rounded-full bg-[var(--tm-assistant-welcome-mid,var(--tm-assistant-role-primary))]" aria-hidden="true" />
                             )}
                         </p>
                     </div>

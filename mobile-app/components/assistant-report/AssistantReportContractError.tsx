@@ -12,7 +12,7 @@ const AssistantReportContractError: React.FC<{ onRetry?: () => void; shape?: 'de
       <button
         type="button"
         onClick={onRetry}
-        className={`mt-5 flex min-h-12 items-center justify-center gap-2 ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-assistant-role-primary)] px-5 text-[15px] font-semibold text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-assistant-role-primary)] focus-visible:ring-offset-2`}
+        className={`mt-5 flex min-h-12 items-center justify-center gap-2 ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-assistant-action-bg,var(--tm-assistant-role-primary))] px-5 text-[15px] font-semibold text-[var(--tm-assistant-action-text,var(--tm-text-inverse))] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-assistant-role-primary)] focus-visible:ring-offset-2`}
       >
         <RefreshCw className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         重新加载

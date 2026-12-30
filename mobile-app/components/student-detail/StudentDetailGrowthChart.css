@@ -154,38 +154,68 @@
     flex: 0 0 calc(2 * var(--tm-size-touch));
 }
 
+/* 一级指标全圆角胶囊流式自动换行：单颗胶囊单行不折行，全部指标直观全显 */
 .student-detail-growth-indicators {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(max(56px, calc((100% - 4 * var(--tm-space-1)) / 5)), 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 0;
+    padding: 4px var(--tm-space-4) 2px;
+}
+
+.student-detail-growth-indicators[data-density='compact'] {
     column-gap: var(--tm-space-1);
-    padding-inline: var(--tm-space-4);
 }
 
 .student-detail-growth-indicator {
-    display: grid;
-    min-width: 0;
-    min-height: var(--tm-size-touch);
-    place-items: center;
+    display: inline-flex;
+    flex: 0 0 auto;
+    max-width: 100%;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
     border-radius: var(--tm-gold-pill-radius, 999px);
+    background: transparent;
     font-size: var(--tm-gold-pill-font-size, var(--tm-font-size-meta));
     font-weight: 500;
     text-align: center;
+    cursor: pointer;
 }
 
 .student-detail-growth-indicator-pill {
     display: inline-flex;
-    width: 100%;
-    min-height: var(--tm-gold-pill-height, 28px);
+    max-width: 100%;
+    height: var(--tm-gold-pill-height, 28px);
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 4px 6px;
+    gap: 4px;
+    padding: 0 10px;
     border-radius: var(--tm-gold-pill-radius, 999px);
     background: var(--tm-gold-pill-card-inactive-bg, var(--student-detail-growth-indicator-inactive-bg));
     color: var(--tm-gold-pill-card-inactive-text, var(--student-detail-growth-indicator-inactive-text));
-    line-height: 18px;
-    overflow-wrap: anywhere;
+    line-height: 1;
+    white-space: nowrap;
     transition: background-color var(--tm-duration-fast) ease, color var(--tm-duration-fast) ease;
+}
+
+.student-detail-growth-indicators[data-density='compact'] .student-detail-growth-indicator-pill {
+    gap: 3px;
+    padding: 0 8px;
+}
+
+.student-detail-growth-indicator-name {
+    max-width: 148px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.student-detail-growth-indicator-score {
+    flex: none;
+    white-space: nowrap;
 }
 
 .student-detail-growth-indicator:not([aria-pressed='true']):active .student-detail-growth-indicator-pill {
@@ -194,19 +224,6 @@
 
 .student-detail-growth-indicator[aria-pressed='true']:active .student-detail-growth-indicator-pill {
     background: var(--tm-gold-pill-pressed-bg, var(--tm-brand-primary-pressed));
-}
-
-/* 五列和四列布局中，第二行的胶囊靠上，保留完整触控区。 */
-@container student-detail-growth (width >= 328px) {
-    .student-detail-growth-indicator:nth-child(n+6) {
-        align-items: start;
-    }
-}
-
-@container student-detail-growth (268px <= width < 328px) {
-    .student-detail-growth-indicator:nth-child(n+5) {
-        align-items: start;
-    }
 }
 
 .student-detail-growth-indicator[aria-pressed='true'] .student-detail-growth-indicator-pill {

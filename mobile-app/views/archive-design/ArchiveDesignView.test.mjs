@@ -566,6 +566,9 @@ requireText(storeSource, "export type ArchiveFieldType = Exclude<FormFieldType, 
 requireText(viewSource, "{ value: 'rating', label: '评分', icon: Star, rating: true }", '档案手动字段应支持评分。');
 requireText(viewSource, "{ value: 'multi_fill', label: '多项填空', icon: ListPlus, subFields: true }", '档案手动字段应支持多项填空。');
 requireText(archiveFormRendererSource, "field.type === 'multi_fill'", '档案填写与预览必须渲染多项填空控件。');
+requireText(viewSource, "{ value: 'image', label: '图片上传', icon: ImagePlus }", '档案手动字段应支持图片上传。');
+requireText(archiveFormRendererSource, "field.type === 'image'", '档案填写、只读与预览必须渲染图片上传控件。');
+requireText(storeSource, 'ArchiveImageAnswer', '档案数据层必须支持结构化图片上传答案。');
 forbidText(storeSource, 'export type ArchiveSource', '档案数据层不应保留参与来源模型。');
 forbidText(storeSource, 'archiveStageMeta', '档案数据层不应保留档案阶段模型。');
 forbidText(storeSource, 'StudentBaseArchive', '档案数据层不应保留学生底档模型。');

@@ -14,6 +14,7 @@ import {
   ListPlus,
   Hash,
   ImageOff,
+  ImagePlus,
   MessageSquareText,
   Star,
   ListTree,
@@ -98,12 +99,13 @@ const archiveFieldTypes: Array<FormFieldTypeOption<ArchiveFieldType>> = [
   { value: 'text', label: '文字', icon: MessageSquareText },
   { value: 'date', label: '日期', icon: CalendarDays },
   { value: 'number', label: '数字', icon: Hash },
+  { value: 'image', label: '图片上传', icon: ImagePlus },
 ];
 
 const templateStatusMeta: Record<ArchiveTemplate['status'], { label: string; className: string }> = {
-  recommended: { label: '推荐', className: 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-pressed)]' },
+  recommended: { label: '推荐', className: 'bg-[var(--tm-brand-primary-soft-strong)] text-[var(--tm-brand-primary-foreground)]' },
   draft: { label: '草稿', className: 'bg-[var(--tm-brand-reward-soft)] text-[var(--tm-brand-reward-strong)]' },
-  ready: { label: '待启用', className: 'bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' },
+  ready: { label: '待启用', className: 'bg-[var(--tm-accent-sky-soft)] text-[var(--tm-accent-sky-strong)]' },
   published: { label: '使用中', className: 'bg-[var(--tm-status-positive-soft)] text-[var(--tm-status-positive-strong)]' },
   disabled: { label: '已停用', className: 'bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]' },
 };
@@ -676,7 +678,7 @@ const ArchiveDesignView: React.FC<ArchiveDesignViewProps> = ({ onBack, teacherPr
         <button type="button" onClick={() => setShowAppearanceSheet(true)} className={editorToolButton} aria-label="风格"><Palette className="h-4.5 w-4.5" /><span>风格</span></button>
         <button type="button" onClick={() => setShowBasicSettingsSheet(true)} className={editorToolButton} aria-label="设置"><Settings className="h-4.5 w-4.5" /><span>设置</span></button>
         <button type="button" onClick={openEditorPreview} className="inline-flex h-11 w-full items-center justify-center rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)] [box-shadow:var(--tm-shadow-control)] transition active:scale-[0.98] active:bg-[var(--tm-bg-surface-soft)]">预览</button>
-        <button type="button" onClick={finishEditor} className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-2 text-[length:var(--tm-font-size-compact)] font-bold text-[var(--tm-brand-primary-foreground)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-strong)]">完成</button>
+        <button type="button" onClick={finishEditor} className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-2 text-[length:var(--tm-font-size-compact)] font-bold text-[var(--tm-brand-primary-foreground)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)]">完成</button>
       </div>
     );
     const pageTitle = isRecommendedPreview
@@ -946,7 +948,7 @@ const ArchiveDesignView: React.FC<ArchiveDesignViewProps> = ({ onBack, teacherPr
       </MobileBottomSheet>
       <MobileBottomSheet open={showCreateSheet} title="新建档案" onClose={() => setShowCreateSheet(false)}>
         <button type="button" onClick={createBlankTemplate} className="flex min-h-[72px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] px-4 text-left [box-shadow:var(--tm-shadow-card-on-white)] transition active:scale-[0.985] active:bg-[var(--tm-bg-surface-soft)]">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)]">
             <Plus className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-card-title)] font-bold text-[var(--tm-text-primary)]">完全新建</span>
@@ -1003,7 +1005,7 @@ const ArchiveDesignView: React.FC<ArchiveDesignViewProps> = ({ onBack, teacherPr
                     >
                       <span className="h-8 w-8 shrink-0 rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)]" style={{ backgroundColor: theme.swatch }} />
                       <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">{theme.label}</span>
-                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />}
+                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-text-primary)]" />}
                     </button>
                   );
                 })}
@@ -1026,7 +1028,7 @@ const ArchiveDesignView: React.FC<ArchiveDesignViewProps> = ({ onBack, teacherPr
                       {option.image
                         ? <img src={option.image} alt="" className="aspect-[16/7] w-full object-cover" />
                         : <span className="flex aspect-[16/7] w-full items-center justify-center bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-tertiary)]"><ImageOff className="h-5 w-5" /></span>}
-                      {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]"><Check className="h-4 w-4" /></span>}
+                      {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]"><Check className="h-4 w-4" /></span>}
                     </button>
                   );
                 })}
@@ -1063,7 +1065,7 @@ const ArchiveDesignView: React.FC<ArchiveDesignViewProps> = ({ onBack, teacherPr
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setTemplateDraft({ ...templateDraft, generationMode: value })}
-                      className={`min-h-11 rounded-[var(--tm-form-segment-active-radius)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold ${selected ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
+                      className={`min-h-11 rounded-[var(--tm-form-segment-active-radius)] px-2 text-[length:var(--tm-font-size-compact)] font-semibold ${selected ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}
                     >
                       {label}
                     </button>

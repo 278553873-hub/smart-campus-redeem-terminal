@@ -8,7 +8,7 @@ import {
 } from '../../data/teacherIndicatorCatalog';
 import { getStudentEvaluationDate } from '../../domain/studentDetailGrowth';
 import { getStudentEvaluationIndicatorScores, type StudentEvaluationRecord } from '../../views/student-evaluation/types';
-import { resolveRecordTags } from '../../../shared/recordTags';
+import { RECORD_TAGS_FEATURE_ENABLED, resolveRecordTags } from '../../../shared/recordTags';
 import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import { RecordTagBadgeList } from '../record/RecordTagBadge';
 import MobileDatePickerSheet, {
@@ -864,7 +864,7 @@ export default function StudentDetailTimeline({
                                             const hasUnassignedScore = !isFamily && indicatorScores.length === 0 && scoreDelta !== 0;
                                             const IndicatorRow = indicatorScores.length === 1 ? 'button' : 'div';
                                             const recordText = record.description || record.aiComment;
-                                            const recordTags = !isFamily ? resolveRecordTags(record.tagIds, schoolTags) : [];
+                                            const recordTags = RECORD_TAGS_FEATURE_ENABLED && !isFamily ? resolveRecordTags(record.tagIds, schoolTags) : [];
 
                                             return (
                                                 <li key={record.id} className="student-detail-timeline-item">

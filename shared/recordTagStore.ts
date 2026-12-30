@@ -7,7 +7,7 @@ import {
     type SchoolRecordTagConfig,
 } from './recordTags.ts';
 
-const STORAGE_KEY = 'campus_school_record_tag_config_v1';
+const STORAGE_KEY = 'campus_school_record_tag_config_v2';
 const VALID_COLORS = new Set<RecordTagColorKey>(['gold', 'sky', 'teal', 'apricot', 'violet']);
 
 type Listener = (config: SchoolRecordTagConfig) => void;

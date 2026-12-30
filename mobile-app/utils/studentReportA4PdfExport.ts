@@ -46,19 +46,17 @@ export interface StudentReportA4SubjectDetailItem {
     label: string;
     score: number;
     fullScore: number;
-    /** 家长记录加 1 星已计入标记（草堂等星级模式展示「家长助力 +1★」） */
-    parentBonusApplied?: boolean;
+    /** 方案 A：图随维度走——内嵌在该加星维度行内的家长上传单图与唯一状态文案 */
+    parentPhoto?: {
+      imageUrl: string;
+      statusText: string;
+      isCappedAtMax?: boolean;
+    };
   }>;
   /** 草堂等星级评价模式：维度右侧按星级渲染而非分数比 */
   isStarRating?: boolean;
   /** 不展示学科评语正文（如草堂定制学科明细仅展示分项星级与体测，无需 AI 生成评语） */
   hideEvaluation?: boolean;
-  /** 家长上传加星凭证单图（纯图展示，无文字说明与上传时间；满 5 星标「已满 5★」） */
-  parentUpload?: {
-    badgeText: string;
-    isCappedAtMax?: boolean;
-    imageUrl: string;
-  };
   /** 体育等学科附带的体质健康监测数据 */
   physicalMetrics?: ReadonlyArray<{ label: string; value: string; unit?: string }>;
   evaluation: string;
@@ -122,6 +120,8 @@ export interface StudentReportA4PdfPayload {
   categoryOrder?: readonly TermReportCategoryId[] | null;
   categoryTitles?: Partial<Record<TermReportCategoryId, string>>;
   sectionContents?: Readonly<Record<string, StudentReportA4SectionContent>>;
+  /** 是否包含封面（默认 true；取消封面时，第 1 页顶部自动渲染简洁的学生姓名与班级刊头） */
+  includeCover?: boolean;
   includeSubjectDetail?: boolean;
   subjectDetails?: readonly StudentReportA4SubjectDetailItem[];
 }
@@ -550,7 +550,90 @@ async function drawCoverPage(
   });
 }
 
-/** 绘制纯净画册内页基底：铺设全学段通用清雅水彩底图 + 仅右下角极简页码（无多余页眉废话） */
+/** 绘制纯净画册内页基底：铺设全学段通用清雅水彩底图 + 仅右下角极简页码；当未选封面时，第 1 页顶部自动补轻量学生姓名班级刊头 */
+function formatCoverlessClassLabel(className: string, studentGrade?: string): string {
+  const cleanClass = className.trim();
+  const cleanGrade = (studentGrade ?? "").trim();
+  if (!cleanGrade || cleanClass.includes(cleanGrade) || cleanClass.includes("年级")) {
+    return cleanClass;
+  }
+  return `${cleanClass} · ${cleanGrade}`;
+}
+
+function drawCoverlessFirstPageHeader(
+  ctx: CanvasRenderingContext2D,
+  payload: StudentReportA4PdfPayload,
+): { contentTop: number; contentHeight: number } {
+  const headerTop = 42;
+  const centerY = headerTop + 15;
+  const dividerY = headerTop + 40;
+
+  ctx.save();
+  // 1. 左侧主视觉：学生姓名 + 班级胶囊（一眼辨识归属）
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 24px ${SANS_FONT}`;
+  ctx.fillStyle = "#1E252D";
+  ctx.fillText(payload.studentName, MARGIN_X, centerY);
+  const nameWidth = ctx.measureText(payload.studentName).width;
+
+  const classBadgeText = formatCoverlessClassLabel(payload.className, payload.studentGrade);
+  if (classBadgeText) {
+    ctx.font = `600 13.5px ${SANS_FONT}`;
+    const badgePadX = 12;
+    const badgeW = Math.ceil(ctx.measureText(classBadgeText).width + badgePadX * 2);
+    const badgeH = 26;
+    const badgeX = MARGIN_X + nameWidth + 12;
+    const badgeY = centerY - badgeH / 2;
+
+    drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 13);
+    ctx.fillStyle = "#F3F6FA";
+    ctx.fill();
+    ctx.strokeStyle = "#E2E9F2";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#3D4B5C";
+    ctx.fillText(classBadgeText, badgeX + badgePadX, centerY + 0.5);
+
+    // 2. 右侧学校与学期报告上下文（自动测宽避让，防止超长校名撞上左侧胶囊）
+    const reportSuffix = payload.reportTitle?.trim() || "期末报告";
+    const termPart = payload.subtitle?.trim() || "";
+    const fullContext = [
+      payload.schoolName?.trim(),
+      termPart ? `${termPart}${termPart.endsWith(reportSuffix) ? "" : reportSuffix}` : reportSuffix,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const maxRightW = Math.max(160, PAGE_W - MARGIN_X - (badgeX + badgeW + 20));
+    ctx.font = `500 13.5px ${SANS_FONT}`;
+    ctx.fillStyle = "#646E7A";
+    ctx.textAlign = "right";
+    let displayContext = fullContext;
+    if (ctx.measureText(displayContext).width > maxRightW) {
+      while (displayContext.length > 4 && ctx.measureText(`${displayContext}…`).width > maxRightW) {
+        displayContext = displayContext.slice(0, -1);
+      }
+      displayContext = `${displayContext}…`;
+    }
+    ctx.fillText(displayContext, PAGE_W - MARGIN_X, centerY + 0.5);
+  }
+
+  // 3. 轻透信笺底线，与正文首板块留出舒适呼吸感
+  ctx.beginPath();
+  ctx.moveTo(MARGIN_X, dividerY);
+  ctx.lineTo(PAGE_W - MARGIN_X, dividerY);
+  ctx.strokeStyle = "rgba(222, 230, 240, 0.82)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  const contentTop = dividerY + 24;
+  const contentHeight = PAGE_H - contentTop - FOOTER_H - 22;
+  return { contentTop, contentHeight };
+}
+
 function drawPageChrome(
   ctx: CanvasRenderingContext2D,
   payload: StudentReportA4PdfPayload,
@@ -1011,60 +1094,111 @@ async function drawBlockCard(
     let evalTop = dimTop;
 
     if (detail?.isStarRating) {
-      // 草堂星级模式：浅灰圆角行 + 小红花红实心星/虚线空心星 + 家长助力徽标，取消进度条
+      // 草堂星级模式（方案 A）：浅灰圆角行 + 小红花红实心星/虚线空心星；家长上传单图直接融入对应维度行内，全页零重复标签
       const cols = visibleDims.length > 3 ? 2 : 1;
       const cellGapX = 14;
       const cellGapY = 8;
-      const rowH = cols === 2 ? 36 : 38;
+      const baseRowH = cols === 2 ? 36 : 38;
       const cellW = (bodyW - cellGapX * (cols - 1)) / cols;
-      visibleDims.forEach((dim, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const cx = bodyX + col * (cellW + cellGapX);
-        const cy = dimTop + row * (rowH + cellGapY);
-        const midY = cy + rowH / 2;
+      const hasPhysicalMetrics = Boolean(detail.physicalMetrics && detail.physicalMetrics.length > 0);
+      const attachmentH = hasPhysicalMetrics ? 136 : 186;
 
-        drawRoundedRect(ctx, cx, cy, cellW, rowH, 8);
-        ctx.fillStyle = "#F5F8FA";
-        ctx.fill();
-
-        const starSize = cols === 2 ? 14 : 16;
-        const starRowW = drawRedFlowerStarRowCanvas(
-          ctx,
-          cx + cellW - 12,
-          midY,
-          dim.score,
-          dim.fullScore,
-          starSize,
-          cols === 2 ? 3 : 4,
+      if (cols === 1) {
+        const loadedPhotos = await Promise.all(
+          visibleDims.map(dim => (dim.parentPhoto?.imageUrl ? loadImage(dim.parentPhoto.imageUrl) : Promise.resolve(null))),
         );
+        let rowY = dimTop;
+        visibleDims.forEach((dim, idx) => {
+          const photoImg = loadedPhotos[idx];
+          const hasPhoto = Boolean(dim.parentPhoto && photoImg && photoImg.width > 0 && photoImg.height > 0);
+          const rowH = hasPhoto ? baseRowH + attachmentH : baseRowH;
+          const midY = rowY + baseRowH / 2;
 
-        ctx.save();
-        ctx.font = `600 ${cols === 2 ? 13.5 : 14.5}px ${SANS_FONT}`;
-        ctx.fillStyle = "#262D34";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(dim.label, cx + 12, midY + 0.5);
+          drawRoundedRect(ctx, bodyX, rowY, bodyW, rowH, 10);
+          ctx.fillStyle = "#F5F8FA";
+          ctx.fill();
 
-        if (dim.parentBonusApplied) {
-          const labelW = ctx.measureText(dim.label).width;
-          const badgeText = "家长助力 +1★";
-          ctx.font = `600 11px ${SANS_FONT}`;
-          const badgeW = Math.ceil(ctx.measureText(badgeText).width + 14);
-          const badgeX = cx + 12 + labelW + 8;
-          if (badgeX + badgeW < cx + cellW - 16 - starRowW) {
-            drawRoundedRect(ctx, badgeX, midY - 10, badgeW, 20, 10);
-            ctx.fillStyle = "#FFF4E8";
-            ctx.fill();
-            ctx.fillStyle = "#A64600";
-            ctx.textAlign = "center";
-            ctx.fillText(badgeText, badgeX + badgeW / 2, midY + 0.5);
+          drawRedFlowerStarRowCanvas(ctx, bodyX + bodyW - 14, midY, dim.score, dim.fullScore, 16, 4);
+
+          ctx.save();
+          ctx.font = `600 14.5px ${SANS_FONT}`;
+          ctx.fillStyle = "#262D34";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(dim.label, bodyX + 14, midY + 0.5);
+          ctx.restore();
+
+          if (hasPhoto && photoImg && dim.parentPhoto) {
+            const sepY = rowY + baseRowH;
+            ctx.save();
+            ctx.strokeStyle = "#E5ECF3";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(bodyX + 14, sepY);
+            ctx.lineTo(bodyX + bodyW - 14, sepY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+
+            ctx.save();
+            ctx.font = `600 12px ${SANS_FONT}`;
+            ctx.fillStyle = "#1B6F4B";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(dim.parentPhoto.statusText, bodyX + 14, sepY + 8);
+            ctx.restore();
+
+            // 满宽大画幅照片直接铺满维度行内
+            const photoX = bodyX + 14;
+            const photoY = sepY + 28;
+            const photoW = bodyW - 28;
+            const photoH = attachmentH - 38;
+            const scale = Math.max(photoW / photoImg.width, photoH / photoImg.height);
+            const scaledW = photoImg.width * scale;
+            const scaledH = photoImg.height * scale;
+
+            ctx.save();
+            drawRoundedRect(ctx, photoX, photoY, photoW, photoH, 8);
+            ctx.clip();
+            ctx.drawImage(
+              photoImg,
+              photoX + (photoW - scaledW) / 2,
+              photoY + (photoH - scaledH) / 2,
+              scaledW,
+              scaledH,
+            );
+            ctx.restore();
           }
-        }
-        ctx.restore();
-      });
-      const rowsUsed = Math.ceil(visibleDims.length / cols);
-      evalTop = dimTop + rowsUsed * (rowH + cellGapY) + 8;
+
+          rowY += rowH + cellGapY;
+        });
+        evalTop = rowY + 4;
+      } else {
+        visibleDims.forEach((dim, idx) => {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const cx = bodyX + col * (cellW + cellGapX);
+          const cy = dimTop + row * (baseRowH + cellGapY);
+          const midY = cy + baseRowH / 2;
+
+          drawRoundedRect(ctx, cx, cy, cellW, baseRowH, 8);
+          ctx.fillStyle = "#F5F8FA";
+          ctx.fill();
+
+          drawRedFlowerStarRowCanvas(ctx, cx + cellW - 12, midY, dim.score, dim.fullScore, 14, 3);
+
+          ctx.save();
+          ctx.font = `600 13.5px ${SANS_FONT}`;
+          ctx.fillStyle = "#262D34";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(dim.label, cx + 12, midY + 0.5);
+          ctx.restore();
+        });
+        const rowsUsed = Math.ceil(visibleDims.length / cols);
+        evalTop = dimTop + rowsUsed * (baseRowH + cellGapY) + 8;
+      }
     } else {
       const hasLongLabel = visibleDims.some(dim => dim.label.length >= 7);
       const cols = hasLongLabel ? 2 : Math.min(3, Math.max(2, visibleDims.length));
@@ -1159,64 +1293,6 @@ async function drawBlockCard(
         });
         const metricRows = Math.ceil(metrics.length / metricCols);
         evalTop += metricRows * (mRowH + 6) + 10;
-      }
-    }
-
-    if (detail?.parentUpload?.imageUrl) {
-      const remainH = bodyY + bodyH - evalTop;
-      if (remainH >= 86) {
-        const img = await loadImage(detail.parentUpload.imageUrl);
-        if (img && img.width > 0 && img.height > 0) {
-          const headerH = 26;
-          const imgPad = 10;
-          const boxH = Math.min(remainH - 2, 186);
-          const photoTop = evalTop + headerH + 6;
-          const photoMaxH = Math.max(48, boxH - headerH - 6 - imgPad);
-          const photoMaxW = bodyW - imgPad * 2;
-          const drawW = Math.min(photoMaxW, Math.round(photoMaxH * 1.65));
-          const drawH = photoMaxH;
-          const drawX = bodyX + (bodyW - drawW) / 2;
-
-          drawRoundedRect(ctx, bodyX, evalTop, bodyW, boxH, 12);
-          ctx.fillStyle = "#FAFBFD";
-          ctx.fill();
-          ctx.strokeStyle = "#E8EEF4";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-
-          // 顶栏：左侧「家长上传」+ 右侧状态胶囊（+1★ 或 已满 5★）
-          ctx.save();
-          ctx.font = `600 13px ${SANS_FONT}`;
-          ctx.fillStyle = "#262D34";
-          ctx.textBaseline = "middle";
-          ctx.textAlign = "left";
-          ctx.fillText("家长上传", bodyX + 12, evalTop + headerH / 2 + 2);
-
-          const badgeText = detail.parentUpload.badgeText || "家长助力 +1★";
-          ctx.font = `600 11px ${SANS_FONT}`;
-          const badgeW = Math.ceil(ctx.measureText(badgeText).width + 16);
-          const badgeX = bodyX + bodyW - 12 - badgeW;
-          const badgeY = evalTop + (headerH - 20) / 2 + 2;
-          drawRoundedRect(ctx, badgeX, badgeY, badgeW, 20, 10);
-          ctx.fillStyle = detail.parentUpload.isCappedAtMax ? "#EAF8F0" : "#FFF4E8";
-          ctx.fill();
-          ctx.fillStyle = detail.parentUpload.isCappedAtMax ? "#147A4B" : "#A64600";
-          ctx.textAlign = "center";
-          ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 10.5);
-          ctx.restore();
-
-          // 下方居中纯单图画框（保持原图比例无拉伸铺满）
-          const scale = Math.max(drawW / img.width, drawH / img.height);
-          const scaledW = img.width * scale;
-          const scaledH = img.height * scale;
-          ctx.save();
-          drawRoundedRect(ctx, drawX, photoTop, drawW, drawH, 8);
-          ctx.clip();
-          ctx.drawImage(img, drawX + (drawW - scaledW) / 2, photoTop + (drawH - scaledH) / 2, scaledW, scaledH);
-          ctx.restore();
-
-          evalTop += boxH + 10;
-        }
       }
     }
 
@@ -1503,6 +1579,7 @@ export async function generateStudentReportA4Pdf(options: {
     sections: payload.sections,
     categoryOrder: payload.categoryOrder,
     categoryTitles: payload.categoryTitles,
+    includeCover: payload.includeCover !== false,
     includeSubjectDetail: Boolean(payload.includeSubjectDetail),
     subjectNames: subjectDetails.length > 0 ? subjectDetails.map(item => item.subject) : undefined,
   });
@@ -1538,9 +1615,13 @@ export async function generateStudentReportA4Pdf(options: {
       await drawCoverPage(ctx, payload);
     } else {
       drawPageChrome(ctx, payload, page.pageNumber, plan.totalPageCount, innerBgImg);
+      const showCoverlessMasthead = !plan.includeCover && page.pageNumber === 1;
+      const { contentTop: pageContentTop, contentHeight: pageContentH } = showCoverlessMasthead
+        ? drawCoverlessFirstPageHeader(ctx, payload)
+        : { contentTop: CONTENT_TOP, contentHeight: CONTENT_H };
       const totalGap = Math.max(0, page.blocks.length - 1) * BLOCK_GAP;
-      const unitHeight = (CONTENT_H - totalGap) / 6;
-      let cursorY = CONTENT_TOP;
+      const unitHeight = (pageContentH - totalGap) / 6;
+      let cursorY = pageContentTop;
 
       for (let blockIdx = 0; blockIdx < page.blocks.length; blockIdx += 1) {
         const block = page.blocks[blockIdx];
@@ -1550,7 +1631,7 @@ export async function generateStudentReportA4Pdf(options: {
       }
 
       if (page.usedGridUnits < 6) {
-        const remainH = CONTENT_TOP + CONTENT_H - cursorY;
+        const remainH = pageContentTop + pageContentH - cursorY;
         drawWhitespaceOrnament(ctx, MARGIN_X, cursorY, CONTENT_W, remainH, ornamentImg);
       }
     }
@@ -1671,6 +1752,7 @@ export async function generateBatchStudentReportA4Pdf(options: {
       sections: payload.sections,
       categoryOrder: payload.categoryOrder,
       categoryTitles: payload.categoryTitles,
+      includeCover: payload.includeCover !== false,
       includeSubjectDetail: Boolean(payload.includeSubjectDetail),
       subjectNames: subjectDetails.length > 0 ? subjectDetails.map(item => item.subject) : undefined,
     });
@@ -1697,9 +1779,13 @@ export async function generateBatchStudentReportA4Pdf(options: {
         await drawCoverPage(ctx, payload);
       } else {
         drawPageChrome(ctx, payload, page.pageNumber, plan.totalPageCount, innerBgImg);
+        const showCoverlessMasthead = !plan.includeCover && page.pageNumber === 1;
+        const { contentTop: pageContentTop, contentHeight: pageContentH } = showCoverlessMasthead
+          ? drawCoverlessFirstPageHeader(ctx, payload)
+          : { contentTop: CONTENT_TOP, contentHeight: CONTENT_H };
         const totalGap = Math.max(0, page.blocks.length - 1) * BLOCK_GAP;
-        const unitHeight = (CONTENT_H - totalGap) / 6;
-        let cursorY = CONTENT_TOP;
+        const unitHeight = (pageContentH - totalGap) / 6;
+        let cursorY = pageContentTop;
 
         for (let blockIdx = 0; blockIdx < page.blocks.length; blockIdx += 1) {
           const block = page.blocks[blockIdx];
@@ -1709,7 +1795,7 @@ export async function generateBatchStudentReportA4Pdf(options: {
         }
 
         if (page.usedGridUnits < 6) {
-          const remainH = CONTENT_TOP + CONTENT_H - cursorY;
+          const remainH = pageContentTop + pageContentH - cursorY;
           drawWhitespaceOrnament(ctx, MARGIN_X, cursorY, CONTENT_W, remainH, ornamentImg);
         }
       }

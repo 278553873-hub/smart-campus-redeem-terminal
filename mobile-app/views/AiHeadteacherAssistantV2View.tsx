@@ -76,6 +76,7 @@ import { classReportIndicatorDemoPaths } from '../data/classReportIndicatorDemo'
 import { MOCK_STUDENTS_CLASS_1 } from '../constants';
 import { localToday } from '../components/ui/mobileDatePickerModel';
 import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
+import { RECORD_TAGS_FEATURE_ENABLED } from '../../shared/recordTags';
 import type { ClassInfo, Student } from '../types';
 
 interface AiHeadteacherAssistantV2ViewProps {
@@ -843,7 +844,7 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
     /** 新会话的固定建议问题：开通学生评价时合并分校配置的记录标签推荐问题。 */
     const OVERVIEW_RECOMMENDED_QUESTIONS = useMemo(() => {
         const base = getInitialSuggestedQuestions(capabilities);
-        if (!capabilities.showStudentEvaluation) return base;
+        if (!RECORD_TAGS_FEATURE_ENABLED || !capabilities.showStudentEvaluation) return base;
         return mergeSchoolSuggestedQuestions(base, schoolTagQuestions.headteacher, schoolRecordTags, 4);
     }, [capabilities, schoolRecordTags, schoolTagQuestions.headteacher]);
     const activeClassStudents = useMemo(
@@ -1020,7 +1021,7 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
         route: HeadteacherAssistantQuestionRoute,
         question: string,
     ): ChatMessageAnswer => {
-        if (isRecordTagQuestion(question, schoolRecordTags)) {
+        if (RECORD_TAGS_FEATURE_ENABLED && isRecordTagQuestion(question, schoolRecordTags)) {
             if (!capabilities.showStudentEvaluation) {
                 return buildCapabilityNoticeAnswer('student', capabilities);
             }
@@ -1065,7 +1066,7 @@ const AiHeadteacherAssistantV2View: React.FC<AiHeadteacherAssistantV2ViewProps> 
         }, { id: replyId, role: 'assistant' }]);
         if (!regenerateId) setDraft('');
         setIsReplying(true);
-        const isTagQuery = isRecordTagQuestion(question, schoolRecordTags);
+        const isTagQuery = RECORD_TAGS_FEATURE_ENABLED && isRecordTagQuestion(question, schoolRecordTags);
         const route = isTagQuery
             ? { capability: 'student' as const, enabled: capabilities.showStudentEvaluation }
             : resolveQuestionRoute(question, capabilities);

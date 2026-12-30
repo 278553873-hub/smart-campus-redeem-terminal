@@ -38,6 +38,9 @@ interface RecordSubmissionCardProps {
     onViewAllEventGroups?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onQuickSwapGroup?: (log: TeacherRecordLog, event: TeacherRecordEvent, group: RecordTarget) => void;
     onQuickRemoveGroup?: (log: TeacherRecordLog, event: TeacherRecordEvent, group: RecordTarget) => void;
+    onViewAllEventClasses?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
+    onQuickSwapClass?: (log: TeacherRecordLog, event: TeacherRecordEvent, classTarget: RecordTarget) => void;
+    onQuickRemoveClass?: (log: TeacherRecordLog, event: TeacherRecordEvent, classTarget: RecordTarget) => void;
     onSetGroupOnly?: (log: TeacherRecordLog, event: TeacherRecordEvent) => void;
     onEditEventScores: (log: TeacherRecordLog, event: TeacherRecordEvent, focusScoreIndex?: number) => void;
     onQuickRemoveScore?: (log: TeacherRecordLog, event: TeacherRecordEvent, scoreIndex: number, scoreItem: RecordScoreItem) => void;
@@ -100,6 +103,9 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
     onViewAllEventGroups,
     onQuickSwapGroup,
     onQuickRemoveGroup,
+    onViewAllEventClasses,
+    onQuickSwapClass,
+    onQuickRemoveClass,
     onSetGroupOnly,
     onEditEventScores,
     onQuickRemoveScore,
@@ -296,7 +302,7 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                         <div className="mb-2 flex items-center gap-2 text-[var(--tm-brand-primary-strong)]">
                             <Loader2 className="h-4 w-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
                             <span className="text-[12px] font-semibold">
-                                AI 正在识别并拆分事件…
+                                AI 正在识别并拆分记录…
                             </span>
                         </div>
                         <div className="space-y-1.5" aria-hidden="true">
@@ -411,6 +417,21 @@ const RecordSubmissionCard: React.FC<RecordSubmissionCardProps> = ({
                             onQuickRemoveGroup={
                                 onQuickRemoveGroup
                                     ? (targetEvent, group) => onQuickRemoveGroup(log, targetEvent, group)
+                                    : undefined
+                            }
+                            onViewAllClasses={
+                                onViewAllEventClasses
+                                    ? targetEvent => onViewAllEventClasses(log, targetEvent)
+                                    : undefined
+                            }
+                            onQuickSwapClass={
+                                onQuickSwapClass
+                                    ? (targetEvent, classTarget) => onQuickSwapClass(log, targetEvent, classTarget)
+                                    : undefined
+                            }
+                            onQuickRemoveClass={
+                                onQuickRemoveClass
+                                    ? (targetEvent, classTarget) => onQuickRemoveClass(log, targetEvent, classTarget)
                                     : undefined
                             }
                             onSetGroupOnly={

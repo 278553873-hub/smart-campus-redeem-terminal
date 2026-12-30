@@ -717,4 +717,7 @@ const SunlitPeriodGrid: React.FC<SunlitPeriodGridProps> = ({
   );
 };
 
+/** 无弹层外壳的晨光晴金单日日历，供已打开的弹窗内页面切换复用，避免弹窗套弹窗。 */
+export const MobileSunlitDayCalendar = SunlitDayCalendar;
+
 export default MobileSunlitDatePickerSheet;

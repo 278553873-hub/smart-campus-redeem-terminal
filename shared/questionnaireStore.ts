@@ -1,7 +1,21 @@
-import { normalizeFormFieldSettings, type FormFieldSettings, type FormFieldType, type FormLayoutMode, type FormSection, type FormSubField } from './formDefinition';
+import {
+  DEFAULT_IMAGE_UPLOAD_MAX_COUNT,
+  normalizeFormFieldSettings,
+  type FormFieldSettings,
+  type FormFieldType,
+  type FormLayoutMode,
+  type FormSection,
+  type FormSubField,
+} from './formDefinition';
 import type { GrowthInputFieldKey } from './studentGrowthFieldCatalog';
 import type { ArchiveTemplateSnapshot } from './studentArchiveStore';
 import type { QuestionnaireHeaderImageId, QuestionnaireThemeId } from './questionnaireThemeTokens';
+import readingPhotoClassroom from '../mobile-app/assets/resources/highlight-defaults/daily-classroom-thinking.png';
+import readingPhotoGrowth from '../mobile-app/assets/resources/highlight-defaults/daily-default-growth.png';
+import readingPhotoCreativity from '../mobile-app/assets/resources/highlight-defaults/daily-art-creativity.png';
+import readingPhotoKindness from '../mobile-app/assets/resources/highlight-defaults/daily-kindness-collaboration.png';
+import readingPhotoSports from '../mobile-app/assets/resources/highlight-defaults/daily-sports-vitality.png';
+import readingPhotoLabor from '../mobile-app/assets/resources/highlight-defaults/daily-labor-service.png';
 import {
   createGrowthCollectionQuestions,
   isGrowthCollectionQuestion,
@@ -30,7 +44,17 @@ export interface QuestionnaireMultiFillAnswer {
   fillValues: Record<string, string>;
 }
 
-export type QuestionnaireAnswer = string | string[] | number | QuestionnaireChoiceAnswer | QuestionnaireMultiFillAnswer;
+export interface QuestionnaireImageAnswer {
+  images: string[];
+}
+
+export type QuestionnaireAnswer =
+  | string
+  | string[]
+  | number
+  | QuestionnaireChoiceAnswer
+  | QuestionnaireMultiFillAnswer
+  | QuestionnaireImageAnswer;
 
 export interface QuestionnaireQuestion {
   id: string;
@@ -211,6 +235,23 @@ const readingQuestions: QuestionnaireQuestion[] = [
     required: false,
     options: [],
   },
+  {
+    id: 'reading-photos',
+    type: 'image',
+    title: '请上传孩子近期阅读打卡或读书笔记照片',
+    required: false,
+    options: [],
+    settings: { maxImages: 3 },
+  },
+];
+
+const readingDemoPhotoPool = [
+  [readingPhotoClassroom, readingPhotoGrowth],
+  [readingPhotoCreativity],
+  [readingPhotoKindness, readingPhotoClassroom],
+  [readingPhotoGrowth],
+  [readingPhotoSports, readingPhotoLabor],
+  [readingPhotoCreativity, readingPhotoKindness],
 ];
 
 const readingSubmissions: QuestionnaireSubmission[] = seedTargets
@@ -229,6 +270,7 @@ const readingSubmissions: QuestionnaireSubmission[] = seedTargets
         : ['购买或借阅图书', '交流阅读内容'],
       'reading-interest': 3 + (index % 3),
       'reading-expectation': index % 2 === 0 ? '希望增加班级图书漂流活动。' : '可以定期推荐适龄书单。',
+      ...(index < readingDemoPhotoPool.length ? { 'reading-photos': { images: readingDemoPhotoPool[index] } } : {}),
     },
   }));
 
@@ -692,7 +734,25 @@ export const readQuestionnaires = (): QuestionnaireRecord[] => {
     const deletedDraftIds = new Set<string>(JSON.parse(window.localStorage.getItem(DELETED_DRAFT_IDS_STORAGE_KEY) ?? '[]'));
     const storedRecords = (parsed as StoredQuestionnaireRecord[])
       .map(normalizeQuestionnaire)
-      .filter(record => !LEGACY_SEED_DRAFT_IDS.has(record.id));
+      .filter(record => !LEGACY_SEED_DRAFT_IDS.has(record.id))
+      .map(record => {
+        if (record.id !== 'survey-reading-202607' || record.questions.some(question => question.id === 'reading-photos')) {
+          return record;
+        }
+        const photoQuestion = readingQuestions.find(question => question.id === 'reading-photos');
+        if (!photoQuestion) return record;
+        const seedPhotoByStudentNo = new Map(readingSubmissions.map(submission => [submission.studentNo, submission.answers['reading-photos']] as const));
+        return {
+          ...record,
+          questions: [...record.questions, { ...photoQuestion, options: [...photoQuestion.options], settings: normalizeFormFieldSettings(photoQuestion.type, photoQuestion.settings, photoQuestion.options) }],
+          submissions: record.submissions.map(submission => {
+            const seedPhotos = seedPhotoByStudentNo.get(submission.studentNo);
+            return seedPhotos && !submission.answers['reading-photos']
+              ? { ...submission, answers: { ...submission.answers, 'reading-photos': seedPhotos } }
+              : submission;
+          }),
+        };
+      });
     const storedIds = new Set(storedRecords.map(record => record.id));
     return [
       ...storedRecords,
@@ -1293,6 +1353,20 @@ export const getQuestionnaireMultiFillValues = (answer: QuestionnaireAnswer | un
   isQuestionnaireMultiFillAnswer(answer) ? answer.fillValues : {}
 );
 
+export const isQuestionnaireImageAnswer = (answer: QuestionnaireAnswer | undefined): answer is QuestionnaireImageAnswer => (
+  Boolean(answer)
+  && typeof answer === 'object'
+  && !Array.isArray(answer)
+  && 'images' in answer
+  && Array.isArray((answer as QuestionnaireImageAnswer).images)
+);
+
+export const getQuestionnaireImageUrls = (answer: QuestionnaireAnswer | undefined): string[] => (
+  isQuestionnaireImageAnswer(answer)
+    ? answer.images.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+    : []
+);
+
 export const getQuestionnaireSelectedOptions = (answer: QuestionnaireAnswer | undefined): string[] => {
   if (isQuestionnaireChoiceAnswer(answer)) return answer.selectedOptions;
   if (Array.isArray(answer)) return answer;
@@ -1304,6 +1378,13 @@ export const getQuestionnaireAnswerValidationError = (
   question: QuestionnaireQuestion,
   answer: QuestionnaireAnswer | undefined,
 ): string => {
+  if (question.type === 'image') {
+    const images = getQuestionnaireImageUrls(answer);
+    if (question.required && images.length === 0) return `请上传“${question.title}”的图片`;
+    const maxImages = normalizeFormFieldSettings(question.type, question.settings, question.options).maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT;
+    if (images.length > maxImages) return `“${question.title}”最多上传${maxImages}张图片`;
+    return '';
+  }
   if (question.type === 'multi_fill') {
     const subFields = question.subFields ?? [];
     const fillValues = getQuestionnaireMultiFillValues(answer);
@@ -1357,6 +1438,10 @@ export const getQuestionnaireAnswerValidationError = (
 };
 
 export const formatQuestionnaireAnswer = (answer: QuestionnaireAnswer | undefined, question?: QuestionnaireQuestion) => {
+  if (isQuestionnaireImageAnswer(answer) || question?.type === 'image') {
+    const images = getQuestionnaireImageUrls(answer);
+    return images.length > 0 ? `已上传 ${images.length} 张图片` : '未上传';
+  }
   if (isQuestionnaireMultiFillAnswer(answer)) {
     const subFields = question?.subFields ?? Object.keys(answer.fillValues).map(id => ({ id, label: id, required: false }));
     if (subFields.length === 0) return '未填写';

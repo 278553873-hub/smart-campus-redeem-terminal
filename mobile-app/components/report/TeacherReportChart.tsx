@@ -412,6 +412,7 @@ interface TeacherReportBarChartProps {
     valueLabelSuffix?: string;
     chartTop?: number;
     barMaxWidth?: number;
+    barRadius?: number | [number, number, number, number];
     barGap?: string;
     barCategoryGap?: string;
     onCategorySelect?: (name: string) => void;
@@ -430,6 +431,7 @@ export const TeacherReportBarChart: React.FC<TeacherReportBarChartProps> = ({
     valueLabelSuffix = '',
     chartTop,
     barMaxWidth,
+    barRadius = [4, 4, 0, 0],
     barGap,
     barCategoryGap,
     onCategorySelect,
@@ -519,7 +521,7 @@ export const TeacherReportBarChart: React.FC<TeacherReportBarChartProps> = ({
             ...(barCategoryGap ? { barCategoryGap } : {}),
             barMinHeight: 2,
             itemStyle: {
-                borderRadius: [4, 4, 0, 0],
+                borderRadius: barRadius,
                 opacity: item.muted ? theme.mutedOpacity : 1,
             },
             emphasis: !showHoverEffects ? { disabled: true } : onCategorySelect ? {
@@ -536,7 +538,7 @@ export const TeacherReportBarChart: React.FC<TeacherReportBarChartProps> = ({
                 fontWeight: 600,
             },
         })),
-    }), [categories, series, useCategoryColors, categoryColors, hasNegativeValue, showValueAxis, showLegend, showHoverEffects, valueLabelSuffix, chartTop, barMaxWidth, barGap, barCategoryGap, onCategorySelect]);
+    }), [categories, series, useCategoryColors, categoryColors, hasNegativeValue, showValueAxis, showLegend, showHoverEffects, valueLabelSuffix, chartTop, barMaxWidth, barRadius, barGap, barCategoryGap, onCategorySelect]);
 
     return (
         <TeacherReportChart

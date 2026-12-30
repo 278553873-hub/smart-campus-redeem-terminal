@@ -3,6 +3,7 @@ import { Calendar, Check, ChevronDown, Minus, Plus } from 'lucide-react';
 import {
   getEnabledRecordTags,
   normalizeRecordTagIds,
+  RECORD_TAGS_FEATURE_ENABLED,
   sortSchoolRecordTags,
   toggleRecordTagId,
 } from '../../../shared/recordTags';
@@ -161,6 +162,7 @@ const EvaluationRecordEditForm: React.FC<EvaluationRecordEditFormProps> = ({
   const [showDatePicker, setShowDatePicker] = useState(false);
   const { tags: schoolTags } = useSchoolRecordTagConfig();
   const selectableTags = useMemo(() => {
+    if (!RECORD_TAGS_FEATURE_ENABLED) return [];
     const enabled = getEnabledRecordTags(schoolTags);
     const enabledSet = new Set(enabled.map(tag => tag.id));
     const disabledSelected = sortSchoolRecordTags(schoolTags).filter(

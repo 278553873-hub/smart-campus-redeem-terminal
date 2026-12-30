@@ -1149,12 +1149,17 @@
 
 .tm-cf-dim-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
   padding: 10px 12px;
   border-radius: var(--tm-radius-control, 8px);
   background: var(--tm-bg-surface-soft, #F3F6FA);
+}
+
+.tm-cf-dim-item__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .tm-cf-dim-item__left {
@@ -1173,13 +1178,108 @@
   color: var(--tm-text-primary, #262D34);
 }
 
+/* 方案 A：图随维度走——家长上传满宽大图内嵌在对应维度行下方 */
+.tm-cf-dim-attachment {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(38, 45, 52, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-cf-dim-attachment__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tm-cf-dim-attachment__status {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.tm-cf-dim-attachment__status--bonus {
+  color: #1B6F4B;
+}
+
+.tm-cf-dim-attachment__status--capped {
+  color: #147A4B;
+}
+
+.tm-cf-dim-attachment__replace-btn {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(38, 155, 105, 0.08);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #1B6F4B;
+  cursor: pointer;
+}
+
+.tm-cf-dim-attachment__replace-btn:active {
+  background: rgba(38, 155, 105, 0.16);
+}
+
+.tm-cf-dim-attachment__upload-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px dashed #BCE3D0;
+  border-radius: 10px;
+  background: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1B6F4B;
+  cursor: pointer;
+  transition: background-color var(--tm-duration-fast, 160ms) ease, border-color var(--tm-duration-fast, 160ms) ease;
+}
+
+.tm-cf-dim-attachment__upload-btn:active {
+  background: #F2FAF6;
+  border-color: #269B69;
+}
+
+.tm-cf-dim-attachment__photo-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #E5ECF3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #FFFFFF;
+  cursor: pointer;
+}
+
+.tm-cf-dim-attachment__photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 230px;
+  object-fit: cover;
+}
+
+.tm-cf-dim-attachment__empty-tag {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tm-text-tertiary, #697380);
+}
+
 .tm-cf-bonus-badge {
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--tm-accent-apricot-soft, #FFF7F0);
-  color: var(--tm-accent-apricot-strong, #A64600);
+  background: #EAF8F0;
+  color: #1B6F4B;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.2;
@@ -1189,7 +1289,7 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: var(--tm-radius-control, 8px);
-  background: var(--tm-accent-apricot-soft, #FFF7F0);
+  background: #F2FAF6;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1205,7 +1305,7 @@
   display: inline-block;
   font-size: 11px;
   font-weight: 700;
-  color: var(--tm-accent-apricot-strong, #A64600);
+  color: #1B6F4B;
 }
 
 .tm-cf-parent-bonus-box__rule {
@@ -1588,66 +1688,21 @@
   text-wrap: pretty;
 }
 
-/* 家校联动：家长上传纯单图卡片（无文字说明与上传时间） */
-.tm-cf-parent-upload-status {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--tm-text-tertiary, #8C97A4);
-}
-
-.tm-cf-parent-upload-capped-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #EAF8F0;
-  color: #147A4B;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.tm-cf-parent-upload-single {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 1px solid #EAEFF5;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #F7F9FB;
-  cursor: pointer;
-}
-
-.tm-cf-parent-upload-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  max-height: 210px;
-  object-fit: cover;
-}
-
-.tm-cf-parent-upload-empty {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #F7F9FB;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.55;
-  color: var(--tm-text-secondary, #646E7A);
-}
-
 /* =========================
- * 8. 高光大图预览浮层
+ * 8. 图片大图预览浮层（置于底部抽屉 z-index: 1000 之上）
  * ========================= */
 .tm-cf-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 1300;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+.tm-cf-lightbox--contained {
+  position: absolute;
 }
 
 .tm-cf-lightbox__backdrop {

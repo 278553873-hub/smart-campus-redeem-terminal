@@ -120,7 +120,7 @@
 
 .tm-me-ai-card--principal .tm-me-ai-pill {
   background: var(--tm-me-assistant-pr-badge-bg);
-  color: var(--tm-brand-primary-strong);
+  color: var(--tm-me-assistant-pr-badge-text, var(--tm-brand-primary-strong));
 }
 
 /* 自适应方案 · 单助理专属全宽横幅卡（仅班主任助理等 1 项场景，极简不堆砌多余 AI 生成文案） */
@@ -406,8 +406,8 @@
 }
 
 .tm-me-unified-ai-tag--principal {
-  background: var(--tm-me-assistant-pr-badge-bg);
-  color: var(--tm-brand-primary-strong);
+  background: var(--tm-me-assistant-pr-badge-solid-bg, var(--tm-me-assistant-pr-badge-bg));
+  color: var(--tm-me-assistant-pr-badge-text, var(--tm-brand-primary-strong));
 }
 
 .tm-me-unified-tile .tm-tool-shimmer-badge {

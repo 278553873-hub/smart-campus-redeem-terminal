@@ -362,6 +362,7 @@
 }
 
 .student-detail-shortcut {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) min(54px, 38%);
     min-width: 0;
@@ -370,7 +371,6 @@
     align-items: center;
     column-gap: var(--tm-space-1);
     padding-inline: 14px 8px;
-    overflow: hidden;
     border: 1px solid var(--tm-student-detail-shortcut-border, transparent);
     border-radius: var(--tm-radius-card-compact, 12px);
     background:
@@ -423,6 +423,14 @@
 
 .student-detail-shortcut:active {
     filter: brightness(0.97);
+}
+
+.student-detail-shortcut-pending-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    z-index: 2;
+    pointer-events: none;
 }
 
 .student-detail-shortcut-copy {

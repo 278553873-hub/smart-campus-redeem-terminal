@@ -314,7 +314,7 @@ export const useStudentAddViewModel = ({
                 </div>
 
                 {alreadyInEvent ? (
-                    <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[var(--tm-bg-surface-muted)] px-2.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
+                    <span className="shrink-0 whitespace-nowrap text-[length:var(--tm-font-size-meta)] font-medium leading-4 text-[var(--tm-text-tertiary)]">
                         已添加
                     </span>
                 ) : (

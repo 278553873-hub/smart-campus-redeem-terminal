@@ -4,7 +4,16 @@ import {
     saveSchoolRecordTagConfig,
     subscribeSchoolRecordTagConfig,
 } from '../../shared/recordTagStore';
-import type { SchoolRecordTagConfig } from '../../shared/recordTags';
+import {
+    RECORD_TAGS_FEATURE_ENABLED,
+    type SchoolRecordTagConfig,
+} from '../../shared/recordTags';
+
+const EMPTY_RECORD_TAGS: SchoolRecordTagConfig['tags'] = [];
+const EMPTY_ASSISTANT_TAG_QUESTIONS: SchoolRecordTagConfig['assistantSuggestedQuestions'] = {
+    headteacher: [],
+    principal: [],
+};
 
 export const useSchoolRecordTagConfig = () => {
     const [config, setConfig] = useState<SchoolRecordTagConfig>(() => loadSchoolRecordTagConfig());
@@ -23,8 +32,10 @@ export const useSchoolRecordTagConfig = () => {
 
     return {
         config,
-        tags: config.tags,
-        assistantSuggestedQuestions: config.assistantSuggestedQuestions,
+        tags: RECORD_TAGS_FEATURE_ENABLED ? config.tags : EMPTY_RECORD_TAGS,
+        assistantSuggestedQuestions: RECORD_TAGS_FEATURE_ENABLED
+            ? config.assistantSuggestedQuestions
+            : EMPTY_ASSISTANT_TAG_QUESTIONS,
         updateConfig,
     };
 };

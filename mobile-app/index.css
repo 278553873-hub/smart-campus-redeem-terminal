@@ -154,6 +154,11 @@
   --tm-assistant-role-text: var(--tm-role-headteacher-strong);
   --tm-assistant-role-primary: var(--tm-role-headteacher-primary);
   --tm-assistant-role-highlight: var(--tm-role-headteacher-highlight);
+  --tm-assistant-welcome-text: var(--tm-role-headteacher-strong);
+  --tm-assistant-welcome-mid: var(--tm-role-headteacher-primary);
+  --tm-assistant-welcome-highlight: var(--tm-role-headteacher-highlight);
+  --tm-assistant-action-bg: var(--tm-role-headteacher-primary);
+  --tm-assistant-action-text: var(--tm-text-inverse);
   --tm-assistant-role-soft: var(--tm-role-headteacher-soft);
   --tm-assistant-role-soft-strong: var(--tm-role-headteacher-soft-strong);
   --tm-assistant-role-border: var(--tm-role-headteacher-border);
@@ -201,6 +206,11 @@
   --tm-assistant-role-text: var(--tm-role-principal-strong);
   --tm-assistant-role-primary: var(--tm-role-principal-primary);
   --tm-assistant-role-highlight: var(--tm-role-principal-highlight);
+  --tm-assistant-welcome-text: var(--tm-role-principal-welcome-text);
+  --tm-assistant-welcome-mid: var(--tm-role-principal-welcome-mid);
+  --tm-assistant-welcome-highlight: var(--tm-role-principal-welcome-highlight);
+  --tm-assistant-action-bg: var(--tm-brand-primary);
+  --tm-assistant-action-text: var(--tm-text-primary);
   --tm-assistant-role-soft: var(--tm-role-principal-soft);
   --tm-assistant-role-soft-strong: var(--tm-role-principal-soft-strong);
   --tm-assistant-role-border: var(--tm-role-principal-border);
@@ -219,12 +229,25 @@
 
 /* 校长助理统一页面与班主任助理共用同一结构：角色渐变固定在屏幕层，滚动内容根容器保持透明。 */
 .principal-agent-gradient-page {
-  background: linear-gradient(
-    155deg,
-    var(--tm-role-principal-page-gradient-start) 0%,
-    var(--tm-role-principal-page-gradient-middle) 48%,
-    var(--tm-role-principal-page-gradient-end) 100%
-  );
+  background-color: var(--tm-role-principal-page-gradient-end);
+  background-image:
+    radial-gradient(
+      ellipse 82% 34% at 12% 1%,
+      var(--tm-role-principal-glow-primary) 0%,
+      var(--tm-role-principal-glow-primary-soft) 52%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 76% 32% at 90% 8%,
+      var(--tm-role-principal-glow-secondary) 0%,
+      transparent 72%
+    ),
+    linear-gradient(
+      162deg,
+      var(--tm-role-principal-page-gradient-start) 0%,
+      var(--tm-role-principal-page-gradient-middle) 44%,
+      var(--tm-role-principal-page-gradient-end) 78%
+    );
 }
 
 .principal-report-screen-background {
@@ -253,16 +276,16 @@
 }
 
 .ai-assistant-typewriter-shine {
-  color: var(--tm-assistant-role-text);
+  color: var(--tm-assistant-welcome-text, var(--tm-assistant-role-text));
   background:
     linear-gradient(
       105deg,
-      var(--tm-assistant-role-text) 0%,
-      var(--tm-assistant-role-text) 34%,
-      var(--tm-assistant-role-primary) 45%,
-      var(--tm-assistant-role-highlight) 50%,
-      var(--tm-assistant-role-text) 61%,
-      var(--tm-assistant-role-text) 100%
+      var(--tm-assistant-welcome-text, var(--tm-assistant-role-text)) 0%,
+      var(--tm-assistant-welcome-text, var(--tm-assistant-role-text)) 32%,
+      var(--tm-assistant-welcome-mid, var(--tm-assistant-role-primary)) 45%,
+      var(--tm-assistant-welcome-highlight, var(--tm-assistant-role-highlight)) 51%,
+      var(--tm-assistant-welcome-text, var(--tm-assistant-role-text)) 63%,
+      var(--tm-assistant-welcome-text, var(--tm-assistant-role-text)) 100%
     );
   background-size: 260% auto;
   background-position: 140% center;

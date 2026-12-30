@@ -270,7 +270,8 @@ if (overviewStyles.includes("[data-history='true']") || termSelectorSource.inclu
 }
 requireText(evaluationRecordsSource, '--tm-record-positive-text', '评价记录正分应使用统一文字色。');
 requireText(evaluationRecordsSource, '--tm-record-negative-text', '评价记录负分应使用统一文字色。');
-requireText(dashboardSource, 'getStudentIndicatorScores(currentScores, studentIndicators, { includeBaseScore })', '学生详情五育总分与曲线必须按「学生评价指标」目录及当前基础分口径计算，兼容旧名称记录。');
+requireText(dashboardSource, 'defaultStudentIndicators = teacherIndicatorCatalogs.student.levels', '学生详情默认必须读取「学生评价指标」真实目录。');
+requireText(dashboardSource, 'getStudentIndicatorScores(effectiveGrowthScores, studentIndicators, { includeBaseScore })', '学生详情五育总分与曲线必须按「学生评价指标」目录及当前基础分口径计算，兼容旧名称记录。');
 requireText(dashboardSource, 'shouldIncludeStudentBaseScore(classInfo?.studentCardDisplaySettings)', '学生详情五育口径应与班级学生卡片展示口径统一并默认含基础分。');
 requireText(dashboardSource, 'withStudentScoreBasePreference(classInfo?.studentCardDisplaySettings, nextIncludeBaseScore)', '学生详情切换含基础分开关应双向同步回写班级计分口径配置。');
 if (dashboardSource.includes("ORDER = ['moral'") || dashboardSource.includes('grid grid-cols-5 px-2 pb-3')) {
@@ -281,7 +282,7 @@ if (dashboardSource.includes('leave-student-confirm-title')) {
   throw new Error('离校确认不应继续使用页面内手写弹层。');
 }
 requireText(dashboardSource, 'setActiveEvaluationRecordId(record.id);', '选择评价后应保存记录编号。');
-assert.match(dashboardSource, /<StudentDetailGrowthChart\s+indicators=\{teacherIndicatorCatalogs\.student\.levels\}\s+scores=\{currentScores\}\s+records=\{evaluationRecords\}\s+term=\{selectedTermOption\}\s+totalScore=\{totalScore\}/, '首页曲线应读取学生评价目录、所选学期积分和实际评价。');
+assert.match(dashboardSource, /<StudentDetailGrowthChart\s+indicators=\{studentIndicators\}\s+scores=\{effectiveGrowthScores\}\s+records=\{evaluationRecords\}\s+term=\{selectedTermOption\}\s+totalScore=\{totalScore\}/, '首页曲线应读取学生评价目录、所选学期积分和实际评价。');
 assert.match(dashboardSource, /termSelector=\{SHOW_OVERVIEW_TERM_SELECTOR && \(\s*<StudentTermSelector\s+value=\{selectedTerm\}[\s\S]*?onChange=\{setSelectedTerm\}\s+variant="glass"/, '顶部学期胶囊启用时应复用详情页学期状态。');
 assert.match(overviewStyles, /\.student-detail-profile-toolbar\s*\{[^}]*position:\s*relative;\s*z-index:\s*[1-9]\d*;/, '整个工具栏应显示在向上延伸的金色背景之上。');
 requireText(dashboardSource, 'student-detail-term-eyebrow', '学生资料卡下方应提供无框透明学期眉标以区分历史资产与本学期板块。');
@@ -309,6 +310,14 @@ requireText(growthChartSource, '按月', '五育曲线应能按月查看。');
 requireText(growthChartSource, 'role="switch"', '五育曲线汇总行右侧应使用紧凑开关切换含基础分，避免与按周/按月双段滑块堆叠。');
 requireText(growthChartSource, '<MobilePressHelp', '五育曲线汇总旁应提供轻量口径说明浮层，明确总分与家长端一致。');
 requireText(growthChartSource, 'hasConfiguredIndicatorBaseScore(indicators)', '学校未配置基础分时应自动隐藏含基础分开关。');
+const growthChartStyles = read('../components/student-detail/StudentDetailGrowthChart.css');
+requireText(growthChartStyles, 'flex-wrap: wrap;', '成长曲线一级指标应采用流式自动换行，全部指标直观全显不隐藏。');
+requireText(growthChartStyles, 'white-space: nowrap;', '成长曲线一级指标胶囊内部必须单行不折行，避免 4 字名称与高分挤压变形。');
+if (growthChartStyles.includes('overflow-x: auto')) {
+  throw new Error('一级指标彼此平权，不应通过横向滚动隐藏部分指标。');
+}
+requireText(dashboardSource, 'registerStudentDetailIndicatorPreviewHost', '学生个人详情概览页应联动右侧学校指标预览控件卡片。');
+requireText(read('../../App.tsx'), '<StudentDetailIndicatorPreviewControls />', '教师手机端右侧预览区应挂载学校指标预览控件卡片。');
 if (growthChartSource.includes('referenceLine') || growthChartSource.includes('基础分 ${')) {
   throw new Error('开启含基础分时，折线图上不应额外绘制基础分参考线标签。');
 }
@@ -392,7 +401,7 @@ if (timelineSource.includes('student-detail-timeline-line-top') || timelineSourc
   throw new Error('每条动态均应清晰展示日号与星期，不应合并隐藏同日后续记录的日期导致滚动迷失。');
 }
 requireText(appSource, 'evaluation_date: record.occurredOn, timestamp, images: record.images', '家长家庭记录汇总至动态列表时必须携带具体时间字段以便展示时分。');
-requireText(dashboardSource, 'indicators={teacherIndicatorCatalogs.student.levels}', '学生详情动态筛选应接入项目真实学生评价指标目录。');
+requireText(dashboardSource, 'indicators={studentIndicators}', '学生详情动态筛选应接入项目真实学生评价指标目录。');
 requireText(timelineFilterSheetSource, 'titleContent={hasBothDomains', '双来源时应将“学校 / 家庭”开放式双页签直接放入弹窗标题栏与关闭按钮同行，避免两层标题堆叠和悬空分隔线。');
 requireText(timelineFilterSheetSource, 'role="tablist"', '筛选弹窗顶部应采用开放式双页签并列切换“学校 / 家庭”。');
 requireText(timelineFilterSheetSource, 'h-[2.5px] w-5', '开放式双页签选中态应使用底部 20×2.5px 精炼晨光晴金短线表达。');
@@ -692,13 +701,9 @@ requireText(dashboardSource, "section === 'report' && (", '成长报告应在独
 requireText(dashboardSource, '<StudentGrowthReportSection', '成长报告目录应拆分为高内聚独立组件。');
 requireText(appSource, 'onViewGrowthReport={report => handleViewTermReport(report)}', '点击月度成长报告应携带对应报告元信息直接跳转查看报告。');
 requireText(evaluationRecordsSource, '>评价记录</h3>', '评价记录应保留完整板块。');
-requireText(dashboardSource, 'title="评价详情"', '单条评价记录详情必须使用公共底部抽屉。');
-requireText(dashboardSource, 'open={Boolean(activeEvaluationRecord)}', '评价详情抽屉应由当前选中的记录控制。');
-requireText(dashboardSource, '<EvaluationRecordDetailContent', '评价详情抽屉必须复用通用详情内容。');
-requireText(dashboardSource, '<RecordScoreEditSheet', '学生详情页动态指标编辑必须复用记录页的指标与分值编辑抽屉。');
-requireText(dashboardSource, '<RecordCommentEditSheet', '学生详情页动态评语编辑必须复用记录页的评语编辑抽屉。');
-requireText(dashboardSource, '<MobileSunlitDatePickerSheet', '学生详情页动态时间编辑必须复用晨光晴金公共日期选择抽屉。');
-requireText(dashboardSource, 'buildUpdatedStudentEvaluationRecord', '保存修改后应同步更新时间戳日期与指标分值。');
+requireText(dashboardSource, '<SharedEvaluationRecordDetailSheet', '学生详情页评价详情必须复用公共评价详情弹窗，与班级报告、公共评价明细保持一致。');
+requireText(dashboardSource, 'record={activeEvaluationRecord}', '评价详情弹窗应由当前选中的记录控制。');
+requireText(dashboardSource, 'showStudent={false}', '学生个人详情页内的评价详情无需重复展示学生行。');
 if (dashboardSource.includes('initialRecordPage="edit"')) {
   throw new Error('学生详情页编辑评价不应再卸载首页跳去老版独立红主题编辑页。');
 }

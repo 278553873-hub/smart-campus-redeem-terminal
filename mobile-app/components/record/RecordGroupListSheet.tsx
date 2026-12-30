@@ -12,7 +12,7 @@ import {
 import type { TeacherSpaceOption } from '../../domain/teacherSpaceAccess';
 import type { ClassInfo } from '../../types';
 import { useGroupAddViewModel } from './RecordGroupAddSheet';
-import { formatGroupMembersPreview, useGroupSwapViewModel } from './RecordGroupSwapSheet';
+import { useGroupSwapViewModel } from './RecordGroupSwapSheet';
 
 const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
 
@@ -184,7 +184,6 @@ const RecordGroupListSheet: React.FC<RecordGroupListSheetProps> = ({
                             ? (formatClassReferences ? formatClassReferences(group.className) : group.className)
                             : '';
                         const meta = [classLabel, group.group?.planName].filter(Boolean).join(' · ');
-                        const membersPreview = formatGroupMembersPreview(group);
 
                         return (
                             <div
@@ -205,9 +204,11 @@ const RecordGroupListSheet: React.FC<RecordGroupListSheetProps> = ({
                                         <span className="truncate text-[length:var(--tm-font-size-body)] font-semibold leading-5 text-[var(--tm-text-primary)]">
                                             {group.name}
                                         </span>
-                                        <span className="truncate text-[length:var(--tm-font-size-meta)] font-medium leading-4 text-[var(--tm-text-secondary)]">
-                                            {[meta, membersPreview].filter(Boolean).join(' · ')}
-                                        </span>
+                                        {meta && (
+                                            <span className="truncate text-[length:var(--tm-font-size-meta)] font-medium leading-4 text-[var(--tm-text-secondary)]">
+                                                {meta}
+                                            </span>
+                                        )}
                                     </div>
                                     <span
                                         aria-hidden="true"

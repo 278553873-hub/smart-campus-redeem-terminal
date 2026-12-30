@@ -46,9 +46,11 @@ export default function StudentDetailGrowthChart({
     const titleId = useId();
     const [period, setPeriod] = useState<StudentGrowthPeriod>('week');
     const [selectedIndicatorId, setSelectedIndicatorId] = useState<string>();
+
     const hasBaseScore = useMemo(() => hasConfiguredIndicatorBaseScore(indicators), [indicators]);
     const effectiveIncludeBaseScore = hasBaseScore && includeBaseScore;
     const indicator = indicators.find(item => item.id === selectedIndicatorId) ?? indicators[0];
+
     const { categories, series } = useMemo(() => {
         const trend = indicator
             ? getStudentGrowthTrend({ records, indicator, scores, term, period, includeBaseScore: effectiveIncludeBaseScore })
@@ -61,6 +63,8 @@ export default function StudentDetailGrowthChart({
     const chartSummary = series[0]?.values.map((value, index) => `${categories[index]} ${value} 分`).join('，');
     const axisRange = series[0] ? getStudentGrowthAxisRange(series[0].values) : undefined;
     const summaryValueText = formatStudentGrowthScore(totalScore);
+    const isCompactShortSet = indicators.length <= 5
+        && indicators.every(item => Array.from(item.name.trim()).length <= 2);
 
     return (
         <section className="student-detail-growth" aria-labelledby={titleId}>
@@ -114,7 +118,12 @@ export default function StudentDetailGrowthChart({
                 </div>
             </div>
             {indicators.length > 0 && (
-                <div className="student-detail-growth-indicators" role="group" aria-label="成长曲线一级指标">
+                <div
+                    className="student-detail-growth-indicators"
+                    data-density={isCompactShortSet ? 'compact' : 'standard'}
+                    role="group"
+                    aria-label="成长曲线一级指标"
+                >
                     {indicators.map(item => {
                         const total = Number(
                             getStudentIndicatorTotalScore(scores, item, { includeBaseScore: effectiveIncludeBaseScore }).toFixed(10),
@@ -127,10 +136,12 @@ export default function StudentDetailGrowthChart({
                                 className="student-detail-growth-indicator"
                                 aria-label={`${item.name} ${scoreText} 分`}
                                 aria-pressed={item.id === indicator?.id}
+                                title={`${item.name} ${scoreText}分`}
                                 onClick={() => setSelectedIndicatorId(item.id)}
                             >
                                 <span className="student-detail-growth-indicator-pill">
-                                    {item.name} <span className="student-detail-growth-indicator-score">{scoreText}</span>
+                                    <span className="student-detail-growth-indicator-name">{item.name}</span>
+                                    <span className="student-detail-growth-indicator-score">{scoreText}</span>
                                 </span>
                             </button>
                         );

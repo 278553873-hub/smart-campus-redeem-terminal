@@ -1,7 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Camera, ChevronRight, ImagePlus, PencilLine, Plus, Trash2, X } from 'lucide-react';
 import type { Student } from '../../../types';
-import type { TermReportViewerRole } from '../../../../shared/termReportVersionPreviewStore';
+import {
+  getTermReportVersionPreviewSnapshot,
+  subscribeTermReportVersionPreview,
+  type TermReportViewerRole,
+} from '../../../../shared/termReportVersionPreviewStore';
 import {
   readCaotangSectionWatermarks,
   resolveCaotangPatternFromWatermark,
@@ -36,6 +41,7 @@ export interface CustomFootprintLiveSnapshot {
   };
   prefaceParagraphs: readonly string[];
   parentBonusMap: Readonly<Record<string, boolean>>;
+  parentPhotoOverrides: Readonly<Record<string, string | undefined>>;
   dimensionStarOverrides: Readonly<Record<string, number>>;
   gradeOverrides: Readonly<Record<string, CustomFootprintGradeLevel>>;
   subjectEvalOverrides: Readonly<Record<string, string>>;
@@ -121,9 +127,10 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   const [prefaceText, setPrefaceText] = useState(() => reportData.prefaceParagraphs.join('\n\n'));
   const [isEditingPreface, setIsEditingPreface] = useState(false);
 
-  // 3. 学科等级 / 子项星级 / 学科评价 / 体育体测数据（教师端可编辑）
+  // 3. 学科等级 / 子项星级 / 学科评价 / 体育体测数据 / 家长上传照片
   const [isEditingSubjectsOuter, setIsEditingSubjectsOuter] = useState(false);
   const [parentBonusMap, setParentBonusMap] = useState<Record<string, boolean>>({});
+  const [parentPhotoOverrides, setParentPhotoOverrides] = useState<Record<string, string | undefined>>({});
   const [dimensionStarOverrides, setDimensionStarOverrides] = useState<Record<string, number>>({});
   const [gradeOverrides, setGradeOverrides] = useState<Record<string, CustomFootprintGradeLevel>>({});
   const [subjectEvalOverrides, setSubjectEvalOverrides] = useState<Record<string, string>>({});
@@ -144,16 +151,31 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   const [homeSchoolGuides, setHomeSchoolGuides] = useState<CustomFootprintAdviceItem[]>(() => [...reportData.homeSchoolGuides]);
   const [isEditingGuides, setIsEditingGuides] = useState(false);
 
-  // 切换学生时重置数据
+  // 切换学生或右侧「家长加星传图」模拟状态变化时，同步重置/更新 5 科家长上传态
+  const [parentPhotoPreviewMode, setParentPhotoPreviewMode] = useState(
+    () => getTermReportVersionPreviewSnapshot().caotangParentPhotoMode,
+  );
+
+  useEffect(() => {
+    return subscribeTermReportVersionPreview(() => {
+      setParentPhotoPreviewMode(getTermReportVersionPreviewSnapshot().caotangParentPhotoMode);
+    });
+  }, []);
+
   useEffect(() => {
     const initialBonus: Record<string, boolean> = {};
     reportData.subjects.forEach(subject => {
       const targetDim = subject.dimensions.find(dim => dim.supportsParentBonus);
       if (targetDim) {
-        initialBonus[subject.id] = Boolean(targetDim.defaultParentBonusApplied);
+        initialBonus[subject.id] = parentPhotoPreviewMode === 'uploaded';
       }
     });
     setParentBonusMap(initialBonus);
+  }, [reportData, parentPhotoPreviewMode]);
+
+  // 切换学生时重置其余编辑状态
+  useEffect(() => {
+    setParentPhotoOverrides({});
     setDimensionStarOverrides({});
     setGradeOverrides({});
     setSubjectEvalOverrides({});
@@ -232,6 +254,17 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     setParentBonusMap(prev => ({
       ...prev,
       [subjectId]: !prev[subjectId],
+    }));
+  };
+
+  const handleUploadParentPhoto = (subjectId: string, photoUrl: string) => {
+    setParentPhotoOverrides(prev => ({
+      ...prev,
+      [subjectId]: photoUrl,
+    }));
+    setParentBonusMap(prev => ({
+      ...prev,
+      [subjectId]: true,
     }));
   };
 
@@ -336,6 +369,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
       bodyStats,
       prefaceParagraphs,
       parentBonusMap,
+      parentPhotoOverrides,
       dimensionStarOverrides,
       gradeOverrides,
       subjectEvalOverrides,
@@ -352,6 +386,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     bodyStats,
     prefaceParagraphs,
     parentBonusMap,
+    parentPhotoOverrides,
     dimensionStarOverrides,
     gradeOverrides,
     subjectEvalOverrides,
@@ -986,10 +1021,11 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
         </div>
       </div>
 
-      {/* 学科学习详情抽屉（教师端可改等级/星级/体测/评语，家长端只读查看并可点查国家体测标准） */}
+      {/* 学科学习详情抽屉（教师端可改等级/星级/体测，家长端可直接上传/更换加星照片并点查国家体测标准） */}
       <CustomFootprintSubjectSheet
         open={activeSubjectId !== null}
         canEdit={isTeacher}
+        isParentViewer={isParent}
         studentGender={student.gender === 'female' ? 'female' : 'male'}
         studentGrade={student.grade || reportData.classLabel}
         subjects={reportData.subjects}
@@ -997,11 +1033,13 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
         bodyStats={{ heightCm: bodyStats.heightCm, weightKg: bodyStats.weightKg }}
         physicalMetricOverrides={physicalMetricOverrides}
         parentBonusMap={parentBonusMap}
+        parentPhotoOverrides={parentPhotoOverrides}
         dimensionStarOverrides={dimensionStarOverrides}
         gradeOverrides={gradeOverrides}
         evaluationOverrides={subjectEvalOverrides}
         onSelectSubject={setActiveSubjectId}
         onToggleParentBonus={handleToggleParentBonus}
+        onUploadParentPhoto={handleUploadParentPhoto}
         onChangeBodyStats={handleChangeHealthBodyStats}
         onChangePhysicalMetric={handleChangePhysicalMetric}
         onChangeDimensionStar={handleChangeDimensionStar}
@@ -1011,37 +1049,42 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
         onClose={() => setActiveSubjectId(null)}
       />
 
-      {/* 高光时刻大图轻预览 */}
-      {previewHighlightImage && (
-        <div
-          className="tm-cf-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label="高光时刻图片大图预览"
-        >
-          <button
-            type="button"
-            className="tm-cf-lightbox__backdrop"
-            onClick={() => setPreviewHighlightImage(null)}
-            aria-label="关闭大图预览"
-          />
-          <div className="tm-cf-lightbox__content">
+      {/* 高光时刻 / 家长上传大图轻预览（挂载至全局浮层容器 z-index 1300，确保位于学科学习底部弹窗 z-1000 之上） */}
+      {previewHighlightImage && typeof document !== 'undefined' && (() => {
+        const overlayRoot = document.getElementById('teacher-mobile-overlay-root');
+        const portalTarget = overlayRoot ?? document.body;
+        const lightboxNode = (
+          <div
+            className={`tm-cf-lightbox ${overlayRoot ? 'tm-cf-lightbox--contained' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label="图片大图预览"
+          >
             <button
               type="button"
+              className="tm-cf-lightbox__backdrop"
               onClick={() => setPreviewHighlightImage(null)}
-              className="tm-cf-lightbox__close"
               aria-label="关闭大图预览"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <img
-              src={previewHighlightImage.src}
-              alt={previewHighlightImage.alt}
-              className="tm-cf-lightbox__img"
             />
+            <div className="tm-cf-lightbox__content">
+              <button
+                type="button"
+                onClick={() => setPreviewHighlightImage(null)}
+                className="tm-cf-lightbox__close"
+                aria-label="关闭大图预览"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <img
+                src={previewHighlightImage.src}
+                alt={previewHighlightImage.alt}
+                className="tm-cf-lightbox__img"
+              />
+            </div>
           </div>
-        </div>
-      )}
+        );
+        return createPortal(lightboxNode, portalTarget);
+      })()}
     </div>
   );
 };

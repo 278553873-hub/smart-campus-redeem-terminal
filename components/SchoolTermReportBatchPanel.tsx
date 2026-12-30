@@ -14,8 +14,12 @@ import {
 } from '@arco-design/web-react';
 import { Download, Eye, FileDown, RotateCcw } from 'lucide-react';
 import {
+  applyA4ExportSelection,
+  buildA4ExportSelectableItems,
   calculateSubjectDetailA4PageCount,
+  getDefaultA4ExportSelectedIds,
   planTermReportA4Pages,
+  type A4ExportSelectableItem,
 } from '../shared/termReportA4Layout';
 import { DEFAULT_REPORT_BACKGROUND_STYLE } from '../shared/termReportBackgroundStyles';
 import {
@@ -62,10 +66,13 @@ interface SchoolReportStudentRow {
   gender: 'male' | 'female';
   grade: string;
   className: string;
-  status: 'ready' | 'pending';
+  status: 'confirmed' | 'ready' | 'pending';
   tags: readonly string[];
   fiveScores: readonly [number, number, number, number, number];
 }
+
+const isExportableStatus = (status: SchoolReportStudentRow['status']): boolean =>
+  status === 'confirmed' || status === 'ready';
 
 const TERM_OPTIONS = [
   '2026-2027 学年第一学期',
@@ -74,19 +81,19 @@ const TERM_OPTIONS = [
 ] as const;
 
 const SEED_STUDENTS: readonly SchoolReportStudentRow[] = [
-  { id: 'stu-101', studentNo: '20250101', name: '唐欣妍', gender: 'female', grade: '二年级', className: '二年级1班', status: 'ready', tags: ['全面发展', '成熟可靠', '独立自主'], fiveScores: [94, 90, 84, 92, 95] },
-  { id: 'stu-102', studentNo: '20250102', name: '林小满', gender: 'female', grade: '二年级', className: '二年级1班', status: 'ready', tags: ['乐于助人', '专注思考', '阳光运动'], fiveScores: [96, 86, 78, 88, 93] },
-  { id: 'stu-103', studentNo: '20250103', name: '陈子涵', gender: 'male', grade: '二年级', className: '二年级1班', status: 'ready', tags: ['好奇善问', '踏实勤奋', '热爱运动'], fiveScores: [91, 93, 95, 82, 89] },
+  { id: 'stu-101', studentNo: '20250101', name: '唐欣妍', gender: 'female', grade: '二年级', className: '二年级1班', status: 'confirmed', tags: ['全面发展', '成熟可靠', '独立自主'], fiveScores: [94, 90, 84, 92, 95] },
+  { id: 'stu-102', studentNo: '20250102', name: '林小满', gender: 'female', grade: '二年级', className: '二年级1班', status: 'confirmed', tags: ['乐于助人', '专注思考', '阳光运动'], fiveScores: [96, 86, 78, 88, 93] },
+  { id: 'stu-103', studentNo: '20250103', name: '陈子涵', gender: 'male', grade: '二年级', className: '二年级1班', status: 'confirmed', tags: ['好奇善问', '踏实勤奋', '热爱运动'], fiveScores: [91, 93, 95, 82, 89] },
   { id: 'stu-104', studentNo: '20250104', name: '周明轩', gender: 'male', grade: '二年级', className: '二年级1班', status: 'ready', tags: ['逻辑清晰', '乐于合作', '遵守规则'], fiveScores: [89, 95, 86, 84, 88] },
   { id: 'stu-105', studentNo: '20250105', name: '苏晚晴', gender: 'female', grade: '二年级', className: '二年级1班', status: 'pending', tags: ['认真细致', '文明礼貌', '热爱阅读'], fiveScores: [90, 88, 80, 91, 87] },
-  { id: 'stu-106', studentNo: '20250201', name: '顾星辰', gender: 'male', grade: '二年级', className: '二年级2班', status: 'ready', tags: ['勇敢表达', '创意十足', '阳光自信'], fiveScores: [92, 87, 94, 90, 86] },
-  { id: 'stu-107', studentNo: '20250202', name: '许清禾', gender: 'female', grade: '二年级', className: '二年级2班', status: 'ready', tags: ['书香润心', '温柔体贴', '自律有序'], fiveScores: [95, 91, 82, 95, 92] },
+  { id: 'stu-106', studentNo: '20250201', name: '顾星辰', gender: 'male', grade: '二年级', className: '二年级2班', status: 'confirmed', tags: ['勇敢表达', '创意十足', '阳光自信'], fiveScores: [92, 87, 94, 90, 86] },
+  { id: 'stu-107', studentNo: '20250202', name: '许清禾', gender: 'female', grade: '二年级', className: '二年级2班', status: 'confirmed', tags: ['书香润心', '温柔体贴', '自律有序'], fiveScores: [95, 91, 82, 95, 92] },
   { id: 'stu-108', studentNo: '20250203', name: '陆景行', gender: 'male', grade: '二年级', className: '二年级2班', status: 'ready', tags: ['勤于探索', '积极担当', '坚持不懈'], fiveScores: [90, 94, 91, 85, 90] },
   { id: 'stu-109', studentNo: '20250204', name: '沈知微', gender: 'female', grade: '二年级', className: '二年级2班', status: 'pending', tags: ['静心专注', '巧思善画', '友善互助'], fiveScores: [93, 85, 79, 94, 88] },
-  { id: 'stu-201', studentNo: '20240101', name: '宋卓', gender: 'male', grade: '三年级', className: '三年级1班', status: 'ready', tags: ['思辨敏锐', '集体荣誉', '动手能手'], fiveScores: [93, 94, 89, 86, 92] },
-  { id: 'stu-202', studentNo: '20240102', name: '江语桐', gender: 'female', grade: '三年级', className: '三年级1班', status: 'ready', tags: ['大方自信', '才艺兼修', '热心公益'], fiveScores: [96, 89, 85, 96, 94] },
+  { id: 'stu-201', studentNo: '20240101', name: '宋卓', gender: 'male', grade: '三年级', className: '三年级1班', status: 'confirmed', tags: ['思辨敏锐', '集体荣誉', '动手能手'], fiveScores: [93, 94, 89, 86, 92] },
+  { id: 'stu-202', studentNo: '20240102', name: '江语桐', gender: 'female', grade: '三年级', className: '三年级1班', status: 'confirmed', tags: ['大方自信', '才艺兼修', '热心公益'], fiveScores: [96, 89, 85, 96, 94] },
   { id: 'stu-203', studentNo: '20240103', name: '谢云起', gender: 'male', grade: '三年级', className: '三年级1班', status: 'ready', tags: ['科学小达人', '沉稳踏实', '坚持阅读'], fiveScores: [90, 96, 87, 83, 91] },
-  { id: 'stu-204', studentNo: '20240201', name: '温叙白', gender: 'male', grade: '三年级', className: '三年级2班', status: 'ready', tags: ['乐于分享', '阳光健朗', '自律高效'], fiveScores: [92, 88, 95, 84, 90] },
+  { id: 'stu-204', studentNo: '20240201', name: '温叙白', gender: 'male', grade: '三年级', className: '三年级2班', status: 'confirmed', tags: ['乐于分享', '阳光健朗', '自律高效'], fiveScores: [92, 88, 95, 84, 90] },
   { id: 'stu-205', studentNo: '20240202', name: '叶知夏', gender: 'female', grade: '三年级', className: '三年级2班', status: 'ready', tags: ['细致严谨', '审美在线', '善解人意'], fiveScores: [94, 92, 83, 93, 95] },
   { id: 'stu-206', studentNo: '20240203', name: '何安然', gender: 'female', grade: '三年级', className: '三年级2班', status: 'pending', tags: ['温暖有礼', '稳步成长', '热爱自然'], fiveScores: [91, 84, 81, 89, 90] },
 ];
@@ -160,18 +167,18 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
   const [term, setTerm] = useState<string>(TERM_OPTIONS[0]);
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [classFilter, setClassFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'ready' | 'pending'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'confirmed' | 'ready' | 'pending'>('all');
   const [keyword, setKeyword] = useState('');
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
 
-  // 单人 A4 预览 & 单人下载状态
+  // 单人 A4 预览 & 单人直接选板块下载弹窗状态
   const [previewStudent, setPreviewStudent] = useState<SchoolReportStudentRow | null>(null);
+  const [singleDownloadStudent, setSingleDownloadStudent] = useState<SchoolReportStudentRow | null>(null);
   const [downloadingStudentId, setDownloadingStudentId] = useState<string | null>(null);
 
   // 批量导出弹窗状态（固定按学生拆分独立 PDF 打包为 ZIP）
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const [batchScope, setBatchScope] = useState<'selected' | 'filtered' | 'all'>('filtered');
-  const [includeSubjectDetail, setIncludeSubjectDetail] = useState(false);
   const [exportingProgress, setExportingProgress] = useState<StudentReportExportProgress | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -186,6 +193,39 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
   const activeBackgroundStyle = config.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE;
   const subjectList = useMemo(() => MOCK_SUBJECTS.slice(0, 6), []);
 
+  // 统一可选导出板块清单（封面 + 当前启用正文板块 + 可选学科明细报告）
+  const selectableExportItems = useMemo<A4ExportSelectableItem[]>(
+    () =>
+      buildA4ExportSelectableItems({
+        sections: config.sections,
+        categoryOrder: config.categoryOrder,
+        supportsSubjectDetail,
+        subjectCount: subjectList.length,
+      }),
+    [config.sections, config.categoryOrder, supportsSubjectDetail, subjectList.length],
+  );
+
+  const defaultSelectedExportIds = useMemo(
+    () => getDefaultA4ExportSelectedIds(selectableExportItems),
+    [selectableExportItems],
+  );
+
+  const [selectedExportIds, setSelectedExportIds] = useState<string[]>(defaultSelectedExportIds);
+
+  // 当学校报告配置板块增减时，自动同步有效勾选项
+  useEffect(() => {
+    setSelectedExportIds(prev => {
+      const validIds = new Set(selectableExportItems.map(item => item.id));
+      const kept = prev.filter(id => validIds.has(id));
+      return kept.length > 0 ? kept : defaultSelectedExportIds;
+    });
+  }, [selectableExportItems, defaultSelectedExportIds]);
+
+  const resolvedExportSelection = useMemo(
+    () => applyA4ExportSelection(config.sections, selectedExportIds, supportsSubjectDetail),
+    [config.sections, selectedExportIds, supportsSubjectDetail],
+  );
+
   const baseA4Plan = useMemo(
     () =>
       planTermReportA4Pages({
@@ -197,8 +237,40 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
     [config.sections, config.categoryOrder, config.categoryTitles],
   );
 
+  const selectedA4Plan = useMemo(
+    () =>
+      planTermReportA4Pages({
+        sections: resolvedExportSelection.filteredSections,
+        categoryOrder: config.categoryOrder,
+        categoryTitles: config.categoryTitles,
+        includeCover: resolvedExportSelection.includeCover,
+        includeSubjectDetail: resolvedExportSelection.includeSubjectDetail,
+        subjectCount: subjectList.length,
+      }),
+    [
+      resolvedExportSelection,
+      config.categoryOrder,
+      config.categoryTitles,
+      subjectList.length,
+    ],
+  );
+
   const detailExtraPages = calculateSubjectDetailA4PageCount(subjectList.length);
-  const singleStudentPageCount = baseA4Plan.basePageCount + (supportsSubjectDetail && includeSubjectDetail ? detailExtraPages : 0);
+  const singleStudentPageCount = selectedA4Plan.totalPageCount;
+  const allItemIds = useMemo(() => selectableExportItems.map(item => item.id), [selectableExportItems]);
+  const isAllSectionsChecked =
+    selectableExportItems.length > 0 && selectedExportIds.length === selectableExportItems.length;
+  const isPartiallyChecked =
+    selectedExportIds.length > 0 && selectedExportIds.length < selectableExportItems.length;
+
+  const handleToggleExportItem = (itemId: string, checked: boolean) => {
+    setSelectedExportIds(prev => {
+      if (checked) {
+        return prev.includes(itemId) ? prev : [...prev, itemId];
+      }
+      return prev.filter(id => id !== itemId);
+    });
+  };
 
   // 年级与班级选项联动
   const gradeOptions = useMemo(
@@ -235,21 +307,25 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
   }, [gradeFilter, classFilter, statusFilter, keyword]);
 
   const filteredReadyStudents = useMemo(
-    () => filteredStudents.filter(item => item.status === 'ready'),
+    () => filteredStudents.filter(item => isExportableStatus(item.status)),
     [filteredStudents],
   );
   const allReadyStudents = useMemo(
-    () => SEED_STUDENTS.filter(item => item.status === 'ready'),
+    () => SEED_STUDENTS.filter(item => isExportableStatus(item.status)),
     [],
   );
   const selectedReadyStudents = useMemo(() => {
     const selectedSet = new Set(selectedRowKeys);
-    return SEED_STUDENTS.filter(item => item.status === 'ready' && selectedSet.has(item.id));
+    return SEED_STUDENTS.filter(item => isExportableStatus(item.status) && selectedSet.has(item.id));
   }, [selectedRowKeys]);
 
   const buildStudentA4Payload = (
     row: SchoolReportStudentRow,
-    withSubjectDetail: boolean,
+    selectionOverride?: {
+      includeCover: boolean;
+      includeSubjectDetail: boolean;
+      filteredSections: TermReportConfigState['sections'];
+    },
   ): StudentReportA4PdfPayload => {
     const aiSeed = row.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
     const shortName = row.name.length > 2 ? row.name.slice(-2) : row.name;
@@ -290,10 +366,13 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       coverStyleId: isCaotangPolicy ? 'caotang' : 'default',
       themeVariant: isCaotangPolicy ? 'caotang' : 'default',
       sectionWatermarks: schoolPolicy?.sectionWatermarks,
-      sections: config.sections,
+      sections: selectionOverride ? selectionOverride.filteredSections : resolvedExportSelection.filteredSections,
       categoryOrder: config.categoryOrder,
       categoryTitles: config.categoryTitles,
-      includeSubjectDetail: withSubjectDetail,
+      includeCover: selectionOverride ? selectionOverride.includeCover : resolvedExportSelection.includeCover,
+      includeSubjectDetail: selectionOverride
+        ? selectionOverride.includeSubjectDetail
+        : resolvedExportSelection.includeSubjectDetail,
       subjectDetails: subjectList.map(sub => ({
         subject: sub.subject,
         grade: sub.grade,
@@ -349,7 +428,11 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
   };
 
   const buildPreviewData = (row: SchoolReportStudentRow): TermReportA4RealData => {
-    const payload = buildStudentA4Payload(row, supportsSubjectDetail);
+    const payload = buildStudentA4Payload(row, {
+      includeCover: true,
+      includeSubjectDetail: supportsSubjectDetail,
+      filteredSections: config.sections,
+    });
     return {
       tags: row.tags,
       fiveEducationDimensions: payload.sectionContents?.fiveEducationRadar?.dimensions,
@@ -388,14 +471,19 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
 
   const handleDownloadSinglePdf = async (row: SchoolReportStudentRow) => {
     if (downloadingStudentId) return;
+    if (selectedExportIds.length === 0) {
+      Message.warning('请至少选择 1 个导出板块');
+      return;
+    }
     setDownloadingStudentId(row.id);
     try {
       const result = await generateStudentReportA4Pdf({
         studentId: row.id,
-        payload: buildStudentA4Payload(row, false),
+        payload: buildStudentA4Payload(row),
       });
       triggerBrowserDownload(result.file, result.fileName);
       Message.success(`已开始下载「${row.name}」的 A4 打印版 PDF（共 ${result.pageCount} 页）`);
+      setSingleDownloadStudent(null);
     } catch (error) {
       console.error('[学校后台学期报告] 单人 PDF 下载失败', error);
       Message.error('生成 PDF 失败，请重试');
@@ -412,7 +500,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           ? 'filtered'
           : 'all';
     setBatchScope(defaultScope);
-    setIncludeSubjectDetail(false);
+    setBatchPreviewStudentId(null);
     setExportingProgress(null);
     setBatchModalOpen(true);
   };
@@ -423,9 +511,23 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
     return allReadyStudents;
   }, [batchScope, selectedReadyStudents, filteredReadyStudents, allReadyStudents]);
 
+  // 批量导出右侧实时 A4 预览样本（默认导出范围内第 1 位学生，可切换抽查）
+  const [batchPreviewStudentId, setBatchPreviewStudentId] = useState<string | null>(null);
+  const batchPreviewStudent = useMemo(
+    () =>
+      targetBatchStudents.find(item => item.id === batchPreviewStudentId)
+      ?? targetBatchStudents[0]
+      ?? null,
+    [targetBatchStudents, batchPreviewStudentId],
+  );
+
   const handleStartBatchExport = async () => {
     if (targetBatchStudents.length === 0) {
-      Message.warning('当前导出范围内暂无已生成的期末报告');
+      Message.warning('当前导出范围内暂无可导出的期末报告');
+      return;
+    }
+    if (selectedExportIds.length === 0) {
+      Message.warning('请至少选择 1 个导出板块');
       return;
     }
     abortControllerRef.current?.abort();
@@ -450,7 +552,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       const result = await generateBatchStudentReportA4Pdf({
         students: targetBatchStudents.map(row => ({
           studentId: row.id,
-          payload: buildStudentA4Payload(row, Boolean(supportsSubjectDetail && includeSubjectDetail)),
+          payload: buildStudentA4Payload(row),
         })),
         packMode: 'zip_per_student',
         archiveBaseName: `${term}_${scopeLabel}_期末报告`,
@@ -518,9 +620,12 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       title: '报告状态',
       dataIndex: 'status',
       width: 110,
-      render: status => (
-        <Tag size="small" color={status === 'ready' ? 'green' : 'gray'}>
-          {status === 'ready' ? '已生成' : '未生成'}
+      render: (status: SchoolReportStudentRow['status']) => (
+        <Tag
+          size="small"
+          color={status === 'confirmed' ? 'arcoblue' : status === 'ready' ? 'green' : 'gray'}
+        >
+          {status === 'confirmed' ? '已确认' : status === 'ready' ? '已生成' : '未生成'}
         </Tag>
       ),
     },
@@ -529,7 +634,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       dataIndex: 'id',
       width: 150,
       render: (_val, row) =>
-        row.status === 'ready' ? (
+        isExportableStatus(row.status) ? (
           <span className="tabular-nums text-[#4E5969]">
             {baseA4Plan.basePageCount} 页
             {supportsSubjectDetail ? `（含明细 +${detailExtraPages} 页）` : ''}
@@ -547,7 +652,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           <Button
             type="text"
             size="small"
-            disabled={row.status !== 'ready'}
+            disabled={!isExportableStatus(row.status)}
             icon={<Eye size={14} />}
             onClick={() => setPreviewStudent(row)}
           >
@@ -556,10 +661,10 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           <Button
             type="text"
             size="small"
-            disabled={row.status !== 'ready'}
+            disabled={!isExportableStatus(row.status)}
             loading={downloadingStudentId === row.id}
             icon={<Download size={14} />}
-            onClick={() => handleDownloadSinglePdf(row)}
+            onClick={() => setSingleDownloadStudent(row)}
           >
             下载 PDF
           </Button>
@@ -567,6 +672,43 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       ),
     },
   ];
+
+  const renderExportSectionSelector = (compactBar = false) => (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-semibold text-[#1D2129]">导出板块</span>
+        <Checkbox
+          checked={isAllSectionsChecked}
+          indeterminate={isPartiallyChecked}
+          onChange={checked => setSelectedExportIds(checked ? allItemIds : [])}
+        >
+          全选
+        </Checkbox>
+      </div>
+
+      <div
+        className={
+          compactBar
+            ? 'flex flex-wrap items-center gap-x-5 gap-y-2 rounded bg-[#F7F8FA] px-3.5 py-2.5'
+            : 'grid grid-cols-2 gap-x-6 gap-y-3 rounded bg-[#F7F8FA] px-4 py-3.5'
+        }
+      >
+        {selectableExportItems.map(item => (
+          <Checkbox
+            key={item.id}
+            checked={selectedExportIds.includes(item.id)}
+            onChange={next => handleToggleExportItem(item.id, next)}
+          >
+            {item.title}
+          </Checkbox>
+        ))}
+      </div>
+
+      {selectedExportIds.length === 0 && (
+        <div className="text-xs text-[#F53F3F]">请至少选择 1 个导出板块</div>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex w-full flex-col gap-4 px-6 py-5 font-sans text-sm text-[#4E5969]">
@@ -618,9 +760,10 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           <Select
             style={{ width: 130 }}
             value={statusFilter}
-            onChange={val => setStatusFilter(val as 'all' | 'ready' | 'pending')}
+            onChange={val => setStatusFilter(val as 'all' | 'confirmed' | 'ready' | 'pending')}
             options={[
               { label: '全部状态', value: 'all' },
+              { label: '已确认', value: 'confirmed' },
               { label: '已生成', value: 'ready' },
               { label: '未生成', value: 'pending' },
             ]}
@@ -645,7 +788,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#4E5969]">
             <span>
-              当前筛选 <strong className="tabular-nums text-[#1D2129]">{filteredStudents.length}</strong> 人（已生成{' '}
+              当前筛选 <strong className="tabular-nums text-[#1D2129]">{filteredStudents.length}</strong> 人（可导出{' '}
               <strong className="tabular-nums text-[#00B42A]">{filteredReadyStudents.length}</strong> 份）
             </span>
             {selectedReadyStudents.length > 0 && (
@@ -676,7 +819,7 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
             selectedRowKeys,
             onChange: keys => setSelectedRowKeys(keys.map(String)),
             checkboxProps: record => ({
-              disabled: record.status !== 'ready',
+              disabled: !isExportableStatus(record.status),
             }),
           }}
           pagination={{
@@ -693,48 +836,102 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
         style={{ width: 920, maxWidth: '94vw' }}
         footer={
           previewStudent ? (
-            <div className="flex items-center justify-end gap-2">
-              <Button onClick={() => setPreviewStudent(null)}>关闭</Button>
-              <Button
-                type="primary"
-                icon={<Download size={14} />}
-                loading={downloadingStudentId === previewStudent.id}
-                onClick={() => handleDownloadSinglePdf(previewStudent)}
-              >
-                下载 PDF
-              </Button>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[#86909C]">
+                {selectedExportIds.length > 0 ? `共 ${singleStudentPageCount} 页` : ''}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button onClick={() => setPreviewStudent(null)}>关闭</Button>
+                <Button
+                  type="primary"
+                  icon={<Download size={14} />}
+                  disabled={selectedExportIds.length === 0}
+                  loading={downloadingStudentId === previewStudent.id}
+                  onClick={() => handleDownloadSinglePdf(previewStudent)}
+                >
+                  下载 PDF
+                </Button>
+              </div>
             </div>
           ) : null
         }
         onCancel={() => setPreviewStudent(null)}
       >
         {previewStudent && (
-          <div className="max-h-[72vh] overflow-y-auto pr-1">
-            <TermReportA4Preview
-              sections={config.sections}
-              categoryOrder={config.categoryOrder}
-              categoryTitles={config.categoryTitles}
-              schoolName={schoolName}
-              studentName={previewStudent.name}
-              studentGender={previewStudent.gender}
-              studentGrade={previewStudent.grade}
-              classLabel={previewStudent.className}
-              appearance={appearance}
-              backgroundStyleId={activeBackgroundStyle}
-              fiveEducationChartStyle={config.fiveEducationChartStyle}
-              reportData={buildPreviewData(previewStudent)}
-              supportsSubjectDetail={supportsSubjectDetail}
-              compact
-            />
+          <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
+            {renderExportSectionSelector(true)}
+
+            {selectedExportIds.length > 0 ? (
+              <TermReportA4Preview
+                sections={resolvedExportSelection.filteredSections}
+                categoryOrder={config.categoryOrder}
+                categoryTitles={config.categoryTitles}
+                includeCover={resolvedExportSelection.includeCover}
+                termSubtitle={term}
+                schoolName={schoolName}
+                studentName={previewStudent.name}
+                studentGender={previewStudent.gender}
+                studentGrade={previewStudent.grade}
+                classLabel={previewStudent.className}
+                appearance={appearance}
+                backgroundStyleId={activeBackgroundStyle}
+                fiveEducationChartStyle={config.fiveEducationChartStyle}
+                reportData={buildPreviewData(previewStudent)}
+                supportsSubjectDetail={supportsSubjectDetail}
+                controlledIncludeSubjectDetail={resolvedExportSelection.includeSubjectDetail}
+                hideToolbar
+                compact
+              />
+            ) : (
+              <div className="flex h-48 items-center justify-center rounded border border-dashed border-[#E5E6EB] bg-[#F7F8FA] text-[13px] text-[#86909C]">
+                请至少勾选 1 个板块
+              </div>
+            )}
           </div>
         )}
       </Modal>
 
-      {/* 批量导出 PDF 弹窗 */}
+      {/* 单人下载 PDF 选板块弹窗 */}
+      <Modal
+        visible={Boolean(singleDownloadStudent)}
+        title={singleDownloadStudent ? `下载 PDF · ${singleDownloadStudent.name}` : '下载 PDF'}
+        style={{ width: 520, maxWidth: '92vw' }}
+        onCancel={() => !downloadingStudentId && setSingleDownloadStudent(null)}
+        footer={
+          singleDownloadStudent ? (
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-[#86909C]">
+                {selectedExportIds.length > 0 ? `共 ${singleStudentPageCount} 页` : ''}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  disabled={Boolean(downloadingStudentId)}
+                  onClick={() => setSingleDownloadStudent(null)}
+                >
+                  取消
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<Download size={14} />}
+                  disabled={selectedExportIds.length === 0}
+                  loading={downloadingStudentId === singleDownloadStudent.id}
+                  onClick={() => handleDownloadSinglePdf(singleDownloadStudent)}
+                >
+                  下载 PDF
+                </Button>
+              </div>
+            </div>
+          ) : null
+        }
+      >
+        {singleDownloadStudent && <div className="py-1">{renderExportSectionSelector(false)}</div>}
+      </Modal>
+
+      {/* 批量导出 PDF 弹窗（左选范围与板块，右实时 A4 预览） */}
       <Modal
         visible={batchModalOpen}
-        title="批量导出 A4 打印版（PDF）"
-        style={{ width: 540, maxWidth: '92vw' }}
+        title="批量导出 PDF"
+        style={{ width: exportingProgress ? 520 : 1000, maxWidth: '94vw' }}
         maskClosable={!exportingProgress}
         closable={!exportingProgress}
         onCancel={handleCloseBatchModal}
@@ -746,13 +943,15 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
           ) : (
             <div className="flex items-center justify-between">
               <span className="text-xs text-[#86909C]">
-                预计导出 {targetBatchStudents.length} 人 · 每人 {singleStudentPageCount} 页
+                {selectedExportIds.length > 0
+                  ? `共 ${targetBatchStudents.length} 人，每人 ${singleStudentPageCount} 页`
+                  : ''}
               </span>
               <div className="flex items-center gap-2">
                 <Button onClick={handleCloseBatchModal}>取消</Button>
                 <Button
                   type="primary"
-                  disabled={targetBatchStudents.length === 0}
+                  disabled={targetBatchStudents.length === 0 || selectedExportIds.length === 0}
                   onClick={handleStartBatchExport}
                 >
                   开始导出
@@ -771,7 +970,8 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
             <Progress percent={exportingProgress.percent ?? 0} showText={false} />
           </div>
         ) : (
-          <div className="flex flex-col gap-5 py-1">
+          <div className="flex h-[68vh] min-h-[480px] gap-5">
+          <div className="flex w-[320px] shrink-0 flex-col gap-5 overflow-y-auto py-1 pr-1">
             {/* 导出范围 */}
             <div className="space-y-2">
               <div className="text-[13px] font-semibold text-[#1D2129]">导出范围</div>
@@ -781,30 +981,73 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
                 onChange={val => setBatchScope(val as 'selected' | 'filtered' | 'all')}
               >
                 <Radio value="selected" disabled={selectedReadyStudents.length === 0}>
-                  已勾选学生（{selectedReadyStudents.length} 人）
+                  已勾选（{selectedReadyStudents.length} 人）
                 </Radio>
                 <Radio value="filtered" disabled={filteredReadyStudents.length === 0}>
-                  当前筛选范围全部已生成（{filteredReadyStudents.length} 人）
+                  当前筛选（{filteredReadyStudents.length} 人）
                 </Radio>
                 <Radio value="all" disabled={allReadyStudents.length === 0}>
-                  全校全部已生成（{allReadyStudents.length} 人）
+                  全校（{allReadyStudents.length} 人）
                 </Radio>
               </Radio.Group>
             </div>
 
-            {/* 学科明细自选 */}
-            {supportsSubjectDetail && (
-              <div className="space-y-2">
-                <div className="text-[13px] font-semibold text-[#1D2129]">附页内容</div>
-                <Checkbox checked={includeSubjectDetail} onChange={setIncludeSubjectDetail}>
-                  包含学科明细报告（独立起页，每页最多 2 科，每人增加 {detailExtraPages} 页）
-                </Checkbox>
-              </div>
-            )}
+            {/* 导出板块自选 */}
+            {renderExportSectionSelector(false)}
+          </div>
 
-            <div className="rounded bg-[#F7F8FA] px-3 py-2 text-xs text-[#86909C]">
-              按学生拆分独立 PDF 并打包为 ZIP 压缩包（文件命名为“班级_姓名_期末报告.pdf”）。
+          {/* 右侧实时 A4 预览 */}
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded bg-[#F2F3F5]">
+            <div className="flex shrink-0 items-center gap-2 border-b border-[#E5E6EB] px-4 py-2.5">
+              <span className="text-[13px] text-[#4E5969]">预览</span>
+              <Select
+                size="small"
+                style={{ width: 200 }}
+                showSearch
+                disabled={targetBatchStudents.length === 0}
+                value={batchPreviewStudent?.id}
+                onChange={val => setBatchPreviewStudentId(String(val))}
+                options={targetBatchStudents.map(item => ({
+                  label: `${item.name} · ${item.className}`,
+                  value: item.id,
+                }))}
+                aria-label="切换预览学生"
+              />
             </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+              {!batchPreviewStudent ? (
+                <div className="flex h-full items-center justify-center text-[13px] text-[#86909C]">
+                  当前范围暂无可导出学生
+                </div>
+              ) : selectedExportIds.length === 0 ? (
+                <div className="flex h-full items-center justify-center text-[13px] text-[#86909C]">
+                  请至少勾选 1 个板块
+                </div>
+              ) : (
+                <TermReportA4Preview
+                  key={batchPreviewStudent.id}
+                  sections={resolvedExportSelection.filteredSections}
+                  categoryOrder={config.categoryOrder}
+                  categoryTitles={config.categoryTitles}
+                  includeCover={resolvedExportSelection.includeCover}
+                  termSubtitle={term}
+                  schoolName={schoolName}
+                  studentName={batchPreviewStudent.name}
+                  studentGender={batchPreviewStudent.gender}
+                  studentGrade={batchPreviewStudent.grade}
+                  classLabel={batchPreviewStudent.className}
+                  appearance={appearance}
+                  backgroundStyleId={activeBackgroundStyle}
+                  fiveEducationChartStyle={config.fiveEducationChartStyle}
+                  reportData={buildPreviewData(batchPreviewStudent)}
+                  supportsSubjectDetail={supportsSubjectDetail}
+                  controlledIncludeSubjectDetail={resolvedExportSelection.includeSubjectDetail}
+                  hideToolbar
+                  displayWidthOverride={520}
+                />
+              )}
+            </div>
+          </div>
           </div>
         )}
       </Modal>

@@ -156,7 +156,7 @@ const AssistantConversationThread: React.FC<AssistantConversationThreadProps> = 
         {messages.map((message, index) => (
             <div key={message.id} ref={message.role === 'assistant' && index === messages.length - 1 ? latestAssistantRef : undefined} className={'flex scroll-mt-2 ' + (message.role === 'user' ? 'justify-end' : 'items-start')}>
                 {message.role === 'user' ? (
-                    <div className="assistant-user-bubble max-w-[82%] bg-[var(--tm-assistant-role-primary)] px-4 py-2.5 text-[15px] font-medium leading-6 text-white [box-shadow:var(--tm-shadow-control)]">
+                    <div className="assistant-user-bubble max-w-[82%] bg-[var(--tm-assistant-action-bg,var(--tm-assistant-role-primary))] px-4 py-2.5 text-[15px] font-medium leading-6 text-[var(--tm-assistant-action-text,var(--tm-text-inverse))] [box-shadow:var(--tm-shadow-control)]">
                         {message.content}
                     </div>
                 ) : (

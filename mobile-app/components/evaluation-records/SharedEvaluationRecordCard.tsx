@@ -235,18 +235,13 @@ export function SharedEvaluationRecordCard<TRecord extends SharedEvaluationRecor
                         : 'bg-[var(--tm-bg-page)]'
                     } ${focusRingClass}`}
                   >
-                    <span className="min-w-0 flex-1 break-words text-[length:var(--tm-font-size-meta)] font-medium leading-[18px] text-[var(--tm-text-tertiary)]">
-                      {indicatorPath.map((segment, segIdx) => {
-                        const isLeaf = segIdx === indicatorPath.length - 1;
-                        return (
-                          <React.Fragment key={`${segment}-${segIdx}`}>
-                            {segIdx > 0 && <span className="mx-1 opacity-45" aria-hidden="true">/</span>}
-                            <span className={isLeaf ? 'font-semibold text-[var(--tm-text-primary)]' : undefined}>
-                              {segment}
-                            </span>
-                          </React.Fragment>
-                        );
-                      })}
+                    <span className="min-w-0 flex-1 break-words text-[12px] font-medium leading-[18px] text-[var(--tm-text-secondary)]">
+                      {indicatorPath.map((segment, segIdx) => (
+                        <React.Fragment key={`${segment}-${segIdx}`}>
+                          {segIdx > 0 && <span className="mx-1 opacity-45" aria-hidden="true">/</span>}
+                          <span>{segment}</span>
+                        </React.Fragment>
+                      ))}
                     </span>
                     {hasScore && (
                       <span

@@ -105,7 +105,7 @@ assert.doesNotMatch(submissionCard, /播放中|暂停语音|<Pause\b/, '语音�
 assert.match(submissionCard, /<RecordVoiceWaveIcon\s*\/>/, '语音播放应使用轻灵纯三弧声波图标组件');
 assert.doesNotMatch(submissionCard, /tm-rec-voice-progress|<Volume2\b/, '语音播放不得再使用横扫劈字的背景进度条或老式喇叭图标');
 assert.match(cardsCss, /tm-rec-voice-btn--playing[\s\S]*--tm-record-audio-active-bg[\s\S]*tm-rec-voice-arc-2/, '语音播放态应采用均匀柔和冷雾底与三弧声波呼吸动效');
-assert.match(submissionCard, /AI 正在识别并拆分事件/);
+assert.match(submissionCard, /AI 正在识别并拆分记录/);
 assert.match(submissionCard, /<RecordExceptionCard[\s\S]*title="识别未完成"/, '网络或服务异常应复用统一报错卡片组件并展示简洁标题');
 assert.match(submissionCard, /<RecordExceptionCard[\s\S]*title="未识别到具体表现"/, '语音语义不完整应复用统一报错卡片组件并展示简洁标题');
 assert.match(submissionCard, /<RecordExceptionCard[\s\S]*title=\{`未匹配到\$\{unmatchedEntityLabel\}`\}/, '整条未匹配对象应在母卡层复用统一报错卡片组件，不带事件序号前缀');
@@ -115,10 +115,11 @@ assert.match(exceptionCard, /retryLabel = '重试'/, '统一报错卡片默认�
 assert.match(cardsCss, /\.tm-rec-error-retry-pill[\s\S]*height:\s*24px;[\s\S]*border:\s*none;[\s\S]*--tm-record-error-pill-bg/, '报错卡片重试按钮应采用 24px 纯白无框微浮卡胶囊样式');
 assert.match(actionSheets, /编辑内容[\s\S]*重新分析[\s\S]*复制评价内容[\s\S]*删除/, '父级原始录入更多操作应包含：编辑内容、重新分析、复制评价内容、删除');
 assert.doesNotMatch(actionSheets, /举报异常内容|针对整段原始录入执行操作|仅针对原始录入重新识别/, '父级原始录入更多操作不得保留冗长副标题或举报入口');
-assert.match(actionSheets, /追加小组[\s\S]*追加学生[\s\S]*追加班级[\s\S]*追加指标[\s\S]*删除事件/, '子事件更多操作应聚焦子事件卡片内容：追加对象（小组/学生/班级）、追加指标与删除事件');
+assert.match(actionSheets, /追加小组[\s\S]*追加学生[\s\S]*追加班级[\s\S]*追加指标[\s\S]*删除记录/, '子记录更多操作应聚焦记录卡片内容：追加对象（小组/学生/班级）、追加指标与删除记录');
 assert.doesNotMatch(actionSheets, /补充事件图片|子事件操作|修改描述重分析/, '子事件更多操作菜单不再包含补图、冗长标题与重分析入口');
-assert.match(record, /handleReanalyzeSingleEvent/, '记录页应支持单独重新分析单个子事件而不覆盖同卡其他事件');
-assert.match(eventCard, /isSingleEvent \? '事件' : `事件 \$\{eventIndex \+ 1\}`/, '子卡左上角透光玻璃标在单事件时显示「事件」，多事件时显示「事件 N」');
+assert.doesNotMatch(actionSheets, /RecordEventDescriptionEditSheet|修改事件描述/, '项目已移除子事件修改事件描述弹窗');
+assert.doesNotMatch(record, /RecordEventDescriptionEditSheet|handleReanalyzeSingleEvent/, '记录页不再保留单事件修改描述重分析逻辑');
+assert.match(eventCard, /isSingleEvent \? '记录' : `记录 \$\{eventIndex \+ 1\}`/, '子卡左上角透光玻璃标在单条时显示「记录」，多条时显示「记录 N」');
 assert.match(eventCard, />时间</, '应显式标出时间字段');
 assert.doesNotMatch(eventCard, />[\s\n]*补录[\s\n]*</, '发生时间不应额外挂补录角标');
 assert.match(eventCard, />得分</, '应显式标出得分字段');

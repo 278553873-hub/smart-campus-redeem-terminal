@@ -43,7 +43,7 @@ import { canIssueSchoolMedals, getManuallyIssuableMedals, getSchoolMedalCatalog 
 import { deleteSchoolCustomMedal, issueSchoolMedals, readSchoolMedalSettings, readSchoolStudentMedalTerms, saveSchoolCustomMedal, subscribeToSchoolMedalSettings } from './data/schoolMedalStore';
 import SchoolMedalSettingsView from './views/SchoolMedalSettingsView';
 import ClassPetSettingsView from './views/ClassPetSettingsView';
-import type { ClassReportOutlineItem } from '../shared/classReportOutline';
+import type { ClassReportCoverageTagPreviewMode, ClassReportOutlineItem } from '../shared/classReportOutline';
 import { GrowthCoinScope } from '../components/GrowthCoinBranding';
 import React, { lazy, Suspense, useMemo, useState, useRef, useEffect, useCallback, useSyncExternalStore } from 'react';
 import Header from './components/Header';
@@ -63,7 +63,7 @@ import ClassDetailView, { type ClassGroupLocation } from './views/ClassDetailVie
 import AddStudentView, { type AddStudentDraft } from './views/AddStudentView';
 import RecordInputView from './views/RecordInputView';
 import ClassRecordLogView, { INITIAL_LOGS, type TeacherRecordLog, type TeacherRecordSubmission } from './views/ClassRecordLogView';
-import { getEventTotalScore, getRecordEvents, getRecordEventStudents, validateRecordSubmissionText, type RecordTarget } from './domain/teacherRecordLogModel';
+import { getEventTotalScore, getRecordEvents, getRecordEventStudents, type RecordTarget } from './domain/teacherRecordLogModel';
 import { countsTowardsGroupScore, createDemoGroupPerformanceSummary, summarizeGroupPerformance } from './domain/groupPerformance';
 import { getClassGroupingStorageKey, readClassGrouping, useClassGrouping } from '../shared/classGroupingStore';
 import { LIST_DEMO_LOAD_MS } from '../shared/classListLoadingPreview';
@@ -106,6 +106,7 @@ import TeacherEvaluationReviewHistoryView from './views/TeacherEvaluationReviewH
 import AiPrincipalAssistantView from './views/AiPrincipalAssistantView';
 import RecordTagManagementView from './views/RecordTagManagementView';
 import { useSchoolRecordTagConfig } from './hooks/useSchoolRecordTagConfig';
+import { RECORD_TAGS_FEATURE_ENABLED } from '../shared/recordTags';
 import type { ClassReportEvaluationRecord } from './domain/classReportEvaluationRecords';
 import type { SharedEvaluationRecordsPagePayload } from './views/SharedEvaluationRecordsPageView';
 import PrincipalPeriodicReportView from './views/PrincipalPeriodicReportView';
@@ -540,6 +541,7 @@ interface MobileAppProps {
     onSupportAccessPreviewChange?: (preview: { enabled: boolean; simulated: boolean; verified: boolean; hasMultipleAccounts: boolean; onChange: (enabled: boolean) => void } | null) => void;
     onAirecPreviewVisibilityChange?: (visible: boolean) => void;
     classReportOutline?: ClassReportOutlineItem[];
+    classReportCoverageTagPreview?: ClassReportCoverageTagPreviewMode;
     onClassReportViewChange?: (active: boolean) => void;
     showPhoneShell?: boolean;
     /** 演示设备视口；页面继续沿用手机端布局。 */
@@ -576,6 +578,7 @@ interface MobileAppProps {
 const App: React.FC<MobileAppProps> = ({
     edition = 'full',
     classReportOutline,
+    classReportCoverageTagPreview = 'without-tags',
     onClassReportViewChange,
     onGradientPreviewVisibilityChange,
     onMePreviewVisibilityChange,
@@ -2038,6 +2041,15 @@ const App: React.FC<MobileAppProps> = ({
                                                 value: entry.scoreChange,
                                             }))
                                             : event.scores,
+                                        photos: nextRecord.images !== undefined
+                                            ? nextRecord.images.map((url, idx) => {
+                                                const existing = event.photos?.find(photo => photo.url === url);
+                                                return existing ?? {
+                                                    id: `${event.id}_photo_${idx}`,
+                                                    url,
+                                                };
+                                            })
+                                            : event.photos,
                                         tagIds: nextRecord.tagIds ? [...nextRecord.tagIds] : [],
                                         editedByTeacher: true,
                                     }
@@ -2060,6 +2072,79 @@ const App: React.FC<MobileAppProps> = ({
                 [targetStudentId]: studentRecords.map(record => record.id === nextRecord.id ? nextRecord : record),
             };
         });
+    };
+
+    const handleDeleteEvaluationRecord = (recordId: string, explicitStudentId?: string) => {
+        let logEventId: string | null = null;
+        let targetStudentId: string | undefined = explicitStudentId;
+
+        if (recordId.startsWith('record-log:')) {
+            logEventId = recordId.slice('record-log:'.length);
+            targetStudentId = targetStudentId ?? activeStudent.id;
+        } else if (recordId.startsWith('live-report:')) {
+            const rest = recordId.slice('live-report:'.length);
+            const colonIdx = rest.indexOf(':');
+            if (colonIdx >= 0) {
+                logEventId = rest.slice(0, colonIdx);
+                targetStudentId = rest.slice(colonIdx + 1) || targetStudentId;
+            } else {
+                logEventId = rest;
+            }
+        }
+
+        if (logEventId) {
+            setRecordLogsByOwner(current => {
+                const updated: typeof current = {};
+                Object.entries(current).forEach(([owner, logs]) => {
+                    updated[owner] = logs.flatMap(log => {
+                        if (!log.events?.some(event => event.id === logEventId)) return [log];
+                        const nextEvents = log.events.flatMap(event => {
+                            if (event.id !== logEventId) return [event];
+                            if (!targetStudentId) return [];
+                            if (event.targets.some(target => Boolean(target.group))) {
+                                const remainingStudents = getRecordEventStudents(event).filter(stu => stu.id !== targetStudentId);
+                                return [{
+                                    ...event,
+                                    studentTargets: remainingStudents,
+                                    editedByTeacher: true,
+                                }];
+                            }
+                            const nextTargets = event.targets.filter(target => target.id !== targetStudentId);
+                            if (nextTargets.length === 0) return [];
+                            return [{
+                                ...event,
+                                targets: nextTargets,
+                                ...(event.studentTargets ? {
+                                    studentTargets: event.studentTargets.filter(stu => stu.id !== targetStudentId),
+                                } : {}),
+                                editedByTeacher: true,
+                            }];
+                        });
+                        if (nextEvents.length === 0) return [];
+                        return [{ ...log, events: nextEvents }];
+                    });
+                });
+                return updated;
+            });
+            setRecordContextToast('已删除评价记录');
+            return;
+        }
+
+        setEvaluationRecordsByStudentId(current => {
+            if (targetStudentId) {
+                const studentRecords = current[targetStudentId] ?? createInitialStudentEvaluationRecords();
+                return {
+                    ...current,
+                    [targetStudentId]: studentRecords.filter(record => record.id !== recordId),
+                };
+            }
+            const next: typeof current = {};
+            Object.entries(current).forEach(([stuId, list]) => {
+                next[stuId] = list.filter(record => record.id !== recordId);
+            });
+            return next;
+        });
+        setRecordContextToast('已删除评价记录');
     };
 
     const openSharedEvaluationRecordsPage = <TRecord extends ClassReportEvaluationRecord>(
@@ -2438,12 +2523,7 @@ const App: React.FC<MobileAppProps> = ({
         const shouldReturnToStudentTeam = currentView === 'student_team_detail'
             || (currentView === 'record_input' && history.at(-1)?.view === 'student_team_detail');
         const photos = recordPhotoDraft.photos.map(photo => photo.file);
-        const validation = validateRecordSubmissionText(result.text ?? '', {
-            hasPhotos: photos.length > 0,
-            type: result.type,
-        });
-        if (!validation.ok) {
-            setRecordContextToast(validation.message);
+        if (!photos.length && result.type !== 'file' && !(result.text ?? '').trim()) {
             return;
         }
         const scope = result.groupTargets?.length || (photos.length && currentView !== 'home_log') ? 'student' : recordScope;
@@ -2498,7 +2578,7 @@ const App: React.FC<MobileAppProps> = ({
             const Recognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
             if (window.isSecureContext && Recognition) {
                 return createVoicePressSession(new Recognition(), {
-                    ...callbacks, submit: submitVoice, fail: () => setRecordContextToast('语音识别失败，请重试或改用文字'),
+                    ...callbacks, submit: submitVoice, fail: () => setRecordContextToast('请在右上角的小程序设置中，开启麦克风权限'),
                 });
             }
             let closed = false;
@@ -3906,6 +3986,7 @@ const App: React.FC<MobileAppProps> = ({
                                         onDetailPageChange={handleReportDetailPageChange}
                                         onOpenEvaluationRecordsPage={openSharedEvaluationRecordsPage}
                                         outline={classReportOutline}
+                                        coverageTagPreviewMode={classReportCoverageTagPreview}
                                         classInfo={classes.find(c => c.id === selectedClassId)!}
                                         students={getMergedStudentsForClass(selectedClassId).filter(student => (student.status ?? 'active') === 'active')}
                                         currentTeacherId={activeTeacherId}
@@ -3913,6 +3994,7 @@ const App: React.FC<MobileAppProps> = ({
                                         canEditOtherTeachersEvaluationRecords={canEditOtherTeachersEvaluationRecords}
                                         extraStudentRecords={liveClassReportRecords}
                                         onUpdateEvaluationRecord={handleUpdateEvaluationRecord}
+                                        onDeleteEvaluationRecord={handleDeleteEvaluationRecord}
                                         onSelectStudent={handleSelectStudent}
                                     />
                                 </div>
@@ -3926,6 +4008,7 @@ const App: React.FC<MobileAppProps> = ({
                                     <ClassReportView
                                         onDetailPageChange={handleReportDetailPageChange}
                                         onOpenEvaluationRecordsPage={openSharedEvaluationRecordsPage}
+                                        coverageTagPreviewMode={classReportCoverageTagPreview}
                                         classInfo={{
                                             id: selectedStudentTeam.id,
                                             name: selectedStudentTeam.name,
@@ -3940,6 +4023,7 @@ const App: React.FC<MobileAppProps> = ({
                                         canEditOtherTeachersEvaluationRecords={canEditOtherTeachersEvaluationRecords}
                                         extraStudentRecords={liveClassReportRecords}
                                         onUpdateEvaluationRecord={handleUpdateEvaluationRecord}
+                                        onDeleteEvaluationRecord={handleDeleteEvaluationRecord}
                                         onSelectStudent={handleSelectStudent}
                                     />
                                 </div>
@@ -3957,14 +4041,19 @@ const App: React.FC<MobileAppProps> = ({
                                     currentTeacherName={teacherProfile.name}
                                     canEditRecords={sharedEvaluationRecordsPage.canEditRecords ?? true}
                                     canEditOtherTeachersRecords={sharedEvaluationRecordsPage.canEditOtherTeachersRecords ?? canEditOtherTeachersEvaluationRecords}
-                                    canDeleteRecords={sharedEvaluationRecordsPage.canDeleteRecords ?? false}
+                                    canDeleteRecords={sharedEvaluationRecordsPage.canDeleteRecords ?? true}
                                     onUpdateRecord={updated => {
                                         sharedEvaluationRecordsPage.onUpdateRecord?.(updated);
                                         if (!sharedEvaluationRecordsPage.onUpdateRecord) {
                                             handleUpdateEvaluationRecord(updated);
                                         }
                                     }}
-                                    onDeleteRecord={sharedEvaluationRecordsPage.onDeleteRecord}
+                                    onDeleteRecord={recordId => {
+                                        sharedEvaluationRecordsPage.onDeleteRecord?.(recordId);
+                                        if (!sharedEvaluationRecordsPage.onDeleteRecord) {
+                                            handleDeleteEvaluationRecord(recordId);
+                                        }
+                                    }}
                                     onSelectStudent={sharedEvaluationRecordsPage.onSelectStudent}
                                 />
                             )}
@@ -4119,7 +4208,7 @@ const App: React.FC<MobileAppProps> = ({
                                     onDeleteEvaluationRecord={recordId => {
                                         const target = activeStudentEvaluationRecords.find(record => record.id === recordId);
                                         if (!target || target.source === 'parent' || !(target.teacherId === activeTeacherId || canEditOtherTeachersEvaluationRecords)) return;
-                                        setEvaluationRecordsByStudentId(current => ({ ...current, [activeStudent.id]: (current[activeStudent.id] ?? createInitialStudentEvaluationRecords()).filter(record => record.id !== recordId) }));
+                                        handleDeleteEvaluationRecord(recordId, activeStudent.id);
                                     }}
                                     onUpdateEvaluationRecord={handleUpdateEvaluationRecord}
                                     initialSection={studentDetailInitialSection}
@@ -4322,7 +4411,7 @@ const App: React.FC<MobileAppProps> = ({
                                     onOpenMedalSettings={canAccessMedalSettings ? () => navigateTo('medal_settings') : undefined}
                                     onOpenParentRecordingSettings={() => navigateTo('parent_recording_settings')}
                                     onOpenParentEvaluationVisibility={() => navigateTo('parent_evaluation_visibility')}
-                                    onOpenRecordTagManagement={() => navigateTo('record_tag_management')}
+                                    onOpenRecordTagManagement={RECORD_TAGS_FEATURE_ENABLED ? () => navigateTo('record_tag_management') : undefined}
                                     onOpenHomeworkBatchImport={() => navigateTo('homework_batch_import')}
                                     onOpenSettings={() => navigateTo('mine_settings')}
                                     onOpenSubjectManagement={() => navigateTo('subject_management')}

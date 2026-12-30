@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, ChevronDown, Star } from 'lucide-react';
+import { Check, ChevronDown, ImagePlus, Star } from 'lucide-react';
 import {
+  getArchiveImageUrls,
   getArchiveSelectedOptions,
   formatArchiveAnswer,
   getArchiveMultiFillValues,
@@ -17,7 +18,8 @@ import {
   sectionSurface as defaultSectionSurface,
   subtleArchivePageStyles,
 } from './archivePagePrimitives';
-import { normalizeFormFieldSettings } from '../../../shared/formDefinition';
+import { DEFAULT_IMAGE_UPLOAD_MAX_COUNT, normalizeFormFieldSettings } from '../../../shared/formDefinition';
+import { FormImageAnswerGallery, FormImageUploadField } from '../../../components/questionnaire/FormImageUploadField';
 
 interface ArchiveFormRendererBaseProps {
   shape?: 'default' | 'subtle';
@@ -100,6 +102,18 @@ const ArchiveFormRenderer: React.FC<ArchiveFormRendererProps> = props => {
           </div>
         );
       }
+      if (field.type === 'image') {
+        const maxImages = settings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT;
+        return (
+          <div className="flex items-center gap-3">
+            <div className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 ${controlRadiusClass} border border-dashed border-[var(--tm-border-control)] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-tertiary)]`}>
+              <ImagePlus className="h-5 w-5" />
+              <span className="text-[length:var(--tm-font-size-badge)] font-medium">上传图片</span>
+            </div>
+            <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">最多上传 {maxImages} 张</span>
+          </div>
+        );
+      }
       return (
         <div className="space-y-2">
           {field.options.map((option, optionIndex) => (
@@ -117,10 +131,31 @@ const ArchiveFormRenderer: React.FC<ArchiveFormRendererProps> = props => {
 
     const answer = answers[field.semanticKey];
     if (readonlyMode) {
+      if (field.type === 'image') {
+        return (
+          <FormImageAnswerGallery
+            images={getArchiveImageUrls(answer)}
+            label={field.label}
+            emptyText="未上传"
+            radiusVariant={shape === 'subtle' ? 'compact' : 'default'}
+          />
+        );
+      }
       return (
         <div className={`${readonlyFieldClass} min-h-12 py-3 leading-6 ${isArchiveAnswerFilled(answer) ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-input-readonly-text)]'}`}>
           {isArchiveAnswerFilled(answer) ? formatArchiveAnswer(answer, field) : '未填写'}
         </div>
+      );
+    }
+    if (field.type === 'image') {
+      return (
+        <FormImageUploadField
+          images={getArchiveImageUrls(answer)}
+          maxImages={settings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT}
+          label={field.label}
+          radiusVariant={shape === 'subtle' ? 'compact' : 'default'}
+          onChange={nextImages => updateAnswers({ ...answers, [field.semanticKey]: { images: nextImages } })}
+        />
       );
     }
     if (field.type === 'rating') {
@@ -138,7 +173,7 @@ const ArchiveFormRenderer: React.FC<ArchiveFormRendererProps> = props => {
                 aria-pressed={selected}
                 aria-label={`${value}分`}
                 onClick={() => updateAnswers({ ...answers, [field.semanticKey]: String(value) })}
-                className={`flex min-h-12 items-center justify-center gap-1 ${controlRadiusClass} border transition ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary-soft)] text-[var(--tm-brand-primary-strong)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'}`}
+                className={`flex min-h-12 items-center justify-center gap-1 ${controlRadiusClass} border transition ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)]'}`}
               >
                 <Star className={`h-4 w-4 ${selected ? 'fill-current' : ''}`} />
                 <span className="text-[length:var(--tm-font-size-badge)] font-semibold">{value}</span>
@@ -211,8 +246,8 @@ const ArchiveFormRenderer: React.FC<ArchiveFormRendererProps> = props => {
           const showCustomInput = selected && field.customAnswerOptions?.includes(option);
           const maxReached = field.type === 'multiple' && !selected && selectedOptions.length >= (settings.maxSelections ?? field.options.length);
           return (
-            <div key={`${field.id}-${optionIndex}`} className={`overflow-hidden ${controlRadiusClass} border ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary-soft)]' : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)]'}`}>
-              <button type="button" role={field.type === 'single' ? 'radio' : 'checkbox'} aria-checked={selected} disabled={maxReached} onClick={() => toggleOption(option)} className={`flex min-h-12 w-full items-center gap-2.5 px-3 text-left text-[length:var(--tm-font-size-compact)] font-medium disabled:opacity-45 ${selected ? 'text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-secondary)]'}`}>
+            <div key={`${field.id}-${optionIndex}`} className={`overflow-hidden ${controlRadiusClass} border ${selected ? 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface-soft)]' : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)]'}`}>
+              <button type="button" role={field.type === 'single' ? 'radio' : 'checkbox'} aria-checked={selected} disabled={maxReached} onClick={() => toggleOption(option)} className={`flex min-h-12 w-full items-center gap-2.5 px-3 text-left text-[length:var(--tm-font-size-compact)] font-medium disabled:opacity-45 ${selected ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-secondary)]'}`}>
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center border ${field.type === 'single' ? 'rounded-full' : 'rounded-[5px]'} ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-transparent'}`} aria-hidden="true">
                   {field.type === 'single' ? <span className="h-2 w-2 rounded-full bg-current" /> : <Check className="h-3.5 w-3.5" />}
                 </span>

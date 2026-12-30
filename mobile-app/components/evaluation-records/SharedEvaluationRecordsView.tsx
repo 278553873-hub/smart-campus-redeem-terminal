@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ImagePreview } from '../../../components/media/ImageGallery';
-import type { SchoolRecordTag } from '../../../shared/recordTags';
+import { RECORD_TAGS_FEATURE_ENABLED, type SchoolRecordTag } from '../../../shared/recordTags';
 import { ASSETS } from '../../assets/images';
 import { teacherIndicatorCatalogs, type TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import { getClassReportRecordRange } from '../../domain/classReportEvaluationRecords';
@@ -93,7 +93,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
   onTimeFilterChange,
 }: SharedEvaluationRecordsViewProps<TRecord>) {
   const { tags: storeTags } = useSchoolRecordTagConfig();
-  const schoolTags = propSchoolTags ?? storeTags;
+  const schoolTags = RECORD_TAGS_FEATURE_ENABLED ? (propSchoolTags ?? storeTags) : [];
   const today = propToday ?? getTodayChinaDate();
 
   const [filter, setFilter] = useState<SharedEvaluationRecordsFilterState>(() => ({
@@ -465,7 +465,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
                 aria-label={deepFilterCount > 0 ? `筛选评价明细，已启用 ${deepFilterCount} 项条件` : '筛选评价明细'}
                 className={`-mr-1.5 inline-flex min-h-[36px] items-center gap-1 rounded-[var(--tm-radius-control-compact)] px-2 text-[13px] font-semibold transition-colors ${
                   deepFilterCount > 0
-                    ? 'text-[var(--tm-brand-primary-strong)]'
+                    ? 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-primary)]'
                     : 'text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]'
                 } ${focusRingClass}`}
               >
@@ -514,7 +514,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
                 type="button"
                 onClick={() => setFilter(current => ({ ...current, ...chip.clearPatch }))}
                 aria-label={`移除${chip.categoryLabel}筛选：${chip.valueLabel}`}
-                className={`inline-flex min-h-[26px] max-w-full items-center gap-1 rounded-[6px] border border-[var(--tm-brand-primary-soft-strong)] bg-[var(--tm-brand-primary-soft)] px-2 py-0.5 text-[11.5px] font-semibold text-[var(--tm-brand-primary-strong)] active:opacity-75 ${focusRingClass}`}
+                className={`inline-flex min-h-[26px] max-w-full items-center gap-1 rounded-full bg-[var(--tm-bg-surface-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--tm-text-primary)] active:bg-[var(--tm-bg-surface-muted)] ${focusRingClass}`}
               >
                 <span className="truncate">{chip.valueLabel}</span>
                 <X className="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" />
@@ -531,7 +531,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
                   customRange: current.customRange,
                   result: current.result,
                 }))}
-                className={`px-1.5 py-0.5 text-[11.5px] font-semibold text-[var(--tm-text-link)] active:opacity-75 ${focusRingClass}`}
+                className={`px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--tm-text-secondary)] active:opacity-75 ${focusRingClass}`}
               >
                 清空
               </button>
@@ -558,7 +558,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
                     <div className="mb-1.5 flex items-center justify-between px-0.5">
                       <h2 className="flex items-center gap-1.5 text-[13px] font-bold tabular-nums text-[var(--tm-text-primary)]">
                         {group.relativePrefix && (
-                          <span className="text-[var(--tm-brand-primary-strong)]">{group.relativePrefix}</span>
+                          <span className="text-[var(--tm-text-primary)]">{group.relativePrefix}</span>
                         )}
                         <span>{group.heading}</span>
                         {group.weekday && (
@@ -626,7 +626,7 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
                 <button
                   type="button"
                   onClick={() => setVisibleCount(current => Math.min(filteredRecords.length, current + initialPageSize))}
-                  className={`inline-flex min-h-[var(--tm-size-touch)] items-center justify-center rounded-full bg-[var(--tm-bg-surface)] px-5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-card)] active:opacity-75 ${focusRingClass}`}
+                  className={`inline-flex min-h-[var(--tm-size-touch)] items-center justify-center rounded-full bg-[var(--tm-bg-surface)] px-5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)] [box-shadow:var(--tm-shadow-card)] active:bg-[var(--tm-bg-surface-soft)] ${focusRingClass}`}
                 >
                   加载更多（剩余 {remainingCount} 条）
                 </button>
@@ -707,7 +707,6 @@ export function SharedEvaluationRecordsView<TRecord extends SharedEvaluationReco
         onClose={closeRecordDetail}
         onUpdateRecord={handleUpdateRecordInternal}
         onDeleteRecord={handleDeleteRecordInternal}
-        onSelectStudent={onSelectStudent}
       />
 
       {imagePreview && (

@@ -121,6 +121,7 @@ const CompactSegmentedControl = <TValue extends string,>({
     <div
       ref={rootRef}
       data-sizing={sizing}
+      data-density={density}
       className={`${fullWidth ? 'grid w-full' : 'inline-grid'} relative h-[var(--tm-selection-touch-height)] items-center ${fontSizeClass} ${contentSizing ? motionInsetClass : ''} ${shape === 'pill' ? 'mobile-segmented-control--pill' : ''} ${className}`}
       style={{
         gridTemplateColumns: contentSizing ? `repeat(${items.length}, max-content)` : items.map(item => `minmax(0, ${item.weight ?? 1}fr)`).join(' '),

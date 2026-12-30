@@ -583,12 +583,29 @@ export function SubjectDetailMiniPreview({
           {isStars ? (
             <div className="ops-rcp-dim-rows">
               {subjectSample.starDimensions.map(row => (
-                <div key={row.label} className="ops-rcp-dim-row">
-                  <span className="ops-rcp-dim-name">
-                    {row.label}
-                    {row.bonus && <span className="ops-rcp-bonus-tag">家长助力 +1★</span>}
-                  </span>
-                  <StarRatingRow value={row.stars} max={5} size="sm" />
+                <div key={row.label} className="ops-rcp-dim-row" style={row.bonus ? { flexDirection: 'column', alignItems: 'stretch', gap: 6 } : undefined}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span className="ops-rcp-dim-name">{row.label}</span>
+                    <StarRatingRow value={row.stars} max={5} size="sm" />
+                  </div>
+                  {row.bonus && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        paddingTop: 6,
+                        borderTop: '1px dashed rgba(38, 45, 52, 0.08)',
+                      }}
+                    >
+                      <span className="text-[11px] font-semibold text-[#1B6F4B]">家长助力 加1★</span>
+                      <img
+                        src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
+                        alt="家长上传照片示例"
+                        className="h-32 w-full rounded-md object-cover border border-[#E5ECF3]"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -624,22 +641,6 @@ export function SubjectDetailMiniPreview({
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {isStars && subjectSample.starDimensions.some(row => row.bonus) && (
-            <div className="mt-2 rounded-lg border border-[#EAEFF5] bg-[#FAFBFD] p-2">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#262D34]">
-                <span>家长上传</span>
-                <span className="rounded-full bg-[#FFF4E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#A64600]">
-                  体锻活动 +1★
-                </span>
-              </div>
-              <img
-                src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
-                alt="家长上传照片示例"
-                className="h-24 w-full rounded-md object-cover border border-[#EAEFF5]"
-              />
             </div>
           )}
 

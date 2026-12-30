@@ -6,6 +6,8 @@ import type {
 
 interface RecordDistributionComparisonProps {
     overview: RecordDistributionOverview;
+    positiveCount?: number;
+    negativeCount?: number;
 }
 
 interface RecordDistributionDetailsProps {
@@ -17,42 +19,97 @@ const toneTextClasses: Record<RecordDistributionComparisonRow['tone'], string> =
     negative: 'text-[var(--tm-chart-negative-text)]',
 };
 
-const RecordDistributionComparison: React.FC<RecordDistributionComparisonProps> = ({ overview }) => (
-    <div>
-        <div
-            role="img"
-            aria-label={`本周期正向事件占${overview.positivePercentage}%，负向事件占${overview.negativePercentage}%`}
-        >
-            <div className="flex h-4 overflow-hidden rounded-[4px] bg-[var(--tm-bg-surface-muted)]" aria-hidden="true">
-                <span
-                    className="h-full bg-[var(--tm-chart-positive)]"
-                    style={{ width: `${overview.positivePercentage}%` }}
-                />
-                <span
-                    className="h-full bg-[var(--tm-chart-negative)]"
-                    style={{ width: `${overview.negativePercentage}%` }}
-                />
-            </div>
-        </div>
+const RecordDistributionComparison: React.FC<RecordDistributionComparisonProps> = ({
+    overview,
+    positiveCount,
+    negativeCount,
+}) => {
+    const hasCounts = typeof positiveCount === 'number' && typeof negativeCount === 'number';
+    const hasRatio = overview.positivePercentage > 0 || overview.negativePercentage > 0;
 
-        <div className="mt-3 grid grid-cols-2 gap-4">
-            <div className="flex items-baseline gap-2">
-                <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--tm-chart-positive)]" />
-                <span className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">正向</span>
-                <strong className="tm-numeral ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-chart-positive-text)]">
-                    {overview.positivePercentage}%
-                </strong>
+    return (
+        <div>
+            <div className="grid grid-cols-2 gap-2.5">
+                <div
+                    className="rounded-[var(--tm-radius-inner)] px-3 py-2.5"
+                    style={{
+                        background: 'linear-gradient(180deg, var(--tm-chart-positive-soft) 0%, color-mix(in oklab, var(--tm-chart-positive-soft) 45%, var(--tm-bg-surface)) 100%)',
+                    }}
+                >
+                    <div className="flex items-center justify-between gap-1.5">
+                        <span className="flex items-center gap-1.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">
+                            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--tm-chart-positive)]" />
+                            正向
+                        </span>
+                        <span className="tm-numeral text-[length:var(--tm-font-size-compact)] font-semibold tabular-nums text-[var(--tm-chart-positive-text)]">
+                            {overview.positivePercentage}%
+                        </span>
+                    </div>
+                    {hasCounts && (
+                        <p className="mt-2 flex items-baseline gap-1">
+                            <strong className="tm-numeral text-[22px] font-bold leading-none text-[var(--tm-text-primary)]">
+                                {positiveCount}
+                            </strong>
+                            <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">条</span>
+                        </p>
+                    )}
+                </div>
+
+                <div
+                    className="rounded-[var(--tm-radius-inner)] px-3 py-2.5"
+                    style={{
+                        background: 'linear-gradient(180deg, var(--tm-chart-negative-soft) 0%, color-mix(in oklab, var(--tm-chart-negative-soft) 45%, var(--tm-bg-surface)) 100%)',
+                    }}
+                >
+                    <div className="flex items-center justify-between gap-1.5">
+                        <span className="flex items-center gap-1.5 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">
+                            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--tm-chart-negative)]" />
+                            负向
+                        </span>
+                        <span className="tm-numeral text-[length:var(--tm-font-size-compact)] font-semibold tabular-nums text-[var(--tm-chart-negative-text)]">
+                            {overview.negativePercentage}%
+                        </span>
+                    </div>
+                    {hasCounts && (
+                        <p className="mt-2 flex items-baseline gap-1">
+                            <strong className="tm-numeral text-[22px] font-bold leading-none text-[var(--tm-text-primary)]">
+                                {negativeCount}
+                            </strong>
+                            <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">条</span>
+                        </p>
+                    )}
+                </div>
             </div>
-            <div className="flex items-baseline gap-2">
-                <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--tm-chart-negative)]" />
-                <span className="text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">负向</span>
-                <strong className="tm-numeral ml-auto text-[length:var(--tm-font-size-card-title)] font-semibold text-[var(--tm-chart-negative-text)]">
-                    {overview.negativePercentage}%
-                </strong>
+
+            <div
+                role="img"
+                aria-label={`本周期正向事件占${overview.positivePercentage}%，负向事件占${overview.negativePercentage}%`}
+                className="mt-3"
+            >
+                <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--tm-bg-surface-muted)]" aria-hidden="true">
+                    {hasRatio && overview.positivePercentage > 0 && (
+                        <span
+                            className="h-full rounded-full transition-[width] [transition-duration:var(--tm-duration-standard)] motion-reduce:transition-none"
+                            style={{
+                                width: `${overview.positivePercentage}%`,
+                                background: 'linear-gradient(90deg, var(--tm-chart-positive) 0%, var(--tm-chart-positive-light) 100%)',
+                            }}
+                        />
+                    )}
+                    {hasRatio && overview.negativePercentage > 0 && (
+                        <span
+                            className="h-full rounded-full transition-[width] [transition-duration:var(--tm-duration-standard)] motion-reduce:transition-none"
+                            style={{
+                                width: `${overview.negativePercentage}%`,
+                                background: 'linear-gradient(90deg, var(--tm-chart-negative-light) 0%, var(--tm-chart-negative) 100%)',
+                            }}
+                        />
+                    )}
+                </div>
             </div>
         </div>
-    </div>
-);
+    );
+};
 
 export const RecordDistributionDetails: React.FC<RecordDistributionDetailsProps> = ({ rows }) => (
     <table className="w-full table-fixed border-collapse" aria-label="本周期与年级平均的评价记录数量对比">

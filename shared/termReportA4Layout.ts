@@ -274,12 +274,15 @@ export interface TermReportA4LayoutPlan {
   totalPageCount: number;
   subjectCount: number;
   includeSubjectDetail: boolean;
+  includeCover: boolean;
 }
 
 export interface PlanTermReportA4PagesInput {
   sections: readonly A4PlanInputSection[];
   categoryOrder?: readonly TermReportCategoryId[] | null;
   categoryTitles?: Partial<Record<TermReportCategoryId, string>>;
+  /** 是否在本次 A4 排版/导出中包含「封面」（默认 true；取消封面时首页直接从正文板块起排，并由渲染器在首页顶部展示学生姓名与班级） */
+  includeCover?: boolean;
   /** 是否在本次 A4 排版/导出中包含「学科明细报告」独立附页 */
   includeSubjectDetail?: boolean;
   /** 本年级学科明细列表（如 ['语文', '数学', ...]）；用于按每页 2 科准确排页 */
@@ -298,22 +301,25 @@ const DEFAULT_SUBJECT_NAMES = ['语文', '数学', '英语', '体育与健康', 
  * 4. 本期不做奇数页智能封底兜底。
  */
 export const planTermReportA4Pages = (input: PlanTermReportA4PagesInput): TermReportA4LayoutPlan => {
-  const pages: A4PlannedPage[] = [
-    {
-      pageNumber: 1,
-      kind: 'cover',
-      usedGridUnits: TERM_REPORT_A4_GRID_UNITS_PER_PAGE,
-      blocks: [
+  const includeCover = input.includeCover !== false;
+  const pages: A4PlannedPage[] = includeCover
+    ? [
         {
+          pageNumber: 1,
           kind: 'cover',
-          id: 'reportCover',
-          title: '成长档案封面',
-          slotSize: 'full',
-          gridUnits: 6,
+          usedGridUnits: TERM_REPORT_A4_GRID_UNITS_PER_PAGE,
+          blocks: [
+            {
+              kind: 'cover',
+              id: 'reportCover',
+              title: '成长档案封面',
+              slotSize: 'full',
+              gridUnits: 6,
+            },
+          ],
         },
-      ],
-    },
-  ];
+      ]
+    : [];
 
   // 开篇导语等归属于 cover 分类的启用板块紧跟封面之后进入正文第一页
   const coverExtraSections = input.sections.filter(sec => sec.enabled && sec.category === 'cover');
@@ -408,6 +414,7 @@ export const planTermReportA4Pages = (input: PlanTermReportA4PagesInput): TermRe
     totalPageCount: pages.length,
     subjectCount: resolvedSubjects.length,
     includeSubjectDetail,
+    includeCover,
   };
 };
 
@@ -415,4 +422,105 @@ export const planTermReportA4Pages = (input: PlanTermReportA4PagesInput): TermRe
 export const calculateSubjectDetailA4PageCount = (subjectCount: number): number => {
   if (subjectCount <= 0) return 0;
   return Math.ceil(subjectCount / TERM_REPORT_A4_TYPOGRAPHY.subjectDetailPerPage);
+};
+
+export const A4_EXPORT_COVER_ITEM_ID = 'reportCover';
+export const A4_EXPORT_SUBJECT_DETAIL_ITEM_ID = '__subjectDetail__';
+
+export interface A4ExportSelectableItem {
+  id: string;
+  kind: 'cover' | 'section' | 'subjectDetail';
+  title: string;
+  pageBadge: string;
+  defaultChecked: boolean;
+}
+
+export interface BuildA4ExportSelectableItemsInput {
+  sections: readonly A4PlanInputSection[];
+  categoryOrder?: readonly TermReportCategoryId[] | null;
+  supportsSubjectDetail?: boolean;
+  subjectCount?: number;
+}
+
+/**
+ * 构建 A4 导出可选板块清单（学校 PC 端与微信小程序端共用唯一口径）：
+ * 1. 第 1 项为「封面」（1 页，默认勾选，允许取消以节省打印成本）；
+ * 2. 中间按报告配置顺序展示当前学校已启用的正文板块（标注 1 页 / 1/2 页 / 1/3 页，默认全选）；
+ * 3. 若当前报告支持学科明细，最后一项展示「学科明细报告」（+N 页，默认不勾选）。
+ */
+export const buildA4ExportSelectableItems = (
+  input: BuildA4ExportSelectableItemsInput,
+): A4ExportSelectableItem[] => {
+  const items: A4ExportSelectableItem[] = [
+    {
+      id: A4_EXPORT_COVER_ITEM_ID,
+      kind: 'cover',
+      title: '封面',
+      pageBadge: '1 页',
+      defaultChecked: true,
+    },
+  ];
+
+  const coverExtraSections = input.sections.filter(sec => sec.enabled && sec.category === 'cover');
+  const categorizedInput = input.sections.filter(
+    (sec): sec is A4PlanInputSection & { category: TermReportCategoryId } => sec.category !== 'cover',
+  );
+  const grouped = groupTermReportModulesByCategory(categorizedInput, input.categoryOrder);
+
+  const orderedEnabledSections: A4PlanInputSection[] = [
+    ...coverExtraSections,
+    ...grouped.flatMap(group => group.modules.filter(sec => sec.enabled)),
+  ];
+
+  for (const sec of orderedEnabledSections) {
+    const slotSize = resolveSectionA4SlotSize(sec.id, sec.a4SlotSize, sec.contentMode);
+    const pageBadge = slotSize === 'full' ? '1 页' : slotSize === 'third' ? '1/3 页' : '1/2 页';
+    items.push({
+      id: sec.id,
+      kind: 'section',
+      title: sec.name,
+      pageBadge,
+      defaultChecked: true,
+    });
+  }
+
+  if (input.supportsSubjectDetail) {
+    const extraPages = calculateSubjectDetailA4PageCount(
+      input.subjectCount ?? DEFAULT_SUBJECT_NAMES.length,
+    );
+    if (extraPages > 0) {
+      items.push({
+        id: A4_EXPORT_SUBJECT_DETAIL_ITEM_ID,
+        kind: 'subjectDetail',
+        title: '学科明细报告',
+        pageBadge: `+${extraPages} 页`,
+        defaultChecked: false,
+      });
+    }
+  }
+
+  return items;
+};
+
+export const getDefaultA4ExportSelectedIds = (
+  items: readonly A4ExportSelectableItem[],
+): string[] => items.filter(item => item.defaultChecked).map(item => item.id);
+
+export const applyA4ExportSelection = <TSection extends A4PlanInputSection>(
+  sections: readonly TSection[],
+  selectedIds: ReadonlySet<string> | readonly string[],
+  supportsSubjectDetail = false,
+): {
+  includeCover: boolean;
+  includeSubjectDetail: boolean;
+  filteredSections: TSection[];
+} => {
+  const idSet = selectedIds instanceof Set ? selectedIds : new Set(selectedIds);
+  return {
+    includeCover: idSet.has(A4_EXPORT_COVER_ITEM_ID),
+    includeSubjectDetail: Boolean(
+      supportsSubjectDetail && idSet.has(A4_EXPORT_SUBJECT_DETAIL_ITEM_ID),
+    ),
+    filteredSections: sections.filter(sec => sec.enabled && idSet.has(sec.id)),
+  };
 };

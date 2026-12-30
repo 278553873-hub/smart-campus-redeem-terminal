@@ -1,16 +1,14 @@
-/** 班级报告默认布局及演示外壳配置，不改变报告数据口径。 */
+/** 班级报告默认布局及演示外壳配置（由面到维再到人：概况 → 五育分布 → 得分排行 → 需要关注 → 学生覆盖情况）。 */
 export const CLASS_REPORT_SECTIONS = [
   { id: 'class-report-overview-title', label: '概况' },
-  { id: 'student-coverage-title', label: '学生覆盖情况' },
+  { id: 'education-distribution-title', label: '五育分布' },
   { id: 'ranking-title', label: '得分排行' },
   { id: 'attention-students-title', label: '需要关注' },
-  { id: 'record-distribution-title', label: '评价记录分布' },
-  { id: 'education-score-title', label: '五育得分分布' },
-  { id: 'education-event-title', label: '五育事件分布' },
-  { id: 'evaluation-records-title', label: '评价明细' },
+  { id: 'student-coverage-title', label: '学生覆盖情况' },
 ] as const;
 export type ClassReportSectionId = typeof CLASS_REPORT_SECTIONS[number]['id'];
 export interface ClassReportOutlineItem { id: ClassReportSectionId; visible: boolean }
+export type ClassReportCoverageTagPreviewMode = 'with-tags' | 'without-tags';
 export const createDefaultClassReportOutline = (): ClassReportOutlineItem[] => (
   CLASS_REPORT_SECTIONS.map(({ id }) => ({ id, visible: true }))
 );
@@ -26,7 +24,7 @@ export function toggleClassReportSection(items: ClassReportOutlineItem[], id: Cl
     : [...selected, { ...target, visible: true }, ...available];
 }
 
-/** 兼容演示中保留的旧大纲：保留原排序及隐藏状态，新板块默认追加显示。 */
+/** 兼容演示中保留的旧大纲：保留原排序及隐藏状态，已移除的旧板块自动过滤，新增板块默认追加显示。 */
 export function normalizeClassReportOutline(items: readonly ClassReportOutlineItem[]): ClassReportOutlineItem[] {
   const known = new Set<string>(CLASS_REPORT_SECTIONS.map(item => item.id));
   const seen = new Set<string>();

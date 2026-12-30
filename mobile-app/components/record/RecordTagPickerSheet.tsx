@@ -84,9 +84,9 @@ export const RecordTagPickerContent: React.FC<RecordTagPickerContentProps> = ({
                     {disabledSelectedTags.length > 0 && (
                         <div className="space-y-2 border-t border-[var(--tm-border-subtle)] pt-3">
                             <p className="text-[12px] font-medium text-[var(--tm-text-tertiary)]">
-                                历史已选（学校已停用，点按可取消）
+                                已停用标签
                             </p>
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2.5">
                                 {disabledSelectedTags.map(tag => (
                                     <button
                                         key={tag.id}
@@ -94,11 +94,10 @@ export const RecordTagPickerContent: React.FC<RecordTagPickerContentProps> = ({
                                         role="checkbox"
                                         aria-checked={true}
                                         onClick={() => onToggle(tag.id)}
-                                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-[var(--tm-bg-surface-soft)] px-3 text-[12px] font-semibold text-[var(--tm-text-secondary)] active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--tm-brand-primary)] px-3.5 text-[13px] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                     >
-                                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                        <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                                         <span>{tag.name}</span>
-                                        <span className="text-[11px] font-medium text-[var(--tm-text-tertiary)]">已停用</span>
                                     </button>
                                 ))}
                             </div>

@@ -78,7 +78,7 @@ const OutlineFieldRow = <TType extends string>({
       >
         <GripVertical className="h-5 w-5" />
       </button>
-      <span className={`mr-2 flex h-6 min-w-6 shrink-0 items-center justify-center ${shape === 'subtle' ? shapeClasses.control : shapeClasses.inner} bg-[var(--tm-bg-surface)] px-1 text-[length:var(--tm-font-size-badge)] font-bold tabular-nums text-[var(--tm-brand-primary-strong)]`}>
+      <span className={`mr-2 flex h-6 min-w-6 shrink-0 items-center justify-center ${shape === 'subtle' ? shapeClasses.control : shapeClasses.inner} bg-[var(--tm-bg-surface)] px-1 text-[length:var(--tm-font-size-badge)] font-bold tabular-nums text-[var(--tm-text-primary)]`}>
         {number}
       </span>
       <span className="min-w-0 flex-1 break-words py-3 pr-3 text-[length:var(--tm-font-size-compact)] font-semibold leading-5 text-[var(--tm-text-primary)]">
@@ -109,7 +109,7 @@ const OutlineSection = ({ section, children, shape }: { section: FormSection; ch
         >
           <GripVertical className="h-5 w-5" />
         </button>
-        <Folder className="mr-2 h-4.5 w-4.5 shrink-0 text-[var(--tm-brand-primary-strong)]" />
+        <Folder className="mr-2 h-4.5 w-4.5 shrink-0 text-[var(--tm-text-secondary)]" />
         <h3 className="min-w-0 flex-1 truncate pr-3 text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-primary)]">{section.label}</h3>
       </div>
       <div ref={setDropRef} className={`ml-5 min-h-3 ${shapeClasses.listGap} ${shapeClasses.control} pl-3 transition-colors ${isOver ? 'bg-[var(--tm-brand-primary-soft)]' : ''}`}>

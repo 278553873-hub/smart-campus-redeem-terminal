@@ -5,7 +5,6 @@ import { BackIcon, ChevronRightIcon } from '../components/Icons';
 import {
     RecordCommentEditSheet,
     RecordEventActionSheet,
-    RecordEventDescriptionEditSheet,
     RecordEventPhotosSheet,
     RecordGroupAddSheet,
     RecordGroupListSheet,
@@ -17,11 +16,14 @@ import {
     RecordStudentAddSheet,
     RecordStudentListSheet,
     RecordStudentSwapSheet,
+    RecordClassSwapSheet,
+    RecordClassAddSheet,
+    RecordClassListSheet,
     RecordTargetEditSheet,
 } from '../components/record/RecordActionSheets';
 import RecordSubmissionCard from '../components/record/RecordSubmissionCard';
 import RecordTagPickerSheet from '../components/record/RecordTagPickerSheet';
-import { getEnabledRecordTags } from '../../shared/recordTags';
+import { getEnabledRecordTags, RECORD_TAGS_FEATURE_ENABLED } from '../../shared/recordTags';
 import { useSchoolRecordTagConfig } from '../hooks/useSchoolRecordTagConfig';
 import MobileConfirmSheet from '../components/ui/MobileConfirmSheet';
 import MobileEmptyState from '../components/ui/MobileEmptyState';
@@ -109,7 +111,10 @@ interface ClassRecordLogViewProps {
 const emptyTargets: readonly RecordTarget[] = [];
 
 type DirectEventFieldEditor =
-    | { kind: 'targets'; logId: string; eventId: string; targetKind?: RecordTargetKind; multiSelect?: boolean }
+    | { kind: 'targets'; logId: string; eventId: string; targetKind?: RecordTargetKind; multiSelect?: boolean; swapTarget?: RecordTarget }
+    | { kind: 'class-list'; logId: string; eventId: string }
+    | { kind: 'add-classes'; logId: string; eventId: string }
+    | { kind: 'swap-class'; logId: string; eventId: string; swapTarget: RecordTarget }
     | { kind: 'student-list'; logId: string; eventId: string }
     | { kind: 'add-students'; logId: string; eventId: string }
     | { kind: 'swap-student'; logId: string; eventId: string; swapTarget: RecordTarget }
@@ -137,6 +142,12 @@ type PendingRecordActionConfirm =
         group: RecordTarget;
     }
     | {
+        kind: 'remove-class';
+        log: TeacherRecordLog;
+        event: TeacherRecordEvent;
+        classTarget: RecordTarget;
+    }
+    | {
         kind: 'set-group-only';
         logId: string;
         eventId: string;
@@ -155,6 +166,15 @@ type PendingRecordActionConfirm =
         eventId: string;
         swapTarget: RecordTarget;
         nextStudent: RecordTarget;
+        closeDirectEditor?: boolean;
+        onConfirmed?: () => void;
+    }
+    | {
+        kind: 'swap-class';
+        logId: string;
+        eventId: string;
+        swapTarget: RecordTarget;
+        nextClass: RecordTarget;
         closeDirectEditor?: boolean;
         onConfirmed?: () => void;
     }
@@ -225,7 +245,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const { tags: schoolRecordTags } = useSchoolRecordTagConfig();
     const [directEditor, setDirectEditor] = useState<DirectEventFieldEditor | null>(null);
     const [eventActionState, setEventActionState] = useState<{ logId: string; eventId: string } | null>(null);
-    const [eventDescEditState, setEventDescEditState] = useState<{ logId: string; eventId: string } | null>(null);
     const [pendingStudentConfirm, setPendingStudentConfirm] = useState<PendingRecordActionConfirm | null>(null);
 
     const showToast = (message: string) => {
@@ -268,7 +287,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         || rawEditLogId
         || directEditor
         || eventActionState
-        || eventDescEditState
         || pendingStudentConfirm,
     );
 
@@ -343,55 +361,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         const groups = events.flatMap(event => event.targets.filter(target => target.group));
         notifyPetForLog(log, events, true);
         scheduleDemoAnalysis(log.id, nextText, log.scope, dateStr, recordedAtIso, groups.length ? groups : undefined);
-    };
-
-    const handleReanalyzeSingleEvent = (
-        log: TeacherRecordLog,
-        targetEvent: TeacherRecordEvent,
-        overrideDescription?: string,
-    ) => {
-        const timerKey = `${log.id}::${targetEvent.id}`;
-        const existingTimer = pendingTimersRef.current.get(timerKey);
-        if (existingTimer) clearTimeout(existingTimer);
-
-        const nextDescription = (overrideDescription ?? targetEvent.eventDescription ?? log.content).trim();
-        setLogs(prev => prev.map(item => {
-            if (item.id !== log.id) return item;
-            const nextEvents = getRecordEvents(item).map(evt => evt.id === targetEvent.id ? {
-                ...evt,
-                eventDescription: nextDescription,
-                reanalyzing: true,
-            } : evt);
-            return syncLogWithEvents(item, nextEvents);
-        }));
-
-        const timer = setTimeout(() => {
-            pendingTimersRef.current.delete(timerKey);
-            setLogs(prev => prev.map(item => {
-                if (item.id !== log.id) return item;
-                const currentEvents = getRecordEvents(item);
-                const latestTarget = currentEvents.find(evt => evt.id === targetEvent.id);
-                if (!latestTarget) return item;
-                const refreshed = buildDemoSingleEventAnalysis({
-                    event: latestTarget,
-                    descriptionText: nextDescription,
-                    scope: item.scope,
-                    classes,
-                    studentPool: studentCandidates,
-                    groupMemberPool: studentTargets,
-                    availableGroups: groupTargets,
-                });
-                const nextEvents = currentEvents.map(evt => evt.id === targetEvent.id ? {
-                    ...refreshed,
-                    editedByTeacher: Boolean(overrideDescription) || evt.editedByTeacher,
-                } : evt);
-                notifyPetForLog(item, currentEvents, true);
-                notifyPetForLog(item, nextEvents);
-                return syncLogWithEvents(item, nextEvents);
-            }));
-        }, 900);
-
-        pendingTimersRef.current.set(timerKey, timer);
     };
 
     const handleCopyLogContent = (target: TeacherRecordLog) => {
@@ -667,6 +636,34 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
         });
     };
 
+    const executeRemoveClass = (
+        targetLog: TeacherRecordLog,
+        targetEvent: TeacherRecordEvent,
+        classTarget: RecordTarget,
+    ) => {
+        patchSingleEvent(targetLog.id, targetEvent.id, event => {
+            const remaining = event.targets.filter(item => !(item.id === classTarget.id && item.name === classTarget.name));
+            return {
+                ...event,
+                targets: remaining,
+                editedByTeacher: true,
+            };
+        });
+    };
+
+    const requestRemoveClassConfirm = (
+        targetLog: TeacherRecordLog,
+        targetEvent: TeacherRecordEvent,
+        classTarget: RecordTarget,
+    ) => {
+        setPendingStudentConfirm({
+            kind: 'remove-class',
+            log: targetLog,
+            event: targetEvent,
+            classTarget,
+        });
+    };
+
     const requestSetGroupOnlyConfirm = (targetLog: TeacherRecordLog, targetEvent: TeacherRecordEvent) => {
         const studentCount = getRecordEventStudents(targetEvent, studentCandidates).length;
         if (studentCount === 0) return;
@@ -689,6 +686,64 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             swapTarget,
             nextGroup,
             syncStudents,
+            closeDirectEditor: true,
+        });
+    };
+
+    const executeAppendClassesToEvent = (
+        logId: string,
+        eventId: string,
+        addedClasses: readonly RecordTarget[],
+    ) => {
+        if (addedClasses.length === 0) return;
+        const isSameClass = (left: RecordTarget, right: RecordTarget) =>
+            left.id === right.id || left.name.trim() === right.name.trim();
+        patchSingleEvent(logId, eventId, event => {
+            const nextTargets = [...event.targets];
+            for (const item of addedClasses) {
+                if (!nextTargets.some(existing => isSameClass(existing, item))) {
+                    nextTargets.push(item);
+                }
+            }
+            return {
+                ...event,
+                targetKind: 'class',
+                targets: nextTargets,
+                editedByTeacher: true,
+            };
+        });
+    };
+
+    const executeReplaceClassInEvent = (
+        logId: string,
+        eventId: string,
+        swapTarget: RecordTarget,
+        nextClass: RecordTarget,
+    ) => {
+        const isSameClass = (left: RecordTarget, right: RecordTarget) =>
+            left.id === right.id || left.name.trim() === right.name.trim();
+        patchSingleEvent(logId, eventId, event => {
+            const replaced = event.targets.map(item => (isSameClass(item, swapTarget) ? nextClass : item));
+            const deduped = replaced.filter(
+                (item, index, arr) => arr.findIndex(other => isSameClass(other, item)) === index,
+            );
+            return {
+                ...event,
+                targets: deduped,
+                editedByTeacher: true,
+            };
+        });
+    };
+
+    const handleQuickSwapClassSelect = (nextClass: RecordTarget) => {
+        if (!directEditor || directEditor.kind !== 'swap-class') return;
+        const { logId, eventId, swapTarget } = directEditor;
+        setPendingStudentConfirm({
+            kind: 'swap-class',
+            logId,
+            eventId,
+            swapTarget,
+            nextClass,
             closeDirectEditor: true,
         });
     };
@@ -726,6 +781,15 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
             setPendingStudentConfirm(null);
             return;
         }
+        if (pendingStudentConfirm.kind === 'remove-class') {
+            executeRemoveClass(
+                pendingStudentConfirm.log,
+                pendingStudentConfirm.event,
+                pendingStudentConfirm.classTarget,
+            );
+            setPendingStudentConfirm(null);
+            return;
+        }
         if (pendingStudentConfirm.kind === 'set-group-only') {
             executeSetGroupOnly(pendingStudentConfirm.logId, pendingStudentConfirm.eventId);
             setPendingStudentConfirm(null);
@@ -737,6 +801,20 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 pendingStudentConfirm.eventId,
                 pendingStudentConfirm.swapTarget,
                 pendingStudentConfirm.nextGroup,
+            );
+            if (pendingStudentConfirm.closeDirectEditor) {
+                setDirectEditor(null);
+            }
+            pendingStudentConfirm.onConfirmed?.();
+            setPendingStudentConfirm(null);
+            return;
+        }
+        if (pendingStudentConfirm.kind === 'swap-class') {
+            executeReplaceClassInEvent(
+                pendingStudentConfirm.logId,
+                pendingStudentConfirm.eventId,
+                pendingStudentConfirm.swapTarget,
+                pendingStudentConfirm.nextClass,
             );
             if (pendingStudentConfirm.closeDirectEditor) {
                 setDirectEditor(null);
@@ -986,7 +1064,9 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const swapExistingTargets = useMemo(() => (
         (directEditor?.kind === 'swap-student' || directEditor?.kind === 'student-list' || directEditor?.kind === 'add-students' || directEditor?.kind === 'group-members') && activeEditorEvent
             ? getRecordEventStudents(activeEditorEvent, studentCandidates)
-            : emptyTargets
+            : (directEditor?.kind === 'swap-class' || directEditor?.kind === 'class-list' || directEditor?.kind === 'add-classes') && activeEditorEvent
+                ? activeEditorEvent.targets
+                : emptyTargets
     ), [directEditor?.kind, activeEditorEvent, studentCandidates]);
     const activeEditorGroups = useMemo(() => (
         activeEditorEvent ? activeEditorEvent.targets.filter(target => target.group) : emptyTargets
@@ -999,10 +1079,6 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
     const eventActionEvents = eventActionLog ? getRecordEvents(eventActionLog) : [];
     const eventActionTarget = eventActionState
         ? eventActionEvents.find(item => item.id === eventActionState.eventId) ?? null
-        : null;
-    const eventDescEditLog = eventDescEditState ? logs.find(item => item.id === eventDescEditState.logId) ?? null : null;
-    const eventDescEditTarget = eventDescEditLog && eventDescEditState
-        ? getRecordEvents(eventDescEditLog).find(item => item.id === eventDescEditState.eventId) ?? null
         : null;
 
     const renderIndicatorToolRow = (inlineInScroll: boolean) => (
@@ -1146,6 +1222,18 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                                     swapTarget: group,
                                 })}
                                 onQuickRemoveGroup={requestRemoveGroupConfirm}
+                                onViewAllEventClasses={(targetLog, event) => setDirectEditor({
+                                    kind: 'class-list',
+                                    logId: targetLog.id,
+                                    eventId: event.id,
+                                })}
+                                onQuickSwapClass={(targetLog, event, classTarget) => setDirectEditor({
+                                    kind: 'swap-class',
+                                    logId: targetLog.id,
+                                    eventId: event.id,
+                                    swapTarget: classTarget,
+                                })}
+                                onQuickRemoveClass={requestRemoveClassConfirm}
                                 onSetGroupOnly={requestSetGroupOnlyConfirm}
                                 onEditEventScores={(targetLog, event, focusScoreIndex = 0) => setDirectEditor({
                                     kind: 'scores',
@@ -1271,24 +1359,12 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 }}
             />
 
-            {/* 3. 子事件「修改事件描述并重分析」抽屉 */}
-            <RecordEventDescriptionEditSheet
-                open={Boolean(eventDescEditState && eventDescEditTarget && eventDescEditLog)}
-                event={eventDescEditTarget}
-                fallbackContent={eventDescEditLog?.content}
-                onClose={() => setEventDescEditState(null)}
-                onConfirm={nextDescription => {
-                    if (!eventDescEditLog || !eventDescEditTarget) return;
-                    setEventDescEditState(null);
-                    handleReanalyzeSingleEvent(eventDescEditLog, eventDescEditTarget, nextDescription);
-                }}
-            />
-
-            {/* 4. 逐字段单独修改：记录对象（多人增删 / 小组 / 班级） */}
+            {/* 3. 逐字段单独修改：记录对象（多人增删 / 小组 / 班级） */}
             <RecordTargetEditSheet
                 open={Boolean(directEditor?.kind === 'targets' && activeEditorEvent && activeEditorLog)}
                 scope={activeTargetKind}
                 targets={editableTargets}
+                swapTarget={directEditor?.kind === 'targets' ? (directEditor.swapTarget ?? null) : null}
                 allowEmpty={activeTargetKind === 'student' && Boolean(activeEditorEvent?.targets.some(target => target.group))}
                 multiSelect={directEditor?.kind === 'targets' && Boolean(directEditor.multiSelect)}
                 candidates={activeTargetKind === 'group' ? mergedGroupCandidates : activeTargetKind === 'class' ? classCandidates : studentCandidates}
@@ -1308,6 +1384,65 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 formatClassReferences={formatClassReferences}
                 onClose={() => setDirectEditor(null)}
                 onSelect={handleQuickSwapStudentSelect}
+            />
+
+            {/* 4.55 替换班级弹窗（AI 推荐 + 按年级选左右分栏直选） */}
+            <RecordClassSwapSheet
+                open={Boolean(directEditor?.kind === 'swap-class' && activeEditorEvent && activeEditorLog)}
+                swapTarget={directEditor?.kind === 'swap-class' ? directEditor.swapTarget : null}
+                existingTargets={swapExistingTargets}
+                candidates={classCandidates}
+                classes={classes}
+                currentSpace={currentSpace}
+                formatClassReferences={formatClassReferences}
+                onClose={() => setDirectEditor(null)}
+                onSelect={handleQuickSwapClassSelect}
+            />
+
+            {/* 4.56 多班级完整名单弹窗（点击「等共N个班级 ›」查看全部班级，支持同弹窗替换、移除与追加） */}
+            <RecordClassListSheet
+                open={Boolean(directEditor?.kind === 'class-list' && activeEditorEvent && activeEditorLog)}
+                selectedClasses={swapExistingTargets}
+                candidates={classCandidates}
+                classes={classes}
+                currentSpace={currentSpace}
+                formatClassReferences={formatClassReferences}
+                onClose={() => setDirectEditor(null)}
+                onSwapClass={(currentClass, nextClass, onConfirmed) => {
+                    if (!activeEditorLog || !activeEditorEvent) return;
+                    setPendingStudentConfirm({
+                        kind: 'swap-class',
+                        logId: activeEditorLog.id,
+                        eventId: activeEditorEvent.id,
+                        swapTarget: currentClass,
+                        nextClass,
+                        onConfirmed,
+                    });
+                }}
+                onAddClasses={addedClasses => {
+                    if (!activeEditorLog || !activeEditorEvent) return;
+                    executeAppendClassesToEvent(activeEditorLog.id, activeEditorEvent.id, addedClasses);
+                }}
+                onRemoveClass={targetClass => {
+                    if (!activeEditorLog || !activeEditorEvent) return;
+                    requestRemoveClassConfirm(activeEditorLog, activeEditorEvent, targetClass);
+                }}
+            />
+
+            {/* 4.57 独立追加班级弹窗（事件「更多操作 · 追加班级」直达，左年级右班级多选） */}
+            <RecordClassAddSheet
+                open={Boolean(directEditor?.kind === 'add-classes' && activeEditorEvent && activeEditorLog)}
+                existingTargets={swapExistingTargets}
+                candidates={classCandidates}
+                classes={classes}
+                currentSpace={currentSpace}
+                formatClassReferences={formatClassReferences}
+                onClose={() => setDirectEditor(null)}
+                onConfirm={addedClasses => {
+                    if (!activeEditorLog || !activeEditorEvent) return;
+                    executeAppendClassesToEvent(activeEditorLog.id, activeEditorEvent.id, addedClasses);
+                    setDirectEditor(null);
+                }}
             />
 
             {/* 4.6 多人完整学生名单弹窗（点击「等共N名学生 ›」查看全员，并可在同弹窗内直入替换或追加与返回刷新） */}
@@ -1458,16 +1593,20 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                         ? '移除学生'
                         : pendingStudentConfirm?.kind === 'remove-group'
                             ? '移除小组'
-                            : pendingStudentConfirm?.kind === 'set-group-only'
+                            : pendingStudentConfirm?.kind === 'remove-class'
+                                ? '移除班级'
+                                : pendingStudentConfirm?.kind === 'set-group-only'
                                 ? '仅给小组加分'
                                 : pendingStudentConfirm?.kind === 'swap-group'
                                     ? '替换小组'
-                                    : pendingStudentConfirm?.kind === 'remove-score'
+                                    : pendingStudentConfirm?.kind === 'swap-class'
+                                        ? '替换班级'
+                                        : pendingStudentConfirm?.kind === 'remove-score'
                                         ? '移除指标'
                                         : pendingStudentConfirm?.kind === 'delete-submission'
                                             ? '删除记录'
                                             : pendingStudentConfirm?.kind === 'delete-event'
-                                                ? '删除事件'
+                                                ? '删除记录'
                                                 : '替换学生'
                 }
                 header={(
@@ -1477,16 +1616,20 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                                 ? '移除学生'
                                 : pendingStudentConfirm?.kind === 'remove-group'
                                     ? '移除小组'
-                                    : pendingStudentConfirm?.kind === 'set-group-only'
+                                    : pendingStudentConfirm?.kind === 'remove-class'
+                                        ? '移除班级'
+                                        : pendingStudentConfirm?.kind === 'set-group-only'
                                         ? '仅给小组加分'
                                         : pendingStudentConfirm?.kind === 'swap-group'
                                             ? '替换小组'
-                                            : pendingStudentConfirm?.kind === 'remove-score'
+                                            : pendingStudentConfirm?.kind === 'swap-class'
+                                                ? '替换班级'
+                                                : pendingStudentConfirm?.kind === 'remove-score'
                                                 ? '移除指标'
                                                 : pendingStudentConfirm?.kind === 'delete-submission'
                                                     ? '删除记录'
                                                     : pendingStudentConfirm?.kind === 'delete-event'
-                                                        ? '删除事件'
+                                                        ? '删除记录'
                                                         : '替换学生'
                         }
                         onClose={() => setPendingStudentConfirm(null)}
@@ -1509,6 +1652,14 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                             </strong>{' '}
                             从本条记录中移除？将同步移除仅属于该小组的成员。
                         </>
+                    ) : pendingStudentConfirm.kind === 'remove-class' ? (
+                        <>
+                            确认将{' '}
+                            <strong className="font-semibold text-[var(--tm-text-primary)]">
+                                {formatTargetFullLabel(pendingStudentConfirm.classTarget, formatClassReferences)}
+                            </strong>{' '}
+                            从本条记录中移除？
+                        </>
                     ) : pendingStudentConfirm.kind === 'set-group-only' ? (
                         `确认取消同步给当前 ${pendingStudentConfirm.studentCount} 名学生？确认后本次评价仅计入小组积分，后续可随时恢复或单独勾选学生。`
                     ) : pendingStudentConfirm.kind === 'swap-group' ? (
@@ -1523,6 +1674,18 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                             </strong>
                             ？{pendingStudentConfirm.syncStudents ? '替换后将同步更新为新小组成员。' : '当前为仅给小组加分，不会同步学生。'}
                         </>
+                    ) : pendingStudentConfirm.kind === 'swap-class' ? (
+                        <>
+                            确认将{' '}
+                            <strong className="font-semibold text-[var(--tm-text-primary)]">
+                                {formatTargetFullLabel(pendingStudentConfirm.swapTarget, formatClassReferences)}
+                            </strong>{' '}
+                            替换为{' '}
+                            <strong className="font-semibold text-[var(--tm-text-primary)]">
+                                {formatTargetFullLabel(pendingStudentConfirm.nextClass, formatClassReferences)}
+                            </strong>
+                            ？
+                        </>
                     ) : pendingStudentConfirm.kind === 'remove-score' ? (
                         <>
                             确认将{' '}
@@ -1533,12 +1696,12 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                         </>
                     ) : pendingStudentConfirm.kind === 'delete-submission' ? (
                         pendingStudentConfirm.eventCount > 1
-                            ? `确认删除这条记录及其包含的 ${pendingStudentConfirm.eventCount} 条评价事件？删除后将无法恢复。`
+                            ? `确认删除本次录入及其包含的 ${pendingStudentConfirm.eventCount} 条记录？删除后将无法恢复。`
                             : '确认删除这条记录？删除后将无法恢复。'
                     ) : pendingStudentConfirm.kind === 'delete-event' ? (
                         pendingStudentConfirm.isOnlyEvent
-                            ? '这是该记录的最后一条事件，确认删除？删除后将同步移除该记录，且无法恢复。'
-                            : '确认删除这条评价事件？删除后将无法恢复。'
+                            ? '这是本次录入的最后一条记录，确认删除？删除后将同步移除本次录入，且无法恢复。'
+                            : '确认删除这条记录？删除后将无法恢复。'
                     ) : (
                         <>
                             确认将{' '}
@@ -1555,7 +1718,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 ) : ''}
                 cancelLabel="取消"
                 confirmLabel={
-                    pendingStudentConfirm?.kind === 'remove' || pendingStudentConfirm?.kind === 'remove-group' || pendingStudentConfirm?.kind === 'remove-score'
+                    pendingStudentConfirm?.kind === 'remove' || pendingStudentConfirm?.kind === 'remove-group' || pendingStudentConfirm?.kind === 'remove-class' || pendingStudentConfirm?.kind === 'remove-score'
                         ? '确认移除'
                         : pendingStudentConfirm?.kind === 'set-group-only'
                             ? '确认仅计小组'
@@ -1641,9 +1804,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                 onAddClasses={eventActionLog?.scope === 'class' ? () => {
                     if (!eventActionLog || !eventActionTarget) return;
                     setDirectEditor({
-                        kind: 'targets',
-                        targetKind: 'class',
-                        multiSelect: true,
+                        kind: 'add-classes',
                         logId: eventActionLog.id,
                         eventId: eventActionTarget.id,
                     });
@@ -1658,7 +1819,7 @@ const ClassRecordLogView: React.FC<ClassRecordLogViewProps> = ({
                         mode: 'add',
                     });
                 }}
-                onEditTags={eventActionLog?.scope === 'student' && (getEnabledRecordTags(schoolRecordTags).length > 0 || (eventActionTarget?.tagIds?.length ?? 0) > 0) ? () => {
+                onEditTags={RECORD_TAGS_FEATURE_ENABLED && eventActionLog?.scope === 'student' && (getEnabledRecordTags(schoolRecordTags).length > 0 || (eventActionTarget?.tagIds?.length ?? 0) > 0) ? () => {
                     if (!eventActionLog || !eventActionTarget) return;
                     setDirectEditor({
                         kind: 'tags',

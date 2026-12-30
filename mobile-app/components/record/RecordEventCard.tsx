@@ -9,6 +9,7 @@ import {
     X,
 } from 'lucide-react';
 import {
+    RECORD_TAGS_FEATURE_ENABLED,
     resolveRecordTags,
     type SchoolRecordTag,
 } from '../../../shared/recordTags';
@@ -42,6 +43,9 @@ interface RecordEventCardProps {
     onViewAllGroups?: (event: TeacherRecordEvent) => void;
     onQuickSwapGroup?: (event: TeacherRecordEvent, group: RecordTarget) => void;
     onQuickRemoveGroup?: (event: TeacherRecordEvent, group: RecordTarget) => void;
+    onViewAllClasses?: (event: TeacherRecordEvent) => void;
+    onQuickSwapClass?: (event: TeacherRecordEvent, classTarget: RecordTarget) => void;
+    onQuickRemoveClass?: (event: TeacherRecordEvent, classTarget: RecordTarget) => void;
     onSetGroupOnly?: (event: TeacherRecordEvent) => void;
     onEditScores: (event: TeacherRecordEvent, focusScoreIndex?: number) => void;
     onQuickRemoveScore?: (event: TeacherRecordEvent, scoreIndex: number, scoreItem: RecordScoreItem) => void;
@@ -58,8 +62,8 @@ const MAX_EVENT_PHOTOS = 6;
 
 /**
  * 方案 1 · 透光玻璃 S 标子事件卡片：
- * - 左上角：透光磨砂玻璃 S 曲线角标（单事件显示「事件」，多事件显示「事件 1」「事件 2」）；
- * - 右上角：仅 2 个轻图标（📷 补图 + ··· 本事件更多操作），释放下方全字段右箭头 › 0 偏差垂直对齐；
+ * - 左上角：透光磨砂玻璃 S 曲线角标（单条记录显示「记录」，多条记录显示「记录 1」「记录 2」）；
+ * - 右上角：仅 2 个轻图标（📷 补图 + ··· 本条记录更多操作），释放下方全字段右箭头 › 0 偏差垂直对齐；
  * - 顶部主视觉区：3px 同色柔光竖标引文式全宽评语（13px/600，面向家长对外呈现，老师第一眼重点确认）；
  * - 下方双列队列统一 12px/500（仅分数 14px/700 无「分」字），顺序：时间 → 对象（学生/小组+组员/班级）→ 得分 → 可选配图 → 可选标签。
  */
@@ -77,6 +81,9 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
     onViewAllGroups,
     onQuickSwapGroup,
     onQuickRemoveGroup,
+    onViewAllClasses,
+    onQuickSwapClass,
+    onQuickRemoveClass,
     onSetGroupOnly,
     onEditScores,
     onQuickRemoveScore,
@@ -91,12 +98,12 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
     const [previewPhotoIndex, setPreviewPhotoIndex] = useState<number | null>(null);
     const rimGradientId = useId();
     const isSingleEvent = totalEvents <= 1;
-    const eventBadgeLabel = isSingleEvent ? '事件' : `事件 ${eventIndex + 1}`;
+    const eventBadgeLabel = isSingleEvent ? '记录' : `记录 ${eventIndex + 1}`;
 
     const tone = resolveEventTone(event);
     const visualTone = tone;
     const eventPhotos = event.photos ?? [];
-    const resolvedTags = availableTags?.length ? resolveRecordTags(event.tagIds, availableTags) : [];
+    const resolvedTags = RECORD_TAGS_FEATURE_ENABLED && availableTags?.length ? resolveRecordTags(event.tagIds, availableTags) : [];
     const showTagRow = scope === 'student' && resolvedTags.length > 0;
     const kind = getRecordTargetKind(event, scope);
     const isGroup = kind === 'group';
@@ -236,6 +243,60 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
         );
     };
 
+    const renderClassQuickRows = (classes: readonly RecordTarget[]) => {
+        const shown = classes.length > 3 ? classes.slice(0, 2) : classes;
+        const canRemove = classes.length > 1;
+        return (
+            <div className="tm-rec-stu-list">
+                {shown.map(classTarget => {
+                    const fullLabel = formatTargetFullLabel(classTarget, formatClassReferences);
+                    const handleSwapClick = () => (
+                        onQuickSwapClass
+                            ? onQuickSwapClass(event, classTarget)
+                            : onEditTargets(event, 'class')
+                    );
+                    return (
+                        <div key={`${classTarget.id}-${classTarget.name}`} className="tm-rec-stu-item">
+                            <button
+                                type="button"
+                                onClick={handleSwapClick}
+                                aria-label={`替换班级：${fullLabel}`}
+                                className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                            >
+                                <span className="tm-rec-stu-name-btn">{fullLabel}</span>
+                                <span className="tm-rec-micro-op shrink-0" aria-hidden="true">
+                                    <ArrowLeftRight className="h-3 w-3" />
+                                </span>
+                            </button>
+                            {canRemove && onQuickRemoveClass && (
+                                <button
+                                    type="button"
+                                    onClick={() => onQuickRemoveClass(event, classTarget)}
+                                    aria-label={`移除班级：${fullLabel}`}
+                                    title="移除"
+                                    className="tm-rec-micro-op shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                                >
+                                    <X className="h-[11px] w-[11px]" aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                    );
+                })}
+                {classes.length > 3 && (
+                    <button
+                        type="button"
+                        onClick={() => (onViewAllClasses ? onViewAllClasses(event) : onEditTargets(event, 'class'))}
+                        aria-label={`查看并管理全部 ${classes.length} 个班级`}
+                        className="tm-rec-more-bar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+                    >
+                        <span>等共{classes.length}个班级</span>
+                        <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
+                    </button>
+                )}
+            </div>
+        );
+    };
+
     const renderTargetRows = () => {
         if (isGroup) {
             return (
@@ -269,23 +330,12 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
         }
 
         if (kind === 'class') {
-            const classSummary = event.targets
-                .map(target => formatTargetFullLabel(target, formatClassReferences))
-                .join('，');
             return (
                 <div className="tm-rec-kv-row">
                     <span data-record-target-kind="class" className="tm-rec-kv-label">
                         班级
                     </span>
-                    <button
-                        type="button"
-                        onClick={() => onEditTargets(event, 'class')}
-                        aria-label={`修改评价班级：${classSummary}`}
-                        className="tm-rec-kv-val tm-rec-kv-val--center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                        <span className="tm-rec-kv-val-txt">{classSummary}</span>
-                        <ChevronRight className="tm-rec-row-chev h-[11px] w-[11px]" aria-hidden="true" />
-                    </button>
+                    {renderClassQuickRows(event.targets)}
                 </div>
             );
         }
@@ -314,7 +364,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
             aria-busy={event.reanalyzing || undefined}
             className="tm-rec-evt-card"
         >
-            {/* 透光磨砂玻璃 S 曲线角标（单事件显示「事件」，多事件显示「事件 1」「事件 2」） */}
+            {/* 透光磨砂玻璃 S 曲线角标（单条记录显示「记录」，多条记录显示「记录 1」「记录 2」） */}
             <div className="tm-rec-glass-emitter" aria-hidden="true">
                 <div className="tm-rec-glass-core" />
                 <div className="tm-rec-glass-bloom" />
@@ -356,7 +406,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                 >
                     <Loader2 className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)] motion-safe:animate-spin" aria-hidden="true" />
                     <span className="text-[12px] font-semibold text-[var(--tm-brand-primary-strong)]">
-                        正在重新分析本事件…
+                        正在重新分析本条记录…
                     </span>
                 </div>
             )}
@@ -375,7 +425,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                 <button
                     type="button"
                     onClick={() => onOpenEventActions(event)}
-                    aria-label="本事件更多操作"
+                    aria-label="本条记录更多操作"
                     title="更多操作"
                     className="tm-rec-evt-icon-btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                 >
@@ -538,19 +588,19 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                                 <div
                                     className="tm-rec-proof-grid"
                                     role="group"
-                                    aria-label={`事件配图，共${eventPhotos.length}张`}
+                                    aria-label={`记录配图，共${eventPhotos.length}张`}
                                 >
                                     {eventPhotos.slice(0, MAX_EVENT_PHOTOS).map((photo, idx) => (
                                         <button
                                             key={photo.id}
                                             type="button"
                                             onClick={() => setPreviewPhotoIndex(idx)}
-                                            aria-label={`预览事件配图 ${idx + 1}${photo.label ? `：${photo.label}` : ''}`}
+                                            aria-label={`预览记录配图 ${idx + 1}${photo.label ? `：${photo.label}` : ''}`}
                                             className="tm-rec-proof-thumb focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
                                         >
                                             <img
                                                 src={photo.url}
-                                                alt={photo.label || `事件配图 ${idx + 1}`}
+                                                alt={photo.label || `记录配图 ${idx + 1}`}
                                                 className="h-full w-full object-cover"
                                             />
                                         </button>
@@ -566,7 +616,7 @@ const RecordEventCard: React.FC<RecordEventCardProps> = ({
                 <ImagePreview
                     images={eventPhotos.map(item => item.url)}
                     initialIndex={previewPhotoIndex}
-                    label="事件配图预览"
+                    label="记录配图预览"
                     portalRootId="teacher-mobile-overlay-root"
                     topInset="max(var(--mini-program-status-bar-height, 0px), env(safe-area-inset-top, 0px))"
                     onRemove={onRemovePhoto ? idx => {

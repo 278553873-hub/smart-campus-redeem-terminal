@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
-import { collectFilterableRecordTags } from '../../../shared/recordTags';
+import { collectFilterableRecordTags, RECORD_TAGS_FEATURE_ENABLED } from '../../../shared/recordTags';
 import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
 import type { TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
@@ -441,7 +441,7 @@ export default function StudentDetailTimelineFilterSheet({
                                     </div>
                                 </section>
 
-                                {scopedTagData.tags.length > 0 && (
+                                {RECORD_TAGS_FEATURE_ENABLED && scopedTagData.tags.length > 0 && (
                                     <section aria-label="记录标签">
                                         <h3 className="mb-2.5 text-[13px] font-bold text-[var(--tm-text-primary)]">记录标签</h3>
                                         <div className="flex flex-wrap gap-2">

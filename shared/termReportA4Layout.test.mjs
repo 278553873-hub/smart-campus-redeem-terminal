@@ -15,7 +15,12 @@ const bundleModule = async (relativePath) => {
 };
 
 const {
+  A4_EXPORT_COVER_ITEM_ID,
+  A4_EXPORT_SUBJECT_DETAIL_ITEM_ID,
+  applyA4ExportSelection,
+  buildA4ExportSelectableItems,
   calculateSubjectDetailA4PageCount,
+  getDefaultA4ExportSelectedIds,
   getTermReportSectionA4Spec,
   planTermReportA4Pages,
   resolveSectionA4SlotSize,
@@ -126,5 +131,49 @@ assert.equal(zipBytes[3], 0x04);
 const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
 assert.equal(view.getUint32(zipBytes.byteLength - 22, true), 0x06054b50);
 assert.equal(view.getUint16(zipBytes.byteLength - 12, true), 2);
+
+// 7. A4 导出板块自选与「取消封面」紧密重排测试（控打印成本场景）
+const exportSections = [
+  { id: 'openingPreface', name: '开篇导语', category: 'cover', enabled: true, a4SlotSize: 'full' },
+  { id: 'fiveEducationRadar', name: '五育发展画像', category: 'overview', enabled: true, a4SlotSize: 'half' },
+  { id: 'subjectGradeDistribution', name: '学科学习', category: 'overview', enabled: true, a4SlotSize: 'half' },
+  { id: 'highlightMoments', name: '高光时刻', category: 'imprints', enabled: true, a4SlotSize: 'full' },
+  { id: 'overallEvaluation', name: '老师眼中的你', category: 'guidance', enabled: true, a4SlotSize: 'half' },
+  { id: 'growthSuggestions', name: '成长建议', category: 'guidance', enabled: true, a4SlotSize: 'half' },
+  { id: 'disabledSection', name: '未启用板块', category: 'guidance', enabled: false, a4SlotSize: 'half' },
+];
+const selectableItems = buildA4ExportSelectableItems({
+  sections: exportSections,
+  supportsSubjectDetail: true,
+  subjectCount: 6,
+});
+assert.equal(selectableItems[0].id, A4_EXPORT_COVER_ITEM_ID);
+assert.equal(selectableItems[0].pageBadge, '1 页');
+assert.equal(selectableItems[selectableItems.length - 1].id, A4_EXPORT_SUBJECT_DETAIL_ITEM_ID);
+assert.equal(selectableItems[selectableItems.length - 1].pageBadge, '+3 页');
+assert.equal(selectableItems.some(item => item.id === 'disabledSection'), false);
+
+const defaultSelected = getDefaultA4ExportSelectedIds(selectableItems);
+assert.equal(defaultSelected.includes(A4_EXPORT_COVER_ITEM_ID), true);
+assert.equal(defaultSelected.includes(A4_EXPORT_SUBJECT_DETAIL_ITEM_ID), false);
+
+// 仅选「五育发展画像（1/2页）+ 老师眼中的你（1/2页）」且取消封面 → 自动合并为 1 张单页 A4
+const costSavingSelection = applyA4ExportSelection(
+  exportSections,
+  ['fiveEducationRadar', 'overallEvaluation'],
+  true,
+);
+assert.equal(costSavingSelection.includeCover, false);
+assert.equal(costSavingSelection.includeSubjectDetail, false);
+const singleSheetPlan = planTermReportA4Pages({
+  sections: costSavingSelection.filteredSections,
+  includeCover: costSavingSelection.includeCover,
+  includeSubjectDetail: costSavingSelection.includeSubjectDetail,
+});
+assert.equal(singleSheetPlan.includeCover, false);
+assert.equal(singleSheetPlan.totalPageCount, 1);
+assert.equal(singleSheetPlan.pages[0].pageNumber, 1);
+assert.equal(singleSheetPlan.pages[0].kind, 'content');
+assert.deepEqual(singleSheetPlan.pages[0].blocks.map(b => b.id), ['fiveEducationRadar', 'overallEvaluation']);
 
 console.log('termReportA4Layout assertions passed');

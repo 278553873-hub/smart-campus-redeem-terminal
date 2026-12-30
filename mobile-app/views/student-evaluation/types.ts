@@ -3,6 +3,7 @@ export interface StudentEvaluationRecordSnapshot {
   indicatorPath: string[];
   scoreChange: number;
   aiComment: string;
+  images?: string[];
   tagIds?: string[];
 }
 
@@ -64,6 +65,7 @@ export interface StudentEvaluationRecordUpdate {
   scoreChange: number;
   additionalIndicatorScores?: readonly StudentEvaluationAdditionalScore[];
   aiComment: string;
+  images?: string[];
   tagIds?: string[];
   reason?: string;
 }
@@ -72,9 +74,10 @@ export const syncEvaluationTimestampDate = (
   timestamp: string | undefined,
   nextDate: string,
 ): string | undefined => {
-  if (!timestamp) return nextDate;
+  const pureDate = nextDate.slice(0, 10) || nextDate;
+  if (!timestamp) return pureDate;
   const timeMatch = timestamp.match(/\b(\d{2}:\d{2}(?::\d{2})?)/);
-  return timeMatch ? `${nextDate} ${timeMatch[1]}` : nextDate;
+  return timeMatch ? `${pureDate} ${timeMatch[1]}` : pureDate;
 };
 
 export const buildUpdatedStudentEvaluationRecord = (
@@ -94,6 +97,7 @@ export const buildUpdatedStudentEvaluationRecord = (
       indicatorPath: [...record.indicatorPath],
       scoreChange: record.scoreChange,
       aiComment: record.aiComment,
+      ...(record.images ? { images: [...record.images] } : {}),
       ...(record.tagIds ? { tagIds: [...record.tagIds] } : {}),
     },
   };
@@ -124,6 +128,7 @@ export const buildUpdatedStudentEvaluationRecord = (
     scoreChange: update.scoreChange,
     additionalIndicatorScores: nextAdditional && nextAdditional.length > 0 ? nextAdditional : undefined,
     aiComment: update.aiComment,
+    images: update.images !== undefined ? [...update.images] : record.images,
     tagIds: update.tagIds !== undefined ? [...update.tagIds] : record.tagIds,
     isBad: hasNegative && !hasPositive ? true : update.scoreChange < 0,
     revisions: [...(record.revisions ?? []), revision],

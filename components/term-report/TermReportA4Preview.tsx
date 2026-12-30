@@ -133,10 +133,16 @@ export interface TermReportA4PreviewProps {
   fiveEducationChartStyle?: FiveEducationChartStyle;
   /** 与手机端 100% 同源的真实业务数据 */
   reportData?: TermReportA4RealData;
+  /** 是否包含封面（默认 true；取消封面时，第 1 页顶部自动渲染简洁的学生姓名与班级信息栏） */
+  includeCover?: boolean;
+  /** 学期副标题（无封面首页右侧信息栏展示，默认 2026-2027 学年第一学期） */
+  termSubtitle?: string;
   /** 是否开启了「含学科明细报告」能力 */
   supportsSubjectDetail?: boolean;
   /** 默认是否勾选包含学科明细报告 */
   defaultIncludeSubjectDetail?: boolean;
+  /** 受控模式：外部统一控制是否包含学科明细报告（传入时同步隐藏内部独立复选框） */
+  controlledIncludeSubjectDetail?: boolean;
   /** 学科明细报告详情样式（雷达图维度 / 草堂星级维度） */
   subjectDetailStyle?: 'default_score' | 'caotang_stars';
   /** 体育学科是否附带体质健康体测数据 */
@@ -272,6 +278,8 @@ const A4BasePageCanvas: React.FC<{
   page: A4PlannedPage;
   totalPages: number;
   hidePageNumber?: boolean;
+  showCoverlessHeader?: boolean;
+  termSubtitle?: string;
   schoolName: string;
   student: Student;
   classLabel: string;
@@ -288,6 +296,8 @@ const A4BasePageCanvas: React.FC<{
   page,
   totalPages,
   hidePageNumber = false,
+  showCoverlessHeader = false,
+  termSubtitle = '2026-2027 学年第一学期',
   schoolName,
   student,
   classLabel,
@@ -439,21 +449,28 @@ const A4BasePageCanvas: React.FC<{
           </div>
 
           {isStarStyle ? (
-            <div className={sampleFallback.starDimensions.length > 3 ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1'}>
+            <div className={sampleFallback.starDimensions.length > 3 ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1.5'}>
               {sampleFallback.starDimensions.map(dim => (
                 <div
                   key={dim.label}
-                  className="flex items-center justify-between gap-1.5 rounded-md bg-[#F7F9FB] px-2.5 py-1"
+                  className="flex flex-col rounded-md bg-[#F7F9FB] px-2.5 py-1.5"
                 >
-                  <span className="min-w-0 truncate text-[12px] font-medium text-[#262D34]">
-                    {dim.label}
-                    {dim.bonus && (
-                      <span className="ml-1.5 rounded-full bg-[#E6F6EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B6F4B]">
-                        家长助力 +1★
-                      </span>
-                    )}
-                  </span>
-                  <StarRatingRow value={dim.stars} max={5} size="sm" />
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="min-w-0 truncate text-[12px] font-medium text-[#262D34]">
+                      {dim.label}
+                    </span>
+                    <StarRatingRow value={dim.stars} max={5} size="sm" />
+                  </div>
+                  {dim.bonus && (
+                    <div className="mt-1.5 flex flex-col gap-1.5 border-t border-dashed border-[#E2E8F0] pt-1.5">
+                      <span className="text-[11px] font-semibold text-[#1B6F4B]">家长助力 加1★</span>
+                      <img
+                        src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
+                        alt="家长上传照片示例"
+                        className="h-28 w-full rounded object-cover border border-[#E5ECF3]"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -495,22 +512,6 @@ const A4BasePageCanvas: React.FC<{
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {isStarStyle && sampleFallback.starDimensions.some(dim => dim.bonus) && (
-            <div className="rounded-md border border-[#E8EEF4] bg-[#FAFBFD] p-2">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11.5px] font-semibold text-[#1D2129]">家长上传</span>
-                <span className="rounded-full bg-[#FFF4E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#A64600]">
-                  体锻活动 +1★
-                </span>
-              </div>
-              <img
-                src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
-                alt="家长上传照片示例"
-                className="mx-auto block h-24 w-44 rounded object-cover border border-[#EAEFF5]"
-              />
             </div>
           )}
 
@@ -821,6 +822,19 @@ const A4BasePageCanvas: React.FC<{
   };
 
   const bgAssets = getReportBackgroundStyleAssets(backgroundStyleId);
+  const cleanClass = classLabel.trim();
+  const cleanGrade = (student.grade ?? '').trim();
+  const coverlessClassBadge =
+    !cleanGrade || cleanClass.includes(cleanGrade) || cleanClass.includes('年级')
+      ? cleanClass
+      : `${cleanClass} · ${cleanGrade}`;
+  const cleanTerm = termSubtitle.trim();
+  const coverlessContextText = [
+    schoolName.trim(),
+    cleanTerm ? `${cleanTerm}${cleanTerm.endsWith('期末报告') ? '' : '期末报告'}` : '期末报告',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div
@@ -839,7 +853,29 @@ const A4BasePageCanvas: React.FC<{
       className="relative flex flex-col overflow-hidden bg-white text-left"
     >
       {/* A4 纯净无框杂志版心：对齐教师手机端已认可的 A4 PDF，17mm 安全页边距与舒展留白节奏 */}
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-7 px-12 pt-11 pb-12">
+      <div
+        className={`relative z-10 flex min-h-0 flex-1 flex-col gap-7 px-12 pb-12 ${
+          showCoverlessHeader ? 'pt-8' : 'pt-11'
+        }`}
+      >
+        {showCoverlessHeader && (
+          <header className="-mb-2 flex shrink-0 items-center justify-between gap-3 border-b border-[#DEE6F0]/85 pb-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="shrink-0 text-[18px] font-bold leading-none tracking-[-0.01em] text-[#1E252D]">
+                {student.name}
+              </span>
+              {coverlessClassBadge && (
+                <span className="inline-flex h-[20px] shrink-0 items-center rounded-full border border-[#E2E9F2] bg-[#F3F6FA] px-2.5 text-[10.5px] font-semibold leading-none text-[#3D4B5C]">
+                  {coverlessClassBadge}
+                </span>
+              )}
+            </div>
+            <span className="min-w-0 truncate text-right text-[10.5px] font-medium leading-none text-[#646E7A]">
+              {coverlessContextText}
+            </span>
+          </header>
+        )}
+
         {page.blocks.map(block => {
           const secMeta = sectionMap.get(block.id);
           const cardApp = resolveA4CardAppearance(
@@ -927,8 +963,11 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
   appearance,
   fiveEducationChartStyle = 'radar',
   reportData,
+  includeCover = true,
+  termSubtitle = '2026-2027 学年第一学期',
   supportsSubjectDetail = false,
   defaultIncludeSubjectDetail = false,
+  controlledIncludeSubjectDetail,
   subjectDetailStyle = 'default_score',
   includePhysicalFitness = false,
   onlyPageKinds,
@@ -937,9 +976,13 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
   displayWidthOverride,
   compact = false,
 }) => {
-  const [includeSubjectDetail, setIncludeSubjectDetail] = useState(
+  const [internalIncludeDetail, setInternalIncludeDetail] = useState(
     Boolean(supportsSubjectDetail && defaultIncludeSubjectDetail),
   );
+  const includeSubjectDetail =
+    typeof controlledIncludeSubjectDetail === 'boolean'
+      ? controlledIncludeSubjectDetail
+      : internalIncludeDetail;
   const [expandedPageIdx, setExpandedPageIdx] = useState<number | null>(null);
   const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1440,
@@ -1053,10 +1096,11 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
       sections,
       categoryOrder,
       categoryTitles,
+      includeCover,
       includeSubjectDetail: effectiveIncludeDetail,
       subjectNames: orderedSubjects,
     });
-  }, [sections, categoryOrder, categoryTitles, effectiveIncludeDetail, resolvedData.subjectDetails, includePhysicalFitness]);
+  }, [sections, categoryOrder, categoryTitles, includeCover, effectiveIncludeDetail, resolvedData.subjectDetails, includePhysicalFitness]);
 
   const visiblePages = useMemo(() => {
     let list = onlyPageKinds && onlyPageKinds.length > 0
@@ -1097,12 +1141,12 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {supportsSubjectDetail && (
+            {supportsSubjectDetail && typeof controlledIncludeSubjectDetail !== 'boolean' && (
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] font-medium text-[#1D2129] select-none">
                 <input
                   type="checkbox"
                   checked={includeSubjectDetail}
-                  onChange={e => setIncludeSubjectDetail(e.target.checked)}
+                  onChange={e => setInternalIncludeDetail(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[#165DFF]"
                 />
                 含学科明细
@@ -1144,6 +1188,8 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
                 page={page}
                 totalPages={plan.totalPageCount}
                 hidePageNumber={isSinglePartialPreview}
+                showCoverlessHeader={!plan.includeCover && page.pageNumber === 1 && !isSinglePartialPreview}
+                termSubtitle={termSubtitle}
                 schoolName={schoolName}
                 student={previewStudent}
                 classLabel={classLabel}
@@ -1239,6 +1285,12 @@ const TermReportA4Preview: React.FC<TermReportA4PreviewProps> = ({
                   page={visiblePages[expandedPageIdx]}
                   totalPages={plan.totalPageCount}
                   hidePageNumber={isSinglePartialPreview}
+                  showCoverlessHeader={
+                    !plan.includeCover
+                    && visiblePages[expandedPageIdx].pageNumber === 1
+                    && !isSinglePartialPreview
+                  }
+                  termSubtitle={termSubtitle}
                   schoolName={schoolName}
                   student={previewStudent}
                   classLabel={classLabel}

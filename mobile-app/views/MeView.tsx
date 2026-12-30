@@ -22,6 +22,7 @@ import {
     Tag,
 } from 'lucide-react';
 import { ASSETS } from '../assets/images';
+import { RECORD_TAGS_FEATURE_ENABLED } from '../../shared/recordTags';
 import {
     AssistantEntryRow,
     MoreToolsCard,
@@ -348,7 +349,7 @@ const MeView: React.FC<MeViewProps> = ({
             title: '记录标签',
             shortLabel: '记录标签',
             icon: Tag,
-            onClick: onOpenRecordTagManagement,
+            onClick: RECORD_TAGS_FEATURE_ENABLED ? onOpenRecordTagManagement : undefined,
         },
         {
             id: 'archiveDesign',

@@ -190,10 +190,24 @@ assert.ok(
   && dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.labor')
   && dataSource.includes('isParentBonusEffective')
   && !dataSource.includes('sampleUploadedAt')
-  && sheetSource.includes('tm-cf-parent-upload-single')
-  && sheetSource.includes('已满 5★')
-  && pdfExportSource.includes('detail?.parentUpload?.imageUrl'),
-  '音乐/美术/科学/体育与健康/劳动 5 科应以纯单图展示家长上传照片（无文案与时间），且满 5 星封顶标「已满 5★」并同步至 A4 PDF',
+  && sheetSource.includes('tm-cf-dim-attachment__photo')
+  && sheetSource.includes('tm-cf-dim-attachment__upload-btn')
+  && sheetSource.includes('更换照片')
+  && !sheetSource.includes('ruleText')
+  && !sheetSource.includes('轻点大图')
+  && sheetSource.includes('家长助力 加1★')
+  && sheetSource.includes('家长助力 · 已满 5★')
+  && !sheetSource.includes('家长助力 +1★')
+  && reportSource.includes("getElementById('teacher-mobile-overlay-root')")
+  && cssSource.includes('z-index: 1300;')
+  && !cssSource.includes('#B84F04')
+  && !cssSource.includes('#A64600')
+  && !cssSource.includes('#FFF7F0')
+  && controlsSource.includes('家长加星传图')
+  && controlsSource.includes("label: '已上传'")
+  && controlsSource.includes("label: '未上传'")
+  && pdfExportSource.includes('dim.parentPhoto'),
+  '方案 A：家长上传满宽大图应直接融入对应加星维度行内（温暖「家长助力 加1★」翠绿文案、零琥珀色、无「轻点大图」废话、大图预览浮层高于底部抽屉），右侧提供已上传/未上传模拟卡，并同步至 A4 PDF',
 );
 
 console.log('CustomFootprintReport 出版级封面与全量验收测试通过');

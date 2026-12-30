@@ -60,10 +60,10 @@ const GrowthFieldCategoryPicker: React.FC<GrowthFieldCategoryPickerProps> = ({
               aria-controls={`${pickerId}-${group.key}-panel`}
               aria-label={`${group.label}，已选${selectedCount}项，共${group.fields.length}项`}
               onClick={() => setActiveGroupKey(group.key)}
-              className={`relative flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-1.5 px-3 text-[length:var(--tm-font-size-compact)] font-semibold ${selected ? 'text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-secondary)]'}`}
+              className={`relative flex min-h-[var(--tm-size-touch)] shrink-0 items-center gap-1.5 px-3 text-[length:var(--tm-font-size-compact)] font-semibold ${selected ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
             >
               <span>{group.label}</span>
-              <span className={`text-[length:var(--tm-font-size-badge)] tabular-nums ${selectedCount > 0 ? 'text-[var(--tm-brand-primary-strong)]' : 'text-[var(--tm-text-tertiary)]'}`}>
+              <span className={`text-[length:var(--tm-font-size-badge)] tabular-nums ${selectedCount > 0 ? 'text-[var(--tm-text-link)]' : 'text-[var(--tm-text-tertiary)]'}`}>
                 {selectedCount > 0 ? `${selectedCount}/${group.fields.length}` : `${group.fields.length}项`}
               </span>
               {selected && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--tm-brand-primary)]" aria-hidden="true" />}

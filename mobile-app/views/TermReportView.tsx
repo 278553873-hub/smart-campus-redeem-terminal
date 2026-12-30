@@ -3906,12 +3906,27 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                     const score = hasOverride
                                                         ? liveSnapshot!.dimensionStarOverrides[starKey]
                                                         : getDimensionDisplayStars(dim, bonusApplied);
-                                                    const showBonus = Boolean(isParentBonusEffective(dim, bonusApplied) && !hasOverride);
+                                                    const isTargetBonusDim = Boolean(
+                                                        sub.parentBonus && dim.id === sub.parentBonus.targetDimensionId,
+                                                    );
+                                                    const isEffectiveBonus = Boolean(isParentBonusEffective(dim, bonusApplied) && !hasOverride);
+                                                    const isCapped = Boolean(isTargetBonusDim && bonusApplied && !hasOverride && !isEffectiveBonus);
+                                                    const resolvedPhotoUrl =
+                                                        liveSnapshot?.parentPhotoOverrides[sub.id]
+                                                        ?? sub.parentBonus?.samplePhotoUrl;
+                                                    const parentPhoto =
+                                                        isTargetBonusDim && bonusApplied && resolvedPhotoUrl
+                                                            ? {
+                                                                imageUrl: resolvedPhotoUrl,
+                                                                statusText: isCapped ? '家长助力 · 已满 5★' : '家长助力 加1★',
+                                                                isCappedAtMax: isCapped,
+                                                            }
+                                                            : undefined;
                                                     return {
                                                         label: dim.label,
                                                         score,
                                                         fullScore: 5,
-                                                        parentBonusApplied: showBonus,
+                                                        parentPhoto,
                                                     };
                                                 });
                                                 const totalStars = dimensions.reduce((sum, item) => sum + item.score, 0);
@@ -3934,40 +3949,12 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                     ]
                                                     : undefined;
 
-                                                const targetBonusDim = sub.parentBonus
-                                                    ? sub.dimensions.find(d => d.id === sub.parentBonus?.targetDimensionId)
-                                                    : undefined;
-                                                const hasBonusDimOverride = Boolean(
-                                                    targetBonusDim
-                                                    && liveSnapshot
-                                                    && `${sub.id}:${targetBonusDim.id}` in liveSnapshot.dimensionStarOverrides,
-                                                );
-                                                const isBonusCappedAtMax = Boolean(
-                                                    targetBonusDim
-                                                    && bonusApplied
-                                                    && !hasBonusDimOverride
-                                                    && !isParentBonusEffective(targetBonusDim, bonusApplied),
-                                                );
-                                                const parentUpload =
-                                                    sub.parentBonus && bonusApplied && sub.parentBonus.samplePhotoUrl
-                                                        ? {
-                                                            badgeText: isBonusCappedAtMax
-                                                                ? '已满 5★'
-                                                                : targetBonusDim
-                                                                    ? `${targetBonusDim.label} +1★`
-                                                                    : '已加 1★',
-                                                            isCappedAtMax: isBonusCappedAtMax,
-                                                            imageUrl: sub.parentBonus.samplePhotoUrl,
-                                                        }
-                                                        : undefined;
-
                                                 return {
                                                     subject: sub.name,
                                                     grade,
                                                     isStarRating: true,
                                                     hideEvaluation: true,
                                                     dimensions,
-                                                    parentUpload,
                                                     physicalMetrics,
                                                     evaluation: '',
                                                 };

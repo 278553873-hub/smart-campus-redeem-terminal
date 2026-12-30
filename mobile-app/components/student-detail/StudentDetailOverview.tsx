@@ -179,16 +179,16 @@ export default function StudentDetailOverview({
                     onClick={onOpenReports}
                     aria-label={hasPendingTermReport ? `成长报告，${reportCount}份，有未确认期末报告` : `成长报告，${reportCount}份`}
                 >
+                    {hasPendingTermReport && (
+                        <span
+                            aria-hidden="true"
+                            data-term-report-pending-dot=""
+                            className="student-detail-shortcut-pending-dot tm-pending-static-dot tm-pending-static-dot--corner"
+                        />
+                    )}
                     <span className="student-detail-shortcut-copy">
                         <span className="student-detail-shortcut-header">
                             <span className="student-detail-shortcut-title">成长报告</span>
-                            {hasPendingTermReport && (
-                                <span
-                                    aria-hidden="true"
-                                    data-term-report-pending-dot=""
-                                    className="tm-pending-static-dot tm-pending-static-dot--lg ml-0.5"
-                                />
-                            )}
                             <ChevronRight className="student-detail-shortcut-arrow" size={13} strokeWidth={2.2} aria-hidden="true" />
                         </span>
                         <span className="student-detail-shortcut-count">

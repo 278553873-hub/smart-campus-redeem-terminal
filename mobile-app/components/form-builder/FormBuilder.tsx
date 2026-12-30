@@ -27,6 +27,7 @@ import {
   FolderPlus,
   GripVertical,
   Hash,
+  ImagePlus,
   Info,
   ListPlus,
   ListChecks,
@@ -41,6 +42,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_IMAGE_UPLOAD_MAX_COUNT,
+  MAX_IMAGE_UPLOAD_COUNT,
+  MIN_IMAGE_UPLOAD_COUNT,
   createFormSectionId,
   createFormSubFieldId,
   normalizeFormFieldSettings,
@@ -121,6 +125,7 @@ const defaultIconMap: Record<string, FieldIcon> = {
   multi_fill: ListPlus,
   number: Hash,
   date: CalendarDays,
+  image: ImagePlus,
 };
 
 const inputBaseClass = 'w-full border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-3.5 text-[length:var(--tm-font-size-body)] font-medium text-[var(--tm-input-text)] [box-shadow:var(--tm-shadow-control)] outline-none transition placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)] disabled:cursor-not-allowed disabled:border-[var(--tm-input-disabled-border)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] disabled:opacity-100 read-only:border-[var(--tm-input-readonly-border)] read-only:bg-[var(--tm-input-readonly-bg)] read-only:text-[var(--tm-input-readonly-text)]';
@@ -628,6 +633,18 @@ const FormBuilder = <TType extends string>({
     if (field.type === 'short_text') {
       return <div className="mt-4 h-10 border-b border-[var(--tm-input-readonly-border)] text-[length:var(--tm-font-size-compact)] tm-font-regular text-[var(--tm-input-readonly-text)]" aria-hidden="true">{previewMeta?.placeholder ?? '请输入内容'}</div>;
     }
+    if (field.type === 'image') {
+      const maxImages = settings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT;
+      return (
+        <div className="mt-3 flex items-center gap-3" aria-hidden="true">
+          <div className={`flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 ${shapeClasses.control} border border-dashed border-[var(--tm-border-control)] bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-tertiary)]`}>
+            <ImagePlus className="h-5 w-5" />
+            <span className="text-[length:var(--tm-font-size-badge)] font-medium">上传图片</span>
+          </div>
+          <span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">最多上传 {maxImages} 张</span>
+        </div>
+      );
+    }
     return <div className={`mt-3 min-h-[72px] px-3 py-2.5 text-[length:var(--tm-font-size-compact)] tm-font-regular ${readonlyPreviewSurfaceClass}`} aria-hidden="true">{previewMeta?.placeholder ?? '请输入内容'}</div>;
   };
 
@@ -688,7 +705,7 @@ const FormBuilder = <TType extends string>({
             <div className="min-w-0 flex-1">
               <span className="block break-words text-[length:var(--tm-font-size-body)] font-semibold leading-5 text-[var(--tm-text-primary)]">{field.label || `未命名${itemLabel}`}</span>
               <span className="mt-1 flex items-center gap-1.5 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]"><TypeIcon className="h-3.5 w-3.5 shrink-0" />{getLockedFieldSubtitle?.(field) ?? meta?.label ?? field.type}</span>
-              {readOnly && (choice || rating || usesSubFields) && renderFieldPreview(field, choice, rating, usesSubFields)}
+              {readOnly && (choice || rating || usesSubFields || field.type === 'image') && renderFieldPreview(field, choice, rating, usesSubFields)}
             </div>
             {!readOnly && <IconButton label={`从本次采集中移除${field.label || itemLabel}`} onClick={() => removeField(field.id)}><Trash2 className="h-4.5 w-4.5" /></IconButton>}
           </div>
@@ -788,15 +805,15 @@ const FormBuilder = <TType extends string>({
                           })}
                         ><X className="h-4 w-4" /></IconButton>
                       </div>
-                      {custom && <div className="ml-8 mt-1 px-1 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-brand-primary-strong)]">选中后需填写</div>}
+                      {custom && <div className="ml-8 mt-1 px-1 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-text-tertiary)]">选中后需填写</div>}
                     </div>
                   );
                 })}
                 {fieldError?.options && <p id={`form-field-${field.id}-options-error`} className="px-0.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-status-negative-strong)]">{fieldError.options}</p>}
                 <div className="flex flex-wrap items-center gap-x-3">
-                  <button type="button" onClick={() => addOption(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]"><Plus className="h-4 w-4" />添加选项</button>
+                  <button type="button" onClick={() => addOption(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)]"><Plus className="h-4 w-4" />添加选项</button>
                   {allowCustomAnswer && !(field.customAnswerOptions?.length) && (
-                    <button type="button" onClick={() => addCustomOption(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]"><MessageSquareText className="h-4 w-4" />添加“其他”选项</button>
+                    <button type="button" onClick={() => addCustomOption(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)]"><MessageSquareText className="h-4 w-4" />添加“其他”选项</button>
                   )}
                 </div>
               </div>
@@ -848,7 +865,20 @@ const FormBuilder = <TType extends string>({
                   ))}
                 </div>
                 {fieldError?.subFields && <p id={`form-field-${field.id}-sub-fields-error`} className="px-0.5 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-status-negative-strong)]">{fieldError.subFields}</p>}
-                <button type="button" disabled={(field.subFields?.length ?? 0) >= 6} onClick={() => addSubField(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] disabled:opacity-35"><Plus className="h-4 w-4" />添加填空项</button>
+                <button type="button" disabled={(field.subFields?.length ?? 0) >= 6} onClick={() => addSubField(field)} className="flex min-h-11 items-center gap-2 px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] disabled:opacity-35"><Plus className="h-4 w-4" />添加填空项</button>
+              </div>
+            )}
+
+            {!fixedContent && field.type === 'image' && (
+              <div className={`mt-3 flex min-h-11 items-center justify-between gap-3 ${shapeClasses.control} bg-[var(--tm-bg-surface-soft)] px-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]`}>
+                <span>最多上传 {normalizeFormFieldSettings(field.type, field.settings, field.options).maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT} 张图片</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveFieldMenuId(field.id)}
+                  className="flex min-h-11 items-center px-1 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-link)]"
+                >
+                  修改上限
+                </button>
               </div>
             )}
 
@@ -918,7 +948,7 @@ const FormBuilder = <TType extends string>({
             <div className={`min-h-2 ${shapeClasses.cardGap}`}>
               {sectionFields.map(field => renderField(field, (fieldNumberById.get(field.id) ?? 1) - 1))}
             </div>
-            {!readOnly && <button type="button" aria-label={`在${section.label}中添加${addButtonLabel ?? itemLabel}`} onClick={() => { setShowMoreTypes(false); setTypePickerTab('primary'); setTypeSheetSectionId(section.id); }} className={`mt-2 flex min-h-11 w-full items-center justify-center gap-2 ${shapeClasses.control} bg-[var(--tm-brand-primary-soft)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-colors active:bg-[var(--tm-brand-primary-soft-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-brand-primary)]`}><Plus className="h-4 w-4" />添加{addButtonLabel ?? itemLabel}到本组</button>}
+            {!readOnly && <button type="button" aria-label={`在${section.label}中添加${addButtonLabel ?? itemLabel}`} onClick={() => { setShowMoreTypes(false); setTypePickerTab('primary'); setTypeSheetSectionId(section.id); }} className={`mt-2 flex min-h-11 w-full items-center justify-center gap-2 ${shapeClasses.control} bg-[var(--tm-bg-surface-soft)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] transition-colors active:bg-[var(--tm-bg-surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}><Plus className="h-4 w-4" />添加{addButtonLabel ?? itemLabel}到本组</button>}
             {sectionIndex < sections.length - 1 && <div className="mt-2 h-px bg-[var(--tm-border-subtle)]" />}
           </SectionDropZone>
         );
@@ -958,7 +988,7 @@ const FormBuilder = <TType extends string>({
         <section className="mt-2">
           {renderFieldList(fields)}
           {listError && <p id="form-builder-list-error" tabIndex={-1} className="mt-2 px-1 text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-status-negative-strong)]">{listError}</p>}
-          {!readOnly && <button type="button" onClick={() => { setShowMoreTypes(false); setTypePickerTab('primary'); setTypeSheetSectionId(''); }} className={`mt-2 flex min-h-11 w-full items-center justify-center gap-2 ${shapeClasses.control} text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]`}><Plus className="h-4 w-4" />添加{addButtonLabel ?? itemLabel}</button>}
+          {!readOnly && <button type="button" onClick={() => { setShowMoreTypes(false); setTypePickerTab('primary'); setTypeSheetSectionId(''); }} className={`mt-2 flex min-h-11 w-full items-center justify-center gap-2 ${shapeClasses.control} text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] active:bg-[var(--tm-bg-surface-soft)]`}><Plus className="h-4 w-4" />添加{addButtonLabel ?? itemLabel}</button>}
         </section>
       ) : (
         <section className="mt-2">
@@ -995,14 +1025,14 @@ const FormBuilder = <TType extends string>({
               {visibleTypes.map(type => {
                 const TypeIcon = type.icon ?? defaultIconMap[type.value] ?? TextCursorInput;
                 return (
-                  <button key={type.value} type="button" onClick={() => addField(type.value)} className={`flex min-h-[76px] items-center gap-3 ${shapeClasses.inner} bg-[var(--tm-bg-surface-soft)] px-4 text-left active:scale-[0.98] active:bg-[var(--tm-brand-primary-soft)]`}>
-                    <span className={`flex h-10 w-10 items-center justify-center ${shapeClasses.control} bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]`}><TypeIcon className="h-5 w-5" /></span>
+                  <button key={type.value} type="button" onClick={() => addField(type.value)} className={`flex min-h-[76px] items-center gap-3 ${shapeClasses.inner} bg-[var(--tm-bg-surface-soft)] px-4 text-left active:scale-[0.98] active:bg-[var(--tm-bg-surface-muted)]`}>
+                    <span className={`flex h-10 w-10 items-center justify-center ${shapeClasses.control} bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]`}><TypeIcon className="h-5 w-5" /></span>
                     <span className="text-[length:var(--tm-font-size-body)] font-bold text-[var(--tm-text-primary)]">{type.label}</span>
                   </button>
                 );
               })}
             </div>
-            {hasSecondaryTypes && <button type="button" onClick={() => setShowMoreTypes(value => !value)} className={`mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 ${shapeClasses.control} text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] active:bg-[var(--tm-brand-primary-soft)]`}>{showMoreTypes ? '常用类型' : '更多类型'}<ChevronDown className={`h-4 w-4 transition-transform ${showMoreTypes ? 'rotate-180' : ''}`} /></button>}
+            {hasSecondaryTypes && <button type="button" onClick={() => setShowMoreTypes(value => !value)} className={`mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 ${shapeClasses.control} text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] active:bg-[var(--tm-bg-surface-soft)]`}>{showMoreTypes ? '常用类型' : '更多类型'}<ChevronDown className={`h-4 w-4 transition-transform ${showMoreTypes ? 'rotate-180' : ''}`} /></button>}
           </>
         ) : typePickerSecondaryTab.render(() => setTypeSheetSectionId(null), typeSheetSectionId || undefined)}
       </BottomSheet>
@@ -1053,7 +1083,7 @@ const FormBuilder = <TType extends string>({
               <section>
                 <div className="mb-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">日期格式</div>
                 <div className={`grid grid-cols-3 gap-2 ${shapeClasses.control} bg-[var(--tm-bg-surface-muted)] p-1`}>
-                  {([['ymd', '年-月-日'], ['ym', '年-月'], ['year', '年份']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={activeFieldSettings.dateFormat === value} onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, dateFormat: value } })} className={`min-h-11 ${shapeClasses.segmentActive} px-1 text-[length:var(--tm-font-size-meta)] font-semibold ${activeFieldSettings.dateFormat === value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}>{label}</button>)}
+                  {([['ymd', '年-月-日'], ['ym', '年-月'], ['year', '年份']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={activeFieldSettings.dateFormat === value} onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, dateFormat: value } })} className={`min-h-11 ${shapeClasses.segmentActive} px-1 text-[length:var(--tm-font-size-meta)] font-semibold ${activeFieldSettings.dateFormat === value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}>{label}</button>)}
                 </div>
               </section>
             )}
@@ -1062,7 +1092,34 @@ const FormBuilder = <TType extends string>({
               <section>
                 <div className="mb-2 text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-secondary)]">数字格式</div>
                 <div className={`grid grid-cols-3 gap-2 ${shapeClasses.control} bg-[var(--tm-bg-surface-muted)] p-1`}>
-                  {([['integer', '整数'], ['decimal-1', '1位小数'], ['decimal-2', '2位小数']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={activeFieldSettings.numberFormat === value} onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, numberFormat: value } })} className={`min-h-11 ${shapeClasses.segmentActive} px-1 text-[length:var(--tm-font-size-meta)] font-semibold ${activeFieldSettings.numberFormat === value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}>{label}</button>)}
+                  {([['integer', '整数'], ['decimal-1', '1位小数'], ['decimal-2', '2位小数']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={activeFieldSettings.numberFormat === value} onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, numberFormat: value } })} className={`min-h-11 ${shapeClasses.segmentActive} px-1 text-[length:var(--tm-font-size-meta)] font-semibold ${activeFieldSettings.numberFormat === value ? 'bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]' : 'text-[var(--tm-text-secondary)]'}`}>{label}</button>)}
+                </div>
+              </section>
+            )}
+
+            {!activeFieldHasFixedContent && activeField.type === 'image' && (
+              <section className={`divide-y divide-[var(--tm-border-subtle)] ${shapeClasses.inner} bg-[var(--tm-bg-surface-soft)] px-3`}>
+                <div className="flex min-h-[60px] items-center justify-between gap-3">
+                  <span className="text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">最多上传张数</span>
+                  <div className="flex items-center gap-1">
+                    <IconButton
+                      label="减少最多上传张数"
+                      disabled={(activeFieldSettings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT) <= MIN_IMAGE_UPLOAD_COUNT}
+                      onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, maxImages: (activeFieldSettings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT) - 1 } })}
+                    >
+                      <Minus className="h-4 w-4" />
+                    </IconButton>
+                    <span className="w-8 text-center text-[length:var(--tm-font-size-body)] font-bold tabular-nums text-[var(--tm-text-primary)]">
+                      {activeFieldSettings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT}
+                    </span>
+                    <IconButton
+                      label="增加最多上传张数"
+                      disabled={(activeFieldSettings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT) >= MAX_IMAGE_UPLOAD_COUNT}
+                      onClick={() => updateField(activeField.id, { settings: { ...activeFieldSettings, maxImages: (activeFieldSettings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT) + 1 } })}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </IconButton>
+                  </div>
                 </div>
               </section>
             )}

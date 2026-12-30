@@ -398,7 +398,7 @@ const StudentArchiveView: React.FC<StudentArchiveViewProps> = ({
                           {item?.recordedAt && <span className="mt-0.5 block text-[11px] font-medium text-[var(--tm-text-tertiary)]">{item.recordedAt} · {item.sourceLabel}</span>}
                         </span>
                         {!item?.value && definition && (
-                          <button type="button" onClick={() => openGrowthFieldEditor(config.key)} className="flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--tm-brand-primary-strong)]">
+                          <button type="button" onClick={() => openGrowthFieldEditor(config.key)} className="flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[var(--tm-text-link)]">
                             填写<ChevronRight className="h-4 w-4" />
                           </button>
                         )}
@@ -512,7 +512,7 @@ const StudentArchiveView: React.FC<StudentArchiveViewProps> = ({
                 )}
                 <span className="block p-3">
                   <span className="line-clamp-2 min-h-10 text-[length:var(--tm-font-size-card-title)] font-semibold leading-5 text-[var(--tm-text-primary)]">{template.name}</span>
-                  <span className={`mt-2 block text-[length:var(--tm-font-size-meta)] font-semibold ${disabled ? 'text-[var(--tm-text-disabled)]' : 'text-[var(--tm-brand-primary-strong)]'}`}>{stateLabel}</span>
+                  <span className={`mt-2 block text-[length:var(--tm-font-size-meta)] font-semibold ${disabled ? 'text-[var(--tm-text-disabled)]' : 'text-[var(--tm-text-link)]'}`}>{stateLabel}</span>
                 </span>
               </button>
             );

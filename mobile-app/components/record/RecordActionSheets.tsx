@@ -65,6 +65,12 @@ const parseDecimalMagnitude = (raw: string): number | null => {
 
 export { default as RecordStudentSwapSheet } from './RecordStudentSwapSheet';
 export type { RecordStudentSwapSheetProps } from './RecordStudentSwapSheet';
+export { default as RecordClassSwapSheet } from './RecordClassSwapSheet';
+export type { RecordClassSwapSheetProps } from './RecordClassSwapSheet';
+export { default as RecordClassAddSheet } from './RecordClassAddSheet';
+export type { RecordClassAddSheetProps } from './RecordClassAddSheet';
+export { default as RecordClassListSheet } from './RecordClassListSheet';
+export type { RecordClassListSheetProps } from './RecordClassListSheet';
 export { default as RecordStudentAddSheet } from './RecordStudentAddSheet';
 export type { RecordStudentAddSheetProps } from './RecordStudentAddSheet';
 export { default as RecordStudentListSheet } from './RecordStudentListSheet';
@@ -286,96 +292,7 @@ export const RecordRawContentEditSheet: React.FC<RecordRawContentEditSheetProps>
 };
 
 /* ============================================================================
- * 3. 子事件「修改事件描述并重分析」抽屉（编辑 AI 纠偏拆分后的本事件描述，仅重跑该事件）
- * ========================================================================== */
-
-interface RecordEventDescriptionEditSheetProps {
-    open: boolean;
-    event: TeacherRecordEvent | null;
-    fallbackContent?: string;
-    onClose: () => void;
-    onConfirm: (nextDescription: string) => void;
-}
-
-export const RecordEventDescriptionEditSheet: React.FC<RecordEventDescriptionEditSheetProps> = ({
-    open,
-    event,
-    fallbackContent = '',
-    onClose,
-    onConfirm,
-}) => {
-    const [draft, setDraft] = useState('');
-    const textareaId = useId();
-
-    useEffect(() => {
-        if (open && event) {
-            setDraft(event.eventDescription || fallbackContent || event.aiSummary);
-        }
-    }, [open, event, fallbackContent]);
-
-    const trimmed = draft.trim();
-
-    return (
-        <MobileBottomSheet
-            open={open && Boolean(event)}
-            title="修改事件描述"
-            showHandle={false}
-            contentInset="none"
-            sheetClassName="tm-gold-sheet"
-            themeVariables={sunlitSheetTheme}
-            header={(
-                <MobileSunlitSheetHeader
-                    title="修改事件描述"
-                    subtitle="当前为 AI 纠偏并拆分出的单事件描述，保存后仅重新分析本事件"
-                    onClose={onClose}
-                />
-            )}
-            footer={(
-                <div className="grid grid-cols-2 gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-bg-surface-soft)] font-medium text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                    >
-                        取消
-                    </button>
-                    <button
-                        type="button"
-                        disabled={!trimmed}
-                        onClick={() => trimmed && onConfirm(trimmed)}
-                        className={`${mobileSheetActionClass} flex items-center justify-center bg-[var(--tm-brand-primary)] font-semibold text-[var(--tm-brand-primary-foreground)] disabled:bg-[var(--tm-input-disabled-bg)] disabled:text-[var(--tm-input-disabled-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]`}
-                    >
-                        保存并重分析
-                    </button>
-                </div>
-            )}
-            onClose={onClose}
-        >
-            <div className="tm-gold-sheet-body pb-2">
-                <label
-                    htmlFor={textareaId}
-                    className="mb-2 block text-[length:var(--tm-font-size-form-group-label)] font-semibold text-[var(--tm-text-primary)]"
-                >
-                    本事件描述
-                </label>
-                <textarea
-                    id={textareaId}
-                    rows={4}
-                    value={draft}
-                    onChange={e => setDraft(e.target.value)}
-                    placeholder="请输入该子事件的事实描述，例如：张子轩在科学课独立改良电路并向同学演示"
-                    className="w-full resize-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg,#FFFFFF)] p-3 text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-primary)] outline-none placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)]"
-                />
-                <p className="mt-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-secondary)]">
-                    修改后将单独重新识别本事件的对象、AI 评语与多维指标分值，不影响同次录入的其他事件。
-                </p>
-            </div>
-        </MobileBottomSheet>
-    );
-};
-
-/* ============================================================================
- * 4. 独立修改「记录对象」抽屉（单人支持近音推荐一步直换，亦可切多选增删多人）
+ * 3. 独立修改「记录对象」抽屉（单人支持近音推荐一步直换，亦可切多选增删多人）
  * ========================================================================== */
 
 interface RecordTargetEditSheetProps {
@@ -479,7 +396,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
                 ? `当前识别：${formatTargetFullLabel(primaryTarget, formatClassReferences)}`
                 : targets.length > 1
                     ? `当前已选 ${targets.length} 名学生，可直接勾选增删`
-                    : `请选择本次事件对应的${entityLabel}`;
+                    : `请选择本条记录对应的${entityLabel}`;
 
     const renderCandidateRow = (candidate: RecordTarget, highlightRecommended = false) => {
         const { primary, secondary } = parseTargetDisplay(candidate, formatClassReferences);
@@ -536,7 +453,7 @@ export const RecordTargetEditSheet: React.FC<RecordTargetEditSheetProps> = ({
     };
 
     const sheetTitle = isSwapMode
-        ? '替换学生'
+        ? `替换${entityLabel}`
         : isMultiSelect
             ? (targets.length === 0 ? `选择${entityLabel}` : `追加${entityLabel}`)
             : (targets.length === 0 ? `选择${entityLabel}` : `替换${entityLabel}`);
@@ -659,7 +576,8 @@ interface RecordScoreEditSheetProps {
     onSave: (nextScores: RecordScoreItem[]) => void;
 }
 
-const useRecordScoreEditorModel = ({
+/** 指标与分值编辑模型（标题 / 主体 / 底栏），供弹窗内页面切换复用，避免弹窗套弹窗。 */
+export const useRecordScoreEditorModel = ({
     open,
     mode = 'edit',
     scope,
@@ -840,7 +758,7 @@ const useRecordScoreEditorModel = ({
                     density="compact"
                     motion="sliding"
                     fullWidth
-                    className="max-w-[132px] shrink-0"
+                    className="max-w-[132px] shrink-0 [--tm-selection-segment-compact-font-size:13px] [--tm-selection-segment-compact-inset:4px] [--tm-selection-segment-compact-active-height:28px] [--tm-form-segment-compact-active-radius:4px]"
                 />
 
                 <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
@@ -1171,7 +1089,7 @@ export const RecordEventPhotosSheet: React.FC<RecordEventPhotosSheetProps> = ({
 };
 
 /* ============================================================================
- * 8. 单条子事件「更多操作」抽屉（仅修改子事件卡片内容：追加对象 / 追加指标 / 删除事件）
+ * 8. 单条子记录「更多操作」抽屉（仅修改记录卡片内容：追加对象 / 追加指标 / 删除记录）
  * ========================================================================== */
 
 interface RecordEventActionSheetProps {
@@ -1263,7 +1181,7 @@ export const RecordEventActionContent: React.FC<Omit<RecordEventActionSheetProps
                         aria-hidden="true"
                     />
                     <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-body)] font-medium leading-5 text-[var(--tm-status-negative)]">
-                        删除事件
+                        删除记录
                     </span>
                 </button>
             </div>

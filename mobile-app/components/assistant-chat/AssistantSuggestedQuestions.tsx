@@ -2,7 +2,7 @@
  * 助理对话的建议问题条
  *
  * 位于对话输入控件上方，按内容自然定宽并支持左右滑动。
- * 班主任助理与校长助理共用本组件，颜色由所在助理主题（--tm-assistant-role-*）决定。
+ * 班主任助理与校长助理共用本组件，文字统一使用现成主黑（--tm-text-primary），焦点环跟随所在助理主题。
  */
 import React from 'react';
 
@@ -29,7 +29,7 @@ const AssistantSuggestedQuestions: React.FC<AssistantSuggestedQuestionsProps> = 
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelect(question)}
-                className={`min-h-[var(--tm-size-touch)] shrink-0 whitespace-nowrap ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-bg-surface-glass)] px-3 text-[12px] font-semibold text-[var(--tm-assistant-role-text)] [box-shadow:var(--tm-shadow-control)] disabled:text-[var(--tm-text-disabled)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-assistant-role-primary)]`}
+                className={`min-h-[var(--tm-size-touch)] shrink-0 whitespace-nowrap ${shape === 'subtle' ? 'rounded-[var(--tm-radius-control-compact)]' : 'rounded-[var(--tm-radius-control)]'} bg-[var(--tm-bg-surface-glass)] px-3 text-[12px] font-semibold text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)] disabled:text-[var(--tm-text-disabled)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-assistant-role-primary)]`}
                 aria-label={`快捷问题 ${index + 1}/${questions.length}：${question}`}
             >
                 {question}

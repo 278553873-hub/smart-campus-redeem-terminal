@@ -8,6 +8,13 @@
  * - 预留未来扩展：家校可见性可按标签控制“全量展示 / 仅展示指定标签记录”。
  */
 
+/**
+ * 全局记录标签功能总开关：
+ * 当前标签功能整体延后待重新讨论，统一设为 false，隐藏全站相关页面的标签入口、筛选、展示与助理推荐问题；
+ * 底层领域模型与存储逻辑保留，后续重新启用时仅需改回 true。
+ */
+export const RECORD_TAGS_FEATURE_ENABLED = false;
+
 export type RecordTagColorKey = 'gold' | 'sky' | 'teal' | 'apricot' | 'violet';
 
 export type RecordTagStatus = 'enabled' | 'disabled';
@@ -120,18 +127,11 @@ export const DEFAULT_SCHOOL_RECORD_TAGS: readonly SchoolRecordTag[] = [
         sortOrder: 1,
     },
     {
-        id: 'tag_home_school',
-        name: '家校共育',
-        color: 'apricot',
-        status: 'enabled',
-        sortOrder: 2,
-    },
-    {
         id: 'tag_growth_highlight',
         name: '进步亮点',
         color: 'teal',
         status: 'enabled',
-        sortOrder: 3,
+        sortOrder: 2,
     },
 ];
 

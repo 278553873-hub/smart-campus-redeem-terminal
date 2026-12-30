@@ -8,6 +8,10 @@ export interface FormSection {
 export type FormDateFormat = 'ymd' | 'ym' | 'year';
 export type FormNumberFormat = 'integer' | 'decimal-1' | 'decimal-2';
 
+export const DEFAULT_IMAGE_UPLOAD_MAX_COUNT = 1;
+export const MIN_IMAGE_UPLOAD_COUNT = 1;
+export const MAX_IMAGE_UPLOAD_COUNT = 9;
+
 export type FormFieldType =
   | 'text'
   | 'short_text'
@@ -16,7 +20,8 @@ export type FormFieldType =
   | 'rating'
   | 'multi_fill'
   | 'number'
-  | 'date';
+  | 'date'
+  | 'image';
 
 export interface FormFieldSettings {
   minSelections?: number;
@@ -27,6 +32,7 @@ export interface FormFieldSettings {
   numberFormat?: FormNumberFormat;
   minValue?: number;
   maxValue?: number;
+  maxImages?: number;
 }
 
 export interface FormSubField {
@@ -68,6 +74,14 @@ export const normalizeFormFieldSettings = (
   }
   if (type === 'date') return { ...settings, dateFormat: settings?.dateFormat ?? 'ymd' };
   if (type === 'number') return { ...settings, numberFormat: settings?.numberFormat ?? 'integer' };
+  if (type === 'image') {
+    const rawMax = settings?.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT;
+    const maxImages = Math.max(
+      MIN_IMAGE_UPLOAD_COUNT,
+      Math.min(Math.round(Number.isFinite(rawMax) ? rawMax : DEFAULT_IMAGE_UPLOAD_MAX_COUNT), MAX_IMAGE_UPLOAD_COUNT),
+    );
+    return { ...settings, maxImages };
+  }
   return settings ? { ...settings } : {};
 };
 

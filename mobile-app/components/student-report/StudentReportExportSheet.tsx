@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
-import { calculateSubjectDetailA4PageCount } from "../../../shared/termReportA4Layout";
+import { Check, ChevronRight, Loader2 } from "lucide-react";
+import {
+  applyA4ExportSelection,
+  buildA4ExportSelectableItems,
+  getDefaultA4ExportSelectedIds,
+  planTermReportA4Pages,
+  type A4ExportSelectableItem,
+} from "../../../shared/termReportA4Layout";
 import { setActiveA4PdfPreview } from "../../../shared/termReportA4PdfPreviewStore";
 import { teacherBrandCssVariables } from "../../styles/teacherMobileTokens";
 import {
@@ -89,7 +95,10 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
   const [format, setFormat] = useState<StudentReportExportFormat>(
     a4PdfConfig?.defaultFormat ?? "image",
   );
-  const [includeSubjectDetail, setIncludeSubjectDetail] = useState(false);
+  /** null 表示沿用当前报告默认勾选板块（封面 + 全部启用正文板块，不含学科明细） */
+  const [customSelectedIds, setCustomSelectedIds] = useState<string[] | null>(null);
+  const [sectionPickerOpen, setSectionPickerOpen] = useState(false);
+  const [draftSelectedIds, setDraftSelectedIds] = useState<string[]>([]);
   const [imageTask, setImageTask] = useState<ImageExportTask | null>(null);
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [a4State, setA4State] = useState<A4PreviewState>({ stage: "idle" });
@@ -136,6 +145,69 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
   const readyClassCount = readyClassStudents.length;
   const hasBatchOption = totalClassCount > 1;
 
+  // 读取当前学生报告的基础 A4 板块快照，生成统一的「导出板块」可选清单
+  const baseA4PayloadSnapshot = useMemo<StudentReportA4PdfPayload | null>(() => {
+    if (!open || !supportsA4Pdf || !a4ConfigRef.current) return null;
+    return a4ConfigRef.current.buildA4Payload(currentStudent, {
+      includeSubjectDetail: Boolean(a4ConfigRef.current.supportsSubjectDetail),
+    });
+  }, [open, supportsA4Pdf, currentStudent]);
+
+  const selectableA4Items = useMemo<A4ExportSelectableItem[]>(() => {
+    if (!baseA4PayloadSnapshot) return [];
+    return buildA4ExportSelectableItems({
+      sections: baseA4PayloadSnapshot.sections,
+      categoryOrder: baseA4PayloadSnapshot.categoryOrder,
+      supportsSubjectDetail: Boolean(a4PdfConfig?.supportsSubjectDetail),
+      subjectCount:
+        baseA4PayloadSnapshot.subjectDetails?.length ?? a4PdfConfig?.subjectDetailCount,
+    });
+  }, [
+    baseA4PayloadSnapshot,
+    a4PdfConfig?.supportsSubjectDetail,
+    a4PdfConfig?.subjectDetailCount,
+  ]);
+
+  const defaultSelectedIds = useMemo(
+    () => getDefaultA4ExportSelectedIds(selectableA4Items),
+    [selectableA4Items],
+  );
+
+  const effectiveSelectedIds = useMemo(() => {
+    if (!customSelectedIds) return defaultSelectedIds;
+    const validSet = new Set(selectableA4Items.map((item) => item.id));
+    const filtered = customSelectedIds.filter((id) => validSet.has(id));
+    return filtered.length > 0 ? filtered : defaultSelectedIds;
+  }, [customSelectedIds, selectableA4Items, defaultSelectedIds]);
+
+  const selectedIdsSignature = useMemo(
+    () => effectiveSelectedIds.join("|"),
+    [effectiveSelectedIds],
+  );
+
+  const draftLayoutPlan = useMemo(() => {
+    if (!baseA4PayloadSnapshot || draftSelectedIds.length === 0) return null;
+    const resolved = applyA4ExportSelection(
+      baseA4PayloadSnapshot.sections,
+      draftSelectedIds,
+      Boolean(a4PdfConfig?.supportsSubjectDetail),
+    );
+    return planTermReportA4Pages({
+      sections: resolved.filteredSections,
+      categoryOrder: baseA4PayloadSnapshot.categoryOrder,
+      categoryTitles: baseA4PayloadSnapshot.categoryTitles,
+      includeCover: resolved.includeCover,
+      includeSubjectDetail: resolved.includeSubjectDetail,
+      subjectCount:
+        baseA4PayloadSnapshot.subjectDetails?.length ?? a4PdfConfig?.subjectDetailCount,
+    });
+  }, [
+    baseA4PayloadSnapshot,
+    draftSelectedIds,
+    a4PdfConfig?.supportsSubjectDetail,
+    a4PdfConfig?.subjectDetailCount,
+  ]);
+
   useEffect(() => {
     return () => {
       imageOperationRef.current?.abort();
@@ -149,7 +221,8 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     if (open && !wasOpenRef.current) {
       setScope("current");
       setFormat(a4PdfConfig?.defaultFormat ?? "image");
-      setIncludeSubjectDetail(false);
+      setCustomSelectedIds(null);
+      setSectionPickerOpen(false);
       setImageTask(null);
       setImagePreviewOpen(false);
       setA4State({ stage: "idle" });
@@ -162,15 +235,16 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       imageOperationRef.current?.abort();
       a4OperationRef.current?.abort();
       saveOperationRef.current?.abort();
+      setSectionPickerOpen(false);
       setActiveA4PdfPreview(null);
     }
     wasOpenRef.current = open;
   }, [open, a4PdfConfig?.defaultFormat]);
 
   const buildA4Preview = useCallback(
-    async (withDetail: boolean) => {
+    async (selectedIds: readonly string[]) => {
       const config = a4ConfigRef.current;
-      if (!config) return;
+      if (!config || selectedIds.length === 0) return;
 
       a4OperationRef.current?.abort();
       const controller = new AbortController();
@@ -183,11 +257,22 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
       });
 
       try {
+        const rawPayload = config.buildA4Payload(currentStudent, {
+          includeSubjectDetail: Boolean(config.supportsSubjectDetail),
+        });
+        const resolved = applyA4ExportSelection(
+          rawPayload.sections,
+          selectedIds,
+          Boolean(config.supportsSubjectDetail),
+        );
         const pdf = await generateStudentReportA4Pdf({
           studentId: currentStudent.id,
-          payload: config.buildA4Payload(currentStudent, {
-            includeSubjectDetail: Boolean(config.supportsSubjectDetail && withDetail),
-          }),
+          payload: {
+            ...rawPayload,
+            sections: resolved.filteredSections,
+            includeCover: resolved.includeCover,
+            includeSubjectDetail: resolved.includeSubjectDetail,
+          },
           signal: controller.signal,
           onProgress: (progress) => {
             if (!controller.signal.aborted) {
@@ -214,17 +299,19 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
     [currentStudent],
   );
 
-  // 进入全屏 A4 预览工作台或切换「包含学科明细报告」时，自动实时刷新 A4 预览
+  // 进入全屏 A4 预览工作台或确认更新「导出板块」后，自动实时刷新 A4 预览
   useEffect(() => {
     if (!isA4Workspace) {
       a4OperationRef.current?.abort();
       return;
     }
-    void buildA4Preview(includeSubjectDetail);
+    const ids = selectedIdsSignature ? selectedIdsSignature.split("|") : [];
+    if (ids.length === 0) return;
+    void buildA4Preview(ids);
     return () => {
       a4OperationRef.current?.abort();
     };
-  }, [isA4Workspace, includeSubjectDetail, buildA4Preview]);
+  }, [isA4Workspace, selectedIdsSignature, buildA4Preview]);
 
   useEffect(() => {
     if (open && imagePreviewOpen) {
@@ -412,34 +499,48 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
   const classOptionTitle = `全班学生（${readyClassCount}/${totalClassCount}）`;
   const currentPreviewImage =
     imageTask?.stage === "ready" ? imageTask.images[0] : undefined;
-  const subjectDetailPageCount = calculateSubjectDetailA4PageCount(
-    a4PdfConfig?.subjectDetailCount ?? 6,
-  );
+
+  const openSectionPicker = () => {
+    setDraftSelectedIds(effectiveSelectedIds);
+    setSectionPickerOpen(true);
+  };
+
+  const toggleDraftItem = (itemId: string) => {
+    setDraftSelectedIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId],
+    );
+  };
+
+  const isAllDraftChecked =
+    selectableA4Items.length > 0 && draftSelectedIds.length === selectableA4Items.length;
+
+  const handleConfirmSectionPicker = () => {
+    if (draftSelectedIds.length === 0) return;
+    // 按 selectableA4Items 原顺序规整保存，确保稳定签名
+    const ordered = selectableA4Items
+      .filter((item) => draftSelectedIds.includes(item.id))
+      .map((item) => item.id);
+    setCustomSelectedIds(ordered);
+    setSectionPickerOpen(false);
+  };
 
   const singleActionClass =
     "tm-report-export-actions tm-report-export-actions--single tm-bottom-action-safe-area";
 
   const a4Footer = isA4Workspace ? (
     <div>
-      {a4PdfConfig?.supportsSubjectDetail && (
-        <div className="mb-2.5 flex items-center justify-between gap-2">
+      {selectableA4Items.length > 0 && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <span className="text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-text-primary)]">
+            导出板块
+          </span>
           <button
             type="button"
-            role="checkbox"
-            aria-checked={includeSubjectDetail}
-            onClick={() => setIncludeSubjectDetail((prev) => !prev)}
-            className="inline-flex min-h-[28px] items-center gap-2 text-left text-[length:var(--tm-font-size-compact,13px)] font-medium text-[var(--tm-text-primary)] active:opacity-80"
+            onClick={openSectionPicker}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--tm-border-subtle,#EAEFF5)] bg-[var(--tm-bg-surface-soft,#F3F6FA)] px-3 text-[length:var(--tm-font-size-meta,12px)] font-semibold text-[var(--tm-text-primary)] transition-colors active:bg-[var(--tm-border-subtle,#EAEFF5)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
           >
-            <span
-              aria-hidden="true"
-              className={`tm-report-export-checkbox ${includeSubjectDetail ? "is-checked" : ""}`}
-            >
-              {includeSubjectDetail && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-            </span>
-            <span>包含学科明细报告</span>
-            <span className="text-[length:var(--tm-font-size-meta,12px)] font-normal text-[var(--tm-text-secondary)]">
-              （+{subjectDetailPageCount} 页）
-            </span>
+            <span>选择板块</span>
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--tm-text-secondary)]" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -541,7 +642,7 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
               </p>
               <button
                 type="button"
-                onClick={() => void buildA4Preview(includeSubjectDetail)}
+                onClick={() => void buildA4Preview(effectiveSelectedIds)}
                 className="inline-flex h-[var(--tm-sheet-action-height,44px)] items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-brand-primary)] px-5 text-[length:var(--tm-font-size-body,14px)] font-semibold text-[var(--tm-brand-primary-foreground)]"
               >
                 重新加载预览
@@ -827,6 +928,85 @@ const StudentReportExportSheet: React.FC<StudentReportExportSheetProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* A4 导出板块选择二级抽屉 */}
+      {isA4Workspace && (
+        <MobileBottomSheet
+          sheetClassName="tm-gold-sheet"
+          themeVariables={sheetThemeVariables}
+          showHandle={false}
+          contentInset="none"
+          contentTone="surface"
+          open={sectionPickerOpen}
+          title="选择导出板块"
+          header={
+            <MobileSunlitSheetHeader
+              title="选择导出板块"
+              rightAction={
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraftSelectedIds(
+                      isAllDraftChecked ? [] : selectableA4Items.map((item) => item.id),
+                    )
+                  }
+                  className="inline-flex h-8 items-center px-2 text-[length:var(--tm-font-size-compact,13px)] font-semibold text-[var(--tm-text-link,#2486E8)] active:opacity-75"
+                >
+                  {isAllDraftChecked ? "清空" : "全选"}
+                </button>
+              }
+              onClose={() => setSectionPickerOpen(false)}
+            />
+          }
+          footer={
+            <button
+              type="button"
+              disabled={draftSelectedIds.length === 0}
+              onClick={handleConfirmSectionPicker}
+              className="inline-flex h-[var(--tm-sheet-action-height,44px)] w-full items-center justify-center rounded-[var(--tm-sheet-action-radius,8px)] bg-[var(--tm-brand-primary)] px-4 text-[length:var(--tm-sheet-action-font-size,15px)] font-semibold text-[var(--tm-brand-primary-foreground)] transition-colors active:bg-[var(--tm-brand-primary-pressed)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+            >
+              {draftSelectedIds.length === 0
+                ? "请至少选择 1 个板块"
+                : `确认（共 ${draftLayoutPlan?.totalPageCount ?? 1} 页）`}
+            </button>
+          }
+          footerTone="glass"
+          footerSafeArea="device"
+          onClose={() => setSectionPickerOpen(false)}
+          size="tall"
+          contentLayout="scroll"
+        >
+          <div className="space-y-2 px-[var(--tm-sheet-inline,16px)] py-3">
+            {selectableA4Items.map((item) => {
+              const checked = draftSelectedIds.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  onClick={() => toggleDraftItem(item.id)}
+                  className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-[var(--tm-radius-control,8px)] border px-3.5 py-2.5 text-left transition-colors ${
+                    checked
+                      ? "border-[var(--tm-brand-primary-soft-strong,#FFF5C8)] bg-[var(--tm-brand-primary-soft,#FFFDF2)]"
+                      : "border-[var(--tm-border-subtle,#EAEFF5)] bg-[var(--tm-bg-surface,#FFFFFF)]"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`tm-report-export-checkbox ${checked ? "is-checked" : ""}`}
+                  >
+                    {checked && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                  </span>
+                  <span className="truncate text-[length:var(--tm-font-size-body,14px)] font-medium text-[var(--tm-text-primary)]">
+                    {item.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </MobileBottomSheet>
       )}
     </MobileBottomSheet>
   );

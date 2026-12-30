@@ -25,19 +25,19 @@ import {
 
 test('记录标签支持多选、排序、停用保留历史标签与去重校验', () => {
     const config = createDefaultSchoolRecordTagConfig();
-    assert.equal(getEnabledRecordTags(config.tags).length, 3);
+    assert.equal(getEnabledRecordTags(config.tags).length, 2);
     assert.equal(isDuplicateTagName(config.tags, ' 典型事件 '), true);
     assert.equal(isDuplicateTagName(config.tags, '典型事件', 'tag_typical_event'), false);
 
     // 多选切换
     const afterAdd1 = toggleRecordTagId([], 'tag_typical_event');
-    const afterAdd2 = toggleRecordTagId(afterAdd1, 'tag_home_school');
-    assert.deepEqual(afterAdd2, ['tag_typical_event', 'tag_home_school']);
-    assert.deepEqual(toggleRecordTagId(afterAdd2, 'tag_typical_event'), ['tag_home_school']);
+    const afterAdd2 = toggleRecordTagId(afterAdd1, 'tag_growth_highlight');
+    assert.deepEqual(afterAdd2, ['tag_typical_event', 'tag_growth_highlight']);
+    assert.deepEqual(toggleRecordTagId(afterAdd2, 'tag_typical_event'), ['tag_growth_highlight']);
 
     // 上下调序
-    const reordered = moveRecordTagOrder(config.tags, 'tag_home_school', 'up');
-    assert.equal(reordered[0].id, 'tag_home_school');
+    const reordered = moveRecordTagOrder(config.tags, 'tag_growth_highlight', 'up');
+    assert.equal(reordered[0].id, 'tag_growth_highlight');
     assert.equal(reordered[0].sortOrder, 1);
 
     // 停用标签不可新选，但历史已打标记录仍可解析与筛选
@@ -61,10 +61,10 @@ test('学校标签配置读写持久化与默认回退', () => {
         ...initial,
         tags: [
             ...initial.tags,
-            { id: 'tag_reading', name: '阅读之星', color: 'sky', status: 'enabled', sortOrder: 4 },
+            { id: 'tag_reading', name: '阅读之星', color: 'sky', status: 'enabled', sortOrder: 3 },
         ],
     });
-    assert.equal(saved.tags.length, 4);
+    assert.equal(saved.tags.length, 3);
     assert.equal(loadSchoolRecordTagConfig().tags.some(tag => tag.id === 'tag_reading'), true);
     resetSchoolRecordTagConfigForTest();
 });
@@ -93,7 +93,7 @@ test('班级报告按标签汇总学生覆盖情况，0 条未覆盖学生升序
 test('班主任助理与校长助理准确识别标签问答并返回客观统计，支持分校推荐问题', () => {
     const config = createDefaultSchoolRecordTagConfig();
     assert.equal(isRecordTagQuestion('本月还有哪些学生没有「典型事件」记录？', config.tags), true);
-    assert.equal(matchMentionedRecordTag('查一下家校共育记录', config.tags)?.id, 'tag_home_school');
+    assert.equal(matchMentionedRecordTag('查一下进步亮点记录', config.tags)?.id, 'tag_growth_highlight');
 
     const merged = mergeSchoolSuggestedQuestions(
         ['哪些学生需要我重点关注？'],

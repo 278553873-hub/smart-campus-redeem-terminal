@@ -61,9 +61,9 @@ const ArchiveGrowthDataRenderer: React.FC<ArchiveGrowthDataRendererProps> = ({
                         {item.value ? (
                           <span className="text-[13px] font-semibold leading-5 text-[var(--tm-text-primary)]">{item.value}</span>
                         ) : canSupplement && item.key ? (
-                          <button type="button" onClick={() => onSupplement(item.key!)} className="flex min-h-10 items-center gap-1 text-[13px] font-semibold">
-                            <span className="text-[var(--tm-brand-primary-strong)]">填写</span>
-                            <ChevronRight className="h-4 w-4 text-[var(--tm-brand-primary-strong)]" />
+                          <button type="button" onClick={() => onSupplement(item.key!)} className="flex min-h-10 items-center gap-1 text-[13px] font-semibold text-[var(--tm-text-link)]">
+                            <span>填写</span>
+                            <ChevronRight className="h-4 w-4" />
                           </button>
                         ) : (
                           <span className="text-[13px] font-medium text-[var(--tm-text-tertiary)]">未填写</span>

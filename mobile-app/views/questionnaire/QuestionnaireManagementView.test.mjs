@@ -344,9 +344,10 @@ requireText(questionnaireHeaderSource, 'object-cover', '共享采集头图必须
 requireText(assignedSource, '<QuestionnaireHeaderImage headerImageId={questionnaire.headerImageId} />', '教师预览和家长填写必须渲染采集头图。');
 requireText(questionnaireThemeSource, "'--tm-brand-primary': accent.primary", '共享问卷主题主色必须随所选风格变化。');
 requireText(questionnaireThemeSource, "'--tm-bg-page': accent.page", '问卷填写页背景必须随所选风格变化。');
-requireText(questionnaireThemeSource, "'--tm-questionnaire-progress': questionnaireThemePalette.neutral[900]", '问卷进度必须使用独立中性色 Token。');
+requireText(questionnaireThemeSource, "'--tm-questionnaire-progress': '#262D34'", '问卷进度必须使用独立中性色 Token。');
+requireText(questionnaireThemeSource, "'--tm-brand-primary-foreground': accent.foreground", '共享问卷主题必须同步输出主按钮前景色 Token，避免红底棕字或亮金底白字。');
 requireText(questionnaireThemeSource, "options?: { inputAppearance?: 'theme' | 'teacher-mobile' }", '共享问卷主题必须支持教师端输入外观适配。');
-requireText(questionnaireThemeSource, "useTeacherMobileInput ? questionnaireThemePalette.neutral[200] : accent.primary", '教师端问卷输入聚焦必须使用极浅暖灰，不得跟随主题色。');
+requireText(questionnaireThemeSource, "useTeacherMobileInput ? '#C3CCD6' : accent.primary", '教师端问卷输入聚焦必须使用中性冷灰，不得跟随主题色。');
 for (const [token, value] of [['--tm-font-size-document-title', '22px'], ['--tm-font-size-group-title', '18px'], ['--tm-font-size-form-group-label', '14px'], ['--tm-font-size-question-title', '16px'], ['--tm-font-size-control', '14px']]) {
   requireText(questionnaireThemeSource, `'${token}': '${value}'`, `共享问卷主题缺少排版 Token：${token}`);
 }
@@ -371,7 +372,7 @@ requireText(viewSource, '查看全部回答', '大量简答内容必须提供全
 requireText(viewSource, '搜索回答或学生', '全部回答页必须支持关键词或学生搜索。');
 requireText(viewSource, '按班级筛选回答', '全校问卷回答页必须支持按班级筛选。');
 requireText(viewSource, 'setVisibleQuestionResponseCount(count => count + 20)', '大量回答必须分批加载。');
-requireText(viewSource, 'filter(row => row.answer).reverse()', '全部回答必须默认按最新提交优先展示。');
+requireText(viewSource, 'filter(row => isImageQuestion ? row.images.length > 0 : Boolean(row.answer)).reverse()', '全部回答必须默认按最新提交优先展示。');
 requireText(viewSource, 'showEffectiveCount &&', '只有回答数与总答卷数不一致时才显示有效回答数。');
 requireText(viewSource, '<AssignedQuestionnaireView', '教师预览必须复用真实家长问卷组件。');
 requireText(viewSource, "setPageMode('preview')", '问卷详情必须提供预览入口。');
@@ -695,7 +696,7 @@ requireText(createSource, 'if (isArchiveCollection) return;', '按档案采集�
 forbidText(createStepOneSource, '内容固定', '按档案采集不应增加解释内容不可修改的状态行。');
 requireText(viewSource, 'setDraftTitle(`${archiveTemplateSnapshot.name}采集`)', '按档案采集默认名称必须使用档案名称加采集。');
 requireText(formBuilderSource, 'getLockedFieldSubtitle', '共享表单构建器必须支持展示锁定字段。');
-requireText(formBuilderSource, 'readOnly && (choice || rating || usesSubFields) && renderFieldPreview', '只读档案必须完整展示选择项、评分和多项填空内容。');
+requireText(formBuilderSource, "readOnly && (choice || rating || usesSubFields || field.type === 'image') && renderFieldPreview", '只读档案必须完整展示选择项、评分、多项填空和图片上传内容。');
 requireText(formBuilderSource, '!readOnly && <IconButton label={`从本次采集中移除', '只读表单必须隐藏字段移除操作。');
 requireText(formBuilderSource, '!readOnly && <button type="button" aria-label={`在${section.label}中添加', '只读表单必须隐藏组内添加操作。');
 requireText(formBuilderSource, '{(showItemLabel || (!readOnly && showLayoutControl)) && (', '无标题的只读表单或隐藏分组控制的表单不得保留空操作栏。');
@@ -777,6 +778,17 @@ requireText(storeSource, 'QuestionnaireMultiFillAnswer', '底层必须使用独�
 requireText(storeSource, 'getQuestionnaireMultiFillValues', '多项填空答案读取必须收敛到共享方法。');
 requireText(assignedSource, "question.type === 'multi_fill'", '家长端必须渲染多项填空输入控件。');
 requireText(viewSource, 'openQuestionResponses(question.id, subField.id)', '多项填空统计必须支持按子项查看全部回答。');
+requireText(formDefinitionSource, "| 'image'", '公共表单字段类型必须支持图片上传。');
+requireText(formDefinitionSource, 'maxImages?: number;', '公共表单字段设置必须支持最多上传张数配置。');
+requireText(storeSource, 'QuestionnaireImageAnswer', '底层必须使用独立的图片上传答案结构。');
+requireText(storeSource, 'getQuestionnaireImageUrls', '图片答案读取必须收敛到共享方法。');
+requireText(viewSource, "image: { label: '图片上传', icon: ImagePlus }", '问卷题型元数据必须包含图片上传。');
+requireText(viewSource, "{ value: 'image', label: '图片上传', icon: ImagePlus }", '普通题型必须开放图片上传。');
+requireText(formBuilderSource, '最多上传张数', '表单构建器更多设置必须支持配置最多上传张数。');
+requireText(assignedSource, "question.type === 'image'", '家长端必须渲染图片上传控件。');
+requireText(viewSource, '查看全部图片', '采集详情数据页的图片题必须提供查看全部图片入口。');
+requireText(viewSource, "title={isImageQuestion ? '全部图片' : '全部回答'}", '图片题进入全部列表后必须展示全部图片标题。');
+requireText(archivePersistenceSource, 'isQuestionnaireImageAnswer', '按档案采集必须兼容图片上传字段答案读写。');
 requireText(viewSource, "{ value: 'text', label: '问答题', icon: MessageSquareText }", '普通问卷题型必须提供问答题。');
 requireText(viewSource, "{ value: 'multiple', label: '多选题', icon: ListChecks, choice: true }", '普通问卷题型必须提供多选题。');
 requireText(viewSource, "type StudentRecordFilter = 'incomplete' | 'completed'", '老师填写答卷只使用未完成和已完成两类筛选。');

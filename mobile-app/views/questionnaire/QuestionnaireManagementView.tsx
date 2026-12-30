@@ -15,6 +15,7 @@ import {
   FileText,
   Hash,
   ImageOff,
+  ImagePlus,
   ListChecks,
   ListTree,
   ListPlus,
@@ -53,7 +54,9 @@ import MobileSearchInput from '../../components/ui/MobileSearchInput';
 import { ASSETS } from '../../assets/images';
 import AssignedQuestionnaireView from '../../../components/parent-app/AssignedQuestionnaireView';
 import QuestionnaireHeaderImage from '../../../components/questionnaire/QuestionnaireHeaderImage';
+import { FormImageAnswerGallery, FormImageUploadField } from '../../../components/questionnaire/FormImageUploadField';
 import {
+  DEFAULT_IMAGE_UPLOAD_MAX_COUNT,
   normalizeFormFieldSettings,
   createFormSectionId,
   createFormSubFieldId,
@@ -80,6 +83,7 @@ import {
   formatQuestionnaireAnswer,
   getActiveQuestionnaireTargets,
   getQuestionnaireAnswerValidationError,
+  getQuestionnaireImageUrls,
   getQuestionnaireMultiFillValues,
   getCompletionRate,
   getQuestionnaireCompletedCount,
@@ -217,6 +221,7 @@ const questionTypeMeta: Record<QuestionnaireQuestionType, { label: string; icon:
   short_text: { label: '单行文本', icon: TextCursorInput },
   number: { label: '数字', icon: Hash },
   date: { label: '日期', icon: CalendarDays },
+  image: { label: '图片上传', icon: ImagePlus },
 };
 
 const questionnaireFieldTypes: Array<FormFieldTypeOption<QuestionnaireQuestionType>> = [
@@ -227,6 +232,7 @@ const questionnaireFieldTypes: Array<FormFieldTypeOption<QuestionnaireQuestionTy
   { value: 'text', label: '问答题', icon: MessageSquareText },
   { value: 'date', label: '日期', icon: CalendarDays },
   { value: 'number', label: '数字', icon: Hash },
+  { value: 'image', label: '图片上传', icon: ImagePlus },
 ];
 
 const formatArchiveGradeScope = (gradeScopes: string[]) => {
@@ -612,7 +618,7 @@ const StudentCollectionForm: React.FC<StudentCollectionFormProps> = ({
                     className={`flex min-h-[52px] w-full items-center gap-2.5 px-3 text-left text-[length:var(--tm-font-size-control)] font-medium transition active:scale-[0.98] disabled:active:scale-100 disabled:opacity-45 ${selected ? 'text-[var(--tm-text-primary)]' : 'text-[var(--tm-text-secondary)]'}`}
                   >
                     <span className={`flex h-5 w-5 shrink-0 items-center justify-center border ${question.type === 'single' ? 'rounded-full' : 'rounded-[6px]'} ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}>
-                      {selected && (question.type === 'single' ? <span className="h-2 w-2 rounded-full bg-[var(--tm-text-inverse)]" /> : <Check className="h-3 w-3" strokeWidth={3} />)}
+                      {selected && (question.type === 'single' ? <span className="h-2 w-2 rounded-full bg-[var(--tm-brand-primary-foreground)]" /> : <Check className="h-3 w-3" strokeWidth={3} />)}
                     </span>
                     <span>{option}</span>
                   </button>
@@ -634,6 +640,17 @@ const StudentCollectionForm: React.FC<StudentCollectionFormProps> = ({
           </div>
         )}
         {question.type === 'rating' && <div className="mt-3 text-[length:var(--tm-font-size-compact)] font-medium text-[var(--tm-text-secondary)]">{formatQuestionnaireAnswer(answer)}</div>}
+        {question.type === 'image' && (
+          <div className="mt-3">
+            <FormImageUploadField
+              images={getQuestionnaireImageUrls(answer)}
+              maxImages={settings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT}
+              label={question.title}
+              disabled={!editable}
+              onChange={nextImages => onAnswerChange(question.id, { images: nextImages })}
+            />
+          </div>
+        )}
       </div>
     );
   };
@@ -970,7 +987,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
   const stepOneFieldErrors = useMemo(() => Object.fromEntries(draftQuestions.flatMap(question => {
     const error: { label?: string; options?: string; subFields?: string } = {};
     if (!question.title.trim()) error.label = '请输入题目名称';
-    if (!['text', 'short_text', 'multi_fill', 'number', 'date'].includes(question.type) && question.options.filter(option => option.trim()).length < 2) {
+    if (!['text', 'short_text', 'multi_fill', 'number', 'date', 'image'].includes(question.type) && question.options.filter(option => option.trim()).length < 2) {
       error.options = '请至少填写2个选项';
     }
     if (question.type === 'multi_fill') {
@@ -2164,7 +2181,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                 {draftArchiveTemplateSnapshot && (
                   <div className="mt-3 border-t border-[var(--tm-border-subtle)] pt-3">
                     <div className="flex min-h-11 items-center gap-2">
-                      <Archive className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />
+                      <Archive className="h-4 w-4 shrink-0 text-[var(--tm-text-secondary)]" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">按档案采集</span>
                         <span className="mt-0.5 block truncate text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">{draftArchiveTemplateSnapshot.name}</span>
@@ -2238,7 +2255,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
             <button
               type="button"
               onClick={createStep === 3 ? () => setShowPublishConfirm(true) : advanceCreateStep}
-              className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-2 text-[length:var(--tm-font-size-compact)] font-bold text-[var(--tm-brand-primary-foreground)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-strong)]"
+              className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-brand-primary)] px-2 text-[length:var(--tm-font-size-compact)] font-bold text-[var(--tm-brand-primary-foreground)] transition active:scale-[0.98] active:bg-[var(--tm-brand-primary-pressed)]"
             >
               {createStep === 3 ? '完成' : '下一步'}
             </button>
@@ -2275,7 +2292,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                     >
                       <span className="h-8 w-8 shrink-0 rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-border-subtle)]" style={{ backgroundColor: theme.swatch }} />
                       <span className="min-w-0 flex-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-primary)]">{theme.label}</span>
-                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-brand-primary-strong)]" />}
+                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--tm-text-primary)]" />}
                     </button>
                   );
                 })}
@@ -2298,7 +2315,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                       {option.image
                         ? <img src={option.image} alt="" className="aspect-[16/7] w-full object-cover" />
                         : <span className="flex aspect-[16/7] w-full items-center justify-center bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-tertiary)]"><ImageOff className="h-5 w-5" /></span>}
-                      {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-bg-surface)] text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-control)]"><Check className="h-4 w-4" /></span>}
+                      {selected && <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--tm-bg-surface)] text-[var(--tm-text-primary)] [box-shadow:var(--tm-shadow-control)]"><Check className="h-4 w-4" /></span>}
                     </button>
                   );
                 })}
@@ -2328,7 +2345,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                   aria-pressed={selected}
                 >
                   <span className="text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]">{label}</span>
-                  {selected && <Check className="h-5 w-5 text-[var(--tm-brand-primary-strong)]" strokeWidth={2.5} />}
+                  {selected && <Check className="h-5 w-5 text-[var(--tm-text-primary)]" strokeWidth={2.5} />}
                 </button>
               );
             })}
@@ -2384,12 +2401,12 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
         </main>
 
         <BottomSheet open={!assignedContext && showRecordMenu} label="采集操作" onDismiss={() => setShowRecordMenu(false)}>
-          {record.status === 'archived' && <button type="button" onClick={restoreActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><ArchiveRestore className="h-5 w-5" />恢复到已结束</button>}
+          {record.status === 'archived' && <button type="button" onClick={restoreActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><ArchiveRestore className="h-5 w-5 text-[var(--tm-text-tertiary)]" />恢复到已结束</button>}
           <button type="button" onClick={duplicateActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><Copy className="h-5 w-5 text-[var(--tm-text-tertiary)]" />复制为新采集表</button>
           {record.status === 'active' && <button type="button" onClick={() => requestCloseRecord(record)} className="flex min-h-[56px] w-full items-center gap-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative-strong)]"><ClipboardCheck className="h-5 w-5" />结束采集</button>}
           {record.status === 'ended' && (
             <>
-              <button type="button" onClick={reopenActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><RotateCcw className="h-5 w-5" />恢复编辑</button>
+              <button type="button" onClick={reopenActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><RotateCcw className="h-5 w-5 text-[var(--tm-text-tertiary)]" />恢复编辑</button>
               <button type="button" onClick={archiveActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-secondary)]"><Archive className="h-5 w-5 text-[var(--tm-text-tertiary)]" />归档</button>
             </>
           )}
@@ -2506,7 +2523,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
           ) : (
             <>
               <div className="pb-3 pt-4">
-                <div className="truncate text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)]">{activeRecord.title}</div>
+                <div className="truncate text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">{activeRecord.title}</div>
                 <StudentIdentityRow
                   avatarSrc={getStudentAvatar(studentRecord.studentNo)}
                   studentName={studentRecord.studentName}
@@ -2648,7 +2665,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
         if (question.type === 'multi_fill') {
           return (
             <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
-              <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
+              <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
               <h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3>
               <div className="mt-3 divide-y divide-[var(--tm-border-subtle)]">
                 {(question.subFields ?? []).map(subField => {
@@ -2668,7 +2685,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                         ? <div className="mt-2 space-y-2">{visibleAnswers.map((answer, index) => <div key={`${subField.id}-${index}`} className={`rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-pretty text-[length:var(--tm-font-size-meta)] font-medium leading-5 text-[var(--tm-text-secondary)] ${showAllInline ? '' : 'line-clamp-3'}`}>{answer}</div>)}</div>
                         : <div className="mt-2 py-2 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">暂无回答</div>}
                       {!showAllInline && (
-                        <button type="button" onClick={() => openQuestionResponses(question.id, subField.id)} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-[transform,background-color] active:scale-[0.96] active:bg-[var(--tm-brand-primary-soft)]">
+                        <button type="button" onClick={() => openQuestionResponses(question.id, subField.id)} className="mt-2 flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] transition-[transform,background-color] active:scale-[0.96] active:bg-[var(--tm-bg-surface-soft)]">
                           查看全部回答<ChevronRight className="h-4 w-4" />
                         </button>
                       )}
@@ -2676,6 +2693,43 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                   );
                 })}
               </div>
+            </section>
+          );
+        }
+        if (question.type === 'image') {
+          const imageEntries = resultRecords
+            .map(result => ({
+              result,
+              images: getQuestionnaireImageUrls(result.answers[question.id]),
+            }))
+            .filter(entry => entry.images.length > 0)
+            .reverse();
+          const allImages = imageEntries.flatMap(entry => entry.images);
+          const showEffectiveCount = imageEntries.length !== resultRecords.length;
+          return (
+            <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
+                {showEffectiveCount && <div className="shrink-0 text-[length:var(--tm-font-size-badge)] font-medium tabular-nums text-[var(--tm-text-tertiary)]">有效回答 {imageEntries.length}</div>}
+              </div>
+              <h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3>
+              <div className="mt-3 flex items-center gap-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">
+                <span>已上传 <strong className="font-bold tabular-nums text-[var(--tm-text-primary)]">{imageEntries.length}</strong> 人</span>
+                <span aria-hidden="true">·</span>
+                <span>共 <strong className="font-bold tabular-nums text-[var(--tm-text-primary)]">{allImages.length}</strong> 张图片</span>
+              </div>
+              {allImages.length > 0 ? (
+                <div className="mt-3">
+                  <FormImageAnswerGallery images={allImages} maxVisible={6} label={question.title} />
+                </div>
+              ) : (
+                <div className="mt-3 py-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">暂无上传图片</div>
+              )}
+              {imageEntries.length > 0 && (
+                <button type="button" onClick={() => openQuestionResponses(question.id)} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] transition-[transform,background-color] active:scale-[0.96] active:bg-[var(--tm-bg-surface-soft)]">
+                  查看全部图片<ChevronRight className="h-4 w-4" />
+                </button>
+              )}
             </section>
           );
         }
@@ -2688,7 +2742,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
           return (
             <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
+                <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
                 {showEffectiveCount && <div className="shrink-0 text-[length:var(--tm-font-size-badge)] font-medium tabular-nums text-[var(--tm-text-tertiary)]">有效回答 {textAnswers.length}</div>}
               </div>
               <h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3>
@@ -2704,7 +2758,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                 ? <div className="mt-3"><div className="mb-2 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">{showAllInline ? '回答' : '最近回答'}</div><div className="space-y-2">{visibleAnswers.map((answer, index) => <div key={`${question.id}-${index}`} className={`rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-pretty text-[length:var(--tm-font-size-meta)] font-medium leading-5 text-[var(--tm-text-secondary)] ${showAllInline ? '' : 'line-clamp-3'}`}>{answer}</div>)}</div></div>
                 : <div className="mt-3 py-3 text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">暂无回答</div>}
               {!showAllInline && (
-                <button type="button" onClick={() => openQuestionResponses(question.id)} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] transition-[transform,background-color] active:scale-[0.96] active:bg-[var(--tm-brand-primary-soft)]">
+                <button type="button" onClick={() => openQuestionResponses(question.id)} className="mt-3 flex min-h-11 w-full items-center justify-between rounded-[var(--tm-radius-control-compact)] px-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] transition-[transform,background-color] active:scale-[0.96] active:bg-[var(--tm-bg-surface-soft)]">
                   查看全部回答<ChevronRight className="h-4 w-4" />
                 </button>
               )}
@@ -2720,7 +2774,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
         const ratingAverage = question.type === 'rating' && answers.length > 0 ? (answers.reduce<number>((sum, answer) => sum + Number(answer), 0) / answers.length).toFixed(1) : null;
         return (
           <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
-            <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
+            <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">{questionIndex + 1} · {questionTypeMeta[question.type].label}</div>
             <h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3>
             {ratingAverage && <div className="mt-3 flex items-baseline gap-2"><span className="text-[length:var(--tm-font-size-metric)] font-bold tabular-nums text-[var(--tm-text-primary)]">{ratingAverage}</span><span className="text-[length:var(--tm-font-size-meta)] font-medium text-[var(--tm-text-tertiary)]">平均分 / {options.length}</span></div>}
             <div className="mt-4 space-y-3">
@@ -2785,13 +2839,13 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
           <div className="mt-[var(--tm-layout-card-gap)]">{detailTab === 'data' ? renderData(activeRecord) : renderResponses(activeRecord)}</div>
         </main>
         <BottomSheet open={canManageActiveRecord && showRecordMenu} label="采集操作" onDismiss={() => setShowRecordMenu(false)}>
-          {activeRecord.status === 'archived' && <button type="button" onClick={restoreActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><ArchiveRestore className="h-5 w-5" />恢复到已结束</button>}
-          {activeRecord.status === 'active' && getQuestionnaireRespondentRole(activeRecord) === 'guardian' && <button type="button" onClick={() => openQuestionnaireInvite(activeRecord)} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><QrCode className="h-5 w-5" />邀请家长填写</button>}
+          {activeRecord.status === 'archived' && <button type="button" onClick={restoreActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><ArchiveRestore className="h-5 w-5 text-[var(--tm-text-tertiary)]" />恢复到已结束</button>}
+          {activeRecord.status === 'active' && getQuestionnaireRespondentRole(activeRecord) === 'guardian' && <button type="button" onClick={() => openQuestionnaireInvite(activeRecord)} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><QrCode className="h-5 w-5 text-[var(--tm-text-tertiary)]" />邀请家长填写</button>}
           <button type="button" onClick={duplicateActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><Copy className="h-5 w-5 text-[var(--tm-text-tertiary)]" />复制为新采集</button>
           {activeRecord.status === 'active' && <button type="button" onClick={() => requestCloseRecord(activeRecord)} className="flex min-h-[56px] w-full items-center gap-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-status-negative-strong)]"><ClipboardCheck className="h-5 w-5" />结束采集</button>}
           {activeRecord.status === 'ended' && (
             <>
-              {!isQuestionnaireFullyCollected(activeRecord) && <button type="button" onClick={reopenActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-brand-primary-strong)]"><RotateCcw className="h-5 w-5" />{getQuestionnaireRespondentRole(activeRecord) === 'teacher' ? '恢复编辑' : '重新开放'}</button>}
+              {!isQuestionnaireFullyCollected(activeRecord) && <button type="button" onClick={reopenActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-primary)]"><RotateCcw className="h-5 w-5 text-[var(--tm-text-tertiary)]" />{getQuestionnaireRespondentRole(activeRecord) === 'teacher' ? '恢复编辑' : '重新开放'}</button>}
               <button type="button" onClick={archiveActiveRecord} className="flex min-h-[56px] w-full items-center gap-3 text-left text-[length:var(--tm-font-size-body)] font-semibold text-[var(--tm-text-secondary)]"><Archive className="h-5 w-5 text-[var(--tm-text-tertiary)]" />归档</button>
             </>
           )}
@@ -2830,7 +2884,19 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
           </header>
           {activeRecord.questions.map((question, index) => {
             const answer = activeResultRecord.answers[question.id];
-            return <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]"><div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">第{index + 1}题 · {questionTypeMeta[question.type].label}</div><h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3><div className="mt-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-pretty text-[length:var(--tm-font-size-compact)] font-semibold leading-5 text-[var(--tm-text-secondary)]">{formatQuestionnaireAnswer(answer, question)}</div></section>;
+            return (
+              <section key={question.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
+                <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">第{index + 1}题 · {questionTypeMeta[question.type].label}</div>
+                <h3 className="mt-2 text-balance text-[length:var(--tm-font-size-body)] font-bold leading-5 text-[var(--tm-text-primary)]">{question.title}</h3>
+                {question.type === 'image' ? (
+                  <div className="mt-3">
+                    <FormImageAnswerGallery images={getQuestionnaireImageUrls(answer)} label={question.title} emptyText="未上传" />
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2.5 text-pretty text-[length:var(--tm-font-size-compact)] font-semibold leading-5 text-[var(--tm-text-secondary)]">{formatQuestionnaireAnswer(answer, question)}</div>
+                )}
+              </section>
+            );
           })}
         </main>
       </div>
@@ -2843,10 +2909,12 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
     const activeSubField = question?.type === 'multi_fill'
       ? question.subFields?.find(subField => subField.id === activeQuestionSubFieldId)
       : undefined;
-    if (!question || (question.type !== 'text' && !activeSubField)) return renderDetail();
+    if (!question || (question.type !== 'text' && question.type !== 'image' && !activeSubField)) return renderDetail();
+    const isImageQuestion = question.type === 'image';
     const questionIndex = activeRecord.questions.findIndex(item => item.id === question.id);
     const rows = getQuestionnaireResultRecords(activeRecord).map(result => {
       const answer = result.answers[question.id];
+      const images = isImageQuestion ? getQuestionnaireImageUrls(answer) : [];
       return {
         id: result.id,
         studentNo: result.studentNo,
@@ -2856,30 +2924,31 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
         answer: question.type === 'text'
           ? typeof answer === 'string' ? answer.trim() : ''
           : activeSubField ? getQuestionnaireMultiFillValues(answer)[activeSubField.id]?.trim() ?? '' : '',
+        images,
       };
-    }).filter(row => row.answer).reverse();
+    }).filter(row => isImageQuestion ? row.images.length > 0 : Boolean(row.answer)).reverse();
     const classOptions = Array.from(new Set(rows.map(row => row.className)));
     const normalizedSearch = questionResponseSearch.trim().toLowerCase();
     const filteredRows = rows.filter(row => (
       (questionResponseClass === 'all' || row.className === questionResponseClass)
       && (!normalizedSearch
-        || row.answer.toLowerCase().includes(normalizedSearch)
+        || (!isImageQuestion && row.answer.toLowerCase().includes(normalizedSearch))
         || row.studentName.toLowerCase().includes(normalizedSearch)
         || row.studentNo.toLowerCase().includes(normalizedSearch))
     ));
     const visibleRows = filteredRows.slice(0, visibleQuestionResponseCount);
     return (
       <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-        <PageHeader title="全部回答" onBack={() => setPageMode('detail')} />
+        <PageHeader title={isImageQuestion ? '全部图片' : '全部回答'} onBack={() => setPageMode('detail')} />
         <main className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-5 pb-8 no-scrollbar">
           <section className="pt-4">
-            <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-brand-primary-strong)]">第{questionIndex + 1}题 · {questionTypeMeta[question.type].label}</div>
+            <div className="text-[length:var(--tm-font-size-meta)] font-semibold text-[var(--tm-text-tertiary)]">第{questionIndex + 1}题 · {questionTypeMeta[question.type].label}</div>
             <h2 className="mt-2 text-balance text-[length:var(--tm-font-size-section-title)] font-bold leading-6 text-[var(--tm-text-primary)]">{question.title}</h2>
             {activeSubField && <div className="mt-1 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-secondary)]">{activeSubField.label}</div>}
           </section>
           <div className="sticky top-0 z-20 -mx-1 mt-4 bg-[var(--tm-bg-page-glass)] px-1 py-3 backdrop-blur-md">
             <div className={`grid gap-2 ${classOptions.length > 1 ? 'grid-cols-[minmax(0,1fr)_120px]' : 'grid-cols-1'}`}>
-              <MobileSearchInput shape="subtle" value={questionResponseSearch} onChange={event => { setQuestionResponseSearch(event.target.value); setVisibleQuestionResponseCount(20); }} placeholder="搜索回答或学生" aria-label="搜索回答或学生" className="text-[length:var(--tm-font-size-compact)]" />
+              <MobileSearchInput shape="subtle" value={questionResponseSearch} onChange={event => { setQuestionResponseSearch(event.target.value); setVisibleQuestionResponseCount(20); }} placeholder={isImageQuestion ? '搜索学生' : '搜索回答或学生'} aria-label={isImageQuestion ? '搜索学生' : '搜索回答或学生'} className="text-[length:var(--tm-font-size-compact)]" />
               {classOptions.length > 1 && (
                 <label className="relative block">
                   <select value={questionResponseClass} onChange={event => { setQuestionResponseClass(event.target.value); setVisibleQuestionResponseCount(20); }} aria-label="按班级筛选回答" className="h-11 w-full appearance-none rounded-[var(--tm-radius-control-compact)] border border-[var(--tm-filter-border)] bg-[var(--tm-filter-bg)] pl-3 pr-8 text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-input-text)] [box-shadow:var(--tm-filter-shadow)] [outline:var(--tm-filter-focus-outline)] focus-visible:bg-[var(--tm-filter-focus-bg)]">
@@ -2894,7 +2963,11 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
           <div className="space-y-[var(--tm-layout-card-gap)]">
             {visibleRows.map(row => (
               <article key={row.id} className="rounded-[var(--tm-radius-card-compact)] bg-[var(--tm-bg-surface)] p-4 [box-shadow:var(--tm-shadow-card)]">
-                <p className="text-pretty text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-secondary)]">{row.answer}</p>
+                {isImageQuestion ? (
+                  <FormImageAnswerGallery images={row.images} label={`${row.studentName}的${question.title}`} />
+                ) : (
+                  <p className="text-pretty text-[length:var(--tm-font-size-body)] font-medium leading-6 text-[var(--tm-text-secondary)]">{row.answer}</p>
+                )}
                 <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--tm-font-size-badge)] font-medium text-[var(--tm-text-tertiary)]">
                   <span>{row.studentName}</span><span aria-hidden="true">·</span><span>{row.className}</span><span aria-hidden="true">·</span><span>{row.submittedAt}</span>
                 </div>
@@ -2909,7 +2982,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
             )}
           </div>
           {filteredRows.length > visibleRows.length && (
-            <button type="button" onClick={() => setVisibleQuestionResponseCount(count => count + 20)} className="mt-4 min-h-11 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-brand-primary-strong)] [box-shadow:var(--tm-shadow-card)] active:scale-[0.96]">加载更多</button>
+            <button type="button" onClick={() => setVisibleQuestionResponseCount(count => count + 20)} className="mt-4 min-h-11 w-full rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface)] text-[length:var(--tm-font-size-compact)] font-semibold text-[var(--tm-text-link)] [box-shadow:var(--tm-shadow-card)] active:scale-[0.96]">加载更多</button>
           )}
         </main>
       </div>
@@ -3033,7 +3106,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
                 key={role}
                 type="button"
                 onClick={() => chooseRespondentRole(role)}
-                className="flex min-h-[72px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] px-4 text-left last:border-b-0 active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-brand-primary)]"
+                className="flex min-h-[72px] w-full items-center gap-3 border-b border-[var(--tm-border-subtle)] px-4 text-left last:border-b-0 active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]">
                   <RoleIcon className="h-5 w-5" />
@@ -3060,7 +3133,7 @@ const QuestionnaireManagementView: React.FC<QuestionnaireManagementViewProps> = 
         <button
           type="button"
           onClick={() => startCreate(undefined, pendingCreateRespondentRole)}
-          className="flex min-h-[72px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-4 text-left active:bg-[var(--tm-brand-primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-brand-primary)]"
+          className="flex min-h-[72px] w-full items-center gap-3 rounded-[var(--tm-radius-card-compact)] border border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)] px-4 text-left active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tm-focus-ring)]"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-muted)] text-[var(--tm-text-secondary)]"><FileText className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1">

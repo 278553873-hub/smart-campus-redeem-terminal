@@ -835,6 +835,119 @@ export const buildAiSwapRecommendations = ({
     }));
 };
 
+const CN_CLASS_NUMBER_MAP: Record<string, number> = {
+    一: 1,
+    二: 2,
+    三: 3,
+    四: 4,
+    五: 5,
+    六: 6,
+    七: 7,
+    八: 8,
+    九: 9,
+    十: 10,
+};
+
+const parseClassGradeAndNumber = (label: string): { gradeKey: string; classNum: number | null } => {
+    const trimmed = label.trim();
+    const yearMatch = trimmed.match(/(20\d{2})级/);
+    const cnGradeMatch = trimmed.match(/([一二三四五六七八九]年级|高[一二三]|[大小中]班)/);
+    const gradeKey = yearMatch ? `${yearMatch[1]}级` : cnGradeMatch ? cnGradeMatch[1] : '';
+
+    const numMatch = trimmed.match(/(\d+)\s*班$/);
+    if (numMatch) return { gradeKey, classNum: Number(numMatch[1]) };
+
+    const cnNumMatch = trimmed.match(/(一|二|三|四|五|六|七|八|九|十)\s*班$/);
+    if (cnNumMatch) return { gradeKey, classNum: CN_CLASS_NUMBER_MAP[cnNumMatch[1]] ?? null };
+
+    return { gradeKey, classNum: null };
+};
+
+/** 替换班级 · AI 智能推荐（优先同年级相邻班号、同年号跨年级，用于语音误识快速纠偏）。 */
+export const buildAiClassSwapRecommendations = ({
+    currentTarget,
+    pool,
+    existingTargets = [],
+    limit = 10,
+}: {
+    currentTarget: RecordTarget;
+    pool: readonly RecordTarget[];
+    existingTargets?: readonly RecordTarget[];
+    limit?: number;
+}): AiSwapRecommendation[] => {
+    const currentLabel = currentTarget.name.trim();
+    const currentMeta = parseClassGradeAndNumber(currentLabel);
+    const existingIds = new Set(existingTargets.map(item => item.id));
+    const existingNames = new Set(existingTargets.map(item => item.name.trim()));
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+
+    const scored: Array<{
+        target: RecordTarget;
+        matchPercent: number;
+        alreadyInEvent: boolean;
+        sameGrade: boolean;
+    }> = [];
+
+    for (const candidate of pool) {
+        const candidateLabel = candidate.name.trim();
+        if (!candidateLabel) continue;
+        if (candidate.id === currentTarget.id || candidateLabel === currentLabel) continue;
+        if (seenIds.has(candidate.id) || seenNames.has(candidateLabel)) continue;
+        seenIds.add(candidate.id);
+        seenNames.add(candidateLabel);
+
+        const candidateMeta = parseClassGradeAndNumber(candidateLabel);
+        const sameGrade = Boolean(currentMeta.gradeKey && candidateMeta.gradeKey && currentMeta.gradeKey === candidateMeta.gradeKey);
+        const sameClassNum = currentMeta.classNum !== null && candidateMeta.classNum === currentMeta.classNum;
+        const hashOffset = getStableNameHash(`${currentLabel}:${candidateLabel}`) % 4;
+
+        let rawScore = 46 + (hashOffset * 2);
+        if (sameGrade && currentMeta.classNum !== null && candidateMeta.classNum !== null) {
+            const diff = Math.abs(candidateMeta.classNum - currentMeta.classNum);
+            if (diff === 1) rawScore = 92 - hashOffset;
+            else if (diff === 2) rawScore = 84 - hashOffset;
+            else rawScore = 75 - Math.min(diff, 6);
+        } else if (sameClassNum) {
+            rawScore = 82 - hashOffset;
+        } else if (sameGrade) {
+            rawScore = 74 - hashOffset;
+        } else if (
+            currentMeta.gradeKey
+            && candidateMeta.gradeKey
+            && /\d{4}级/.test(currentMeta.gradeKey)
+            && /\d{4}级/.test(candidateMeta.gradeKey)
+        ) {
+            const yearDiff = Math.abs(parseInt(currentMeta.gradeKey, 10) - parseInt(candidateMeta.gradeKey, 10));
+            rawScore = Math.max(48, 66 - yearDiff * 6 - hashOffset);
+        }
+
+        const matchPercent = Math.max(42, Math.min(97, Math.round(rawScore)));
+        const alreadyInEvent = existingIds.has(candidate.id) || existingNames.has(candidateLabel);
+
+        scored.push({
+            target: candidate,
+            matchPercent,
+            alreadyInEvent,
+            sameGrade,
+        });
+    }
+
+    scored.sort((left, right) => {
+        if (right.matchPercent !== left.matchPercent) return right.matchPercent - left.matchPercent;
+        if (left.sameGrade !== right.sameGrade) return left.sameGrade ? -1 : 1;
+        return zhCollator
+            ? zhCollator.compare(left.target.name, right.target.name)
+            : left.target.name.localeCompare(right.target.name);
+    });
+
+    return scored.slice(0, limit).map(({ target, matchPercent, alreadyInEvent }) => ({
+        target,
+        matchPercent,
+        alreadyInEvent,
+    }));
+};
+
 /** 按班级分组候选学生，并将原学生所在班级排在首位，便于「按班级选」直达。 */
 export const groupStudentsByClass = (
     pool: readonly RecordTarget[],

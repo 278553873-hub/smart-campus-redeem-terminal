@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ChevronLeft, Circle, Send } from 'lucide-react';
 import {
   getQuestionnaireAnswerValidationError,
   getQuestionnaireContentType,
+  getQuestionnaireImageUrls,
   getQuestionnaireMultiFillValues,
   getQuestionnaireSelectedOptions,
   isQuestionnaireOneQuestionPerPage,
@@ -17,9 +18,10 @@ import {
   getArchiveCollectionPrefillAnswers,
   persistArchiveCollectionAnswers,
 } from '../../shared/archiveCollectionPersistence';
-import { normalizeFormFieldSettings } from '../../shared/formDefinition';
+import { DEFAULT_IMAGE_UPLOAD_MAX_COUNT, normalizeFormFieldSettings } from '../../shared/formDefinition';
 import { getQuestionnaireThemeCssVariables } from '../../shared/questionnaireThemeTokens';
 import QuestionnaireHeaderImage from '../questionnaire/QuestionnaireHeaderImage';
+import { FormImageUploadField } from '../questionnaire/FormImageUploadField';
 import {
   ParentBottomSheet,
 } from './ParentUI';
@@ -46,10 +48,11 @@ const getQuestionTypeLabel = (question: QuestionnaireQuestion) => ({
   short_text: '填空',
   number: '数字',
   date: '日期',
+  image: '图片上传',
 }[question.type]);
 
 const questionnaireButtonBase = 'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[var(--tm-radius-control)] px-4 text-[length:var(--tm-font-size-card-title)] font-bold transition-[transform,background-color,box-shadow,opacity] [transition-duration:var(--tm-duration-fast)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]';
-const questionnairePrimaryButton = `${questionnaireButtonBase} bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)] shadow-[var(--tm-shadow-control)] active:bg-[var(--tm-brand-primary-pressed)]`;
+const questionnairePrimaryButton = `${questionnaireButtonBase} bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] shadow-[var(--tm-shadow-control)] active:bg-[var(--tm-brand-primary-pressed)]`;
 const questionnaireSecondaryButton = `${questionnaireButtonBase} border border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)] text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)]`;
 const questionnaireInputClass = 'w-full rounded-[var(--tm-radius-control)] border border-[var(--tm-input-border)] bg-[var(--tm-input-bg)] px-4 text-[length:var(--tm-font-size-control)] font-medium text-[var(--tm-input-text)] outline-none transition-[border-color,box-shadow] [transition-duration:var(--tm-duration-fast)] placeholder:text-[var(--tm-input-placeholder)] focus:border-[var(--tm-input-focus-border)] focus:ring-2 focus:ring-[var(--tm-input-focus-ring)]';
 
@@ -99,7 +102,7 @@ const QuestionnaireQuestionCard: React.FC<{
             return (
               <div key={option} className={`overflow-hidden rounded-[var(--tm-radius-inner)] border ${selected ? 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface-soft)]' : 'border-[var(--tm-border-subtle)] bg-[var(--tm-bg-surface)]'}`}>
                 <button type="button" onClick={() => toggleOption(option)} aria-pressed={selected} className="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left transition-transform active:scale-[0.98]">
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center border ${question.type === 'single' ? 'rounded-full' : 'rounded-[6px]'} ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}>
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center border ${question.type === 'single' ? 'rounded-full' : 'rounded-[6px]'} ${selected ? 'border-[var(--tm-brand-primary)] bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)]' : 'border-[var(--tm-border-control)] bg-[var(--tm-bg-surface)]'}`}>
                     {selected && (question.type === 'single' ? <Circle size={9} fill="currentColor" /> : <Check size={13} strokeWidth={3} />)}
                   </span>
                   <span className="text-[length:var(--tm-font-size-control)] font-medium leading-snug text-[var(--tm-text-primary)]">{option}</span>
@@ -128,7 +131,7 @@ const QuestionnaireQuestionCard: React.FC<{
             {ratingValues.map(option => {
               const value = Number(option);
               const selected = Number(answer) === value;
-              return <button key={value} type="button" onClick={() => toggleOption(String(value))} aria-pressed={selected} className={`flex h-11 w-11 items-center justify-center rounded-full text-[length:var(--tm-font-size-control)] font-semibold transition active:scale-[0.96] ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-text-inverse)] shadow-[var(--tm-shadow-control)]' : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] ring-1 ring-[var(--tm-border-subtle)]'}`}>{value}</button>;
+              return <button key={value} type="button" onClick={() => toggleOption(String(value))} aria-pressed={selected} className={`flex h-11 w-11 items-center justify-center rounded-full text-[length:var(--tm-font-size-control)] font-semibold transition active:scale-[0.96] ${selected ? 'bg-[var(--tm-brand-primary)] text-[var(--tm-brand-primary-foreground)] shadow-[var(--tm-shadow-control)]' : 'bg-[var(--tm-bg-surface-soft)] text-[var(--tm-text-secondary)] ring-1 ring-[var(--tm-border-subtle)]'}`}>{value}</button>;
             })}
           </div>
           <div className="mt-3 flex justify-between text-[length:var(--tm-font-size-badge)] font-semibold text-[var(--tm-text-tertiary)]"><span>低</span><span>高</span></div>
@@ -161,6 +164,18 @@ const QuestionnaireQuestionCard: React.FC<{
       {question.type === 'date' && <input type={settings.dateFormat === 'year' ? 'number' : settings.dateFormat === 'ym' ? 'month' : 'date'} inputMode={settings.dateFormat === 'year' ? 'numeric' : undefined} min={settings.dateFormat === 'year' ? 1900 : undefined} max={settings.dateFormat === 'year' ? 2100 : undefined} value={typeof answer === 'string' || typeof answer === 'number' ? answer : ''} onChange={event => onAnswerChange(event.target.value)} className={`${questionnaireInputClass} mt-5 h-[52px]`} />}
 
       {question.type === 'number' && <input type="number" inputMode="decimal" min={settings.minValue} max={settings.maxValue} step={settings.numberFormat === 'integer' ? 1 : settings.numberFormat === 'decimal-1' ? 0.1 : 0.01} value={typeof answer === 'string' || typeof answer === 'number' ? answer : ''} onChange={event => onAnswerChange(event.target.value)} placeholder="请输入数字" className={`${questionnaireInputClass} mt-5 h-[52px]`} />}
+
+      {question.type === 'image' && (
+        <div className="mt-5">
+          <FormImageUploadField
+            images={getQuestionnaireImageUrls(answer)}
+            maxImages={settings.maxImages ?? DEFAULT_IMAGE_UPLOAD_MAX_COUNT}
+            label={question.title}
+            radiusVariant="default"
+            onChange={nextImages => onAnswerChange({ images: nextImages })}
+          />
+        </div>
+      )}
     </section>
   );
 };

@@ -1,37 +1,43 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronRight, Tag, Trash2 } from 'lucide-react';
-import { getEnabledRecordTags, type SchoolRecordTag } from '../../../shared/recordTags';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
+import {
+  normalizeRecordTagIds,
+  RECORD_TAGS_FEATURE_ENABLED,
+  toggleRecordTagId,
+  type SchoolRecordTag,
+} from '../../../shared/recordTags';
 import { ASSETS } from '../../assets/images';
 import { teacherIndicatorCatalogs, type TeacherIndicatorLevelOne } from '../../data/teacherIndicatorCatalog';
 import type { SharedEvaluationRecordItem } from '../../domain/sharedEvaluationRecordsFilter';
-import type { Student } from '../../types';
 import {
   formatIndicatorPath,
-  formatScoreValue,
   normalizeIndicatorParts,
   normalizeScoreValue,
   type RecordScoreItem,
 } from '../../domain/teacherRecordLogModel';
+import type { Student } from '../../types';
 import { useSchoolRecordTagConfig } from '../../hooks/useSchoolRecordTagConfig';
+import { recordHomePageVariables } from '../../styles/teacherMobileTokens';
 import { EvaluationRecordDetailContent } from '../../views/student-evaluation/EvaluationRecordDetailView';
 import {
   buildUpdatedStudentEvaluationRecord,
   getStudentEvaluationIndicatorScores,
   type StudentEvaluationAdditionalScore,
 } from '../../views/student-evaluation/types';
-import { RecordCommentEditSheet, RecordScoreEditSheet } from '../record/RecordActionSheets';
-import RecordTagPickerSheet from '../record/RecordTagPickerSheet';
+import { useRecordScoreEditorModel } from '../record/RecordActionSheets';
+import { RecordTagPickerContent } from '../record/RecordTagPickerSheet';
 import { getTodayChinaDate, normalizeRecordIndicatorPath } from '../student-detail/studentDetailTimelineFilter';
 import StudentAvatarImage from '../student/StudentAvatarImage';
 import StudentRosterNumber from '../student/StudentRosterNumber';
 import MobileBottomSheet from '../ui/MobileBottomSheet';
-import MobileConfirmSheet from '../ui/MobileConfirmSheet';
-import MobileSunlitDatePickerSheet from '../ui/MobileSunlitDatePickerSheet';
+import { MobileSunlitDayCalendar } from '../ui/MobileSunlitDatePickerSheet';
 import MobileSunlitSheetHeader from '../ui/MobileSunlitSheetHeader';
 
 export interface SharedEvaluationRecordDetailSheetProps<TRecord extends SharedEvaluationRecordItem = SharedEvaluationRecordItem> {
   record: TRecord | null;
   student?: Student;
+  /** 多人列表（班级报告、公共评价明细）展示「学生」行；学生个人详情页内无需重复展示 */
+  showStudent?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
   currentTeacherId?: string;
@@ -40,22 +46,33 @@ export interface SharedEvaluationRecordDetailSheetProps<TRecord extends SharedEv
   availableTags?: readonly SchoolRecordTag[];
   minDate?: string;
   maxDate?: string;
+  deleteDescription?: string;
   onClose: () => void;
   onUpdateRecord?: (updated: TRecord) => void;
   onDeleteRecord?: (recordId: string) => void;
-  onSelectStudent?: (studentId: string) => void;
 }
 
-type ActiveDetailEditor =
+/** 同一弹窗内的页面栈：详情（展示态）→ 编辑评价 → 选日期 / 打标签 / 改指标，左上「‹」逐级返回，不叠加第二层弹窗 */
+type DetailSheetView =
+  | { kind: 'detail' }
+  | { kind: 'edit' }
   | { kind: 'date' }
-  | { kind: 'score'; mode: 'edit' | 'add'; focusScoreIndex: number }
-  | { kind: 'comment' }
   | { kind: 'tags' }
-  | null;
+  | { kind: 'score'; mode: 'edit' | 'add'; focusScoreIndex: number };
 
+const DETAIL_VIEW: DetailSheetView = { kind: 'detail' };
+const sunlitSheetTheme = recordHomePageVariables as React.CSSProperties;
+
+/**
+ * 评价详情公共底部弹窗（班级报告、公共评价明细、学生个人详情共用）：
+ * - 默认展示态；底部「编辑评价」进入编辑页（同一弹窗内切换，左上「‹」返回展示态）；
+ * - 编辑页与记录页同一心智：直接点字段修改，逐项立即生效，无保存按钮；日期、标签、指标在弹窗内切页完成后自动返回编辑页；
+ * - 删除只在编辑页沉底出现，与公共弹窗按钮同尺寸，原位二次确认。
+ */
 export function SharedEvaluationRecordDetailSheet<TRecord extends SharedEvaluationRecordItem = SharedEvaluationRecordItem>({
   record,
   student,
+  showStudent = true,
   canEdit = false,
   canDelete = false,
   currentTeacherId = 'mine',
@@ -64,338 +81,233 @@ export function SharedEvaluationRecordDetailSheet<TRecord extends SharedEvaluati
   availableTags,
   minDate,
   maxDate,
+  deleteDescription,
   onClose,
   onUpdateRecord,
   onDeleteRecord,
-  onSelectStudent,
 }: SharedEvaluationRecordDetailSheetProps<TRecord>) {
   const { tags: storeTags } = useSchoolRecordTagConfig();
-  const schoolRecordTags = availableTags ?? storeTags;
+  const schoolRecordTags = RECORD_TAGS_FEATURE_ENABLED ? (availableTags ?? storeTags) : [];
+  const [view, setView] = useState<DetailSheetView>(DETAIL_VIEW);
 
-  const [activeEditor, setActiveEditor] = useState<ActiveDetailEditor>(null);
-  const [pendingRemoveScoreIndex, setPendingRemoveScoreIndex] = useState<number | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  useEffect(() => {
+    setView(DETAIL_VIEW);
+  }, [record?.id]);
 
-  const handleCloseAll = () => {
-    setActiveEditor(null);
-    setPendingRemoveScoreIndex(null);
-    setShowDeleteConfirm(false);
+  const backToDetail = () => setView(DETAIL_VIEW);
+  const backToEdit = () => setView({ kind: 'edit' });
+  const handleClose = () => {
+    setView(DETAIL_VIEW);
     onClose();
   };
 
   const editable = Boolean(record && canEdit && onUpdateRecord && record.source !== 'parent');
-  const deletable = Boolean(record && canDelete && onDeleteRecord && record.source !== 'parent');
-  const todayDate = getTodayChinaDate();
-  const effectiveMaxDate = maxDate ?? todayDate;
-  const recordDateOnly = record?.evaluation_date?.slice(0, 10) ?? '';
+  const deletable = Boolean(editable && canDelete && onDeleteRecord);
+  const effectiveMaxDate = maxDate ?? getTodayChinaDate();
 
-  const activeRecordScoreItems = useMemo<RecordScoreItem[]>(() => {
+  const scoreItems = useMemo<RecordScoreItem[]>(() => {
     if (!record || record.source === 'parent') return [];
     return getStudentEvaluationIndicatorScores(record)
-      .map((entry, index) => {
-        const normalized = normalizeRecordIndicatorPath(entry.indicatorPath, catalogLevels);
-        return {
-          id: `${record.id}_score_${index}`,
-          label: formatIndicatorPath(normalized),
-          value: normalizeScoreValue(entry.scoreChange),
-        };
-      })
+      .map((entry, index) => ({
+        id: `${record.id}_score_${index}`,
+        label: formatIndicatorPath(normalizeRecordIndicatorPath(entry.indicatorPath, catalogLevels)),
+        value: normalizeScoreValue(entry.scoreChange),
+      }))
       .filter(item => Boolean(item.label));
   }, [catalogLevels, record]);
 
-  const commitRecordUpdate = (
-    updater: Parameters<typeof buildUpdatedStudentEvaluationRecord>[1],
-  ) => {
+  /** 逐项立即生效：只替换被修改的字段，其余字段沿用当前记录 */
+  const commit = (patch: Partial<Parameters<typeof buildUpdatedStudentEvaluationRecord>[1]>) => {
     if (!record || !editable || !onUpdateRecord) return;
-    const baseUpdated = buildUpdatedStudentEvaluationRecord(
+    const updated = buildUpdatedStudentEvaluationRecord(
       record,
-      updater,
+      {
+        evaluation_date: record.evaluation_date,
+        indicatorPath: record.indicatorPath,
+        scoreChange: record.scoreChange,
+        additionalIndicatorScores: record.additionalIndicatorScores,
+        aiComment: record.aiComment,
+        images: record.images,
+        tagIds: record.tagIds,
+        ...patch,
+      },
       currentTeacherId,
       currentTeacherName,
     );
-    const merged: TRecord = {
-      ...record,
-      ...baseUpdated,
-    };
-    onUpdateRecord(merged);
+    onUpdateRecord({ ...record, ...updated } as TRecord);
   };
 
   const applyScoreItems = (nextScores: readonly RecordScoreItem[]) => {
-    if (!record || !editable || nextScores.length === 0) return;
+    if (!record || nextScores.length === 0) return;
     const [primary, ...rest] = nextScores;
     const primaryPath = normalizeRecordIndicatorPath(normalizeIndicatorParts(primary.label), catalogLevels);
     const additionalIndicatorScores: StudentEvaluationAdditionalScore[] = rest
       .map(item => {
-        const normalizedPath = normalizeRecordIndicatorPath(normalizeIndicatorParts(item.label), catalogLevels);
-        const normalizedValue = normalizeScoreValue(item.value);
+        const value = normalizeScoreValue(item.value);
         return {
-          indicatorPath: normalizedPath,
-          points: Math.abs(normalizedValue),
-          scoreChange: normalizedValue,
+          indicatorPath: normalizeRecordIndicatorPath(normalizeIndicatorParts(item.label), catalogLevels),
+          points: Math.abs(value),
+          scoreChange: value,
         };
       })
       .filter(item => item.indicatorPath.length > 0);
-
-    commitRecordUpdate({
-      evaluation_date: record.evaluation_date,
+    commit({
       indicatorPath: primaryPath.length > 0 ? primaryPath : record.indicatorPath,
       scoreChange: normalizeScoreValue(primary.value),
       additionalIndicatorScores,
-      aiComment: record.aiComment,
-      tagIds: record.tagIds,
     });
   };
 
-  const handleSaveDate = (nextDate: string) => {
-    if (!record || !editable || !nextDate) return;
-    const timeSuffix = record.evaluation_date.length > 10 ? record.evaluation_date.slice(10) : '';
-    commitRecordUpdate({
-      evaluation_date: `${nextDate}${timeSuffix}`,
-      indicatorPath: record.indicatorPath,
-      scoreChange: record.scoreChange,
-      additionalIndicatorScores: record.additionalIndicatorScores,
-      aiComment: record.aiComment,
-      tagIds: record.tagIds,
-    });
-    setActiveEditor(null);
-  };
+  const scoreView = view.kind === 'score' ? view : null;
+  const scoreEditor = useRecordScoreEditorModel({
+    open: Boolean(record && editable && scoreView),
+    mode: scoreView?.mode ?? 'edit',
+    scope: 'student',
+    scores: scoreItems,
+    focusScoreIndex: scoreView?.focusScoreIndex ?? 0,
+    onClose: backToEdit,
+    onSave: nextScores => {
+      applyScoreItems(nextScores);
+      backToEdit();
+    },
+  });
 
-  const handleSaveScores = (nextScores: RecordScoreItem[]) => {
-    applyScoreItems(nextScores);
-    setActiveEditor(null);
-  };
+  const studentSlot = useMemo(() => {
+    const displayName = student?.name || record?.studentName || '';
+    if (!showStudent || !record || !displayName) return undefined;
+    const gender = student?.gender ?? record.studentGender;
+    const avatarSrc = student?.avatar
+      || record.studentAvatar
+      || (gender === 'female' ? ASSETS.AVATAR.GENERIC_GIRL : ASSETS.AVATAR.GENERIC_BOY);
+    const rawNo = student?.studentNo
+      || record.studentNo
+      || (/\d/.test(record.studentId ?? '') ? record.studentId : '');
 
-  const handleConfirmRemoveScore = () => {
-    if (pendingRemoveScoreIndex === null) return;
-    const remaining = activeRecordScoreItems.filter((_, idx) => idx !== pendingRemoveScoreIndex);
-    setPendingRemoveScoreIndex(null);
-    if (remaining.length === 0) return;
-    applyScoreItems(remaining);
-  };
+    return (
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full bg-[var(--tm-bg-surface-muted)]">
+          <StudentAvatarImage src={avatarSrc} alt="" className="h-full w-full rounded-full object-cover" decoding="async" />
+        </span>
+        {rawNo && <StudentRosterNumber studentNo={rawNo} ariaHidden variant="student-card" />}
+        <span className="truncate text-[12px] font-medium leading-[20px] text-[var(--tm-record-body-text,var(--tm-text-primary))]">
+          {displayName}
+        </span>
+      </div>
+    );
+  }, [record, showStudent, student]);
 
-  const handleSaveComment = (nextComment: string) => {
-    if (!record || !editable) return;
-    commitRecordUpdate({
-      evaluation_date: record.evaluation_date,
-      indicatorPath: record.indicatorPath,
-      scoreChange: record.scoreChange,
-      additionalIndicatorScores: record.additionalIndicatorScores,
-      aiComment: nextComment,
-      tagIds: record.tagIds,
-    });
-    setActiveEditor(null);
-  };
+  const viewTitle = view.kind === 'edit'
+    ? '编辑评价'
+    : view.kind === 'date'
+    ? '选择发生日期'
+    : view.kind === 'tags'
+      ? '打标签'
+      : view.kind === 'score'
+        ? scoreEditor.title
+        : '评价详情';
 
-  const handleSaveTags = (nextTagIds: string[]) => {
-    if (!record || !editable) return;
-    commitRecordUpdate({
-      evaluation_date: record.evaluation_date,
-      indicatorPath: record.indicatorPath,
-      scoreChange: record.scoreChange,
-      additionalIndicatorScores: record.additionalIndicatorScores,
-      aiComment: record.aiComment,
-      tagIds: nextTagIds,
-    });
-    setActiveEditor(null);
-  };
-
-  const showTagButton = editable && Boolean(
-    record && (getEnabledRecordTags(schoolRecordTags).length > 0 || (record.tagIds?.length ?? 0) > 0),
+  const header = view.kind === 'detail' ? (
+    <MobileSunlitSheetHeader title="评价详情" closeAriaLabel="关闭评价详情" onClose={handleClose} />
+  ) : (
+    <MobileSunlitSheetHeader
+      title={viewTitle}
+      closeAriaLabel="关闭评价详情"
+      titleContent={(
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={view.kind === 'edit' ? backToDetail : backToEdit}
+            aria-label={view.kind === 'edit' ? '返回评价详情' : '返回编辑评价'}
+            className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
+          >
+            <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+          </button>
+          <h2 className="tm-gold-sheet-title truncate">{viewTitle}</h2>
+        </div>
+      )}
+      onClose={handleClose}
+    />
   );
 
-  return (
-    <>
-      <MobileBottomSheet
-        open={Boolean(record)}
-        title="评价详情"
-        sheetClassName="tm-gold-sheet"
-        showHandle={false}
-        contentInset="none"
-        onClose={handleCloseAll}
-        header={(
-          <MobileSunlitSheetHeader
-            title="评价详情"
-            closeAriaLabel="关闭评价详情"
-            rightAction={(showTagButton || deletable) ? (
-              <div className="flex items-center">
-                {showTagButton && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveEditor({ kind: 'tags' })}
-                    aria-label="打标签"
-                    title="打标签"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-text-secondary)] active:bg-[var(--tm-bg-surface-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                  >
-                    <Tag className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
-                  </button>
-                )}
-                {deletable && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    aria-label="删除评价记录"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--tm-status-negative)] active:bg-[var(--tm-status-negative-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={2.1} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            ) : undefined}
-            onClose={handleCloseAll}
+  const renderBody = () => {
+    if (!record) return null;
+    if (view.kind === 'date') {
+      return (
+        <div className="tm-gold-picker tm-bottom-action-safe-area">
+          <MobileSunlitDayCalendar
+            key={record.id}
+            value={record.evaluation_date?.slice(0, 10) ?? ''}
+            min={minDate}
+            max={effectiveMaxDate}
+            today={getTodayChinaDate()}
+            onSelect={nextDate => {
+              const timeSuffix = record.evaluation_date.length > 10 ? record.evaluation_date.slice(10) : '';
+              commit({ evaluation_date: `${nextDate}${timeSuffix}` });
+              backToEdit();
+            }}
           />
-        )}
-      >
-        {record && (
-          <div className="tm-gold-sheet-body space-y-3.5 pb-5">
-            {/* 评价对象学生栏（全端统一「头像 + 两位学号 + 姓名」，支持一键前往学生主页） */}
-            {(student?.name || record.studentName) && (() => {
-              const displayName = student?.name || record.studentName!;
-              const gender = student?.gender ?? record.studentGender;
-              const avatarSrc = student?.avatar
-                || record.studentAvatar
-                || (gender === 'female' ? ASSETS.AVATAR.GENERIC_GIRL : ASSETS.AVATAR.GENERIC_BOY);
-              const rawNo = student?.studentNo
-                || record.studentNo
-                || (/\d/.test(record.studentId ?? '') ? record.studentId : '');
+        </div>
+      );
+    }
+    if (view.kind === 'tags') {
+      const selected = normalizeRecordTagIds(record.tagIds ?? [], schoolRecordTags);
+      return (
+        <RecordTagPickerContent
+          allTags={schoolRecordTags}
+          draftIds={selected}
+          onToggle={tagId => commit({ tagIds: normalizeRecordTagIds(toggleRecordTagId(selected, tagId), schoolRecordTags) })}
+        />
+      );
+    }
+    if (view.kind === 'score') return scoreEditor.renderBody();
 
-              return (
-                <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-[var(--tm-radius-control-compact)] bg-[var(--tm-bg-surface-soft)] px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="h-7 w-7 shrink-0 overflow-hidden rounded-full bg-[var(--tm-bg-surface-muted)]">
-                      <StudentAvatarImage src={avatarSrc} alt="" className="h-full w-full rounded-full object-cover" decoding="async" />
-                    </span>
-                    {rawNo && <StudentRosterNumber studentNo={rawNo} ariaHidden variant="student-card" />}
-                    <span className="truncate text-[14px] font-semibold text-[var(--tm-text-primary)]">
-                      {displayName}
-                    </span>
-                    {record.className && (
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--tm-bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--tm-text-secondary)]">
-                        {record.className}
-                      </span>
-                    )}
-                  </div>
-                  {onSelectStudent && record.studentId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const targetStudentId = record.studentId!;
-                        handleCloseAll();
-                        onSelectStudent(targetStudentId);
-                      }}
-                      className="inline-flex min-h-[32px] shrink-0 items-center gap-0.5 rounded-[var(--tm-radius-control-compact)] px-1.5 text-[12.5px] font-semibold text-[var(--tm-text-link)] active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tm-focus-ring)]"
-                    >
-                      <span>学生主页</span>
-                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              );
-            })()}
-
-            <EvaluationRecordDetailContent
-              record={record}
-              canEdit={editable}
-              onEditDate={() => setActiveEditor({ kind: 'date' })}
-              onEditScore={scoreIndex => setActiveEditor({ kind: 'score', mode: 'edit', focusScoreIndex: scoreIndex })}
-              onRemoveScore={scoreIndex => setPendingRemoveScoreIndex(scoreIndex)}
-              onAddScore={() => setActiveEditor({ kind: 'score', mode: 'add', focusScoreIndex: 0 })}
-              onEditComment={() => setActiveEditor({ kind: 'comment' })}
-              availableTags={schoolRecordTags}
-              onEditTags={() => setActiveEditor({ kind: 'tags' })}
-            />
-          </div>
-        )}
-      </MobileBottomSheet>
-
-      <MobileSunlitDatePickerSheet
-        open={Boolean(record && editable && activeEditor?.kind === 'date')}
-        mode="single"
-        title="选择发生日期"
-        value={recordDateOnly}
-        min={minDate}
-        max={effectiveMaxDate}
-        onConfirm={handleSaveDate}
-        onClose={() => setActiveEditor(null)}
-      />
-
-      <RecordScoreEditSheet
-        open={Boolean(record && editable && activeEditor?.kind === 'score')}
-        mode={activeEditor?.kind === 'score' ? activeEditor.mode : 'edit'}
-        scope="student"
-        scores={activeRecordScoreItems}
-        focusScoreIndex={activeEditor?.kind === 'score' ? activeEditor.focusScoreIndex : 0}
-        onClose={() => setActiveEditor(null)}
-        onSave={handleSaveScores}
-      />
-
-      <RecordCommentEditSheet
-        open={Boolean(record && editable && activeEditor?.kind === 'comment')}
-        comment={record?.aiComment ?? ''}
-        onClose={() => setActiveEditor(null)}
-        onSave={handleSaveComment}
-      />
-
-      <RecordTagPickerSheet
-        open={Boolean(record && editable && activeEditor?.kind === 'tags')}
-        allTags={schoolRecordTags}
-        selectedTagIds={record?.tagIds ?? []}
-        onConfirm={handleSaveTags}
-        onClose={() => setActiveEditor(null)}
-      />
-
-      <MobileConfirmSheet
-        open={pendingRemoveScoreIndex !== null && Boolean(activeRecordScoreItems[pendingRemoveScoreIndex])}
-        shape="subtle"
-        showHandle={false}
-        sheetClassName="tm-gold-sheet"
-        title="移除指标"
-        header={(
-          <MobileSunlitSheetHeader
-            title="移除指标"
-            onClose={() => setPendingRemoveScoreIndex(null)}
-          />
-        )}
-        description={pendingRemoveScoreIndex !== null && activeRecordScoreItems[pendingRemoveScoreIndex] ? (
-          <>
-            确认将{' '}
-            <strong className="font-semibold text-[var(--tm-text-primary)]">
-              {activeRecordScoreItems[pendingRemoveScoreIndex].label}（{formatScoreValue(activeRecordScoreItems[pendingRemoveScoreIndex].value)}）
-            </strong>{' '}
-            从本条记录中移除？
-          </>
-        ) : ''}
-        cancelLabel="取消"
-        confirmLabel="确认移除"
-        onConfirm={handleConfirmRemoveScore}
-        onClose={() => setPendingRemoveScoreIndex(null)}
-      />
-
-      <MobileConfirmSheet
-        open={showDeleteConfirm && Boolean(record)}
-        shape="subtle"
-        showHandle={false}
-        sheetClassName="tm-gold-sheet"
-        title="删除评价记录"
-        tone="danger"
-        header={(
-          <MobileSunlitSheetHeader
-            title="删除评价记录"
-            onClose={() => setShowDeleteConfirm(false)}
-          />
-        )}
-        description="删除后，该条评价记录将被移除，相关统计也会同步更新。确定删除吗？"
-        cancelLabel="取消"
-        confirmLabel="确认删除"
-        onConfirm={() => {
-          if (record && deletable && onDeleteRecord) {
+    return (
+      <div className="tm-gold-sheet-body pb-5">
+        <EvaluationRecordDetailContent
+          record={record}
+          editable={editable && view.kind === 'edit'}
+          onStartEdit={editable ? () => setView({ kind: 'edit' }) : undefined}
+          studentSlot={studentSlot}
+          catalogLevels={catalogLevels}
+          availableTags={schoolRecordTags}
+          deleteDescription={deleteDescription}
+          onSaveComment={nextComment => commit({ aiComment: nextComment })}
+          onEditTags={RECORD_TAGS_FEATURE_ENABLED ? () => setView({ kind: 'tags' }) : undefined}
+          onEditDate={() => setView({ kind: 'date' })}
+          onEditScore={scoreIndex => setView({ kind: 'score', mode: 'edit', focusScoreIndex: scoreIndex })}
+          onRemoveScore={scoreIndex => applyScoreItems(scoreItems.filter((_, idx) => idx !== scoreIndex))}
+          onAddScore={() => setView({ kind: 'score', mode: 'add', focusScoreIndex: 0 })}
+          onAddPhotos={urls => commit({ images: [...(record.images ?? []), ...urls] })}
+          onRemovePhoto={photoIndex => commit({ images: (record.images ?? []).filter((_, idx) => idx !== photoIndex) })}
+          onDelete={deletable ? () => {
             const targetId = record.id;
-            handleCloseAll();
-            onDeleteRecord(targetId);
-          }
-        }}
-        onClose={() => setShowDeleteConfirm(false)}
-      />
-    </>
+            handleClose();
+            onDeleteRecord?.(targetId);
+          } : undefined}
+        />
+      </div>
+    );
+  };
+
+  const isScoreView = view.kind === 'score';
+
+  return (
+    <MobileBottomSheet
+      open={Boolean(record)}
+      title="评价详情"
+      size={isScoreView ? 'tall' : 'content'}
+      sheetClassName="tm-gold-sheet"
+      themeVariables={sunlitSheetTheme}
+      showHandle={false}
+      contentInset="none"
+      contentLayout={isScoreView ? 'fill' : 'scroll'}
+      flushContentBottom={isScoreView || view.kind === 'date'}
+      footer={isScoreView ? scoreEditor.renderFooter() : undefined}
+      onClose={handleClose}
+      header={header}
+    >
+      {renderBody()}
+    </MobileBottomSheet>
   );
 }
 

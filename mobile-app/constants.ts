@@ -608,7 +608,7 @@ export const MOCK_BEHAVIOR_RECORDS = [
     type: 'behavior', sourceType: 'text', indicatorPath: ['体育', '体质健康', '运动达人'], scoreChange: 2, isBad: false,
     description: '一分钟跳绳测试稳定达到 165 次，课后主动帮同学调整绳长和节奏。',
     aiComment: '坚持锻炼让你收获了出色的体能，热心帮助同伴更显阳光风采。',
-    tagIds: ['tag_home_school'],
+    tagIds: ['tag_growth_highlight'],
     teacherId: 'teacher-zhao-pe', teacherName: '赵磊',
   },
   {
