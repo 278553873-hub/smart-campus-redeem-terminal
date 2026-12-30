@@ -19,6 +19,11 @@ import {
   isValidReportBackgroundStyleId,
   type ReportBackgroundStyleId,
 } from '../../shared/termReportBackgroundStyles';
+import {
+  REPORT_CARD_WATERMARK_META_OPTIONS,
+  writeCaotangSectionWatermarks,
+  type ReportCardWatermarkId,
+} from '../../shared/termReportCardPatterns';
 import type { TermReportCategoryId } from '../../shared/termReportStructure';
 
 /** 运营后台板块归属分类（在报告 3 大标准分类之前包含「00 封面」） */
@@ -197,8 +202,8 @@ export const getSubjectDetailStyleLabel = (style: SubjectDetailStyleId = 'defaul
 /** 卡片边框装饰（互斥单选：纯线条，不与底纹耦合） */
 export type ReportCardDecoration = 'none' | 'topLine' | 'leftAccent';
 
-/** 卡片底纹装饰（独立于边框装饰，易于扩展） */
-export type ReportCardWatermark = 'none' | 'quote';
+/** 卡片底纹 / 板块背景样式（包含标准无底纹/淡引号 + 从草堂定制版抽象的 7 款绘本底纹，支持运营后台逐板块配置） */
+export type ReportCardWatermark = ReportCardWatermarkId;
 
 /** 列表样式（仅 AI 生成板块含列表队列时生效） */
 export type ReportCardListStyle =
@@ -241,10 +246,10 @@ export const REPORT_CARD_DECORATION_OPTIONS: ReadonlyArray<{
 export const REPORT_CARD_WATERMARK_OPTIONS: ReadonlyArray<{
   value: ReportCardWatermark;
   label: string;
-}> = [
-  { value: 'none', label: '无底纹' },
-  { value: 'quote', label: '右下淡引号' },
-];
+}> = REPORT_CARD_WATERMARK_META_OPTIONS.map(item => ({
+  value: item.value,
+  label: item.label,
+}));
 
 export const REPORT_CARD_LIST_STYLE_OPTIONS: ReadonlyArray<{
   value: ReportCardListStyle;
@@ -410,15 +415,16 @@ export const formatCardAppearanceSummary = (
   contentFormat: ReportSectionContentFormat = 'list',
 ): string => {
   const app = normalizeCardAppearance(input);
+  const wmLabel = REPORT_CARD_WATERMARK_OPTIONS.find(item => item.value === app.watermark)?.label ?? '无底纹';
+  if (contentMode === 'systemData') {
+    return wmLabel;
+  }
   const decLabel = REPORT_CARD_DECORATION_OPTIONS.find(item => item.value === app.decoration)?.label ?? '无装饰';
-  const wmLabel = app.watermark !== 'none'
-    ? REPORT_CARD_WATERMARK_OPTIONS.find(item => item.value === app.watermark)?.label
-    : undefined;
   const listLabel = REPORT_CARD_LIST_STYLE_OPTIONS.find(item => item.value === app.listStyle)?.label ?? '渐变数字';
   const colorLabel = getCardAccentColorMeta(app.accentColor).label;
 
   const parts: string[] = [decLabel];
-  if (wmLabel) parts.push(wmLabel);
+  if (app.watermark !== 'none') parts.push(wmLabel);
   if (contentMode === 'ai' && contentFormat === 'list') parts.push(listLabel);
   if (contentMode === 'fixedText' && app.firstLineIndent !== false) parts.push('首行空两格');
   parts.push(colorLabel);
@@ -1290,15 +1296,14 @@ export const createDefaultPromptProfileStore = (): OperationsPromptProfileStore 
           ].join('\n'),
         },
         sectionCardStyles: {
-          growthSuggestions: { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+          openingPreface: { decoration: 'topLine', watermark: 'caotang_letter', listStyle: 'none', accentColor: 'teal', firstLineIndent: true },
+          fiveEducationRadar: { decoration: 'none', watermark: 'caotang_growth', listStyle: 'none', accentColor: 'teal', firstLineIndent: true },
+          subjectGradeDistribution: { decoration: 'none', watermark: 'caotang_subjects', listStyle: 'none', accentColor: 'teal', firstLineIndent: true },
+          highlightMoments: { decoration: 'none', watermark: 'caotang_moments', listStyle: 'gradientNumber', accentColor: 'teal', firstLineIndent: true },
+          overallEvaluation: { decoration: 'topLine', watermark: 'caotang_overall', listStyle: 'none', accentColor: 'teal', firstLineIndent: true },
+          growthSuggestions: { decoration: 'leftAccent', watermark: 'caotang_advice', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+          parentChildActivityGuide: { decoration: 'none', watermark: 'caotang_family', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
         },
-        subjectDetail: [
-          '### 板块：学科明细报告（草堂小学专属）',
-          '1. `subjectAssessment`：先肯定习惯与学习态度，再用等级定性描述当前掌握水平。',
-          '2. `performanceHighlights`：结合课堂表现与明细强项，写清孩子做对了什么具体动作。',
-          '3. `improvementAdvice`：给出 1 个家庭可配合的“每日 10 分钟小练习”，语气柔和具体。',
-          '4. 体育与健康如附带体质健康体测数据，可自然结合体测亮点给予鼓励；国标区间与达标判定由系统规则直出，无需重复计算。',
-        ].join('\n'),
       },
     },
     {
@@ -1639,8 +1644,15 @@ export const compileTermReportPrompts = (
     }
   }
 
+  const resolvedSubjectDetailStyle = overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle ?? 'default_score';
+  const subjectDetailNeedsAi = subjectDetailEnabled && resolvedSubjectDetailStyle !== 'caotang_stars';
+
+  if (subjectDetailEnabled && !subjectDetailNeedsAi) {
+    subjectDetailSkipReason = '草堂星级维度仅展示分项星级与体测数据，不展示学科评语，无需调用 AI 生成';
+  }
+
   const customSubjectDetail = overrides.subjectDetail?.trim();
-  const subjectDetailPrompt = subjectDetailEnabled
+  const subjectDetailPrompt = subjectDetailNeedsAi
     ? [
         ...prefixText,
         '',
@@ -1670,10 +1682,10 @@ export const compileTermReportPrompts = (
       enabled: subjectDetailEnabled,
       skipReason: subjectDetailSkipReason,
       prompt: subjectDetailPrompt,
-      outputSchema: subjectDetailEnabled ? template.subjectDetailModule.schema : null,
-      outputFieldKeys: subjectDetailEnabled ? template.subjectDetailModule.outputFieldKeys : [],
-      isOverridden: Boolean(subjectDetailEnabled && customSubjectDetail),
-      resolvedDetailStyle: overrides.subjectDetailStyle ?? template.subjectDetailModule.detailStyle ?? 'default_score',
+      outputSchema: subjectDetailNeedsAi ? template.subjectDetailModule.schema : null,
+      outputFieldKeys: subjectDetailNeedsAi ? template.subjectDetailModule.outputFieldKeys : [],
+      isOverridden: Boolean(subjectDetailNeedsAi && customSubjectDetail),
+      resolvedDetailStyle: resolvedSubjectDetailStyle,
       includePhysicalFitness: typeof overrides.subjectDetailPhysicalFitness === 'boolean'
         ? overrides.subjectDetailPhysicalFitness
         : Boolean(template.subjectDetailModule.includePhysicalFitness),
@@ -1756,10 +1768,13 @@ export const syncSchoolPoliciesToSharedBridge = (
     const allowedSectionIds: string[] = [];
     const defaultEnabledMap: Record<string, boolean> = {};
     const sectionA4Sizes: Record<string, TermReportA4SlotSize> = {};
+    const sectionWatermarks: Record<string, ReportCardWatermarkId> = {};
     const extraSections: PlatformSchoolReportPolicy['extraSections'] = [];
 
     for (const sec of template.sectionModules) {
       const key = sec.sectionKey || sec.sectionId;
+      const effectiveStyle = normalizeCardAppearance(profile.overrides.sectionCardStyles?.[key] ?? sec.cardStyle);
+      sectionWatermarks[key] = effectiveStyle.watermark;
       if (!isSectionEnabledInProfile(sec, profile.overrides)) continue;
       const resolvedSlotSize = resolveSectionA4SlotSize(
         key,
@@ -1783,6 +1798,8 @@ export const syncSchoolPoliciesToSharedBridge = (
       defaultEnabledMap,
       defaultFiveEducationStyle: profile.overrides.fiveEducationChartStyle ?? template.fiveEducationChartStyle ?? 'radar',
       defaultBackgroundStyle: profile.overrides.backgroundStyle ?? template.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
+      defaultCoverStyle: profile.overrides.coverStyle ?? template.coverStyle ?? 'default',
+      sectionWatermarks,
       sectionA4Sizes,
       extraSections,
     };
@@ -1796,6 +1813,14 @@ export const syncSchoolPoliciesToSharedBridge = (
   for (const [schoolId, profileId] of Object.entries(store.schoolBindings)) {
     const profile = store.profiles.find(item => item.id === profileId) ?? defaultProfile;
     bySchoolId[schoolId] = buildPolicyForProfile(profile);
+  }
+
+  const caotangProfile = store.profiles.find(item => item.id === 'tpl-caotang' || item.overrides.coverStyle === 'caotang');
+  if (caotangProfile) {
+    const caotangPolicy = buildPolicyForProfile(caotangProfile);
+    if (caotangPolicy.sectionWatermarks) {
+      writeCaotangSectionWatermarks(caotangPolicy.sectionWatermarks);
+    }
   }
 
   writePlatformSchoolReportPolicies(bySchoolId, defaultPolicy);

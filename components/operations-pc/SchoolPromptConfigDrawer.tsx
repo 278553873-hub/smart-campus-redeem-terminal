@@ -345,9 +345,10 @@ export default function SchoolPromptConfigDrawer({ school, onClose }: SchoolProm
 
                     {group.categoryId === 'overview' && (() => {
                       const enabled = compiledTerm.subjectDetailExecution.enabled;
+                      const isNoAiStarStyle = compiledTerm.subjectDetailExecution.resolvedDetailStyle === 'caotang_stars';
                       const customValue = activeTermProfile.overrides.subjectDetail;
-                      const hasOverride = customValue !== undefined;
-                      const isEditing = editingKey === 'subjectDetail';
+                      const hasOverride = !isNoAiStarStyle && customValue !== undefined;
+                      const isEditing = !isNoAiStarStyle && editingKey === 'subjectDetail';
                       return (
                         <div className={`ops-feature-row${enabled && hasOverride ? ' is-enabled' : ''}${!enabled ? ' is-skipped' : ''}`}>
                           <div className="ops-feature-row-head">
@@ -355,11 +356,13 @@ export default function SchoolPromptConfigDrawer({ school, onClose }: SchoolProm
                               <span className="ops-feature-row-title">{termTemplate.subjectDetailModule.name}</span>
                               {!enabled ? (
                                 <Tag size="small" color="gray">未开启</Tag>
+                              ) : isNoAiStarStyle ? (
+                                <Tag size="small" color="green">星级直出 · 无需 AI 评语</Tag>
                               ) : hasOverride ? (
                                 <Tag size="small" color="arcoblue">定制提示词</Tag>
                               ) : null}
                             </div>
-                            {enabled && !isTermGeneral && (
+                            {enabled && !isTermGeneral && !isNoAiStarStyle && (
                               <div className="ops-actions">
                                 {hasOverride && (
                                   <Button

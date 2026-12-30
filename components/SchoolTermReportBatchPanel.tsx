@@ -19,6 +19,7 @@ import {
 } from '../shared/termReportA4Layout';
 import { DEFAULT_REPORT_BACKGROUND_STYLE } from '../shared/termReportBackgroundStyles';
 import {
+  readPlatformSchoolReportPolicy,
   readTermReportConfig,
   SUBJECT_SCORES_SECTION_ID,
   subscribeTermReportConfig,
@@ -272,8 +273,11 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       avatar: '',
     });
 
+    const schoolPolicy = readPlatformSchoolReportPolicy(schoolId);
+    const isCaotangPolicy = schoolPolicy?.defaultCoverStyle === 'caotang';
+
     return {
-      reportTitle: '期末报告',
+      reportTitle: isCaotangPolicy ? '成长足迹' : '期末报告',
       subtitle: term,
       schoolName,
       className: row.className,
@@ -283,6 +287,9 @@ const SchoolTermReportBatchPanel: React.FC<SchoolTermReportBatchPanelProps> = ({
       tags: row.tags,
       appearance,
       backgroundStyleId: activeBackgroundStyle,
+      coverStyleId: isCaotangPolicy ? 'caotang' : 'default',
+      themeVariant: isCaotangPolicy ? 'caotang' : 'default',
+      sectionWatermarks: schoolPolicy?.sectionWatermarks,
       sections: config.sections,
       categoryOrder: config.categoryOrder,
       categoryTitles: config.categoryTitles,

@@ -19,12 +19,15 @@ import {
   getReportBackgroundStyleMeta,
   type ReportBackgroundStyleId,
 } from '../../shared/termReportBackgroundStyles';
+import { resolveCaotangPatternFromWatermark } from '../../shared/termReportCardPatterns';
 import { getReportBackgroundStyleAssets } from '../../mobile-app/assets/termReportBackgroundAssets';
 import FiveEducationRadarSimple from '../../mobile-app/components/FiveEducationRadarSimple';
 import GrowthRadianceChart from '../../mobile-app/components/GrowthRadianceChart';
 import SubjectGradesChart from '../../mobile-app/components/SubjectGradesChart';
 import SubjectRadarChart from '../../mobile-app/components/SubjectRadarChart';
+import CustomFootprintCardPattern from '../../mobile-app/components/term-report/custom-footprint/CustomFootprintCardPattern';
 import StarRatingRow from '../../mobile-app/components/term-report/custom-footprint/StarRatingRow';
+import { CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS } from '../../mobile-app/components/term-report/custom-footprint/caotangParentBonusSamples';
 import TermReportA4Preview from '../term-report/TermReportA4Preview';
 import {
   PREVIEW_FIVE_ABILITIES,
@@ -335,6 +338,10 @@ function SingleCardPreview({
           </div>
         )}
         <div className={`ops-rcp-card ops-rcp-card--${cardSurface}`}>
+          {(() => {
+            const patternVariant = resolveCaotangPatternFromWatermark(watermark);
+            return patternVariant ? <CustomFootprintCardPattern variant={patternVariant} /> : null;
+          })()}
           {watermark === 'quote' && (
             <svg className="ops-rcp-quote-mark" viewBox="0 0 40 30" fill="currentColor" aria-hidden="true">
               <path d="M16.2 13.8C16.2 21.8 11.4 27.6 3.6 29.6L1.8 25.4C6.6 23.8 9.2 20.6 9.8 16.4H3.4C1.5 16.4 0 14.9 0 13V3.4C0 1.5 1.5 0 3.4 0H12.8C14.7 0 16.2 1.5 16.2 3.4V13.8ZM39.6 13.8C39.6 21.8 34.8 27.6 27 29.6L25.2 25.4C30 23.8 32.6 20.6 33.2 16.4H26.8C24.9 16.4 23.4 14.9 23.4 13V3.4C23.4 1.5 24.9 0 26.8 0H36.2C38.1 0 39.6 1.5 39.6 3.4V13.8Z" />
@@ -620,10 +627,28 @@ export function SubjectDetailMiniPreview({
             </div>
           )}
 
-          <div className="ops-rcp-detail-eval">
-            <span className="ops-rcp-detail-eval-label">学科评价</span>
-            <p className="ops-rcp-prose">{subjectSample.evaluation}</p>
-          </div>
+          {isStars && subjectSample.starDimensions.some(row => row.bonus) && (
+            <div className="mt-2 rounded-lg border border-[#EAEFF5] bg-[#FAFBFD] p-2">
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#262D34]">
+                <span>家长上传</span>
+                <span className="rounded-full bg-[#FFF4E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#A64600]">
+                  体锻活动 +1★
+                </span>
+              </div>
+              <img
+                src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
+                alt="家长上传照片示例"
+                className="h-24 w-full rounded-md object-cover border border-[#EAEFF5]"
+              />
+            </div>
+          )}
+
+          {!isStars && (
+            <div className="ops-rcp-detail-eval">
+              <span className="ops-rcp-detail-eval-label">学科评价</span>
+              <p className="ops-rcp-prose">{subjectSample.evaluation}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>

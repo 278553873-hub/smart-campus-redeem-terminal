@@ -80,6 +80,41 @@ assert.deepEqual(
   ['语文', '数学', '英语', '音乐', '道德与法治', '美术', '科学', '体育与健康', '劳动'],
   '草堂小学九宫格应按 语数英 / 音道美 / 科体劳 顺序排列',
 );
+for (const expectedDim of [
+  // 语文（6项）
+  '课堂习惯',
+  '作业质量及习惯',
+  '拼音拼读与运用',
+  '认字写字',
+  '日积月累与古诗文诵读',
+  '口语交际与看图写话',
+  // 数学（6项）
+  '10以内数加减法及解决问题',
+  '立体图形的认识',
+  '合理分类',
+  '综合实践与数学好玩',
+  // 英语（6项）
+  '课堂学习习惯',
+  '作业完成质量及习惯',
+  '听音跟读习惯',
+  '主题单词认读',
+  '指读复述表达',
+  '口语交际运用',
+  // 道德与法治（3项）
+  '文明好习惯',
+  '规则小公民',
+  '集体小主人',
+]) {
+  assert.ok(dataSource.includes(`label: '${expectedDim}'`), `草堂学科明细应包含最新指标：${expectedDim}`);
+}
+assert.ok(
+  dataSource.includes('excellentMin: 25, goodMin: 20, passMin: 15')
+  && dataSource.includes('excellentMin: 25, goodMin: 21, passMin: 18')
+  && dataSource.includes('excellentMin: 11')
+  && reportSource.includes('resolveCustomFootprintGradeLevel(totalStars, subject.gradeThresholds)')
+  && sheetSource.includes('activeSubject.gradeThresholds'),
+  '语数英（6项30星）与其他6科（3项15星）应分别按对应星级阈值计算学科等级',
+);
 assert.ok(
   reportSource.includes('getCustomFootprintGradeTone') && sheetSource.includes('getCustomFootprintGradeTone')
   && cssSource.includes('.tm-cf-grade-pill--excellent')
@@ -88,11 +123,9 @@ assert.ok(
   && cssSource.includes('.tm-cf-grade-pill--pending'),
   '学科总评应为优/良/合格/待合格提供清晰清爽的颜色区分',
 );
-assert.ok(!sheetSource.includes('>学科评价<'), '草堂学科详情正文卡不应再展示「学科评价」标题');
+assert.ok(!sheetSource.includes('>学科评价<') && !sheetSource.includes('tm-cf-sheet-eval'), '草堂学科详情不应再展示下方学科评语卡片（无需 AI 生成评语）');
 assert.ok(sheetSource.includes('<span>体质健康记录</span>') && !sheetSource.includes('体质健康监测与体检数据'), '体育与健康体测卡片标题应改为「体质健康记录」');
 assert.ok(sheetSource.includes("label: 'BMI指数'") && sheetSource.includes('编辑体质健康记录') && sheetSource.includes('国家标准解读'), '体育与健康应支持教师端编辑体测数据、输入身高体重展示 BMI 指数并支持点击查看国家标准');
-const evalTextCss = cssSource.slice(cssSource.indexOf('.tm-cf-sheet-eval__text'), cssSource.indexOf('.tm-cf-lightbox'));
-assert.ok(evalTextCss.includes('text-indent: 2em;'), '学科详情评语正文第一行应空两格（text-indent: 2em）');
 assert.ok(!sheetSource.includes('已导入') && !sheetSource.includes('metric.status'), '体育与健康体测数据仅展示数值，不展示「已导入」和「正常/良好/优秀」结论');
 assert.ok(starSource.includes('tm-cf-star--filled') && starSource.includes('tm-cf-star--empty') && starSource.includes('editable'), '星星组件应支持实心/空心展示与教师端点击编辑');
 const filledStarCss = cssSource.slice(cssSource.indexOf('.tm-cf-star--filled'), cssSource.indexOf('.tm-cf-star--empty'));
@@ -126,5 +159,41 @@ for (const editAria of [
 ]) {
   assert.ok(reportSource.includes(editAria), `教师端应支持编辑：${editAria}`);
 }
+
+// 8. 草堂 A4 PDF 导出样式与手机端对齐（草堂水彩封面 + 板块绘本底纹 + 红星无进度条 + BMI 体测 + 实时编辑同步）
+const pdfExportSource = fs.readFileSync(new URL('../../../utils/studentReportA4PdfExport.ts', import.meta.url), 'utf8');
+const pdfPatternSource = fs.readFileSync(new URL('../../../utils/termReportPdfPatterns.ts', import.meta.url), 'utf8');
+assert.ok(
+  pdfExportSource.includes("payload.coverStyleId === \"caotang\"")
+  && pdfExportSource.includes('drawCaotangCoverCanvas')
+  && pdfExportSource.includes('drawCaotangCardPatternCanvas')
+  && pdfExportSource.includes('drawRedFlowerStarRowCanvas')
+  && pdfExportSource.includes('drawCaotangGradePillCanvas')
+  && pdfPatternSource.includes('drawCaotangCoverCanvas')
+  && pdfPatternSource.includes('#E84C3D'),
+  'A4 PDF 导出应完整支持草堂水彩封面、7 款板块绘本底纹、小红花红实心/虚线空心星与四档语义等级徽标',
+);
+assert.ok(
+  termReportSource.includes("coverStyleId: 'caotang'")
+  && termReportSource.includes("themeVariant: 'caotang'")
+  && termReportSource.includes('sectionWatermarks: resolvedWatermarks')
+  && termReportSource.includes("label: 'BMI指数'")
+  && termReportSource.includes('onLiveSnapshotChange'),
+  '教师手机端草堂报告导出 A4 PDF 时应传入草堂封面、翠绿主题、板块底纹、BMI 指数及实时编辑快照',
+);
+
+assert.ok(
+  dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.music')
+  && dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.art')
+  && dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.science')
+  && dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe')
+  && dataSource.includes('CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.labor')
+  && dataSource.includes('isParentBonusEffective')
+  && !dataSource.includes('sampleUploadedAt')
+  && sheetSource.includes('tm-cf-parent-upload-single')
+  && sheetSource.includes('已满 5★')
+  && pdfExportSource.includes('detail?.parentUpload?.imageUrl'),
+  '音乐/美术/科学/体育与健康/劳动 5 科应以纯单图展示家长上传照片（无文案与时间），且满 5 星封顶标「已满 5★」并同步至 A4 PDF',
+);
 
 console.log('CustomFootprintReport 出版级封面与全量验收测试通过');

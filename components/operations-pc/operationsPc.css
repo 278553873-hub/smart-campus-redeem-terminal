@@ -1888,7 +1888,7 @@
   padding: 12px;
 }
 
-.ops-rcp-card > :not(.ops-rcp-quote-mark) {
+.ops-rcp-card > :not(.ops-rcp-quote-mark):not(.tm-cf-card-pattern) {
   position: relative;
   z-index: 1;
 }

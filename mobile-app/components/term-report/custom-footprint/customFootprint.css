@@ -47,6 +47,7 @@
 }
 
 /* 卡片底层绘本花纹系统：绝对定位铺满整张卡片最底层（z-index: 0），不占任何布局空间，清透淡彩角晕+手绘底纹 */
+.tm-cf-card-pattern,
 .tm-cf-report .tm-sr-card > .tm-cf-card-pattern {
   position: absolute;
   inset: 0;
@@ -1161,12 +1162,14 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+  flex: 1;
   min-width: 0;
 }
 
 .tm-cf-dim-item__label {
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--tm-text-primary, #262D34);
 }
 
@@ -1583,6 +1586,55 @@
   color: var(--tm-text-primary, #262D34);
   white-space: pre-line;
   text-wrap: pretty;
+}
+
+/* 家校联动：家长上传纯单图卡片（无文字说明与上传时间） */
+.tm-cf-parent-upload-status {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tm-text-tertiary, #8C97A4);
+}
+
+.tm-cf-parent-upload-capped-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #EAF8F0;
+  color: #147A4B;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tm-cf-parent-upload-single {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #EAEFF5;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #F7F9FB;
+  cursor: pointer;
+}
+
+.tm-cf-parent-upload-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 210px;
+  object-fit: cover;
+}
+
+.tm-cf-parent-upload-empty {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #F7F9FB;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--tm-text-secondary, #646E7A);
 }
 
 /* =========================

@@ -10,9 +10,15 @@ import {
   DEFAULT_REPORT_BACKGROUND_STYLE,
   type ReportBackgroundStyleId,
 } from "../../shared/termReportBackgroundStyles";
+import {
+  resolveCaotangPatternFromWatermark,
+  type ReportCardWatermarkId,
+} from "../../shared/termReportCardPatterns";
 import type { TermReportCategoryId } from "../../shared/termReportStructure";
 import { getReportBackgroundStyleAssets } from "../assets/termReportBackgroundAssets";
 import { getTermReportCover } from "../assets/termReportCovers";
+import customFootprintCoverBg from "../assets/resources/term-report-covers/custom-footprint-cover-bg.jpg";
+import customFootprintMascot from "../assets/resources/term-report-covers/custom-footprint-mascot.png";
 import {
   DEFAULT_COVER_STYLE,
   resolveCoverImage,
@@ -26,13 +32,33 @@ import {
 } from "../domain/pdfBinaryBuilder";
 import { buildZipArchive, type ZipEntryInput } from "../domain/zipArchiveBuilder";
 import type { StudentReportExportProgress } from "./studentReportLongImageExport";
+import {
+  drawCaotangCardPatternCanvas,
+  drawCaotangCoverCanvas,
+  drawCaotangGradePillCanvas,
+  drawRedFlowerStarRowCanvas,
+} from "./termReportPdfPatterns";
 
 export interface StudentReportA4SubjectDetailItem {
   subject: string;
   grade: string;
-  dimensions?: ReadonlyArray<{ label: string; score: number; fullScore: number }>;
+  dimensions?: ReadonlyArray<{
+    label: string;
+    score: number;
+    fullScore: number;
+    /** 家长记录加 1 星已计入标记（草堂等星级模式展示「家长助力 +1★」） */
+    parentBonusApplied?: boolean;
+  }>;
   /** 草堂等星级评价模式：维度右侧按星级渲染而非分数比 */
   isStarRating?: boolean;
+  /** 不展示学科评语正文（如草堂定制学科明细仅展示分项星级与体测，无需 AI 生成评语） */
+  hideEvaluation?: boolean;
+  /** 家长上传加星凭证单图（纯图展示，无文字说明与上传时间；满 5 星标「已满 5★」） */
+  parentUpload?: {
+    badgeText: string;
+    isCappedAtMax?: boolean;
+    imageUrl: string;
+  };
   /** 体育等学科附带的体质健康监测数据 */
   physicalMetrics?: ReadonlyArray<{ label: string; value: string; unit?: string }>;
   evaluation: string;
@@ -77,6 +103,21 @@ export interface StudentReportA4PdfPayload {
   appearance?: ReportAppearance;
   /** 报告内页背景风格（默认背景风格一：清雅水彩） */
   backgroundStyleId?: ReportBackgroundStyleId;
+  /** 运营后台/定制封面样式（default 标准封面 / caotang 草堂《成长足迹》水彩绘本封面） */
+  coverStyleId?: "default" | "caotang";
+  /** 整体视觉主题（default 标准暖金蓝 / caotang 草堂翠绿绘本主题） */
+  themeVariant?: "default" | "caotang";
+  /** 家长在手机端替换的封面个人照片（草堂封面优先展示，替代默认吉祥物） */
+  customCoverPhotoUrl?: string;
+  /** 草堂封面底部四列体格信息（身高/体重/左右眼视力） */
+  bodyStats?: {
+    heightCm: string;
+    weightKg: string;
+    leftVision: string;
+    rightVision: string;
+  };
+  /** 各板块自定义底纹 / 背景样式（支持运营后台配置的 7 款绘本底纹） */
+  sectionWatermarks?: Readonly<Record<string, ReportCardWatermarkId>>;
   sections: readonly A4PlanInputSection[];
   categoryOrder?: readonly TermReportCategoryId[] | null;
   categoryTitles?: Partial<Record<TermReportCategoryId, string>>;
@@ -357,11 +398,32 @@ function drawUniformBodyText(
   return cursorY;
 }
 
-/** 绘制第 1 页封面：100% 呈现学校/系统配置的封面插画、校徽与配色主题，不显示生成日期 */
+/** 绘制第 1 页封面：支持草堂《成长足迹》水彩绘本封面与标准平台封面，不显示生成日期 */
 async function drawCoverPage(
   ctx: CanvasRenderingContext2D,
   payload: StudentReportA4PdfPayload,
 ) {
+  if (payload.coverStyleId === "caotang") {
+    const [coverBgImg, mascotImg, uploadedPhotoImg] = await Promise.all([
+      loadImage(customFootprintCoverBg),
+      loadImage(customFootprintMascot),
+      loadImage(payload.customCoverPhotoUrl),
+    ]);
+    drawCaotangCoverCanvas(ctx, {
+      pageW: PAGE_W,
+      pageH: PAGE_H,
+      title: payload.reportTitle || "成长足迹",
+      termLabel: payload.subtitle || "2026-2027 学年度上期",
+      studentName: payload.studentName,
+      classLabel: payload.className,
+      bodyStats: payload.bodyStats,
+      coverBgImg,
+      mascotImg,
+      uploadedPhotoImg,
+    });
+    return;
+  }
+
   const gender = payload.studentGender ?? "female";
   const grade = payload.studentGrade ?? "三年级";
   const style = payload.appearance ? resolveCoverStyle(payload.appearance, grade) : DEFAULT_COVER_STYLE;
@@ -491,15 +553,23 @@ async function drawCoverPage(
 /** 绘制纯净画册内页基底：铺设全学段通用清雅水彩底图 + 仅右下角极简页码（无多余页眉废话） */
 function drawPageChrome(
   ctx: CanvasRenderingContext2D,
-  _payload: StudentReportA4PdfPayload,
+  payload: StudentReportA4PdfPayload,
   pageNumber: number,
   totalPages: number,
   innerBgImg: HTMLImageElement | null,
 ) {
+  const isCaotang = payload.themeVariant === "caotang";
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
 
-  if (innerBgImg) {
+  if (isCaotang) {
+    // 草堂内页保持纯净高可读白纸基底，仅在页顶轻拂淡雅翠绿氛围，兼顾彩印与黑白打印
+    const topGrad = ctx.createLinearGradient(0, 0, 0, 140);
+    topGrad.addColorStop(0, "rgba(234, 248, 240, 0.52)");
+    topGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, PAGE_W, 140);
+  } else if (innerBgImg) {
     ctx.drawImage(innerBgImg, 0, 0, PAGE_W, PAGE_H);
   }
 
@@ -507,7 +577,7 @@ function drawPageChrome(
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   ctx.font = `500 13px ${SANS_FONT}`;
-  ctx.fillStyle = "#86909C";
+  ctx.fillStyle = isCaotang ? "#5E7D6E" : "#86909C";
   ctx.fillText(
     `${String(pageNumber).padStart(2, "0")} / ${String(totalPages).padStart(2, "0")}`,
     PAGE_W - MARGIN_X,
@@ -820,39 +890,64 @@ async function drawBlockCard(
   subjectDetailMap: Map<string, StudentReportA4SubjectDetailItem>,
 ) {
   const content = payload.sectionContents?.[block.id];
+  const isCaotangTheme = payload.themeVariant === "caotang";
+  const watermarkId = payload.sectionWatermarks?.[block.id];
+  const patternVariant = resolveCaotangPatternFromWatermark(watermarkId);
+
+  // 若当前板块配置了绘本底纹（草堂定制或运营后台任意模版配置），先在底层铺设清透卡片框与手绘底纹
+  if (patternVariant) {
+    drawRoundedRect(ctx, x - 12, y - 10, w + 24, h + 16, 16);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.fill();
+    ctx.strokeStyle = isCaotangTheme ? "#E4EFEA" : "#EEF2F6";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    drawCaotangCardPatternCanvas(ctx, patternVariant, x - 12, y - 10, w + 24, h + 16);
+  }
 
   // 0. 开篇导语（独立整页扉页，标题位于版心最上方，纯净散文排版，不展示学校署名与学期落款）
   if (block.id === "openingPreface") {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.font = `700 28px ${SANS_FONT}`;
-    ctx.fillStyle = "#262D34";
-    ctx.fillText(block.title, x + w / 2, y);
+    ctx.fillStyle = isCaotangTheme ? "#184F37" : "#262D34";
+    ctx.fillText(block.title, x + w / 2, y + (patternVariant ? 14 : 0));
 
-    drawRoundedRect(ctx, x + w / 2 - 28, y + 42, 56, 3.5, 2);
-    ctx.fillStyle = "#FFCE26";
+    drawRoundedRect(ctx, x + w / 2 - 28, y + (patternVariant ? 56 : 42), 56, 3.5, 2);
+    ctx.fillStyle = isCaotangTheme ? "#35AE74" : "#FFCE26";
     ctx.fill();
     ctx.textAlign = "left";
 
-    const paragraphs = content?.paragraphs?.filter(Boolean) ?? [
+    const rawParagraphs = content?.paragraphs?.filter(Boolean) ?? [
       "一学期的时光悄然流淌，这份期末报告记录了你在课堂、校园与生活中的每一次认真与闪光。",
       "每一次专注倾听、每一回勇敢举手、每一份善意互助，都串联成独一无二的成长足迹。愿你在新的阶段继续向阳生长，奔赴更广阔的星辰与远方！",
     ];
-    drawUniformBodyText(ctx, paragraphs, x + 28, y + 82, w - 56, h - 104);
+    const paragraphs = isCaotangTheme
+      ? rawParagraphs.map(p => (p.startsWith("\u3000\u3000") ? p : `\u3000\u3000${p}`))
+      : rawParagraphs;
+    drawUniformBodyText(ctx, paragraphs, x + 28, y + (patternVariant ? 92 : 82), w - 56, h - 104);
     return;
   }
 
   // 纯净杂志排版：彻底去掉板块间通栏横线，放大板块主标题并拉宽留白节奏
   const titleY = y;
-  const titleBarColor =
-    block.id === "parentChildActivityGuide"
+  const titleBarColor = isCaotangTheme
+    ? "#269B69"
+    : block.id === "parentChildActivityGuide"
       ? "#2EC2A4"
       : block.id === "studentMessage" || block.id === "growthSuggestions"
         ? "#3B9EF5"
         : "#FFCE26";
 
   drawRoundedRect(ctx, x, titleY + 2, 5, 24, 2.5);
-  ctx.fillStyle = titleBarColor;
+  if (isCaotangTheme) {
+    const barGrad = ctx.createLinearGradient(x, titleY + 2, x, titleY + 26);
+    barGrad.addColorStop(0, "#43B57E");
+    barGrad.addColorStop(1, "#1F7A52");
+    ctx.fillStyle = barGrad;
+  } else {
+    ctx.fillStyle = titleBarColor;
+  }
   ctx.fill();
 
   ctx.font = `700 25px ${SANS_FONT}`;
@@ -885,14 +980,18 @@ async function drawBlockCard(
     ctx.fillStyle = "#646E7A";
     ctx.fillText("学期综合等级", bodyX, bodyY + 4);
 
-    drawRoundedRect(ctx, bodyX + bodyW - 68, bodyY, 68, 26, 13);
-    ctx.fillStyle = "#FFF5C8";
-    ctx.fill();
-    ctx.font = `700 15px ${SANS_FONT}`;
-    ctx.fillStyle = "#4A2B04";
-    ctx.textAlign = "center";
-    ctx.fillText(grade, bodyX + bodyW - 34, bodyY + 5);
-    ctx.textAlign = "left";
+    if (detail?.isStarRating || isCaotangTheme) {
+      drawCaotangGradePillCanvas(ctx, bodyX + bodyW, bodyY, grade, 26, 66);
+    } else {
+      drawRoundedRect(ctx, bodyX + bodyW - 68, bodyY, 68, 26, 13);
+      ctx.fillStyle = "#FFF5C8";
+      ctx.fill();
+      ctx.font = `700 15px ${SANS_FONT}`;
+      ctx.fillStyle = "#4A2B04";
+      ctx.textAlign = "center";
+      ctx.fillText(grade, bodyX + bodyW - 34, bodyY + 5);
+      ctx.textAlign = "left";
+    }
 
     ctx.strokeStyle = "#EEF2F6";
     ctx.lineWidth = 1;
@@ -907,83 +1006,235 @@ async function drawBlockCard(
       { label: "学科思维", score: 9, fullScore: 10 },
       { label: "拓展实践", score: 9, fullScore: 10 },
     ];
-    const cols = Math.min(3, Math.max(2, dims.length));
-    const cellGap = 18;
-    const cellW = (bodyW - cellGap * (cols - 1)) / cols;
-    const dimTop = bodyY + 48;
-    dims.slice(0, 6).forEach((dim, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const cx = bodyX + col * (cellW + cellGap);
-      const cy = dimTop + row * 42;
+    const visibleDims = dims.slice(0, 6);
+    const dimTop = bodyY + 46;
+    let evalTop = dimTop;
 
-      ctx.font = `500 14.5px ${SANS_FONT}`;
-      ctx.fillStyle = "#646E7A";
-      ctx.fillText(dim.label, cx, cy);
-      ctx.textAlign = "right";
-      if (detail?.isStarRating) {
-        const filled = Math.max(0, Math.min(dim.fullScore, Math.round(dim.score)));
-        const empty = Math.max(0, dim.fullScore - filled);
-        ctx.font = `600 14.5px ${SANS_FONT}`;
-        ctx.fillStyle = "#E6A100";
-        ctx.fillText(`${"★".repeat(filled)}${"☆".repeat(empty)}`, cx + cellW, cy);
-      } else {
-        ctx.font = `600 14.5px ${SANS_FONT}`;
+    if (detail?.isStarRating) {
+      // 草堂星级模式：浅灰圆角行 + 小红花红实心星/虚线空心星 + 家长助力徽标，取消进度条
+      const cols = visibleDims.length > 3 ? 2 : 1;
+      const cellGapX = 14;
+      const cellGapY = 8;
+      const rowH = cols === 2 ? 36 : 38;
+      const cellW = (bodyW - cellGapX * (cols - 1)) / cols;
+      visibleDims.forEach((dim, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = bodyX + col * (cellW + cellGapX);
+        const cy = dimTop + row * (rowH + cellGapY);
+        const midY = cy + rowH / 2;
+
+        drawRoundedRect(ctx, cx, cy, cellW, rowH, 8);
+        ctx.fillStyle = "#F5F8FA";
+        ctx.fill();
+
+        const starSize = cols === 2 ? 14 : 16;
+        const starRowW = drawRedFlowerStarRowCanvas(
+          ctx,
+          cx + cellW - 12,
+          midY,
+          dim.score,
+          dim.fullScore,
+          starSize,
+          cols === 2 ? 3 : 4,
+        );
+
+        ctx.save();
+        ctx.font = `600 ${cols === 2 ? 13.5 : 14.5}px ${SANS_FONT}`;
+        ctx.fillStyle = "#262D34";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(dim.label, cx + 12, midY + 0.5);
+
+        if (dim.parentBonusApplied) {
+          const labelW = ctx.measureText(dim.label).width;
+          const badgeText = "家长助力 +1★";
+          ctx.font = `600 11px ${SANS_FONT}`;
+          const badgeW = Math.ceil(ctx.measureText(badgeText).width + 14);
+          const badgeX = cx + 12 + labelW + 8;
+          if (badgeX + badgeW < cx + cellW - 16 - starRowW) {
+            drawRoundedRect(ctx, badgeX, midY - 10, badgeW, 20, 10);
+            ctx.fillStyle = "#FFF4E8";
+            ctx.fill();
+            ctx.fillStyle = "#A64600";
+            ctx.textAlign = "center";
+            ctx.fillText(badgeText, badgeX + badgeW / 2, midY + 0.5);
+          }
+        }
+        ctx.restore();
+      });
+      const rowsUsed = Math.ceil(visibleDims.length / cols);
+      evalTop = dimTop + rowsUsed * (rowH + cellGapY) + 8;
+    } else {
+      const hasLongLabel = visibleDims.some(dim => dim.label.length >= 7);
+      const cols = hasLongLabel ? 2 : Math.min(3, Math.max(2, visibleDims.length));
+      const cellGap = cols === 2 ? 22 : 18;
+      const cellW = (bodyW - cellGap * (cols - 1)) / cols;
+      const rowsUsed = Math.ceil(visibleDims.length / cols);
+      const rowStep = rowsUsed >= 3 ? 38 : 42;
+      visibleDims.forEach((dim, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = bodyX + col * (cellW + cellGap);
+        const cy = dimTop + row * rowStep;
+
+        ctx.font = `500 14px ${SANS_FONT}`;
+        ctx.fillStyle = "#646E7A";
+        ctx.fillText(dim.label, cx, cy);
+        ctx.textAlign = "right";
+        ctx.font = `600 14px ${SANS_FONT}`;
         ctx.fillStyle = "#262D34";
         ctx.fillText(`${dim.score}/${dim.fullScore}`, cx + cellW, cy);
-      }
-      ctx.textAlign = "left";
+        ctx.textAlign = "left";
 
-      const pct = Math.max(0.15, Math.min(1, dim.score / Math.max(1, dim.fullScore)));
-      drawRoundedRect(ctx, cx, cy + 23, cellW, 5.5, 2.75);
-      ctx.fillStyle = "#EDF2F7";
-      ctx.fill();
-      drawRoundedRect(ctx, cx, cy + 23, cellW * pct, 5.5, 2.75);
-      ctx.fillStyle = "#FFCE26";
-      ctx.fill();
-    });
-
-    const rowsUsed = Math.ceil(Math.min(6, dims.length) / cols);
-    let evalTop = dimTop + rowsUsed * 42 + 12;
+        const pct = Math.max(0.15, Math.min(1, dim.score / Math.max(1, dim.fullScore)));
+        drawRoundedRect(ctx, cx, cy + 22, cellW, 5.5, 2.75);
+        ctx.fillStyle = "#EDF2F7";
+        ctx.fill();
+        drawRoundedRect(ctx, cx, cy + 22, cellW * pct, 5.5, 2.75);
+        ctx.fillStyle = "#FFCE26";
+        ctx.fill();
+      });
+      evalTop = dimTop + rowsUsed * rowStep + 12;
+    }
 
     if (detail?.physicalMetrics && detail.physicalMetrics.length > 0) {
       const metrics = detail.physicalMetrics.slice(0, 6);
-      const metricCols = Math.min(3, metrics.length);
-      const mGap = 12;
-      const mW = (bodyW - mGap * (metricCols - 1)) / metricCols;
-      const mRowH = 30;
-      metrics.forEach((metric, mIdx) => {
-        const mc = mIdx % metricCols;
-        const mr = Math.floor(mIdx / metricCols);
-        const mx = bodyX + mc * (mW + mGap);
-        const my = evalTop + mr * (mRowH + 6);
-        drawRoundedRect(ctx, mx, my, mW, mRowH, 6);
-        ctx.fillStyle = "#F7F9FB";
+      if (isCaotangTheme && metrics.length <= 5) {
+        const boxH = 68;
+        drawRoundedRect(ctx, bodyX, evalTop, bodyW, boxH, 10);
+        ctx.fillStyle = "#F4FBF7";
         ctx.fill();
-        ctx.font = `500 13px ${SANS_FONT}`;
-        ctx.fillStyle = "#646E7A";
-        ctx.fillText(metric.label, mx + 9, my + 8);
-        ctx.font = `700 13px ${SANS_FONT}`;
-        ctx.fillStyle = "#262D34";
-        ctx.textAlign = "right";
-        ctx.fillText(`${metric.value}${metric.unit ?? ""}`, mx + mW - 9, my + 8);
+        ctx.strokeStyle = "#DCF0E6";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = `600 12px ${SANS_FONT}`;
+        ctx.fillStyle = "#1B6F4B";
+        ctx.textBaseline = "top";
+        ctx.fillText("体质健康记录", bodyX + 12, evalTop + 7);
+        const cardTop = evalTop + 26;
+        const innerGap = 8;
+        const innerW = (bodyW - 24 - innerGap * (metrics.length - 1)) / metrics.length;
+        metrics.forEach((metric, mIdx) => {
+          const mx = bodyX + 12 + mIdx * (innerW + innerGap);
+          drawRoundedRect(ctx, mx, cardTop, innerW, 34, 6);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fill();
+          ctx.strokeStyle = "#E5F1EB";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.font = `500 10.5px ${SANS_FONT}`;
+          ctx.fillStyle = "#646E7A";
+          ctx.fillText(metric.label, mx + innerW / 2, cardTop + 3.5);
+          ctx.font = `700 12.5px ${SANS_FONT}`;
+          ctx.fillStyle = "#1D2129";
+          ctx.fillText(`${metric.value}${metric.unit ?? ""}`, mx + innerW / 2, cardTop + 17.5);
+        });
         ctx.textAlign = "left";
-      });
-      const metricRows = Math.ceil(metrics.length / metricCols);
-      evalTop += metricRows * (mRowH + 6) + 10;
+        evalTop += boxH + 10;
+      } else {
+        const metricCols = Math.min(3, metrics.length);
+        const mGap = 12;
+        const mW = (bodyW - mGap * (metricCols - 1)) / metricCols;
+        const mRowH = 30;
+        metrics.forEach((metric, mIdx) => {
+          const mc = mIdx % metricCols;
+          const mr = Math.floor(mIdx / metricCols);
+          const mx = bodyX + mc * (mW + mGap);
+          const my = evalTop + mr * (mRowH + 6);
+          drawRoundedRect(ctx, mx, my, mW, mRowH, 6);
+          ctx.fillStyle = "#F7F9FB";
+          ctx.fill();
+          ctx.font = `500 13px ${SANS_FONT}`;
+          ctx.fillStyle = "#646E7A";
+          ctx.fillText(metric.label, mx + 9, my + 8);
+          ctx.font = `700 13px ${SANS_FONT}`;
+          ctx.fillStyle = "#262D34";
+          ctx.textAlign = "right";
+          ctx.fillText(`${metric.value}${metric.unit ?? ""}`, mx + mW - 9, my + 8);
+          ctx.textAlign = "left";
+        });
+        const metricRows = Math.ceil(metrics.length / metricCols);
+        evalTop += metricRows * (mRowH + 6) + 10;
+      }
     }
 
-    drawUniformBodyText(
-      ctx,
-      [
+    if (detail?.parentUpload?.imageUrl) {
+      const remainH = bodyY + bodyH - evalTop;
+      if (remainH >= 86) {
+        const img = await loadImage(detail.parentUpload.imageUrl);
+        if (img && img.width > 0 && img.height > 0) {
+          const headerH = 26;
+          const imgPad = 10;
+          const boxH = Math.min(remainH - 2, 186);
+          const photoTop = evalTop + headerH + 6;
+          const photoMaxH = Math.max(48, boxH - headerH - 6 - imgPad);
+          const photoMaxW = bodyW - imgPad * 2;
+          const drawW = Math.min(photoMaxW, Math.round(photoMaxH * 1.65));
+          const drawH = photoMaxH;
+          const drawX = bodyX + (bodyW - drawW) / 2;
+
+          drawRoundedRect(ctx, bodyX, evalTop, bodyW, boxH, 12);
+          ctx.fillStyle = "#FAFBFD";
+          ctx.fill();
+          ctx.strokeStyle = "#E8EEF4";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // 顶栏：左侧「家长上传」+ 右侧状态胶囊（+1★ 或 已满 5★）
+          ctx.save();
+          ctx.font = `600 13px ${SANS_FONT}`;
+          ctx.fillStyle = "#262D34";
+          ctx.textBaseline = "middle";
+          ctx.textAlign = "left";
+          ctx.fillText("家长上传", bodyX + 12, evalTop + headerH / 2 + 2);
+
+          const badgeText = detail.parentUpload.badgeText || "家长助力 +1★";
+          ctx.font = `600 11px ${SANS_FONT}`;
+          const badgeW = Math.ceil(ctx.measureText(badgeText).width + 16);
+          const badgeX = bodyX + bodyW - 12 - badgeW;
+          const badgeY = evalTop + (headerH - 20) / 2 + 2;
+          drawRoundedRect(ctx, badgeX, badgeY, badgeW, 20, 10);
+          ctx.fillStyle = detail.parentUpload.isCappedAtMax ? "#EAF8F0" : "#FFF4E8";
+          ctx.fill();
+          ctx.fillStyle = detail.parentUpload.isCappedAtMax ? "#147A4B" : "#A64600";
+          ctx.textAlign = "center";
+          ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 10.5);
+          ctx.restore();
+
+          // 下方居中纯单图画框（保持原图比例无拉伸铺满）
+          const scale = Math.max(drawW / img.width, drawH / img.height);
+          const scaledW = img.width * scale;
+          const scaledH = img.height * scale;
+          ctx.save();
+          drawRoundedRect(ctx, drawX, photoTop, drawW, drawH, 8);
+          ctx.clip();
+          ctx.drawImage(img, drawX + (drawW - scaledW) / 2, photoTop + (drawH - scaledH) / 2, scaledW, scaledH);
+          ctx.restore();
+
+          evalTop += boxH + 10;
+        }
+      }
+    }
+
+    if (!detail?.hideEvaluation && !detail?.isStarRating) {
+      const evalParagraphs = [
         detail?.evaluation
           || `${payload.studentName}本学期在${block.subjectName}学习中态度认真、基础扎实，课堂专注度高，能够按时高质量完成各项学习任务。`,
-      ],
-      bodyX,
-      evalTop,
-      bodyW,
-      Math.max(70, bodyY + bodyH - evalTop),
-    );
+      ].map(text => (isCaotangTheme && !text.startsWith("\u3000\u3000") ? `\u3000\u3000${text}` : text));
+
+      drawUniformBodyText(
+        ctx,
+        evalParagraphs,
+        bodyX,
+        evalTop,
+        bodyW,
+        Math.max(70, bodyY + bodyH - evalTop),
+      );
+    }
     return;
   }
 
@@ -993,7 +1244,7 @@ async function drawBlockCard(
     return;
   }
 
-  // 4. 学科成绩汇总（干净极简无厚框成绩单，稳妥兼容至 10 科）
+  // 4. 学科成绩汇总（干净极简无厚框成绩单，稳妥兼容至 10 科；草堂主题采用四档语义等级色）
   if (block.id === "subjectGradeDistribution") {
     const scores = content?.subjectScores ?? [];
     const cols = 3;
@@ -1011,15 +1262,19 @@ async function drawBlockCard(
       ctx.fillStyle = "#262D34";
       ctx.fillText(item.subject, cx, cy + 5);
 
-      const isGood = item.grade.includes("良");
-      drawRoundedRect(ctx, cx + cellW - 54, cy + 1, 54, 26, 13);
-      ctx.fillStyle = isGood ? "#EAF4FF" : "#FFF5C8";
-      ctx.fill();
-      ctx.font = `700 14.5px ${SANS_FONT}`;
-      ctx.fillStyle = isGood ? "#145AB0" : "#6B3E00";
-      ctx.textAlign = "center";
-      ctx.fillText(item.grade, cx + cellW - 27, cy + 7);
-      ctx.textAlign = "left";
+      if (isCaotangTheme) {
+        drawCaotangGradePillCanvas(ctx, cx + cellW, cy + 1, item.grade, 26, 54);
+      } else {
+        const isGood = item.grade.includes("良");
+        drawRoundedRect(ctx, cx + cellW - 54, cy + 1, 54, 26, 13);
+        ctx.fillStyle = isGood ? "#EAF4FF" : "#FFF5C8";
+        ctx.fill();
+        ctx.font = `700 14.5px ${SANS_FONT}`;
+        ctx.fillStyle = isGood ? "#145AB0" : "#6B3E00";
+        ctx.textAlign = "center";
+        ctx.fillText(item.grade, cx + cellW - 27, cy + 7);
+        ctx.textAlign = "left";
+      }
 
       ctx.strokeStyle = "#EEF2F6";
       ctx.lineWidth = 1;
@@ -1318,7 +1573,8 @@ export async function generateStudentReportA4Pdf(options: {
   });
 
   const pdfBytes = buildPdfFromJpegPages(pdfPages);
-  const fileName = `${sanitizeFileSegment(payload.className)}_${sanitizeFileSegment(payload.studentName)}_期末报告.pdf`;
+  const titleSeg = sanitizeFileSegment(payload.coverStyleId === "caotang" ? (payload.reportTitle || "成长足迹") : "期末报告");
+  const fileName = `${sanitizeFileSegment(payload.className)}_${sanitizeFileSegment(payload.studentName)}_${titleSeg}.pdf`;
   const file = new File([pdfBytes], fileName, { type: "application/pdf" });
 
   onProgress?.({

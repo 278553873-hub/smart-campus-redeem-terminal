@@ -1,6 +1,7 @@
 import type { Student } from '../../../types';
 import { ASSETS } from '../../../assets/images';
 import { parsePrimaryGrade, type PhysicalMetricId } from './physicalHealthStandards';
+import { CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS } from './caotangParentBonusSamples';
 
 export type CustomFootprintGradeLevel = '优' | '良' | '合格' | '待合格';
 export type CustomFootprintGradeTone = 'excellent' | 'good' | 'pass' | 'pending' | 'neutral';
@@ -21,8 +22,8 @@ export interface CustomFootprintParentBonusRule {
   targetDimensionId: string;
   /** 规则说明（对应学校文档“家长记录”列） */
   ruleText: string;
-  /** 演示态家长上传示例描述 */
-  sampleUploadLabel: string;
+  /** 家长上传的单张活动照片（纯图展示，不附带文字说明与上传时间） */
+  samplePhotoUrl?: string;
 }
 
 export interface CustomFootprintPhysicalMetric {
@@ -32,10 +33,27 @@ export interface CustomFootprintPhysicalMetric {
   unit?: string;
 }
 
+export interface CustomFootprintGradeThresholds {
+  /** 「优」最低总星数（含） */
+  excellentMin: number;
+  /** 「良」最低总星数（含） */
+  goodMin: number;
+  /** 「合格」最低总星数（含），低于此值为待合格 */
+  passMin: number;
+}
+
+export const DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS: CustomFootprintGradeThresholds = {
+  excellentMin: 11,
+  goodMin: 8,
+  passMin: 5,
+};
+
 export interface CustomFootprintSubject {
   id: string;
   name: string;
   dimensions: readonly CustomFootprintDimensionItem[];
+  /** 该学科对应的星级换算等级阈值（默认按 3 维度满分 15 星：11/8/5） */
+  gradeThresholds?: CustomFootprintGradeThresholds;
   parentBonus?: CustomFootprintParentBonusRule;
   evaluationText: string;
   /** 仅体育与健康附带导入的体质健康监测/体检数据 */
@@ -125,13 +143,18 @@ export const CUSTOM_FOOTPRINT_PREFACE_PARAGRAPHS: readonly string[] = [
 ];
 
 /**
- * 依据学校文档星级标准计算学科总评等级（每科 3 维度 × 满星 5 颗 = 满分 15 星）：
- * 11–15 星：优；8–10 星：良；5–7 星：合格；5 星以下：待合格。
+ * 依据学校文档星级标准计算学科总评等级：
+ * - 语文（6 维度 × 5 星 = 满分 30 星）：25–30 优 / 20–24 良 / 15–19 合格 / 15 以下待合格；
+ * - 数学、英语（6 维度 × 5 星 = 满分 30 星）：25–30 优 / 21–24 良 / 18–20 合格 / 18 以下待合格；
+ * - 道德与法治、科学、音乐、美术、劳动、体育与健康（3 维度 × 5 星 = 满分 15 星）：11–15 优 / 8–10 良 / 5–7 合格 / 5 以下待合格。
  */
-export function resolveCustomFootprintGradeLevel(totalStars: number): CustomFootprintGradeLevel {
-  if (totalStars >= 11) return '优';
-  if (totalStars >= 8) return '良';
-  if (totalStars >= 5) return '合格';
+export function resolveCustomFootprintGradeLevel(
+  totalStars: number,
+  thresholds: CustomFootprintGradeThresholds = DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
+): CustomFootprintGradeLevel {
+  if (totalStars >= thresholds.excellentMin) return '优';
+  if (totalStars >= thresholds.goodMin) return '良';
+  if (totalStars >= thresholds.passMin) return '合格';
   return '待合格';
 }
 
@@ -141,6 +164,17 @@ export function getDimensionDisplayStars(
 ): number {
   const bonus = dim.supportsParentBonus && parentBonusApplied ? 1 : 0;
   return Math.min(5, Math.max(0, dim.baseStars + bonus));
+}
+
+/**
+ * 判断家长上传是否实际触发了 +1 星加分：
+ * - 若该维度基础星数已满 5 星，则保持 5 星封顶，不再重复标「+1★」（照片仍照常展示，徽标改为「已满 5★」）。
+ */
+export function isParentBonusEffective(
+  dim: CustomFootprintDimensionItem,
+  parentBonusApplied: boolean,
+): boolean {
+  return Boolean(dim.supportsParentBonus && parentBonusApplied && dim.baseStars < 5);
 }
 
 export function getSubjectTotalStars(
@@ -208,10 +242,14 @@ export function buildCustomFootprintReportData(
     {
       id: 'chinese',
       name: '语文',
+      gradeThresholds: { excellentMin: 25, goodMin: 20, passMin: 15 },
       dimensions: [
-        { id: 'cn-reading', label: '阅读与朗读', baseStars: isFemale ? 5 : 4 },
-        { id: 'cn-writing', label: '书写与表达', baseStars: isFemale ? 5 : 3 },
-        { id: 'cn-habit', label: '课堂参与', baseStars: 4 },
+        { id: 'cn-class-habit', label: '课堂习惯', baseStars: isFemale ? 5 : 4 },
+        { id: 'cn-homework', label: '作业质量及习惯', baseStars: isFemale ? 5 : 4 },
+        { id: 'cn-pinyin', label: '拼音拼读与运用', baseStars: 5 },
+        { id: 'cn-writing', label: '认字写字', baseStars: 4 },
+        { id: 'cn-poetry', label: '日积月累与古诗文诵读', baseStars: isFemale ? 5 : 4 },
+        { id: 'cn-oral-writing', label: '口语交际与看图写话', baseStars: isFemale ? 4 : 5 },
       ],
       evaluationText: isFemale
         ? `${shortName}本学期在语文学习中展现出了很强的语感与表达热情。课堂上朗读声音清亮、停顿自然，读到精彩段落时能用语气传递人物的心情；课后经常主动把读过的绘本和故事绘声绘色地讲给同伴听，积累了不少鲜活的好词好句。平时书写笔画舒展、卷面整洁，作业完成认真细致。建议寒假继续保持每天二十分钟的亲子共读或自主阅读，遇到喜欢的句子随手摘抄下来，试着每周写一两段生活小记，语言表达一定会更有灵气与画面感。`
@@ -220,26 +258,35 @@ export function buildCustomFootprintReportData(
     {
       id: 'math',
       name: '数学',
+      gradeThresholds: { excellentMin: 25, goodMin: 21, passMin: 18 },
       dimensions: [
-        { id: 'ma-calc', label: '运算基础', baseStars: 4 },
-        { id: 'ma-thinking', label: '思维探究', baseStars: isFemale ? 3 : 4 },
-        { id: 'ma-habit', label: '审题习惯', baseStars: 3 },
+        { id: 'ma-class-habit', label: '课堂习惯', baseStars: 4 },
+        { id: 'ma-homework', label: '作业质量及习惯', baseStars: 4 },
+        { id: 'ma-add-sub', label: '10以内数加减法及解决问题', baseStars: isFemale ? 4 : 5 },
+        { id: 'ma-solid-shapes', label: '立体图形的认识', baseStars: 4 },
+        { id: 'ma-classify', label: '合理分类', baseStars: 4 },
+        { id: 'ma-practice', label: '综合实践与数学好玩', baseStars: isFemale ? 3 : 5 },
       ],
       evaluationText: `${shortName}对数字、图形以及生活中的数学问题始终充满好奇心。本学期基础计算越来越熟练，口算速度与准确率都有了明显提升；遇到动手拼摆、找规律等探究环节时，愿意静下心来多试几种思路，经常能主动发现隐藏的窍门并与同学分享。在做综合应用题时，偶尔会因为心急漏看小条件，建议平时养成“先指读题目、圈出关键信息，算完再回头检查一步”的好习惯。寒假可以在购物算账、看钟表、玩数独和七巧板等生活小游戏中继续感受数学的乐趣。`,
     },
     {
       id: 'english',
       name: '英语',
+      gradeThresholds: { excellentMin: 25, goodMin: 21, passMin: 18 },
       dimensions: [
-        { id: 'en-listen', label: '听读模仿', baseStars: 3 },
-        { id: 'en-speak', label: '开口表达', baseStars: 2 },
-        { id: 'en-interest', label: '活动参与', baseStars: 2 },
+        { id: 'en-class-habit', label: '课堂学习习惯', baseStars: 4 },
+        { id: 'en-homework', label: '作业完成质量及习惯', baseStars: 3 },
+        { id: 'en-listen-repeat', label: '听音跟读习惯', baseStars: 4 },
+        { id: 'en-word-read', label: '主题单词认读', baseStars: 3 },
+        { id: 'en-point-retell', label: '指读复述表达', baseStars: 3 },
+        { id: 'en-oral', label: '口语交际运用', baseStars: 2 },
       ],
       evaluationText: `${shortName}在英语课堂上很喜欢跟着韵律歌谣和动画片段一起听读模仿，对语音语调的感知非常自然，常见生活词汇和日常问候句型掌握得比较扎实。课堂听讲认真，做指认配对和听力小游戏时反应敏捷。在小组对话、角色扮演以及全班展示环节里，有时还会稍微有些腼腆，声音偏轻。建议寒假每天坚持十分钟左右的英文绘本听读或原声动画磨耳朵，大胆张口大声跟读，在家也可以和爸爸妈妈用简单的英语句子互相打招呼，自信心会提升得特别快。`,
     },
     {
       id: 'music',
       name: '音乐',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
         { id: 'mu-study', label: '课程学习', baseStars: 4 },
         {
@@ -254,23 +301,25 @@ export function buildCustomFootprintReportData(
       parentBonus: {
         targetDimensionId: 'mu-activity',
         ruleText: '上传童年“艺”时光课外活动照片，在艺术活动加 1 星',
-        sampleUploadLabel: '童年“艺”时光：周末合唱与节拍律动练习',
+        samplePhotoUrl: CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.music,
       },
       evaluationText: `${shortName}有着敏锐的节奏感和温暖的音乐表现力。在歌唱课上，能够准确把握旋律高低与强弱变化，学唱新歌时吐字清晰、声音舒展，脸上总是洋溢着享受音乐的笑容；在律动编创与打击乐器合奏环节，能认真倾听伴奏并和同伴保持默契配合，为班级合唱和艺术节排练添了不少光彩。如果平时能多尝试不同风格的经典童谣与民乐赏析，并在舞台展示时更放松地展现肢体表现力，音乐素养和自信气质一定会绽放得更加动人。`,
     },
     {
       id: 'morality',
       name: '道德与法治',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
-        { id: 'mf-virtue', label: '道德修养', baseStars: 5 },
-        { id: 'mf-law', label: '法治观念', baseStars: 4 },
-        { id: 'mf-duty', label: '责任意识', baseStars: 4 },
+        { id: 'mf-habit', label: '文明好习惯', baseStars: 5 },
+        { id: 'mf-rule', label: '规则小公民', baseStars: 4 },
+        { id: 'mf-collective', label: '集体小主人', baseStars: 4 },
       ],
       evaluationText: `${shortName}是一位懂礼貌、守规则、有担当的小学子。在校期间尊敬师长、友爱同伴，无论是课间有序排队、保持教室整洁还是爱护校园一草一木，都能自觉做到并带动身边同学一起遵守。担任班级小岗位和参与小组值守时认真踏实、从不敷衍，看到同学遇到困难会第一时间伸出援手，集体荣誉感很强。课堂讨论生活情境问题时，能够结合自身经历讲出真诚的想法。希望今后继续把这份善良与责任心延续到生活的点滴细节中，成为大家信赖的好榜样。`,
     },
     {
       id: 'art',
       name: '美术',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
         { id: 'ar-study', label: '课程学习', baseStars: 4 },
         {
@@ -285,13 +334,14 @@ export function buildCustomFootprintReportData(
       parentBonus: {
         targetDimensionId: 'ar-activity',
         ruleText: '上传童年“艺”时光课外活动照片，在艺术活动加 1 星',
-        sampleUploadLabel: '童年“艺”时光：秋叶拼贴画与水彩写生',
+        samplePhotoUrl: CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.art,
       },
       evaluationText: `${shortName}对色彩搭配和生活细节有着细腻的感受力，美术创作充满童真与巧思。无论是线描写生、水彩晕染还是综合材料手工拼贴，都能耐心地打磨画面里的每一个小元素，构图饱满生动，经常把身边的小故事藏进画作之中。课堂上乐于整理画具、保持桌面干净，在作品展评环节也能大方说出自己的配色想法和灵感来源。寒假里可以多带画本去户外观察冬日风景和节日民俗，尝试不同材质的创意拼贴，让想象力在笔尖继续自由驰骋。`,
     },
     {
       id: 'science',
       name: '科学',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
         { id: 'sc-study', label: '课程学习', baseStars: 4 },
         {
@@ -306,13 +356,14 @@ export function buildCustomFootprintReportData(
       parentBonus: {
         targetDimensionId: 'sc-practice',
         ruleText: '上传在家小实验照片，可在实践活动加 1 星',
-        sampleUploadLabel: '家庭小实验记录：水油分层与浮沉观察',
+        samplePhotoUrl: CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.science,
       },
       evaluationText: `${shortName}对自然现象和动手探究有着浓厚的兴趣，是科学课上格外专注的小观察员。每次分组实验时，都能严格按照步骤操作器材，仔细记录植物的生长变化、物体的沉浮和光影特点，还常常举手追问“如果换一种材料会怎么样”。本学期结合家庭科学小实验，把课堂学到的观察方法延伸到了日常生活中，展示分享时条理清晰、落落大方。建议假期多走进公园和博物馆，继续带着放大镜般的眼睛去发现生活中的小奥秘，用图画或短句把新发现记下来。`,
     },
     {
       id: 'pe',
       name: '体育与健康',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
         { id: 'pe-study', label: '课程学习', baseStars: isFemale ? 4 : 5 },
         { id: 'pe-health', label: '体质健康', baseStars: 4 },
@@ -327,7 +378,7 @@ export function buildCustomFootprintReportData(
       parentBonus: {
         targetDimensionId: 'pe-exercise',
         ruleText: '上传校外体育运动情况，在体锻活动加 1 星',
-        sampleUploadLabel: '周末户外体锻：跳绳打卡与公园慢跑 20 分钟',
+        samplePhotoUrl: CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe,
       },
       physicalMetrics: [
         {
@@ -360,13 +411,15 @@ export function buildCustomFootprintReportData(
     {
       id: 'labor',
       name: '劳动',
+      gradeThresholds: DEFAULT_CUSTOM_FOOTPRINT_GRADE_THRESHOLDS,
       dimensions: [
         { id: 'la-attitude', label: '劳动态度', baseStars: 5 },
         { id: 'la-skill', label: '劳动技能', baseStars: 4 },
         {
           id: 'la-share',
           label: '展示分享',
-          baseStars: 3,
+          // 演示「基础已满 5 星 + 家长已传图」边界场景：星数封顶 5★、照常展示照片、徽标显示「已满 5★」而非误导性 +1★
+          baseStars: 5,
           supportsParentBonus: true,
           defaultParentBonusApplied: true,
         },
@@ -374,7 +427,7 @@ export function buildCustomFootprintReportData(
       parentBonus: {
         targetDimensionId: 'la-share',
         ruleText: '上传家务劳动成果照片，在展示分享加 1 星',
-        sampleUploadLabel: '家务小能手：整理书桌与学做番茄炒蛋',
+        samplePhotoUrl: CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.labor,
       },
       evaluationText: `${shortName}热爱劳动、不怕脏累，有着很强的生活自理意识与动手能力。在学校里，书包整理、桌面收纳和班级值日总是做得井井有条，扫地、擦黑板、照料班级绿植都能踏实完成，还会主动帮动作慢的同学搭把手。回到家中也积极承担整理房间、清洗水果、学做简单家常菜等力所能及的家务，在真实劳动中体会到了付出的快乐与成就感。希望假期里继续每天认领一项家庭小岗位，并学习叠衣物、系鞋带或种植观察等新技能，让好习惯真正伴随成长。`,
     },

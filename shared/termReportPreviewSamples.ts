@@ -169,9 +169,12 @@ export const PREVIEW_SUBJECT_DETAIL_CHINESE = {
     { label: '期末检测', score: 52.5, fullScore: 70 },
   ],
   starDimensions: [
-    { label: '阅读与朗读', stars: 5, bonus: false },
-    { label: '书写与表达', stars: 4, bonus: false },
-    { label: '课堂参与', stars: 4, bonus: false },
+    { label: '课堂习惯', stars: 5, bonus: false },
+    { label: '作业质量及习惯', stars: 5, bonus: false },
+    { label: '拼音拼读与运用', stars: 5, bonus: false },
+    { label: '认字写字', stars: 4, bonus: false },
+    { label: '日积月累与古诗文诵读', stars: 5, bonus: false },
+    { label: '口语交际与看图写话', stars: 4, bonus: false },
   ],
   evaluation:
     '本学期你在语文课堂上专注投入、朗读自然流畅，识字与日常积累扎实。建议继续保持每天自主阅读与简短摘抄的好习惯，表达会更有画面感！',

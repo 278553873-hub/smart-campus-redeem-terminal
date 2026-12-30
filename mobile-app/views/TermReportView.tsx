@@ -16,13 +16,18 @@ import {
 import { ASSETS } from '../assets/images';
 import { getReportBackgroundStyleAssets } from '../assets/termReportBackgroundAssets';
 import PageCover from '../components/term-report/TermReportCover';
-import CustomFootprintReport from '../components/term-report/custom-footprint/CustomFootprintReport';
+import CustomFootprintReport, {
+    type CustomFootprintLiveSnapshot,
+} from '../components/term-report/custom-footprint/CustomFootprintReport';
 import {
     buildCustomFootprintReportData,
     getDimensionDisplayStars,
     getSubjectTotalStars,
+    isParentBonusEffective,
     resolveCustomFootprintGradeLevel,
 } from '../components/term-report/custom-footprint/customFootprintData';
+import { computeBmi } from '../components/term-report/custom-footprint/physicalHealthStandards';
+import { readCaotangSectionWatermarks } from '../../shared/termReportCardPatterns';
 import {
     buildChuandaFiveForces,
     buildChuandaNebulaDimensions,
@@ -1355,6 +1360,7 @@ const HighlightImagePreview = ({ image, onClose }: { image: string; onClose: () 
 /** 同步记录教师端当前会话对学生高光时刻的编辑与上传照片，确保点击「导出 → A4 打印版」时立即呈现最新大图 */
 const liveHighlightEditsByStudentId = new globalThis.Map<string, HighlightMoment[]>();
 const liveCaotangHighlightsByStudentId = new globalThis.Map<string, ReadonlyArray<{ description: string; imageUrl?: string }>>();
+const liveCaotangSnapshotByStudentId = new globalThis.Map<string, CustomFootprintLiveSnapshot>();
 
 const HighbrightMomentsContent = ({ id, student, className = "", neutralEditAction = false, flatMobile = false, a4Compact = false, hideEdit = false, title = '高光时刻' }: { id?: string, student: Student, className?: string, neutralEditAction?: boolean, flatMobile?: boolean, a4Compact?: boolean, hideEdit?: boolean, title?: string, key?: any }) => {
     const data = student.gender === 'female' ? MOCK_TERM_REPORT_AI_DATA_FEMALE : MOCK_TERM_REPORT_AI_DATA;
@@ -3760,6 +3766,9 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                         onHighlightsChange={items => {
                                             liveCaotangHighlightsByStudentId.set(student.id, items);
                                         }}
+                                        onLiveSnapshotChange={snapshot => {
+                                            liveCaotangSnapshotByStudentId.set(student.id, snapshot);
+                                        }}
                                     />
                                 </div>
                             ) : showSubjectSubPage ? (
@@ -3872,30 +3881,105 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                 ? currentSpace.title
                                                 : '四川大学附属实验小学分校';
 
-                                        // 草堂小学定制版《成长足迹》直接按其真实五育、星级学科明细与体测数据出 A4 PDF
+                                        // 草堂小学定制版《成长足迹》1:1 对齐手机端水彩封面、翠绿主题、板块绘本底纹、红星明细与 BMI 体测数据出 A4 PDF
                                         if (isCaotangVersion) {
                                             const caotangData = buildCustomFootprintReportData(
                                                 { ...student, name: targetStudent.name },
                                                 displayStudentClassName || className,
                                             );
+                                            const liveSnapshot = liveCaotangSnapshotByStudentId.get(targetStudent.id);
+                                            const resolvedBodyStats = liveSnapshot?.bodyStats ?? caotangData.bodyStats;
+                                            const computedBmi = computeBmi(resolvedBodyStats.heightCm, resolvedBodyStats.weightKg);
+                                            const resolvedWatermarks = liveSnapshot?.sectionWatermarks ?? readCaotangSectionWatermarks();
+
                                             const caotangSubjectDetails = caotangData.subjects.map(sub => {
-                                                const bonusApplied = Boolean(sub.dimensions.find(d => d.supportsParentBonus)?.defaultParentBonusApplied);
-                                                const totalStars = getSubjectTotalStars(sub, bonusApplied);
+                                                const defaultBonusApplied = Boolean(
+                                                    sub.dimensions.find(d => d.supportsParentBonus)?.defaultParentBonusApplied,
+                                                );
+                                                const bonusApplied = liveSnapshot && sub.id in liveSnapshot.parentBonusMap
+                                                    ? Boolean(liveSnapshot.parentBonusMap[sub.id])
+                                                    : defaultBonusApplied;
+
+                                                const dimensions = sub.dimensions.map(dim => {
+                                                    const starKey = `${sub.id}:${dim.id}`;
+                                                    const hasOverride = Boolean(liveSnapshot && starKey in liveSnapshot.dimensionStarOverrides);
+                                                    const score = hasOverride
+                                                        ? liveSnapshot!.dimensionStarOverrides[starKey]
+                                                        : getDimensionDisplayStars(dim, bonusApplied);
+                                                    const showBonus = Boolean(isParentBonusEffective(dim, bonusApplied) && !hasOverride);
+                                                    return {
+                                                        label: dim.label,
+                                                        score,
+                                                        fullScore: 5,
+                                                        parentBonusApplied: showBonus,
+                                                    };
+                                                });
+                                                const totalStars = dimensions.reduce((sum, item) => sum + item.score, 0);
+                                                const grade = liveSnapshot?.gradeOverrides[sub.id]
+                                                    ?? resolveCustomFootprintGradeLevel(totalStars, sub.gradeThresholds);
+
+                                                const basePhysicalMetrics = sub.physicalMetrics?.map(metric => ({
+                                                    label: metric.label,
+                                                    value: liveSnapshot?.physicalMetricOverrides[metric.id] ?? metric.value,
+                                                    unit: metric.unit,
+                                                }));
+                                                const physicalMetrics = basePhysicalMetrics && basePhysicalMetrics.length > 0
+                                                    ? [
+                                                        {
+                                                            label: 'BMI指数',
+                                                            value: computedBmi !== null ? computedBmi.toFixed(1) : '—',
+                                                            unit: 'kg/m²',
+                                                        },
+                                                        ...basePhysicalMetrics,
+                                                    ]
+                                                    : undefined;
+
+                                                const targetBonusDim = sub.parentBonus
+                                                    ? sub.dimensions.find(d => d.id === sub.parentBonus?.targetDimensionId)
+                                                    : undefined;
+                                                const hasBonusDimOverride = Boolean(
+                                                    targetBonusDim
+                                                    && liveSnapshot
+                                                    && `${sub.id}:${targetBonusDim.id}` in liveSnapshot.dimensionStarOverrides,
+                                                );
+                                                const isBonusCappedAtMax = Boolean(
+                                                    targetBonusDim
+                                                    && bonusApplied
+                                                    && !hasBonusDimOverride
+                                                    && !isParentBonusEffective(targetBonusDim, bonusApplied),
+                                                );
+                                                const parentUpload =
+                                                    sub.parentBonus && bonusApplied && sub.parentBonus.samplePhotoUrl
+                                                        ? {
+                                                            badgeText: isBonusCappedAtMax
+                                                                ? '已满 5★'
+                                                                : targetBonusDim
+                                                                    ? `${targetBonusDim.label} +1★`
+                                                                    : '已加 1★',
+                                                            isCappedAtMax: isBonusCappedAtMax,
+                                                            imageUrl: sub.parentBonus.samplePhotoUrl,
+                                                        }
+                                                        : undefined;
+
                                                 return {
                                                     subject: sub.name,
-                                                    grade: resolveCustomFootprintGradeLevel(totalStars),
+                                                    grade,
                                                     isStarRating: true,
-                                                    dimensions: sub.dimensions.map(dim => ({
-                                                        label: dim.label,
-                                                        score: getDimensionDisplayStars(dim, bonusApplied),
-                                                        fullScore: 5,
-                                                    })),
-                                                    physicalMetrics: sub.physicalMetrics,
-                                                    evaluation: sub.evaluationText,
+                                                    hideEvaluation: true,
+                                                    dimensions,
+                                                    parentUpload,
+                                                    physicalMetrics,
+                                                    evaluation: '',
                                                 };
                                             });
+                                            const activeCaotangHighlights =
+                                                liveSnapshot?.highlights
+                                                ?? liveCaotangHighlightsByStudentId.get(targetStudent.id)
+                                                ?? caotangData.highlights;
+                                            const activeSuggestions = liveSnapshot?.growthSuggestions ?? caotangData.growthSuggestions;
+                                            const activeGuides = liveSnapshot?.homeSchoolGuides ?? caotangData.homeSchoolGuides;
                                             return {
-                                                reportTitle: '期末报告',
+                                                reportTitle: caotangData.title,
                                                 subtitle: caotangData.termLabel,
                                                 schoolName: caotangData.schoolName,
                                                 className: caotangData.classLabel,
@@ -3905,20 +3989,25 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                 tags: coverTags,
                                                 appearance: coverAppearance,
                                                 backgroundStyleId: storedTermReportConfig.backgroundStyle ?? DEFAULT_REPORT_BACKGROUND_STYLE,
+                                                coverStyleId: 'caotang',
+                                                themeVariant: 'caotang',
+                                                customCoverPhotoUrl: liveSnapshot?.uploadedPhotoUrl ?? undefined,
+                                                bodyStats: resolvedBodyStats,
+                                                sectionWatermarks: resolvedWatermarks,
                                                 sections: [
                                                     { id: 'openingPreface', name: '开篇导语', category: 'cover', enabled: true, a4SlotSize: 'full', contentMode: 'fixedText' },
-                                                    { id: 'fiveEducationRadar', name: '五育发展画像', category: 'overview', enabled: true, a4SlotSize: 'half', contentMode: 'systemData' },
+                                                    { id: 'fiveEducationRadar', name: '发展雷达图', category: 'overview', enabled: true, a4SlotSize: 'half', contentMode: 'systemData' },
                                                     { id: 'subjectGradeDistribution', name: '学科学习', category: 'overview', enabled: true, a4SlotSize: 'half', contentMode: 'systemData' },
                                                     { id: 'highlightMoments', name: '高光时刻', category: 'imprints', enabled: true, a4SlotSize: 'full', contentMode: 'systemData' },
                                                     { id: 'overallEvaluation', name: '老师眼中的你', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
                                                     { id: 'growthSuggestions', name: '成长建议', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
-                                                    { id: 'parentChildActivityGuide', name: '家校共育指南', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
+                                                    { id: 'parentChildActivityGuide', name: '家校共育', category: 'guidance', enabled: true, a4SlotSize: 'half', contentMode: 'ai' },
                                                 ],
                                                 includeSubjectDetail,
                                                 subjectDetails: caotangSubjectDetails,
                                                 sectionContents: {
                                                     openingPreface: {
-                                                        paragraphs: [...caotangData.prefaceParagraphs],
+                                                        paragraphs: [...(liveSnapshot?.prefaceParagraphs ?? caotangData.prefaceParagraphs)],
                                                     },
                                                     fiveEducationRadar: {
                                                         dimensions: caotangData.radarDimensions.map(d => ({
@@ -3934,29 +4023,24 @@ const TermReportView: React.FC<TermReportViewProps> = ({
                                                             grade: sub.grade,
                                                         })),
                                                     },
-                                                    highlightMoments: (() => {
-                                                        const activeCaotangHighlights =
-                                                            liveCaotangHighlightsByStudentId.get(targetStudent.id)
-                                                            ?? caotangData.highlights;
-                                                        return {
-                                                            highlights: activeCaotangHighlights.map(hm => ({
-                                                                description: hm.description,
-                                                                imageUrl: hm.imageUrl,
-                                                            })),
-                                                            totalHighlightCount: activeCaotangHighlights.length,
-                                                        };
-                                                    })(),
+                                                    highlightMoments: {
+                                                        highlights: activeCaotangHighlights.map(hm => ({
+                                                            description: hm.description,
+                                                            imageUrl: hm.imageUrl,
+                                                        })),
+                                                        totalHighlightCount: activeCaotangHighlights.length,
+                                                    },
                                                     overallEvaluation: {
-                                                        paragraphs: [caotangData.overallEvaluation],
+                                                        paragraphs: [liveSnapshot?.overallEvaluation ?? caotangData.overallEvaluation],
                                                     },
                                                     growthSuggestions: {
-                                                        structuredItems: caotangData.growthSuggestions.map(item => ({
+                                                        structuredItems: activeSuggestions.map(item => ({
                                                             title: item.title,
                                                             text: item.detail,
                                                         })),
                                                     },
                                                     parentChildActivityGuide: {
-                                                        structuredItems: caotangData.homeSchoolGuides.map(item => ({
+                                                        structuredItems: activeGuides.map(item => ({
                                                             title: item.title,
                                                             text: item.detail,
                                                         })),

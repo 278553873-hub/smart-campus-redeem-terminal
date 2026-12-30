@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Check, ChevronDown, PencilLine, Upload } from 'lucide-react';
+import { Activity, Camera, Check, ChevronDown, PencilLine, Upload } from 'lucide-react';
 import MobileBottomSheet from '../../ui/MobileBottomSheet';
 import StarRatingRow from './StarRatingRow';
 import {
@@ -7,6 +7,7 @@ import {
   getCustomFootprintGradeTone,
   getDimensionDisplayStars,
   getSubjectTotalStars,
+  isParentBonusEffective,
   resolveCustomFootprintGradeLevel,
   type CustomFootprintGradeLevel,
   type CustomFootprintSubject,
@@ -51,6 +52,7 @@ interface CustomFootprintSubjectSheetProps {
   dimensionStarOverrides?: Readonly<Record<string, number>>;
   gradeOverrides?: Readonly<Record<string, CustomFootprintGradeLevel>>;
   evaluationOverrides?: Readonly<Record<string, string>>;
+  parentPhotoOverrides?: Readonly<Record<string, string | undefined>>;
   onSelectSubject: (subjectId: string) => void;
   onToggleParentBonus: (subjectId: string) => void;
   onChangeBodyStats?: (next: { heightCm: string; weightKg: string }) => void;
@@ -58,6 +60,7 @@ interface CustomFootprintSubjectSheetProps {
   onChangeDimensionStar?: (subjectId: string, dimensionId: string, nextStars: number) => void;
   onChangeGrade?: (subjectId: string, nextGrade: CustomFootprintGradeLevel) => void;
   onChangeEvaluation?: (subjectId: string, nextText: string) => void;
+  onPreviewImage?: (image: { src: string; alt: string }) => void;
   onClose: () => void;
 }
 
@@ -75,6 +78,7 @@ export interface CustomFootprintSubjectDetailContentProps {
   dimensionStarOverrides?: Readonly<Record<string, number>>;
   gradeOverride?: CustomFootprintGradeLevel;
   evaluationText: string;
+  parentPhotoUrl?: string;
   initialSelectedHealthMetric?: PhysicalMetricId | null;
   onToggleParentBonus: (subjectId: string) => void;
   onChangeBodyStats?: (next: { heightCm: string; weightKg: string }) => void;
@@ -82,13 +86,15 @@ export interface CustomFootprintSubjectDetailContentProps {
   onChangeDimensionStar?: (subjectId: string, dimensionId: string, nextStars: number) => void;
   onChangeGrade?: (subjectId: string, nextGrade: CustomFootprintGradeLevel) => void;
   onChangeEvaluation?: (subjectId: string, nextText: string) => void;
+  onPreviewImage?: (image: { src: string; alt: string }) => void;
 }
 
 /**
  * 学科详情正文内容（高内聚抽离，同时供底部抽屉渲染与独立测试复用）：
  * - 等级展示采用平台通用中性徽标，不按“优良中差”写死语义颜色，兼容 A+/A/甲乙/星级等任意校本等级规则；
- * - 教师端（canEdit=true）：支持通过「编辑 / 完成」修改学科等级、逐项点击调整子项星级、编辑「学科评价」文本；
- * - 家长端（canEdit=false）：纯只读展示学科等级、五星榜与「学科评价」，无任何编辑控件。
+ * - 草堂定制学科明细仅展示学科等级、评价维度五星榜及（体育专属）体质健康记录，不展示学科评语，无需 AI 生成；
+ * - 教师端（canEdit=true）：支持通过「编辑 / 完成」修改学科等级、逐项点击调整子项星级与体测数值；
+ * - 家长端（canEdit=false）：纯只读展示学科等级、五星榜与体测国家标准，无任何编辑控件。
  */
 export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjectDetailContentProps> = ({
   canEdit,
@@ -100,18 +106,17 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   isBonusApplied,
   dimensionStarOverrides,
   gradeOverride,
-  evaluationText,
+  parentPhotoUrl,
   initialSelectedHealthMetric = null,
   onToggleParentBonus,
   onChangeBodyStats,
   onChangePhysicalMetric,
   onChangeDimensionStar,
   onChangeGrade,
-  onChangeEvaluation,
+  onPreviewImage,
 }) => {
   const [isEditingScore, setIsEditingScore] = useState(false);
   const [isEditingHealth, setIsEditingHealth] = useState(false);
-  const [isEditingEval, setIsEditingEval] = useState(false);
   const [selectedHealthMetric, setSelectedHealthMetric] = useState<PhysicalMetricId | null>(
     initialSelectedHealthMetric,
   );
@@ -119,7 +124,6 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   useEffect(() => {
     setIsEditingScore(false);
     setIsEditingHealth(false);
-    setIsEditingEval(false);
     setSelectedHealthMetric(initialSelectedHealthMetric);
   }, [activeSubject.id, canEdit, initialSelectedHealthMetric]);
 
@@ -135,6 +139,7 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
   const fallbackTotalStars = getSubjectTotalStars(activeSubject, isBonusApplied);
   const gradeLevel = gradeOverride ?? resolveCustomFootprintGradeLevel(
     dimensionStarOverrides ? computedTotalStars : fallbackTotalStars,
+    activeSubject.gradeThresholds,
   );
   const gradeTone = getCustomFootprintGradeTone(gradeLevel);
 
@@ -172,6 +177,18 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
     : [];
 
   const bmiPreviewEval = evaluateBmiStandard(computedBmi, primaryGrade, studentGender);
+  const parentBonusRule = activeSubject.parentBonus;
+  const targetBonusDim = parentBonusRule
+    ? activeSubject.dimensions.find(dim => dim.id === parentBonusRule.targetDimensionId)
+    : undefined;
+  const targetBonusDimLabel = targetBonusDim?.label;
+  const hasBonusDimStarOverride = Boolean(
+    targetBonusDim && dimensionStarOverrides && `${activeSubject.id}:${targetBonusDim.id}` in dimensionStarOverrides,
+  );
+  const isBonusCappedAtMax = Boolean(
+    targetBonusDim && isBonusApplied && !hasBonusDimStarOverride && !isParentBonusEffective(targetBonusDim, isBonusApplied),
+  );
+  const resolvedParentPhotoUrl = parentPhotoUrl ?? parentBonusRule?.samplePhotoUrl;
 
   return (
     <div className="tm-cf-sheet-body">
@@ -221,10 +238,9 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
         <ul className="tm-cf-dim-list" role="list">
           {activeSubject.dimensions.map((dim, idx) => {
             const stars = resolvedStarsList[idx];
+            const hasOverride = Boolean(dimensionStarOverrides && `${activeSubject.id}:${dim.id}` in dimensionStarOverrides);
             const showBonusBadge = Boolean(
-              dim.supportsParentBonus
-              && isBonusApplied
-              && !(dimensionStarOverrides && `${activeSubject.id}:${dim.id}` in dimensionStarOverrides),
+              isParentBonusEffective(dim, isBonusApplied) && !hasOverride,
             );
             return (
               <li key={dim.id} className="tm-cf-dim-item">
@@ -247,7 +263,7 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
           })}
         </ul>
 
-        {/* 家长记录加星交互（仅教师端编辑态或演示查看时可见；家长端只读查看报告） */}
+        {/* 家长记录加星交互（仅教师端编辑态可见；满 5 星时自动提示已满星不叠加） */}
         {canEdit && isEditingScore && activeSubject.parentBonus && (
           <div className="tm-cf-parent-bonus-box">
             <div className="tm-cf-parent-bonus-box__info">
@@ -255,7 +271,9 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
               <p className="tm-cf-parent-bonus-box__rule">{activeSubject.parentBonus.ruleText}</p>
               {isBonusApplied && (
                 <p className="tm-cf-parent-bonus-box__record">
-                  已计入：{activeSubject.parentBonus.sampleUploadLabel}
+                  {isBonusCappedAtMax
+                    ? '已上传活动照片（该维度已满 5★，保持满星不超出上限）'
+                    : '已计入家长上传活动照片 +1★'}
                 </p>
               )}
             </div>
@@ -267,7 +285,7 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
               {isBonusApplied ? (
                 <>
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>已加 1 星</span>
+                  <span>{isBonusCappedAtMax ? '已满 5★' : '已加 1 星'}</span>
                 </>
               ) : (
                 <>
@@ -462,33 +480,51 @@ export const CustomFootprintSubjectDetailContent: React.FC<CustomFootprintSubjec
         </section>
       )}
 
-      {/* 3. 学科评语正文卡片（不显示「学科评价」标题，正文首行空两格；教师端可编辑，家长端只读） */}
-      <section className="tm-cf-sheet-card tm-cf-sheet-eval" aria-label={`${activeSubject.name}学习评语`}>
-        {canEdit && onChangeEvaluation && (
-          <div className="tm-cf-sheet-eval__actions">
+      {/* 3. 家校联动加星：纯单图展示家长上传的活动照片（无文字说明与上传时间；满 5 星照常展图并标「已满 5★」） */}
+      {parentBonusRule && (
+        <section className="tm-cf-sheet-card tm-cf-parent-upload-card" aria-label={`${activeSubject.name}家长上传照片`}>
+          <div className="tm-cf-sheet-card__head">
+            <h4 className="tm-cf-sheet-card__title tm-cf-sheet-card__title--with-icon">
+              <Camera className="h-4 w-4 text-[var(--tm-brand-primary,#269B69)]" aria-hidden="true" />
+              <span>家长上传</span>
+            </h4>
+            {isBonusApplied ? (
+              isBonusCappedAtMax ? (
+                <span className="tm-cf-parent-upload-capped-badge">已满 5★</span>
+              ) : (
+                <span className="tm-cf-bonus-badge">
+                  {targetBonusDimLabel ? `${targetBonusDimLabel} +1★` : '已加 1★'}
+                </span>
+              )
+            ) : (
+              <span className="tm-cf-parent-upload-status">暂未上传</span>
+            )}
+          </div>
+
+          {isBonusApplied && resolvedParentPhotoUrl ? (
             <button
               type="button"
-              onClick={() => setIsEditingEval(prev => !prev)}
-              aria-label={isEditingEval ? '完成学科评语编辑' : '编辑学科评语'}
-              className={`tm-sr-edit-btn ${isEditingEval ? 'tm-sr-edit-btn--active' : ''}`}
+              onClick={() => onPreviewImage?.({
+                src: resolvedParentPhotoUrl,
+                alt: `${activeSubject.name}家长上传照片`,
+              })}
+              className="tm-cf-parent-upload-single"
+              aria-label={`查看${activeSubject.name}家长上传大图`}
             >
-              <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isEditingEval ? '完成' : '编辑'}</span>
+              <img
+                src={resolvedParentPhotoUrl}
+                alt={`${activeSubject.name}家长上传照片`}
+                className="tm-cf-parent-upload-photo"
+                loading="lazy"
+              />
             </button>
-          </div>
-        )}
-        {canEdit && isEditingEval && onChangeEvaluation ? (
-          <textarea
-            value={evaluationText}
-            onChange={event => onChangeEvaluation(activeSubject.id, event.target.value)}
-            rows={6}
-            placeholder="请输入学科评语内容..."
-            className="tm-cf-edit-textarea"
-          />
-        ) : (
-          <p className="tm-cf-sheet-eval__text">{evaluationText}</p>
-        )}
-      </section>
+          ) : (
+            <p className="tm-cf-parent-upload-empty">
+              {parentBonusRule.ruleText}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 };
@@ -510,6 +546,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
   dimensionStarOverrides,
   gradeOverrides,
   evaluationOverrides,
+  parentPhotoOverrides,
   onSelectSubject,
   onToggleParentBonus,
   onChangeBodyStats,
@@ -517,6 +554,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
   onChangeDimensionStar,
   onChangeGrade,
   onChangeEvaluation,
+  onPreviewImage,
   onClose,
 }) => {
   const activeSubject = subjects.find(item => item.id === activeSubjectId) ?? subjects[0];
@@ -525,6 +563,7 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
   const isBonusApplied = Boolean(parentBonusMap[activeSubject.id]);
   const resolvedEvaluation = evaluationOverrides?.[activeSubject.id] ?? activeSubject.evaluationText;
   const resolvedGradeOverride = gradeOverrides?.[activeSubject.id];
+  const resolvedParentPhotoUrl = parentPhotoOverrides?.[activeSubject.id] ?? activeSubject.parentBonus?.samplePhotoUrl;
 
   return (
     <MobileBottomSheet
@@ -570,12 +609,14 @@ const CustomFootprintSubjectSheet: React.FC<CustomFootprintSubjectSheetProps> = 
         dimensionStarOverrides={dimensionStarOverrides}
         gradeOverride={resolvedGradeOverride}
         evaluationText={resolvedEvaluation}
+        parentPhotoUrl={resolvedParentPhotoUrl}
         onToggleParentBonus={onToggleParentBonus}
         onChangeBodyStats={onChangeBodyStats}
         onChangePhysicalMetric={onChangePhysicalMetric}
         onChangeDimensionStar={onChangeDimensionStar}
         onChangeGrade={onChangeGrade}
         onChangeEvaluation={onChangeEvaluation}
+        onPreviewImage={onPreviewImage}
       />
     </MobileBottomSheet>
   );

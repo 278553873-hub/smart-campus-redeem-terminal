@@ -3722,8 +3722,70 @@ try {
   setTermReportViewerRole('teacher');
 }
 
-const { buildCustomFootprintReportData } = await import('../mobile-app/components/term-report/custom-footprint/customFootprintData');
+const { buildCustomFootprintReportData, resolveCustomFootprintGradeLevel } = await import('../mobile-app/components/term-report/custom-footprint/customFootprintData');
 const customFootprintData = buildCustomFootprintReportData(termReportStudent, '2026 级 1 班');
+const expectedDimsBySubject = {
+  chinese: ['课堂习惯', '作业质量及习惯', '拼音拼读与运用', '认字写字', '日积月累与古诗文诵读', '口语交际与看图写话'],
+  math: ['课堂习惯', '作业质量及习惯', '10以内数加减法及解决问题', '立体图形的认识', '合理分类', '综合实践与数学好玩'],
+  english: ['课堂学习习惯', '作业完成质量及习惯', '听音跟读习惯', '主题单词认读', '指读复述表达', '口语交际运用'],
+  morality: ['文明好习惯', '规则小公民', '集体小主人'],
+  science: ['课程学习', '实践活动', '展示分享'],
+  music: ['课程学习', '艺术活动', '展示分享'],
+  art: ['课程学习', '艺术活动', '展示分享'],
+  labor: ['劳动态度', '劳动技能', '展示分享'],
+  pe: ['课程学习', '体质健康', '体锻活动'],
+};
+for (const [subId, expectedLabels] of Object.entries(expectedDimsBySubject)) {
+  const sub = customFootprintData.subjects.find(item => item.id === subId);
+  if (!sub) throw new Error(`草堂学科明细缺少学科：${subId}`);
+  const actualLabels = sub.dimensions.map(item => item.label);
+  if (JSON.stringify(actualLabels) !== JSON.stringify(expectedLabels)) {
+    throw new Error(`草堂学科 ${sub.name} 明细指标不匹配：实际 ${actualLabels.join('、')}`);
+  }
+}
+const chineseSubject = customFootprintData.subjects.find(item => item.id === 'chinese');
+const mathSubject = customFootprintData.subjects.find(item => item.id === 'math');
+const moralitySubject = customFootprintData.subjects.find(item => item.id === 'morality');
+if (
+  resolveCustomFootprintGradeLevel(25, chineseSubject.gradeThresholds) !== '优'
+  || resolveCustomFootprintGradeLevel(20, chineseSubject.gradeThresholds) !== '良'
+  || resolveCustomFootprintGradeLevel(15, chineseSubject.gradeThresholds) !== '合格'
+  || resolveCustomFootprintGradeLevel(14, chineseSubject.gradeThresholds) !== '待合格'
+  || resolveCustomFootprintGradeLevel(25, mathSubject.gradeThresholds) !== '优'
+  || resolveCustomFootprintGradeLevel(21, mathSubject.gradeThresholds) !== '良'
+  || resolveCustomFootprintGradeLevel(20, mathSubject.gradeThresholds) !== '合格'
+  || resolveCustomFootprintGradeLevel(18, mathSubject.gradeThresholds) !== '合格'
+  || resolveCustomFootprintGradeLevel(17, mathSubject.gradeThresholds) !== '待合格'
+  || resolveCustomFootprintGradeLevel(11, moralitySubject.gradeThresholds) !== '优'
+  || resolveCustomFootprintGradeLevel(8, moralitySubject.gradeThresholds) !== '良'
+  || resolveCustomFootprintGradeLevel(5, moralitySubject.gradeThresholds) !== '合格'
+  || resolveCustomFootprintGradeLevel(4, moralitySubject.gradeThresholds) !== '待合格'
+) {
+  throw new Error('草堂学科星级换算等级阈值校验失败');
+}
+await renderPage(
+  '期末报告定制版（学科星星榜详情 · 数学 6 项明细）',
+  async () => ({ default: (await import('../mobile-app/components/term-report/custom-footprint/CustomFootprintSubjectSheet')).CustomFootprintSubjectDetailContent }),
+  {
+    canEdit: true,
+    activeSubject: mathSubject,
+    isBonusApplied: false,
+    evaluationText: mathSubject.evaluationText,
+    onToggleParentBonus: noop,
+    onChangeDimensionStar: noop,
+    onChangeGrade: noop,
+    onChangeEvaluation: noop,
+  },
+  html => {
+    const text = plainText(html);
+    for (const requiredText of expectedDimsBySubject.math) {
+      if (!text.includes(requiredText)) throw new Error('数学学科星星榜详情缺少指标：' + requiredText);
+    }
+    if (html.includes('tm-cf-sheet-eval') || text.includes(mathSubject.evaluationText.slice(0, 12))) {
+      throw new Error('草堂学科明细详情不应展示下方学科评语');
+    }
+  },
+);
 const laborSubject = customFootprintData.subjects.find(item => item.id === 'labor');
 await renderPage(
   '期末报告定制版（学科星星榜详情 · 劳动）',
@@ -3740,10 +3802,16 @@ await renderPage(
   },
   html => {
     const text = plainText(html);
-    for (const requiredText of ['劳动态度', '劳动技能', '展示分享', '家长助力 +1★']) {
+    for (const requiredText of ['劳动态度', '劳动技能', '展示分享', '家长上传', '已满 5★']) {
       if (!text.includes(requiredText)) throw new Error('学科星星榜详情缺少内容：' + requiredText);
     }
-    for (const forbiddenText of ['学科评价', '评定标准', '待学校最终确认', 'AI 学科学习反馈']) {
+    if (text.includes('家长助力 +1★')) {
+      throw new Error('基础已满 5 星时不应在维度行重复标注误导性的「家长助力 +1★」');
+    }
+    if (!html.includes('tm-cf-parent-upload-single') || !html.includes('tm-cf-parent-upload-photo')) {
+      throw new Error('支持家长加星的学科详情应以纯单图展示家长上传照片');
+    }
+    for (const forbiddenText of ['学科评价', '评定标准', '待学校最终确认', 'AI 学科学习反馈', '家务小能手', '2026-12-']) {
       if (text.includes(forbiddenText)) throw new Error('学科星星榜详情不应展示：' + forbiddenText);
     }
     if (!html.includes('tm-cf-star--filled') || !html.includes('tm-cf-star--empty')) {

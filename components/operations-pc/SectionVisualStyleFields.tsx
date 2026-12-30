@@ -45,6 +45,24 @@ export default function SectionVisualStyleFields({
     onChangeCardStyle({ ...value, ...partial });
   };
 
+  if (contentMode === 'systemData') {
+    return (
+      <div className="ops-card-style-atoms">
+        <div className="ops-field-item" style={{ maxWidth: 320 }}>
+          <span className="ops-field-label">板块底纹</span>
+          <Select
+            value={value.watermark}
+            onChange={val => patch({ watermark: val as ReportCardWatermark })}
+            options={REPORT_CARD_WATERMARK_OPTIONS.map(item => ({
+              label: item.label,
+              value: item.value,
+            }))}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="ops-card-style-atoms">
       {contentMode === 'ai' && onChangeContentFormat && (

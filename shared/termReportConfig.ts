@@ -3,6 +3,7 @@ import {
   type TermReportA4SlotSize,
 } from './termReportA4Layout';
 import type { ReportBackgroundStyleId } from './termReportBackgroundStyles';
+import type { ReportCardWatermarkId } from './termReportCardPatterns';
 import {
   DEFAULT_TERM_REPORT_CATEGORY_ORDER,
   moveTermReportCategory,
@@ -229,6 +230,10 @@ export interface PlatformSchoolReportPolicy {
   defaultFiveEducationStyle?: FiveEducationChartStyle;
   /** 当前模版下发的报告内页背景风格 */
   defaultBackgroundStyle?: ReportBackgroundStyleId;
+  /** 当前模版下发的封面样式（default / caotang） */
+  defaultCoverStyle?: 'default' | 'caotang';
+  /** 各板块在当前模版下生效的底纹 / 背景样式 */
+  sectionWatermarks?: Record<string, ReportCardWatermarkId>;
   /** 各板块在当前模版下生效的 A4 打印篇幅档位（third / half / full） */
   sectionA4Sizes?: Record<string, TermReportA4SlotSize>;
   extraSections?: Array<{

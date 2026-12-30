@@ -11,12 +11,19 @@ import {
   DEFAULT_REPORT_BACKGROUND_STYLE,
   type ReportBackgroundStyleId,
 } from '../../shared/termReportBackgroundStyles';
+import {
+  isValidReportCardWatermarkId,
+  resolveCaotangPatternFromWatermark,
+  type ReportCardWatermarkId,
+} from '../../shared/termReportCardPatterns';
 import type { TermReportCategoryId } from '../../shared/termReportStructure';
 import TermReportCover from '../../mobile-app/components/term-report/TermReportCover';
 import FiveEducationRadarSimple from '../../mobile-app/components/FiveEducationRadarSimple';
 import GrowthRadianceChart from '../../mobile-app/components/GrowthRadianceChart';
 import SubjectRadarChart from '../../mobile-app/components/SubjectRadarChart';
+import CustomFootprintCardPattern from '../../mobile-app/components/term-report/custom-footprint/CustomFootprintCardPattern';
 import StarRatingRow from '../../mobile-app/components/term-report/custom-footprint/StarRatingRow';
+import { CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS } from '../../mobile-app/components/term-report/custom-footprint/caotangParentBonusSamples';
 import { buildChuandaFiveForces } from '../../mobile-app/components/term-report/chuandaTermReportData';
 import {
   MOCK_GRADE_SUBJECT_REPORT_TEMPLATES,
@@ -150,7 +157,7 @@ const DOT_COLORS = PREVIEW_FOUR_DOT_COLORS;
 
 interface ResolvedA4CardAppearance {
   decoration: 'none' | 'topLine' | 'leftAccent';
-  watermark: 'none' | 'quote';
+  watermark: ReportCardWatermarkId;
   listStyle: 'none' | 'gradientNumber' | 'softTagNumber' | 'underlineNumber' | 'dot' | 'multiColorDot';
   accentColor: string;
   firstLineIndent: boolean;
@@ -175,7 +182,11 @@ const resolveA4CardAppearance = (
       : raw.decoration === 'leftAccent'
         ? 'leftAccent'
         : 'none';
-  const watermark = raw.watermark === 'quote' || raw.decoration === 'topLineQuote' ? 'quote' : 'none';
+  const watermark: ReportCardWatermarkId = isValidReportCardWatermarkId(raw.watermark)
+    ? raw.watermark
+    : raw.decoration === 'topLineQuote'
+      ? 'quote'
+      : 'none';
   const listStyle = (raw.listStyle as ResolvedA4CardAppearance['listStyle']) || fallbackListStyle;
   return {
     decoration,
@@ -428,13 +439,13 @@ const A4BasePageCanvas: React.FC<{
           </div>
 
           {isStarStyle ? (
-            <div className="flex flex-col gap-1">
+            <div className={sampleFallback.starDimensions.length > 3 ? 'grid grid-cols-2 gap-1.5' : 'flex flex-col gap-1'}>
               {sampleFallback.starDimensions.map(dim => (
                 <div
                   key={dim.label}
-                  className="flex items-center justify-between rounded-md bg-[#F7F9FB] px-2.5 py-1"
+                  className="flex items-center justify-between gap-1.5 rounded-md bg-[#F7F9FB] px-2.5 py-1"
                 >
-                  <span className="text-[12px] font-medium text-[#262D34]">
+                  <span className="min-w-0 truncate text-[12px] font-medium text-[#262D34]">
                     {dim.label}
                     {dim.bonus && (
                       <span className="ml-1.5 rounded-full bg-[#E6F6EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B6F4B]">
@@ -487,9 +498,27 @@ const A4BasePageCanvas: React.FC<{
             </div>
           )}
 
-          <p className="m-0 font-normal text-[13px] leading-[1.68] text-[#3A4350] whitespace-pre-line">
-            {detail.evaluation}
-          </p>
+          {isStarStyle && sampleFallback.starDimensions.some(dim => dim.bonus) && (
+            <div className="rounded-md border border-[#E8EEF4] bg-[#FAFBFD] p-2">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[11.5px] font-semibold text-[#1D2129]">家长上传</span>
+                <span className="rounded-full bg-[#FFF4E8] px-1.5 py-0.5 text-[10px] font-semibold text-[#A64600]">
+                  体锻活动 +1★
+                </span>
+              </div>
+              <img
+                src={CAOTANG_PARENT_BONUS_SAMPLE_PHOTOS.pe}
+                alt="家长上传照片示例"
+                className="mx-auto block h-24 w-44 rounded object-cover border border-[#EAEFF5]"
+              />
+            </div>
+          )}
+
+          {!isStarStyle && detail.evaluation && (
+            <p className="m-0 font-normal text-[13px] leading-[1.68] text-[#3A4350] whitespace-pre-line">
+              {detail.evaluation}
+            </p>
+          )}
         </div>
       );
     }
@@ -817,6 +846,7 @@ const A4BasePageCanvas: React.FC<{
             secMeta?.cardStyle,
             block.id === 'parentChildActivityGuide' ? 'multiColorDot' : 'gradientNumber',
           );
+          const patternVariant = resolveCaotangPatternFromWatermark(cardApp.watermark);
           const accentToken = getPreviewAccentToken(cardApp.accentColor);
           const isOpeningPreface = block.id === 'openingPreface';
           if (isOpeningPreface) {
@@ -824,9 +854,12 @@ const A4BasePageCanvas: React.FC<{
               <div
                 key={block.id}
                 style={{ flex: `${block.gridUnits} 0 0%` }}
-                className="flex min-h-0 flex-col"
+                className={`relative flex min-h-0 flex-col${patternVariant ? ' overflow-hidden rounded-2xl p-4' : ''}`}
               >
-                {renderRealBlockBody(block)}
+                {patternVariant && <CustomFootprintCardPattern variant={patternVariant} />}
+                <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+                  {renderRealBlockBody(block)}
+                </div>
               </div>
             );
           }
@@ -835,13 +868,16 @@ const A4BasePageCanvas: React.FC<{
             <section
               key={block.id}
               style={{ flex: `${block.gridUnits} 0 0%` }}
-              className="flex min-h-0 flex-col"
+              className={`relative flex min-h-0 flex-col${patternVariant ? ' overflow-hidden rounded-xl px-4 py-3' : ''}`}
             >
-              <div className="mb-3 flex items-center gap-2.5">
-                <span className="h-[18px] w-[4px] shrink-0 rounded-full" style={{ background: accentToken.hex }} />
-                <span className="truncate text-[18px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
+              {patternVariant && <CustomFootprintCardPattern variant={patternVariant} />}
+              <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <span className="h-[18px] w-[4px] shrink-0 rounded-full" style={{ background: accentToken.hex }} />
+                  <span className="truncate text-[18px] font-bold tracking-[-0.01em] text-[#1D2129]">{block.title}</span>
+                </div>
+                {renderRealBlockBody(block)}
               </div>
-              {renderRealBlockBody(block)}
             </section>
           );
         })}

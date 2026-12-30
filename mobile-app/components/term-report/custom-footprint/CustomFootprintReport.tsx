@@ -2,6 +2,12 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Camera, ChevronRight, ImagePlus, PencilLine, Plus, Trash2, X } from 'lucide-react';
 import type { Student } from '../../../types';
 import type { TermReportViewerRole } from '../../../../shared/termReportVersionPreviewStore';
+import {
+  readCaotangSectionWatermarks,
+  resolveCaotangPatternFromWatermark,
+  type ReportCardWatermarkId,
+} from '../../../../shared/termReportCardPatterns';
+import { TERM_REPORT_CONFIG_UPDATED } from '../../../../shared/termReportConfig';
 import customFootprintMascot from '../../../assets/resources/term-report-covers/custom-footprint-mascot.png';
 import customFootprintCoverBg from '../../../assets/resources/term-report-covers/custom-footprint-cover-bg.jpg';
 import FiveEducationRadarSimple from '../../FiveEducationRadarSimple';
@@ -20,6 +26,27 @@ import {
 } from './customFootprintData';
 import './customFootprint.css';
 
+export interface CustomFootprintLiveSnapshot {
+  uploadedPhotoUrl: string | null;
+  bodyStats: {
+    heightCm: string;
+    weightKg: string;
+    leftVision: string;
+    rightVision: string;
+  };
+  prefaceParagraphs: readonly string[];
+  parentBonusMap: Readonly<Record<string, boolean>>;
+  dimensionStarOverrides: Readonly<Record<string, number>>;
+  gradeOverrides: Readonly<Record<string, CustomFootprintGradeLevel>>;
+  subjectEvalOverrides: Readonly<Record<string, string>>;
+  physicalMetricOverrides: Readonly<Record<string, string>>;
+  highlights: readonly CustomFootprintHighlightItem[];
+  overallEvaluation: string;
+  growthSuggestions: readonly CustomFootprintAdviceItem[];
+  homeSchoolGuides: readonly CustomFootprintAdviceItem[];
+  sectionWatermarks: Readonly<Record<string, ReportCardWatermarkId>>;
+}
+
 export interface CustomFootprintReportProps {
   student: Student;
   classLabel?: string;
@@ -27,6 +54,8 @@ export interface CustomFootprintReportProps {
   viewerRole?: TermReportViewerRole;
   /** 实时同步教师端编辑的高光时刻（含新上传照片）至 A4 导出 */
   onHighlightsChange?: (items: readonly CustomFootprintHighlightItem[]) => void;
+  /** 实时同步手机端草堂全部编辑状态（封面照、体格数据、星级/等级/评语、高光、寄语及板块底纹）至 A4 PDF 导出 */
+  onLiveSnapshotChange?: (snapshot: CustomFootprintLiveSnapshot) => void;
 }
 
 const GUIDE_DOT_TONES = ['sky', 'gold', 'teal', 'apricot'] as const;
@@ -44,6 +73,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
   classLabel,
   viewerRole = 'teacher',
   onHighlightsChange,
+  onLiveSnapshotChange,
 }) => {
   const isTeacher = viewerRole === 'teacher';
   const isParent = viewerRole === 'parent';
@@ -52,6 +82,29 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     () => buildCustomFootprintReportData(student, classLabel),
     [student, classLabel],
   );
+
+  // 实时读取运营后台配置的板块底纹（未配置项自动回退默认草堂 7 款底纹）
+  const [sectionWatermarks, setSectionWatermarks] = useState<Record<string, ReportCardWatermarkId>>(
+    () => readCaotangSectionWatermarks(),
+  );
+
+  useEffect(() => {
+    const syncWatermarks = () => setSectionWatermarks(readCaotangSectionWatermarks());
+    window.addEventListener(TERM_REPORT_CONFIG_UPDATED, syncWatermarks);
+    window.addEventListener('storage', syncWatermarks);
+    return () => {
+      window.removeEventListener(TERM_REPORT_CONFIG_UPDATED, syncWatermarks);
+      window.removeEventListener('storage', syncWatermarks);
+    };
+  }, []);
+
+  const renderSectionPattern = (sectionId: string, fallback: 'letter' | 'growth' | 'subjects' | 'moments' | 'overall' | 'advice' | 'family') => {
+    const configured = sectionWatermarks[sectionId];
+    if (configured === 'none') return null;
+    const variant = configured ? resolveCaotangPatternFromWatermark(configured) : fallback;
+    if (!variant) return null;
+    return <CustomFootprintCardPattern variant={variant} />;
+  };
 
   const photoInputId = useId();
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -157,7 +210,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
       if (key in dimensionStarOverrides) return sum + dimensionStarOverrides[key];
       return sum + getDimensionDisplayStars(dim, isBonusApplied);
     }, 0);
-    return resolveCustomFootprintGradeLevel(totalStars);
+    return resolveCustomFootprintGradeLevel(totalStars, subject.gradeThresholds);
   };
 
   const handleChangeDimensionStar = (subjectId: string, dimensionId: string, nextStars: number) => {
@@ -276,6 +329,39 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
     () => prefaceText.split(/\n+/).map(item => item.trim()).filter(Boolean),
     [prefaceText],
   );
+
+  useEffect(() => {
+    onLiveSnapshotChange?.({
+      uploadedPhotoUrl,
+      bodyStats,
+      prefaceParagraphs,
+      parentBonusMap,
+      dimensionStarOverrides,
+      gradeOverrides,
+      subjectEvalOverrides,
+      physicalMetricOverrides,
+      highlights,
+      overallEvaluation,
+      growthSuggestions,
+      homeSchoolGuides,
+      sectionWatermarks,
+    });
+  }, [
+    onLiveSnapshotChange,
+    uploadedPhotoUrl,
+    bodyStats,
+    prefaceParagraphs,
+    parentBonusMap,
+    dimensionStarOverrides,
+    gradeOverrides,
+    subjectEvalOverrides,
+    physicalMetricOverrides,
+    highlights,
+    overallEvaluation,
+    growthSuggestions,
+    homeSchoolGuides,
+    sectionWatermarks,
+  ]);
 
   const radarCurrent = useMemo(
     () => reportData.radarDimensions.map(item => ({
@@ -504,7 +590,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
           editActive={isEditingPreface}
           editAriaLabel={isEditingPreface ? '完成开篇导语编辑' : '编辑开篇导语'}
         >
-          <CustomFootprintCardPattern variant="letter" />
+          {renderSectionPattern('openingPreface', 'letter')}
           {isTeacher && isEditingPreface ? (
             <textarea
               value={prefaceText}
@@ -530,7 +616,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             title="发展雷达图"
             surface="standard"
           >
-            <CustomFootprintCardPattern variant="growth" />
+            {renderSectionPattern('fiveEducationRadar', 'growth')}
             <div className="tm-cf-radar-wrap">
               <FiveEducationRadarSimple
                 dimensions={radarCurrent}
@@ -548,7 +634,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             editActive={isEditingSubjectsOuter}
             editAriaLabel={isEditingSubjectsOuter ? '完成学科等级编辑' : '编辑学科等级'}
           >
-            <CustomFootprintCardPattern variant="subjects" />
+            {renderSectionPattern('subjectGradeDistribution', 'subjects')}
             <div className="tm-cf-subjects-grid">
               {reportData.subjects.map(subject => {
                 const gradeLevel = resolveSubjectGrade(subject.id);
@@ -616,7 +702,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             editActive={isEditingHighlights}
             editAriaLabel={isEditingHighlights ? '完成高光时刻编辑' : '编辑高光时刻'}
           >
-            <CustomFootprintCardPattern variant="moments" />
+            {renderSectionPattern('highlightMoments', 'moments')}
             <ol className="tm-cf-highlight-list">
               {highlights.map((item, idx) => (
                 <li key={item.id} className="tm-cf-highlight-row">
@@ -733,7 +819,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             editActive={isEditingOverall}
             editAriaLabel={isEditingOverall ? '完成老师眼中的你编辑' : '编辑老师眼中的你'}
           >
-            <CustomFootprintCardPattern variant="overall" />
+            {renderSectionPattern('overallEvaluation', 'overall')}
             {isTeacher && isEditingOverall ? (
               <textarea
                 value={overallEvaluation}
@@ -755,7 +841,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             editActive={isEditingSuggestions}
             editAriaLabel={isEditingSuggestions ? '完成成长建议编辑' : '编辑成长建议'}
           >
-            <CustomFootprintCardPattern variant="advice" />
+            {renderSectionPattern('growthSuggestions', 'advice')}
             <div className="tm-sr-inline-list tm-sr-inline-list--no-intro">
               {growthSuggestions.map((item, idx) => (
                 <div key={idx} className="tm-sr-inline-item">
@@ -820,7 +906,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
             editActive={isEditingGuides}
             editAriaLabel={isEditingGuides ? '完成家校共育编辑' : '编辑家校共育'}
           >
-            <CustomFootprintCardPattern variant="family" />
+            {renderSectionPattern('parentChildActivityGuide', 'family')}
             <div className="tm-sr-inline-list tm-sr-inline-list--no-intro">
               {homeSchoolGuides.map((item, idx) => (
                 <div key={idx} className="tm-sr-inline-item">
@@ -921,6 +1007,7 @@ const CustomFootprintReport: React.FC<CustomFootprintReportProps> = ({
         onChangeDimensionStar={handleChangeDimensionStar}
         onChangeGrade={handleChangeSubjectGrade}
         onChangeEvaluation={handleChangeSubjectEvaluation}
+        onPreviewImage={setPreviewHighlightImage}
         onClose={() => setActiveSubjectId(null)}
       />
 

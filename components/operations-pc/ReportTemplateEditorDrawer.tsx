@@ -413,8 +413,9 @@ export default function ReportTemplateEditorDrawer({
     }
 
     if (selected.kind === 'subjectDetail') {
+      const isNoAiStarStyle = editSubjectDetailStyle === 'caotang_stars';
       const trimmedPrompt = editPromptText.trim();
-      if (!trimmedPrompt) {
+      if (!isNoAiStarStyle && !trimmedPrompt) {
         Message.warning('提示词不能为空');
         return;
       }
@@ -427,7 +428,9 @@ export default function ReportTemplateEditorDrawer({
           subjectDetailPhysicalFitness: editSubjectPhysicalFitness === template.subjectDetailModule.includePhysicalFitness
             ? undefined
             : editSubjectPhysicalFitness,
-          subjectDetail: trimmedPrompt === template.subjectDetailModule.content.trim() ? undefined : trimmedPrompt,
+          subjectDetail: isNoAiStarStyle || trimmedPrompt === template.subjectDetailModule.content.trim()
+            ? undefined
+            : trimmedPrompt,
         }),
         `已保存「${template.subjectDetailModule.name}」配置`,
       );
@@ -1126,7 +1129,7 @@ export default function ReportTemplateEditorDrawer({
                           )}
                         </div>
 
-                        {isFiveEducation ? (
+                        {isFiveEducation && (
                           <div className="ops-field-item" style={{ maxWidth: 320 }}>
                             <span className="ops-field-label">图表样式</span>
                             <Select
@@ -1138,15 +1141,14 @@ export default function ReportTemplateEditorDrawer({
                               }))}
                             />
                           </div>
-                        ) : contentMode !== 'systemData' ? (
-                          <SectionVisualStyleFields
-                            cardStyle={editCardStyle}
-                            contentMode={contentMode}
-                            contentFormat={editContentFormat}
-                            onChangeContentFormat={setEditContentFormat}
-                            onChangeCardStyle={setEditCardStyle}
-                          />
-                        ) : null}
+                        )}
+                        <SectionVisualStyleFields
+                          cardStyle={editCardStyle}
+                          contentMode={contentMode}
+                          contentFormat={editContentFormat}
+                          onChangeContentFormat={setEditContentFormat}
+                          onChangeCardStyle={setEditCardStyle}
+                        />
 
                         {contentMode === 'ai' && (
                           <div className="ops-field-item">
@@ -1205,17 +1207,18 @@ export default function ReportTemplateEditorDrawer({
                             <span className="ops-secondary">A4尺寸：</span>
                             <strong>{getA4SlotMeta(effectiveA4Slot).shortLabel}</strong>
                           </span>
-                          {isFiveEducation ? (
+                          {isFiveEducation && (
                             <span className="ops-preview-meta-chip">
                               <span className="ops-secondary">图表样式：</span>
                               <strong>{getFiveEducationStyleLabel(resolvedFiveEduStyle)}</strong>
                             </span>
-                          ) : contentMode !== 'systemData' ? (
-                            <span className="ops-preview-meta-chip">
-                              <span className="ops-secondary">卡片样式：</span>
-                              <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode, effectiveContentFormat)}</strong>
+                          )}
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">
+                              {contentMode === 'systemData' ? '板块底纹：' : '卡片样式：'}
                             </span>
-                          ) : null}
+                            <strong>{formatCardAppearanceSummary(effectiveCardStyle, contentMode, effectiveContentFormat)}</strong>
+                          </span>
                         </div>
 
                         {contentMode === 'ai' && (
@@ -1315,15 +1318,21 @@ export default function ReportTemplateEditorDrawer({
                           </div>
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">本模版学科评价提示词</span>
-                          <Input.TextArea
-                            value={editPromptText}
-                            onChange={setEditPromptText}
-                            autoSize={{ minRows: 9, maxRows: 20 }}
-                            className="ops-prompt-textarea"
-                          />
-                        </div>
+                        {editSubjectDetailStyle === 'caotang_stars' ? (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            该样式仅展示学科等级、分项五星榜及体质健康记录，不展示学科评语，无需调用 AI 生成。
+                          </div>
+                        ) : (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">本模版学科评价提示词</span>
+                            <Input.TextArea
+                              value={editPromptText}
+                              onChange={setEditPromptText}
+                              autoSize={{ minRows: 9, maxRows: 20 }}
+                              className="ops-prompt-textarea"
+                            />
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -1342,10 +1351,16 @@ export default function ReportTemplateEditorDrawer({
                           </span>
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">当前生效学科评价提示词</span>
-                          <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
-                        </div>
+                        {resolvedSubjectDetailStyle === 'caotang_stars' ? (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            草堂星级维度仅展示学科等级、分项五星榜及体质健康记录，不展示下方评语，无需 AI 生成提示词。
+                          </div>
+                        ) : (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">当前生效学科评价提示词</span>
+                            <pre className="ops-prompt-readonly-box">{effectivePrompt}</pre>
+                          </div>
+                        )}
                       </>
                     )}
                   </>

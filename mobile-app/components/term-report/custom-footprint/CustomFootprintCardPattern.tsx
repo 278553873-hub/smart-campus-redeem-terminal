@@ -1,13 +1,7 @@
 import React from 'react';
+import type { CaotangCardPatternVariant } from '../../../../shared/termReportCardPatterns';
 
-export type CustomFootprintCardPatternVariant =
-  | 'letter'
-  | 'growth'
-  | 'subjects'
-  | 'moments'
-  | 'overall'
-  | 'advice'
-  | 'family';
+export type CustomFootprintCardPatternVariant = CaotangCardPatternVariant;
 
 interface CustomFootprintCardPatternProps {
   variant: CustomFootprintCardPatternVariant;

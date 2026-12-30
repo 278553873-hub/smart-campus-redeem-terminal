@@ -1085,7 +1085,7 @@ export default function OperationsPromptManagement() {
                           </Radio.Group>
                         </div>
 
-                        {selectedSectionModule.sectionKey === NON_AI_RADAR_SECTION_KEY ? (
+                        {selectedSectionModule.sectionKey === NON_AI_RADAR_SECTION_KEY && (
                           <div className="ops-field-item">
                             <span className="ops-field-label">默认图表样式</span>
                             <Select
@@ -1100,15 +1100,14 @@ export default function OperationsPromptManagement() {
                               }))}
                             />
                           </div>
-                        ) : editSectionDraft.contentMode !== 'systemData' ? (
-                          <SectionVisualStyleFields
-                            cardStyle={editSectionDraft.cardStyle}
-                            contentMode={editSectionDraft.contentMode}
-                            contentFormat={editSectionDraft.contentFormat}
-                            onChangeContentFormat={contentFormat => setEditSectionDraft(prev => ({ ...prev, contentFormat }))}
-                            onChangeCardStyle={cardStyle => setEditSectionDraft(prev => ({ ...prev, cardStyle }))}
-                          />
-                        ) : null}
+                        )}
+                        <SectionVisualStyleFields
+                          cardStyle={editSectionDraft.cardStyle}
+                          contentMode={editSectionDraft.contentMode}
+                          contentFormat={editSectionDraft.contentFormat}
+                          onChangeContentFormat={contentFormat => setEditSectionDraft(prev => ({ ...prev, contentFormat }))}
+                          onChangeCardStyle={cardStyle => setEditSectionDraft(prev => ({ ...prev, cardStyle }))}
+                        />
 
                         <div className="ops-section-preview-drawer">
                           <SectionDualChannelPreview
@@ -1201,23 +1200,24 @@ export default function OperationsPromptManagement() {
                               )).shortLabel}
                             </strong>
                           </span>
-                          {selectedSectionModule.sectionKey === NON_AI_RADAR_SECTION_KEY ? (
+                          {selectedSectionModule.sectionKey === NON_AI_RADAR_SECTION_KEY && (
                             <span className="ops-preview-meta-chip">
                               <span className="ops-secondary">默认图表样式：</span>
                               <strong>{getFiveEducationStyleLabel(template.fiveEducationChartStyle)}</strong>
                             </span>
-                          ) : selectedSectionModule.contentMode !== 'systemData' ? (
-                            <span className="ops-preview-meta-chip">
-                              <span className="ops-secondary">卡片样式：</span>
-                              <strong>
-                                {formatCardAppearanceSummary(
-                                  selectedSectionModule.cardStyle,
-                                  selectedSectionModule.contentMode,
-                                  resolveSectionContentFormat(selectedSectionModule),
-                                )}
-                              </strong>
+                          )}
+                          <span className="ops-preview-meta-chip">
+                            <span className="ops-secondary">
+                              {selectedSectionModule.contentMode === 'systemData' ? '板块底纹：' : '卡片样式：'}
                             </span>
-                          ) : null}
+                            <strong>
+                              {formatCardAppearanceSummary(
+                                selectedSectionModule.cardStyle,
+                                selectedSectionModule.contentMode,
+                                resolveSectionContentFormat(selectedSectionModule),
+                              )}
+                            </strong>
+                          </span>
                         </div>
 
                         <div className="ops-section-preview-drawer">
@@ -1331,15 +1331,21 @@ export default function OperationsPromptManagement() {
                           />
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">默认学科评价提示词</span>
-                          <Input.TextArea
-                            value={editSubjectContent}
-                            onChange={setEditSubjectContent}
-                            autoSize={{ minRows: 9, maxRows: 20 }}
-                            className="ops-prompt-textarea"
-                          />
-                        </div>
+                        {editSubjectDetailStyle === 'caotang_stars' ? (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            草堂星级维度仅展示学科等级、分项五星榜及体质健康记录，不展示学科评语，无需 AI 生成提示词。
+                          </div>
+                        ) : (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">默认学科评价提示词</span>
+                            <Input.TextArea
+                              value={editSubjectContent}
+                              onChange={setEditSubjectContent}
+                              autoSize={{ minRows: 9, maxRows: 20 }}
+                              className="ops-prompt-textarea"
+                            />
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -1366,10 +1372,16 @@ export default function OperationsPromptManagement() {
                           />
                         </div>
 
-                        <div className="ops-field-item">
-                          <span className="ops-field-label">默认学科评价提示词</span>
-                          <pre className="ops-prompt-readonly-box">{template.subjectDetailModule.content}</pre>
-                        </div>
+                        {template.subjectDetailModule.detailStyle === 'caotang_stars' ? (
+                          <div className="ops-secondary" style={{ fontSize: 13 }}>
+                            草堂星级维度仅展示学科等级、分项五星榜及体质健康记录，不展示学科评语，无需 AI 生成提示词。
+                          </div>
+                        ) : (
+                          <div className="ops-field-item">
+                            <span className="ops-field-label">默认学科评价提示词</span>
+                            <pre className="ops-prompt-readonly-box">{template.subjectDetailModule.content}</pre>
+                          </div>
+                        )}
                       </>
                     )}
                   </>

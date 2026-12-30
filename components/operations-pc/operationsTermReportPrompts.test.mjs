@@ -138,7 +138,17 @@ assert.deepEqual(
 );
 assert.deepEqual(
   REPORT_CARD_WATERMARK_OPTIONS.map(item => item.label),
-  ['无底纹', '右下淡引号'],
+  [
+    '无底纹',
+    '右下淡引号',
+    '绘本底纹：春绿信笺',
+    '绘本底纹：星空嫩芽',
+    '绘本底纹：彩星波浪',
+    '绘本底纹：粉花流光',
+    '绘本底纹：暖绿叶枝',
+    '绘本底纹：晴空纸飞机',
+    '绘本底纹：暖心牵手',
+  ],
 );
 assert.deepEqual(
   REPORT_CARD_LIST_STYLE_OPTIONS.map(item => item.label),
@@ -180,6 +190,11 @@ assert.equal(
   formatCardAppearanceSummary({ decoration: 'none', watermark: 'none', listStyle: 'gradientNumber', accentColor: 'sky' }, 'userInput'),
   '无装饰 · 晴空',
   '用户填写摘要不应展示列表样式。',
+);
+assert.equal(
+  formatCardAppearanceSummary({ decoration: 'none', watermark: 'caotang_growth', listStyle: 'none', accentColor: 'teal' }, 'systemData'),
+  '绘本底纹：星空嫩芽',
+  '系统数据板块摘要应直接展示抽象出的板块绘本底纹。',
 );
 const underlineVisual = resolveCardStyleVisual({ decoration: 'leftAccent', watermark: 'none', listStyle: 'underlineNumber', accentColor: 'sky' }, 'numberedList');
 assert.equal(underlineVisual.cardSurface, 'accent');
@@ -278,6 +293,8 @@ const caotangCompiled = compileTermReportPromptsForProfile(
 assert.equal(caotangCompiled.resolvedCoverStyle, 'caotang', '草堂小学专属模版应生效样式二：草堂小学定制封面。');
 assert.equal(caotangCompiled.subjectDetailExecution.resolvedDetailStyle, 'caotang_stars', '草堂小学专属模版的学科明细报告应为样式二：草堂星级维度。');
 assert.equal(caotangCompiled.subjectDetailExecution.includePhysicalFitness, true, '草堂小学专属模版的学科明细报告应开启体育学科附带体测。');
+assert.equal(caotangCompiled.subjectDetailExecution.prompt, null, '草堂星级维度不展示学科评语，无需拼装学科明细 AI 提示词。');
+assert.deepEqual(caotangCompiled.subjectDetailExecution.outputFieldKeys, [], '草堂星级维度无需 AI 输出学科评语字段。');
 const caotangPrefaceStatus = caotangCompiled.sectionStatuses.find(item => item.id === 'openingPreface');
 assert.equal(caotangPrefaceStatus?.included, true, '草堂小学专属模版应展示「开篇导语」固定文案板块。');
 assert.equal(caotangPrefaceStatus?.contentMode, 'fixedText');
@@ -288,9 +305,15 @@ assert.ok(caotangCompiled.overallPrompt.includes('草堂小学专属'), '草堂�
 const growthStatus = caotangCompiled.sectionStatuses.find(item => item.id === 'growthSuggestions');
 assert.deepEqual(
   growthStatus?.resolvedCardStyle,
-  { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
-  '草堂小学专属模版成长建议应覆写为左侧竖线 · 彩色圆点 · 青翠。',
+  { decoration: 'leftAccent', watermark: 'caotang_advice', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+  '草堂小学专属模版成长建议应覆写为左侧竖线 · 绘本底纹：晴空纸飞机 · 四色圆点 · 青翠。',
 );
+assert.equal(caotangProfile.overrides.sectionCardStyles?.openingPreface?.watermark, 'caotang_letter');
+assert.equal(caotangProfile.overrides.sectionCardStyles?.fiveEducationRadar?.watermark, 'caotang_growth');
+assert.equal(caotangProfile.overrides.sectionCardStyles?.subjectGradeDistribution?.watermark, 'caotang_subjects');
+assert.equal(caotangProfile.overrides.sectionCardStyles?.highlightMoments?.watermark, 'caotang_moments');
+assert.equal(caotangProfile.overrides.sectionCardStyles?.overallEvaluation?.watermark, 'caotang_overall');
+assert.equal(caotangProfile.overrides.sectionCardStyles?.parentChildActivityGuide?.watermark, 'caotang_family');
 
 const reassignedStore = assignSchoolsToPromptProfile(profileStore, 'tpl-caotang', ['1053', '1052']);
 const boundIds = listSchoolsUsingProfile(reassignedStore, 'tpl-caotang', [
@@ -305,7 +328,7 @@ const renamed = renameSectionKeyAcrossTemplateAndProfiles(template, profileStore
 assert.ok(renamed.template.sectionModules.some(item => item.sectionKey === 'growthActionPlan'), '重命名后板块库应更新为新主键 Key。');
 assert.deepEqual(
   renamed.profileStore.profiles.find(p => p.id === 'tpl-caotang')?.overrides.sectionCardStyles?.growthActionPlan,
-  { decoration: 'leftAccent', watermark: 'none', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
+  { decoration: 'leftAccent', watermark: 'caotang_advice', listStyle: 'multiColorDot', accentColor: 'teal', firstLineIndent: true },
   '重命名主键 Key 后，关联模版中的卡片样式覆写应同步迁移。',
 );
 assert.equal(
